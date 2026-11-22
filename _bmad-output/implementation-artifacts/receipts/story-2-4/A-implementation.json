@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "2.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "a10b21af9373b806dbed744a99bbc18b2cddd97c",
+  "baseline_commit": "01ba560725ecda9ed5cfcf58f061e56e975febc3",
+  "subject_digest": "sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64",
+  "created_from_head": "a10b21af9373b806dbed744a99bbc18b2cddd97c",
+  "changed_paths_sha256": "sha256:039ff6984609fe72851c46e95da4fdea6f9e7efefe8a2535013f066a0fb2d11f",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; 229 passed (1635 assertions), no warnings"
+    },
+    {
+      "command": "docker exec noteflow-test-43de04d6d87e-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; 134 files PASS"
+    },
+    {
+      "command": "docker exec noteflow-test-43de04d6d87e-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; No errors"
+    },
+    {
+      "command": "npm run contract:validate (frontend)",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; valid"
+    },
+    {
+      "command": "npm run contract:check (frontend)",
+      "exit_code": 0,
+      "tool": "generate-openapi-types",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; generated types match"
+    },
+    {
+      "command": "npm run type-check (frontend)",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; no errors"
+    },
+    {
+      "command": "npm run lint (frontend)",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; no findings"
+    },
+    {
+      "command": "npx vitest run (frontend, full unit suite incl. src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts)",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), per-worktree Docker test runtime noteflow-test-43de04d6d87e (PHP 8 / PostgreSQL), Node frontend; 249 passed"
+    }
+  ]
+}

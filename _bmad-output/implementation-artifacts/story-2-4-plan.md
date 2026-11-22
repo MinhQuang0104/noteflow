@@ -25,7 +25,15 @@ risk:
   flags: [security, concurrency, public_contract, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
+    baseline_commit: 01ba560725ecda9ed5cfcf58f061e56e975febc3
+    checkpoint_commit: a10b21af9373b806dbed744a99bbc18b2cddd97c
+    subject_digest: sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64
+    changed_paths_sha256: sha256:039ff6984609fe72851c46e95da4fdea6f9e7efefe8a2535013f066a0fb2d11f
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-implementation.json
+        digest: sha256:3fbdafce1a1561db54934e0744d54fd7bc35998fe4b347106a9d9527639baed6
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -65,7 +73,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 autopilot:
   schema_version: 1
