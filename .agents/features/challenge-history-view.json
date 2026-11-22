@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "id": "challenge-history-view",
+  "purpose": "Story 2.4 slice B: the week history in challenge detail (day selection, backfill, undo confirmation, selected-day journal) and its e2e path.",
+  "scope_boundary": "Proves the challenge view and history unit tests, type-check and lint; does not prove e2e, backend behavior or the client.",
+  "covered_paths": [
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/components/ChallengeJournalEditor.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/journal.spec.ts",
+    "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts",
+    "tests/e2e/challenge-history.spec.ts"
+  ],
+  "anchor_blobs": {
+    "frontend/src/components/ChallengeWeekHistory.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/views/ChallengesView.vue": "cf9746d69f54ef6ced14b301b101f1db080d91e1",
+    "frontend/src/components/ChallengeJournalEditor.vue": "bfc2c5a7d5813e48e1655da7cb686f3b944740de",
+    "frontend/src/views/__tests__/challenges.spec.ts": "bdaebd2735fc9aa54a4d33ab36a19be35ec396fe",
+    "frontend/src/views/__tests__/journal.spec.ts": "2614a3d181e13d8ed8cd373e6d040890e4f13354",
+    "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "1a9ff36fb7278cb8698106af54fc4d14d8c2468c",
+    "tests/e2e/challenge-history.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+  }
+}

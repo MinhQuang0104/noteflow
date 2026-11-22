@@ -50,6 +50,21 @@
       "featureId": "notes-client",
       "path": ".agents/verification/notes-client.json",
       "enabled": true
+    },
+    {
+      "featureId": "challenges-backend",
+      "path": ".agents/verification/challenges-backend.json",
+      "enabled": true
+    },
+    {
+      "featureId": "challenges-client",
+      "path": ".agents/verification/challenges-client.json",
+      "enabled": true
+    },
+    {
+      "featureId": "challenge-history-view",
+      "path": ".agents/verification/challenge-history-view.json",
+      "enabled": true
     }
   ]
 }

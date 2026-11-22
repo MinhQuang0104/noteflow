@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "featureId": "challenges-client",
+  "featureMap": ".agents/features/challenges-client.json",
+  "cwd": "frontend",
+  "checks": [
+    {
+      "id": "map",
+      "cwd": ".",
+      "argv": [
+        "node",
+        ".agents/scripts/check-feature-map.mjs",
+        "check",
+        ".agents/features/challenges-client.json"
+      ]
+    },
+    {
+      "id": "type-check",
+      "argv": [
+        "npm",
+        "run",
+        "type-check"
+      ]
+    },
+    {
+      "id": "mapped-tests",
+      "argv": [
+        "npm",
+        "run",
+        "test:unit",
+        "--",
+        "--run",
+        "src/api/__tests__/challenges.spec.ts"
+      ]
+    },
+    {
+      "id": "contract-check",
+      "argv": [
+        "npm",
+        "run",
+        "contract:check"
+      ]
+    }
+  ],
+  "unresolved": [
+    "The recipe does not prove backend behavior from path matching alone."
+  ]
+}

@@ -1,0 +1,98 @@
+---
+schema_version: 2
+story_id: "2.4"
+story:
+  path: _bmad-output/implementation-artifacts/2-4-ghi-bù-và-sửa-lần-done-sai.md
+  normative_digest: sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:eeb94cca4c23d7fdb36d0523efb2403829a8289eeed1f2a83f2790c98175cd13
+sprint_key: 2-4-ghi-bù-và-sửa-lần-done-sai
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581
+  approved_at: 2026-11-22
+readiness:
+  status: READY
+  story_normative_digest: sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581
+  dependency_sprint_keys: [2-2-xem-challenge-và-done-nhanh-từ-hôm-nay, 2-3-ghi-và-sửa-journal-tùy-chọn]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, concurrency, public_contract, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency, public_contract, shared_boundary]
+    scope:
+      paths: [backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php, backend/app/Modules/Challenges/Application/Commands/MarkCompletionCommand.php, backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php, backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php, backend/app/Http/Controllers/ChallengeCompletionController.php, backend/app/Http/Controllers/ChallengeWeekDaysController.php, backend/routes/api.php, contracts/openapi.yaml, docs/architecture/daily-record-field-ownership.md, backend/tests/Unit/ChallengeDayWindowTest.php, backend/tests/Feature/ChallengeCompletionTest.php, backend/tests/Feature/ChallengeCompletionApiTest.php, backend/tests/Feature/ChallengeCompletionConcurrencyTest.php, backend/tests/Feature/ChallengeWeekDaysTest.php, backend/tests/Feature/ChallengeWeekDaysApiTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the unchanged ChallengeJournalTest, ChallengeJournalApiTest and JournalConflictConcurrencyTest
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend
+      - ChallengeDayWindowTest proves the start date and account-today are inside the window, the day before the start date is before_start, the day after account-today is future, a date after a given archive date is after_archive, and malformed or impossible dates (2026-02-30, 2026-1-5, empty) are rejected
+      - ChallengeCompletionTest covers Done for account-today, for a past day in the current week and for a day in an earlier week; rejection of the day before the start date, a future day and a malformed date with no record, completion_version, row_version or account_revision change; undo of a Done day that has a journal keeping journal and journal_version and advancing completion_version, row_version and account_revision once; Done of an already Done day and undo of a day that is not Done converging from a stale base without a step; undo of a day without a record creating no record and reporting completion_version 0; an opposite change from a stale base_completion_version raising a version conflict with the current snapshot and no mutation; replay, a reused command ID with another payload, stale data epoch, closed write fence and another owner's challenge
+      - ChallengeCompletionConcurrencyTest proves two concurrent identical Done or identical undo commands on the same base leave one completion_version step, and two concurrent opposite commands on the same base leave one winner and one version conflict
+      - ChallengeWeekDaysTest covers seven days from Monday to Sunday with is_done, completion_version, has_journal, editable and not_editable_reason, a week containing the start date, the week containing account-today, has_previous false for the start week and has_next false for the account-today week, and owner scope
+      - ChallengeCompletionApiTest, ChallengeWeekDaysApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields 422, missing or negative base_completion_version 422, a malformed or non-Monday week_start 422, the 409 version_conflict body with the current completion snapshot, and every success and problem response against the OpenAPI schemas
+      - today.spec.ts proves Done sends the current completion_version as base_completion_version and, on a version conflict, refetches and shows the latest saved state with a notice that the action was not applied, never showing Done as saved before the acknowledgement
+  - id: B
+    status: pending
+    task_refs: [T-5]
+    depends_on: [A]
+    executor: lead
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/views/__tests__/journal.spec.ts, frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts, tests/e2e/challenge-history.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts in frontend
+      - ChallengeWeekHistory.spec.ts proves the week shows seven labelled day buttons distinguishing today, Done, journal and not editable with a readable reason, previous and next navigation follow has_previous and has_next, "Đánh dấu Done" on a valid day that is not Done sends one completion with the day's completion_version and shows Done only after the acknowledgement, "Bỏ Done" opens a confirmation dialog naming the challenge and the day and saying the journal is kept, cancelling sends nothing, confirming sends one undo, focus returns to the triggering control after the dialog, a not editable day offers no action, and a failed or conflicting change keeps the latest saved state with a notice and a retry
+      - challenges.spec.ts, journal.spec.ts and journal-draft-lifecycle.spec.ts prove the detail shows the week history, selecting a day opens the journal editor for that day, and the existing journal draft behavior still passes
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-history.spec.ts (backfill a past day and see Today and list week progress update, a day before the start date offers no Done, undo a Done day with a journal after confirmation and the journal is still there)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 2.4 execution plan
+
+Slice A (Lead) adds the pure ChallengeDayWindow rule and uses it in the
+completion and journal writers. It extends the completion writer to Done or
+undo any day from the start date to account-today with a required
+base_completion_version: a desired state equal to the current state converges,
+an opposite change from a stale base is a version conflict with the current
+snapshot, and only a real change advances completion_version, row_version and
+account_revision. It adds the owner-scoped week day history query and
+GET /v1/challenges/{id}/weeks/{week_start}/days, updates the OpenAPI contract,
+regenerates types, extends the typed client and makes Today send the base
+version and handle a conflict safely. The contract change and its typed
+consumers stay in one slice so every checkpoint passes type-check. Slice A is
+HIGH, so its review stops for the owner.
+
+Slice B (Lead) adds the week history to challenge detail on top of that
+client: day selection, one-action backfill, undo behind a confirmation that
+keeps the journal, and the journal editor for the selected day. Story 2.6
+replaces the simple conflict notice with the "Đã hoàn thành" / "Chưa hoàn
+thành" choice. Slice B is MEDIUM.
+
+Every path in each slice scope is anchored by the challenges-backend,
+challenges-client, today-view or challenge-history-view recipe; anchors of
+files that do not exist yet use a placeholder blob, so the slice must create
+every listed path. A path that turns out to be unnecessary is a Plan
+maintenance, not an omission. Slice A paths are never anchored in the slice B
+map.

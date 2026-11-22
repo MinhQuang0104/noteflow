@@ -14,8 +14,8 @@
     "frontend/src/stores/auth.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/TodayView.vue": "591241af78f5d6a904a0f364ec99458c12dd5990",
-    "frontend/src/views/__tests__/today.spec.ts": "364c47ef4eee84f8ededffca203a074e2d057dbf",
+    "frontend/src/views/TodayView.vue": "1018173e2ed7f9897f3202f01828ec94afc9db8c",
+    "frontend/src/views/__tests__/today.spec.ts": "31edb03fe716085a0dca764892b5c504aac23a2b",
     "frontend/src/views/__tests__/account-time.spec.ts": "4ca9fcb47939d4884fcd16839e6e24d5f4c5c627",
     "frontend/src/api/challenges.ts": "5fa839dc88046684249f6a0a9557ed69c4bdbf3a",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",

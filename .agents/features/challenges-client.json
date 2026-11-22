@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "id": "challenges-client",
+  "purpose": "Story 2.4 slice A: generated contract types and the typed challenges client (completion with base_completion_version, version conflict, week day history).",
+  "scope_boundary": "Proves the client unit tests, type-check and generated types; does not prove backend behavior or any view.",
+  "covered_paths": [
+    "frontend/src/api/schema.generated.ts",
+    "frontend/src/api/challenges.ts",
+    "frontend/src/api/__tests__/challenges.spec.ts"
+  ],
+  "anchor_blobs": {
+    "frontend/src/api/schema.generated.ts": "b7976cd8f738474e5bfe4114aee56463ed9cb109",
+    "frontend/src/api/challenges.ts": "5fa839dc88046684249f6a0a9557ed69c4bdbf3a",
+    "frontend/src/api/__tests__/challenges.spec.ts": "e9f4f44e4878db88007af66ee5e37a98155d39d7"
+  }
+}

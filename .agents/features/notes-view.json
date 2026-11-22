@@ -14,13 +14,13 @@
     "tests/e2e/quick-note.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/NotesView.vue": "459f80f0d72c7f43c19c463626d2721ddfdf8c1d",
+    "frontend/src/views/NotesView.vue": "fef4f4d977bc4581ef3d04a9a0db7e5736cdfb85",
     "frontend/src/router/index.ts": "d4df883c5f46625c230cc52a7ad510ca04453450",
-    "frontend/src/views/__tests__/notes.spec.ts": "913a2c6887c8d887dac73f72a96e54271c7c85e4",
+    "frontend/src/views/__tests__/notes.spec.ts": "8c09747ead03c850ae5a41642ea50a9e6c763870",
     "frontend/src/router/__tests__/router.spec.ts": "26249e05bea2620d96092caa902c4a12bc17f716",
-    "tests/e2e/notebooks.spec.ts": "ec59252960e716ebb053bb7cf2a0261bc7849a47",
-    "tests/e2e/helpers/db-helper.php": "86c249e7939631454c607667ecda913baa9b3bf0",
-    "frontend/src/components/NoteEditor.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/quick-note.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/notebooks.spec.ts": "d0a660df986e078e88c0b047c34a65c28e85c848",
+    "tests/e2e/helpers/db-helper.php": "3572640c19d33aac4303e3ad072eb65ee3925a4e",
+    "frontend/src/components/NoteEditor.vue": "7456885fb324a2ce36a086abbe29f7c57e63dea3",
+    "tests/e2e/quick-note.spec.ts": "63f7929ec68ccce769d571d4438efb9febed5ffa"
   }
 }
