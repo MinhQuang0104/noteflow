@@ -67,6 +67,17 @@ unresolved_questions: []
 next_action:
   kind: implement_slice
   target: A
+autopilot:
+  schema_version: 1
+  authorized_at: "2026-11-22T03:19:24.964Z"
+  authorized_plan_digest: sha256:d2d9297178377f9057f8cb43d61ca1756cfa6f1a33e9b05564aaafa4b7cd5437
+  authorized_head: 4b84960a761d2765ffd2f17d9ac3ab48235eba0b
+  budgets:
+    max_slices: 2
+    max_rework_per_slice: 3
+    max_minutes_per_slice: 120
+  lead_vendor: claude
+  revoked: false
 ---
 
 # Story 2.4 execution plan
