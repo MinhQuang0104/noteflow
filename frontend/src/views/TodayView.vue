@@ -4,8 +4,9 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
+  ChallengeApiError,
   getChallenges,
-  markChallengeDone,
+  markChallengeCompletion,
   generateCommandId,
   type ChallengeListItem,
   type ChallengeListResult,
@@ -41,7 +42,7 @@ async function retryChallengesLoad(): Promise<void> {
 }
 
 export interface RowActionState {
-  status: 'idle' | 'saving' | 'saved' | 'failed'
+  status: 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
   error?: string | null
   commandId?: string
 }
@@ -66,7 +67,10 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     return
   }
 
-  const commandId = currentState.commandId || generateCommandId()
+  // A conflicted command was never applied; the next attempt is a new command on the new base.
+  const commandId = currentState.status !== 'conflict' && currentState.commandId
+    ? currentState.commandId
+    : generateCommandId()
   const epoch = account.context?.data_epoch ?? 1
   const targetDate = challenge.today.local_date || account.context?.account_date
 
@@ -85,10 +89,11 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
   }
 
   try {
-    const result = await markChallengeDone(challenge.id, targetDate, {
+    const result = await markChallengeCompletion(challenge.id, targetDate, {
       command_id: commandId,
       data_epoch: epoch,
       is_done: true,
+      base_completion_version: challenge.today.completion_version,
     })
 
     // Server-authoritative update: update Vue Query cache with exact server projection
@@ -121,6 +126,29 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       commandId,
     }
   } catch (err: unknown) {
+    if (err instanceof ChallengeApiError && err.status === 409 && err.problem?.code === 'version_conflict' &&
+      'current_snapshot' in err.problem && 'is_done' in err.problem.current_snapshot) {
+      // The day changed on another device: show its latest saved state, never this unapplied Done.
+      const snapshot = err.problem.current_snapshot
+      queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+        if (!old) return old
+        return {
+          ...old,
+          challenges: old.challenges.map((c) =>
+            c.id === snapshot.challenge_id && c.today.local_date === snapshot.local_date
+              ? { ...c, today: { local_date: snapshot.local_date, is_done: snapshot.is_done, completion_version: snapshot.completion_version } }
+              : c,
+          ),
+        }
+      })
+      actionStates.value[challenge.id] = {
+        status: 'conflict',
+        error: 'Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.',
+        commandId,
+      }
+      void refetchChallenges()
+      return
+    }
     const message = err instanceof Error ? err.message : 'Lưu thất bại.'
     actionStates.value[challenge.id] = {
       status: 'failed',
@@ -202,7 +230,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
           <div class="flex flex-wrap items-center gap-2">
             <!-- Today state badge -->
             <span
-              v-if="challenge.today.is_done || getRowState(challenge.id).status === 'saved'"
+              v-if="challenge.today.is_done"
               data-testid="challenge-today-state"
               class="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
             >
@@ -218,11 +246,21 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
             <!-- Saved status notification -->
             <span
-              v-if="getRowState(challenge.id).status === 'saved'"
+              v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved'"
               data-testid="challenge-saved-status"
               class="text-xs font-medium text-emerald-600"
             >
               Đã lưu
+            </span>
+
+            <!-- Stale opposite change: the latest saved state is shown and the action was not applied -->
+            <span
+              v-if="getRowState(challenge.id).status === 'conflict'"
+              data-testid="challenge-conflict-status"
+              class="text-xs text-amber-800"
+              role="status"
+            >
+              {{ getRowState(challenge.id).error }}
             </span>
 
             <!-- Saving state -->
@@ -264,7 +302,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
             </template>
 
             <!-- Already done / saved state -->
-            <template v-else-if="challenge.today.is_done || getRowState(challenge.id).status === 'saved'">
+            <template v-else-if="challenge.today.is_done">
               <button
                 type="button"
                 disabled

@@ -3,6 +3,7 @@
 namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\SaveJournalCommand;
+use App\Modules\Challenges\Domain\ChallengeDayWindow;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalDayException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalTextException;
@@ -10,7 +11,6 @@ use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
 use App\Modules\Identity\Application\AccountTimeContextFactory;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -72,13 +72,8 @@ final readonly class SaveJournalUseCase
             }
 
             $accountToday = $this->timeContextFactory->capture((string) $accountState->timezone)->accountDate;
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $command->localDate) !== 1) {
-                throw new InvalidJournalDayException;
-            }
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $command->localDate);
-            if ($date === false || $date->format('Y-m-d') !== $command->localDate
-                || $command->localDate < (string) $challenge->start_date
-                || $command->localDate > $accountToday) {
+            $window = new ChallengeDayWindow((string) $challenge->start_date, $accountToday);
+            if (! $window->contains($command->localDate)) {
                 throw new InvalidJournalDayException;
             }
             if (trim($command->journal) === '') {

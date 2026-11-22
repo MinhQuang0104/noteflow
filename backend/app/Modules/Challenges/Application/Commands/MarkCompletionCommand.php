@@ -11,5 +11,6 @@ final readonly class MarkCompletionCommand
         public string $commandId,
         public int $dataEpoch,
         public bool $isDone,
+        public int $baseCompletionVersion,
     ) {}
 }

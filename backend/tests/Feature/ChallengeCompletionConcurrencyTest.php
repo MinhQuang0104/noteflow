@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Challenges\Application\Commands\MarkCompletionCommand;
 use App\Modules\Challenges\Application\UseCases\MarkCompletionUseCase;
+use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Identity\Contracts\Clock;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +99,7 @@ function completionConcurrencyChallenge(User $owner): string
     return $id;
 }
 
-function completionConcurrencyCommand(User $owner, string $challengeId): MarkCompletionCommand
+function completionConcurrencyCommand(User $owner, string $challengeId, bool $isDone = true, int $base = 0): MarkCompletionCommand
 {
     return new MarkCompletionCommand(
         ownerId: $owner->id,
@@ -106,8 +107,46 @@ function completionConcurrencyCommand(User $owner, string $challengeId): MarkCom
         localDate: '2026-09-21',
         commandId: (string) Str::uuid(),
         dataEpoch: 1,
-        isDone: true,
+        isDone: $isDone,
+        baseCompletionVersion: $base,
     );
+}
+
+/**
+ * Runs the first command in an open transaction on pgsql, proves the second waits on the
+ * account-row lock, commits the first, and returns a closure that runs the second on pgsql_second.
+ *
+ * @return array{0: array<string, mixed>, 1: Closure(): ?array<string, mixed>}
+ */
+function completionConcurrencyRace(MarkCompletionCommand $first, MarkCompletionCommand $second): array
+{
+    $conn1 = DB::connection('pgsql');
+    $conn2 = DB::connection('pgsql_second');
+
+    $conn1->beginTransaction();
+    DB::setDefaultConnection('pgsql');
+    $firstResult = app(MarkCompletionUseCase::class)->execute($first);
+
+    $conn2->statement("SET lock_timeout = '200ms'");
+    DB::setDefaultConnection('pgsql_second');
+    try {
+        app(MarkCompletionUseCase::class)->execute($second);
+        throw new RuntimeException('Expected the second writer to wait on the account-row lock');
+    } catch (QueryException $exception) {
+        expect($exception->getCode())->toBe('55P03');
+    }
+    $conn1->commit();
+
+    return [$firstResult, fn (): ?array => app(MarkCompletionUseCase::class)->execute($second)];
+}
+
+function completionConcurrencyDone(User $owner, string $challengeId): void
+{
+    DB::table('challenge_daily_records')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $challengeId, 'local_date' => '2026-09-21', 'is_done' => true,
+        'completion_version' => 1, 'journal' => 'Kept', 'journal_version' => 1, 'row_version' => 2,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
 }
 
 test('two PostgreSQL Done writers for the same day leave one completion, one version step and one revision step', function () {
@@ -144,4 +183,54 @@ test('two PostgreSQL Done writers for the same day leave one completion, one ver
         ->and((int) $rows[0]->row_version)->toBe(1)
         ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(1)
         ->and($conn2->table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(2);
+});
+
+test('two PostgreSQL undo writers on the same base leave one version step and keep the journal', function () {
+    $owner = completionConcurrencyOwner();
+    $challengeId = completionConcurrencyChallenge($owner);
+    completionConcurrencyDone($owner, $challengeId);
+
+    [$first, $runSecond] = completionConcurrencyRace(
+        completionConcurrencyCommand($owner, $challengeId, false, 1),
+        completionConcurrencyCommand($owner, $challengeId, false, 1),
+    );
+    $second = $runSecond();
+
+    $conn2 = DB::connection('pgsql_second');
+    $row = $conn2->table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect($first['completion'])->toMatchArray(['is_done' => false, 'completion_version' => 2])
+        ->and($second['completion'])->toMatchArray(['is_done' => false, 'completion_version' => 2])
+        ->and((bool) $row->is_done)->toBeFalse()
+        ->and((int) $row->completion_version)->toBe(2)
+        ->and((int) $row->row_version)->toBe(3)
+        ->and($row->journal)->toBe('Kept')
+        ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(1);
+});
+
+test('two PostgreSQL opposite writers on the same base leave one winner and one version conflict', function () {
+    $owner = completionConcurrencyOwner();
+    $challengeId = completionConcurrencyChallenge($owner);
+    completionConcurrencyDone($owner, $challengeId);
+
+    // Both devices saw Done at version 1: one undoes, the other re-sends Done from that stale view.
+    [$first, $runSecond] = completionConcurrencyRace(
+        completionConcurrencyCommand($owner, $challengeId, false, 1),
+        completionConcurrencyCommand($owner, $challengeId, true, 1),
+    );
+
+    try {
+        $runSecond();
+        $this->fail('Expected the stale opposite writer to conflict');
+    } catch (VersionConflictException $exception) {
+        expect($exception->currentVersion)->toBe(2)
+            ->and($exception->currentSnapshot['is_done'])->toBeFalse();
+    }
+
+    $conn2 = DB::connection('pgsql_second');
+    $row = $conn2->table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect($first['completion'])->toMatchArray(['is_done' => false, 'completion_version' => 2])
+        ->and((bool) $row->is_done)->toBeFalse()
+        ->and((int) $row->completion_version)->toBe(2)
+        ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(1)
+        ->and($conn2->table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(1);
 });

@@ -397,17 +397,23 @@ paths:
       - name: date
         in: path
         required: true
-        description: Must be the server-authoritative account date; other dates are rejected until backfill is supported.
+        description: >-
+          An account-local day from the challenge start date to the server-authoritative
+          account date; other or malformed dates are rejected without changing history.
         schema:
           type: string
           format: date
     put:
       operationId: markChallengeCompletion
-      summary: Mark account-today Done without a journal
+      summary: Mark a day Done or undo it, keeping its journal
       description: >-
-        Repeating Done for a day that is already Done succeeds without a new completion,
-        completion version or account revision. An identical command replays its stored
-        acknowledgement; a reused command ID with a different payload is rejected.
+        is_done true records Done and false undoes it (backfill and undo). A desired state
+        equal to the stored state succeeds without a new completion version or account
+        revision, even from a stale base_completion_version. An opposite change whose
+        base_completion_version differs from the stored completion version is a
+        version_conflict carrying the current completion snapshot and changes nothing.
+        The journal and its version are never changed. An identical command replays its
+        stored acknowledgement; a reused command ID with a different payload is rejected.
       security:
         - sanctumCookie: []
       requestBody:
@@ -418,7 +424,7 @@ paths:
               $ref: '#/components/schemas/MarkCompletionRequest'
       responses:
         '200':
-          description: Done recorded, already Done, or prior command acknowledgement replayed
+          description: Done or undo recorded, already in the desired state, or prior command acknowledgement replayed
           headers:
             Cache-Control:
               $ref: '#/components/headers/PrivateNoStore'
@@ -447,11 +453,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '409':
-          $ref: '#/components/responses/StateProblemDetails'
+          $ref: '#/components/responses/CompletionProblemDetails'
         '422':
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenges/{id}/weeks/{week_start}/days:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: week_start
+        in: path
+        required: true
+        description: The Monday that starts the account-local week; another date is a week_start field error.
+        schema:
+          type: string
+          format: date
+    get:
+      operationId: getChallengeWeekDays
+      summary: List the seven days of one Monday to Sunday week of a challenge
+      description: >-
+        Each day carries its stored Done state and completion version, whether it has a
+        journal, and whether it can be changed now. Editability is decided by the server
+        from the challenge start date and account-today; clients render it and never
+        derive it.
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: Week day history
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeWeekDaysResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/notebooks:
     get:
       operationId: getNotebooks
@@ -841,6 +904,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ChallengeProblemDetails'
+    CompletionProblemDetails:
+      description: Completion version conflict or state problem
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/CompletionProblemDetails'
     JournalProblemDetails:
       description: Journal mutation conflict or state problem
       headers:
@@ -1289,7 +1361,8 @@ components:
           type: boolean
         completion_version:
           type: integer
-          minimum: 1
+          minimum: 0
+          description: 0 only when undo of a day without a stored completion converged.
     CompletionMutationResult:
       type: object
       additionalProperties: false
@@ -1316,6 +1389,7 @@ components:
         - command_id
         - data_epoch
         - is_done
+        - base_completion_version
       properties:
         command_id:
           type: string
@@ -1325,9 +1399,11 @@ components:
           minimum: 1
         is_done:
           type: boolean
-          enum:
-            - true
-          description: Only Done is supported; undo belongs to Story 2.4.
+          description: true records Done, false undoes it.
+        base_completion_version:
+          type: integer
+          minimum: 0
+          description: The completion_version the client last saw for this day (0 when it has none).
     ChallengeDetailResult:
       type: object
       additionalProperties: false
@@ -1472,6 +1548,102 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/ChallengeConflictProblemDetails'
+    CompletionConflictProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - resource_id
+        - current_version
+        - current_snapshot
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - version_conflict
+        resource_id:
+          type: string
+          format: uuid
+        current_version:
+          type: integer
+          minimum: 0
+        current_snapshot:
+          $ref: '#/components/schemas/CompletionSnapshot'
+    CompletionProblemDetails:
+      oneOf:
+        - $ref: '#/components/schemas/StateProblemDetails'
+        - $ref: '#/components/schemas/CompletionConflictProblemDetails'
+    ChallengeWeekDay:
+      type: object
+      additionalProperties: false
+      required:
+        - local_date
+        - is_done
+        - completion_version
+        - has_journal
+        - editable
+        - not_editable_reason
+      properties:
+        local_date:
+          type: string
+          format: date
+        is_done:
+          type: boolean
+        completion_version:
+          type: integer
+          minimum: 0
+        has_journal:
+          type: boolean
+        editable:
+          type: boolean
+        not_editable_reason:
+          type: string
+          nullable: true
+          enum:
+            - before_start
+            - future
+            - after_archive
+            - null
+          description: null exactly when editable is true.
+    ChallengeWeek:
+      type: object
+      additionalProperties: false
+      required:
+        - start_date
+        - end_date
+        - has_previous
+        - has_next
+      properties:
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        has_previous:
+          type: boolean
+          description: The previous week has a day on or after the challenge start date.
+        has_next:
+          type: boolean
+          description: The next week has a day on or before account-today.
+    ChallengeWeekDaysResult:
+      type: object
+      additionalProperties: false
+      required:
+        - week
+        - days
+      properties:
+        week:
+          $ref: '#/components/schemas/ChallengeWeek'
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/ChallengeWeekDay'
     JournalProblemDetails:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
