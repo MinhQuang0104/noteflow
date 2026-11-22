@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581
   dependency_sprint_keys: [2-2-xem-challenge-và-done-nhanh-từ-hôm-nay, 2-3-ghi-và-sửa-journal-tùy-chọn]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, concurrency, public_contract, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: 01ba560725ecda9ed5cfcf58f061e56e975febc3
     checkpoint_commit: a10b21af9373b806dbed744a99bbc18b2cddd97c
     subject_digest: sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-implementation.json
         digest: sha256:3fbdafce1a1561db54934e0744d54fd7bc35998fe4b347106a9d9527639baed6
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-verification.json
+        digest: sha256:3289e55e5517f9c317098b6a39b9a0915d0d9ea571bb91176cc112b92faa990a
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-review.json
+        digest: sha256:7ebd02949174a83263a3dea032e173ee5e2f4f345453037af15c39e7f2a2639e
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -53,6 +59,23 @@ slices:
       - ChallengeWeekDaysTest covers seven days from Monday to Sunday with is_done, completion_version, has_journal, editable and not_editable_reason, a week containing the start date, the week containing account-today, has_previous false for the start week and has_next false for the account-today week, and owner scope
       - ChallengeCompletionApiTest, ChallengeWeekDaysApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields 422, missing or negative base_completion_version 422, a malformed or non-Monday week_start 422, the 409 version_conflict body with the current completion snapshot, and every success and problem response against the OpenAPI schemas
       - today.spec.ts proves Done sends the current completion_version as base_completion_version and, on a version conflict, refetches and shows the latest saved state with a notice that the action was not applied, never showing Done as saved before the acknowledgement
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored HIGH slice; canonical challenges-backend, challenges-client, today-view, journal-frontend and challenge-list recipes PASS; full e2e 61 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: a10b21af9373b806dbed744a99bbc18b2cddd97c
+      risk_context_digest: sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-5]
@@ -73,8 +96,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-22T03:19:24.964Z"
