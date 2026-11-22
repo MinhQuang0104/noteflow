@@ -1,7 +1,7 @@
 ---
 story_id: "2.4"
 title: Ghi bù và sửa lần Done sai
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 2.4: Ghi bù và sửa lần Done sai
