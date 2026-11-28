@@ -6,10 +6,7 @@
   "covered_paths": [
     "frontend/src/views/TodayView.vue",
     "frontend/src/views/__tests__/today.spec.ts",
-    "frontend/src/views/__tests__/account-time.spec.ts",
-    "frontend/src/components/TodayEvents.vue",
-    "frontend/src/components/__tests__/TodayEvents.spec.ts",
-    "tests/e2e/today-events.spec.ts"
+    "frontend/src/views/__tests__/account-time.spec.ts"
   ],
   "dependencies": [
     "frontend/src/api/challenges.ts",
@@ -22,9 +19,6 @@
     "frontend/src/views/__tests__/account-time.spec.ts": "4ca9fcb47939d4884fcd16839e6e24d5f4c5c627",
     "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
-    "frontend/src/components/TodayEvents.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/TodayEvents.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/today-events.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76"
   }
 }

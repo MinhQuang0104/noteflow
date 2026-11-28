@@ -4,17 +4,13 @@
   "purpose": "Story 5.1 slice A: generated contract types and the typed events client.",
   "scope_boundary": "Proves typed client behavior and generated-type freshness; does not prove backend behavior or the Calendar UI.",
   "covered_paths": [
-    "frontend/src/api/schema.generated.ts",
-    "frontend/src/api/events.ts",
-    "frontend/src/api/__tests__/events.spec.ts"
+    "frontend/src/api/schema.generated.ts"
   ],
   "dependencies": [
     "contracts/openapi.yaml"
   ],
   "anchor_blobs": {
     "frontend/src/api/schema.generated.ts": "4479f8d6e456638bc93f19f446cf33cfc8a227bb",
-    "frontend/src/api/events.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/api/__tests__/events.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "contracts/openapi.yaml": "606842d282e8c5292e549055729cd91846cb36af"
   }
 }

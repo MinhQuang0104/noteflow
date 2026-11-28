@@ -14,18 +14,7 @@
     "tests/e2e/challenge-history.spec.ts",
     "frontend/src/components/CompletionConflictDialog.vue",
     "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
-    "tests/e2e/done-conflict.spec.ts",
-    "frontend/src/components/ChallengeArchiveDialog.vue",
-    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
-    "tests/e2e/challenge-archive.spec.ts",
-    "tests/e2e/challenge-progress.spec.ts",
-    "frontend/src/components/ChallengeProgressSummary.vue",
-    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
-    "tests/e2e/challenge-streak.spec.ts",
-    "frontend/src/components/ChallengeTargetEditor.vue",
-    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
-    "tests/e2e/challenge-target.spec.ts",
-    "tests/e2e/challenge-archive-streak.spec.ts"
+    "tests/e2e/done-conflict.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeWeekHistory.vue": "594312a149a5a5d5f527f0f29c172a68b9a60986",
@@ -38,17 +27,6 @@
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
     "frontend/src/components/CompletionConflictDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/done-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/ChallengeArchiveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-archive.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-progress.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/ChallengeProgressSummary.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-streak.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/ChallengeTargetEditor.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-target.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-archive-streak.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/done-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }
