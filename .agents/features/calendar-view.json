@@ -4,33 +4,13 @@
   "purpose": "Calendar view (Story 5.1 day panel, event form and delete dialogs; Story 5.2 month grid, day selection and responsive layout), the /calendar route and the calendar e2e paths.",
   "scope_boundary": "Proves the Calendar view, dialog and router unit tests, type-check and lint; does not prove e2e, backend behavior or the client.",
   "covered_paths": [
-    "frontend/src/views/CalendarView.vue",
-    "frontend/src/components/EventFormDialog.vue",
-    "frontend/src/components/EventDeleteDialog.vue",
     "frontend/src/router/index.ts",
-    "frontend/src/views/__tests__/calendar.spec.ts",
-    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
-    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
     "frontend/src/router/__tests__/router.spec.ts",
-    "tests/e2e/events.spec.ts",
-    "tests/e2e/helpers/db-helper.php",
-    "frontend/src/components/CalendarMonthGrid.vue",
-    "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
-    "tests/e2e/calendar-month.spec.ts"
+    "tests/e2e/helpers/db-helper.php"
   ],
   "anchor_blobs": {
-    "frontend/src/views/CalendarView.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/EventFormDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/EventDeleteDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/router/index.ts": "d4df883c5f46625c230cc52a7ad510ca04453450",
-    "frontend/src/views/__tests__/calendar.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/EventFormDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/router/__tests__/router.spec.ts": "26249e05bea2620d96092caa902c4a12bc17f716",
-    "tests/e2e/events.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/helpers/db-helper.php": "3572640c19d33aac4303e3ad072eb65ee3925a4e",
-    "frontend/src/components/CalendarMonthGrid.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/calendar-month.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/helpers/db-helper.php": "3572640c19d33aac4303e3ad072eb65ee3925a4e"
   }
 }

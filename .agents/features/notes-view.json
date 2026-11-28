@@ -12,20 +12,7 @@
     "tests/e2e/helpers/db-helper.php",
     "frontend/src/components/NoteEditor.vue",
     "tests/e2e/quick-note.spec.ts",
-    "frontend/src/components/AppShell.vue",
-    "frontend/src/components/__tests__/AppShell.spec.ts",
-    "tests/e2e/note-autosave.spec.ts",
-    "frontend/src/components/NoteSearchOverlay.vue",
-    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
-    "tests/e2e/note-search.spec.ts",
-    "frontend/src/components/NoteMoveDialog.vue",
-    "frontend/src/components/NoteDeleteDialog.vue",
-    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
-    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
-    "tests/e2e/note-move-delete.spec.ts",
-    "frontend/src/components/NoteConflictDialog.vue",
-    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts",
-    "tests/e2e/note-conflict.spec.ts"
+    "frontend/src/components/AppShell.vue"
   ],
   "anchor_blobs": {
     "frontend/src/views/NotesView.vue": "fef4f4d977bc4581ef3d04a9a0db7e5736cdfb85",
@@ -36,19 +23,6 @@
     "tests/e2e/helpers/db-helper.php": "3572640c19d33aac4303e3ad072eb65ee3925a4e",
     "frontend/src/components/NoteEditor.vue": "7456885fb324a2ce36a086abbe29f7c57e63dea3",
     "tests/e2e/quick-note.spec.ts": "63f7929ec68ccce769d571d4438efb9febed5ffa",
-    "frontend/src/components/AppShell.vue": "2993dcb33dada968f3d1df18eaca5fc75a20b4f4",
-    "frontend/src/components/__tests__/AppShell.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-autosave.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/NoteSearchOverlay.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-search.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/NoteMoveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/NoteDeleteDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-move-delete.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/NoteConflictDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "frontend/src/components/AppShell.vue": "2993dcb33dada968f3d1df18eaca5fc75a20b4f4"
   }
 }

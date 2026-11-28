@@ -20,18 +20,7 @@
     "backend/tests/Feature/NoteUseCasesTest.php",
     "backend/tests/Feature/NoteConcurrencyTest.php",
     "backend/tests/Feature/NoteApiTest.php",
-    "backend/tests/Contract/NoteContractTest.php",
-    "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
-    "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
-    "backend/tests/Feature/NoteSearchTest.php",
-    "backend/tests/Feature/NoteSearchApiTest.php",
-    "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
-    "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
-    "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
-    "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
-    "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
-    "backend/tests/Feature/NoteMoveDeleteTest.php",
-    "backend/tests/Feature/NoteMoveDeleteApiTest.php"
+    "backend/tests/Contract/NoteContractTest.php"
   ],
   "anchor_blobs": {
     "backend/database/migrations/2026_11_14_010000_add_content_to_notes_table.php": "efafa0b66f835454d2ae8dcec830d41eda5e1ddc",
@@ -50,17 +39,6 @@
     "backend/tests/Feature/NoteUseCasesTest.php": "f7734c572e17dc9acce7d29357df729414cdaaeb",
     "backend/tests/Feature/NoteConcurrencyTest.php": "4ddfa9b4890cdaca25617cd175c9827fdb6e54b7",
     "backend/tests/Feature/NoteApiTest.php": "2a317f1858e52383657fa28ff3157f95672f1b85",
-    "backend/tests/Contract/NoteContractTest.php": "7ec1e361987eb21387af56c4b9b041d017eca058",
-    "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/tests/Feature/NoteSearchTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/tests/Feature/NoteSearchApiTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/tests/Feature/NoteMoveDeleteTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "backend/tests/Feature/NoteMoveDeleteApiTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "backend/tests/Contract/NoteContractTest.php": "7ec1e361987eb21387af56c4b9b041d017eca058"
   }
 }
