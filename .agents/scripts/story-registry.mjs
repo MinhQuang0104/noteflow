@@ -13,7 +13,7 @@ import { loadBranching } from './branching.mjs'
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
 export const REGISTRY_SCHEMA_VERSION = 2
-export const RUN_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'WAITING_HUMAN', 'BLOCKED', 'INTEGRATING'])
+export const RUN_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'WAITING_HUMAN', 'BLOCKED', 'INTEGRATING', 'PR_OPEN'])
 const POLICY_PATHS = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
 const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 const failure = (status, reason, extra = {}) => ({ status, reasons: [reason], ...extra })
@@ -320,8 +320,19 @@ export function registryStatus(root, now = Date.now()) {
         stop = autopilotStatus(record.worktree, record.storyId, git(record.worktree, ['rev-parse', 'HEAD']), record.generation)
       }
       if (record.state === 'WAITING_HUMAN' || stop?.status === 'STOP') flags.push('WAITING_OWNER')
-      let integrationStatus = record.state === 'INTEGRATING' ? 'INTEGRATING' : null, integrationPaths = []
+      let integrationStatus = record.state === 'INTEGRATING' ? 'INTEGRATING' : (record.state === 'PR_OPEN' ? 'PR_OPEN' : null)
+      let integrationPaths = []
+      let prNumber = null, prUrl = null
       const marker = path.join(locations.directory, 'integration', `${record.storyId}.json`)
+      if (record.state === 'PR_OPEN' && existsSync(marker)) {
+        try {
+          const attempt = JSON.parse(readFileSync(marker, 'utf8'))
+          if (attempt.storyId === record.storyId && attempt.generation === record.generation) {
+            if (attempt.prNumber !== undefined) prNumber = attempt.prNumber
+            if (attempt.prUrl !== undefined) prUrl = attempt.prUrl
+          }
+        } catch { /* an unreadable attempt cannot grant integration readiness */ }
+      }
       if (!integrationStatus && record.state === 'BLOCKED' && existsSync(marker)) {
         try {
           const attempt = JSON.parse(readFileSync(marker, 'utf8'))
@@ -337,6 +348,8 @@ export function registryStatus(root, now = Date.now()) {
       }
       records.push({ ...record, currentSlice: plan?.current_slice ?? null, flags, integrationStatus,
         hotPaths: heldHotPaths(record.declaredScope), ...(integrationPaths.length ? { integrationPaths } : {}),
+        ...(prNumber !== null ? { prNumber } : {}),
+        ...(prUrl !== null ? { prUrl } : {}),
         ...(stop?.status === 'STOP' ? { stopReasons: stop.reasons } : {}) })
     }
     return { status: 'READY', reasons: [], records }
@@ -349,7 +362,7 @@ export function policyDrift(root, storyId) {
     if (loaded.status !== 'READY') return loaded
     const controlPlaneCommit = loaded.record.controlPlaneCommit
     git(root, ['cat-file', '-e', `${controlPlaneCommit}^{commit}`])
-    const { integrationBranch } = loadBranching(root)
+    const { integrationBranch } = loadBranching()
     const canonicalMain = git(root, ['rev-parse', '--verify', `refs/heads/${integrationBranch}`])
     const blob = (commit, relative) => {
       const result = spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', `${commit}:${relative}`], {
