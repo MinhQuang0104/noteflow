@@ -72,7 +72,15 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: pending
+    status: checkpointed
+    baseline_commit: 3c25bd6735a473e33c6cfc98032691bbedfb50e4
+    checkpoint_commit: 735dfeedaf650bb65a916247735e9f00346204f4
+    subject_digest: sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e
+    changed_paths_sha256: sha256:45950a9c8e7b81368ce73532698720c65f26e47b8ab16bf03b5e17c179e8f5ff
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-implementation-attempt-2.json
+        digest: sha256:80b5dcb15875a0ee7cc291583bd44037042bbc29e1f68e925f61c6d70996118d
     task_refs: [T-3, T-4]
     depends_on: [A]
     executor: agy
@@ -112,7 +120,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 autopilot:
   schema_version: 1
