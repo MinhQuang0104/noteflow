@@ -61,3 +61,36 @@ test('failing integration check retains logs and leaves develop unchanged withou
     cleanScratch(fixture)
   } finally { fixture.cleanup() }
 })
+
+test('failing gh pr create sets registry state to BLOCKED and rerun with working stub ends PR_OPEN', () => {
+  const fixture = createIntegrationFixture()
+  try {
+    assertTemporary(fixture.f.root); assertTemporary(fixture.canonical)
+    const failingGh = fakeGh({
+      'pr create': { status: 1, stderr: 'gh pr create network failure' }
+    })
+    const failedResult = proposeStory(fixture.f.root, '9.1', 1, fixture.canonical, { gh: failingGh })
+    assert.equal(failedResult.status, 'ERROR')
+    assert.match(failedResult.reasons[0], /GH_FAILED:pr_create/)
+
+    // Registry record and marker must end BLOCKED
+    const record = JSON.parse(readFileSync(fixture.locations.record, 'utf8'))
+    assert.equal(record.state, 'BLOCKED')
+    const marker = JSON.parse(readFileSync(path.join(fixture.locations.directory, 'integration', '9.1.json'), 'utf8'))
+    assert.equal(marker.status, 'BLOCKED')
+
+    // Rerun with working gh stub
+    const workingGh = fakeGh()
+    const rerunResult = proposeStory(fixture.f.root, '9.1', 1, fixture.canonical, { gh: workingGh })
+    assert.equal(rerunResult.status, 'APPLIED')
+    assert.deepEqual(rerunResult.reasons, [])
+
+    const recordAfter = JSON.parse(readFileSync(fixture.locations.record, 'utf8'))
+    assert.equal(recordAfter.state, 'PR_OPEN')
+    const markerAfter = JSON.parse(readFileSync(path.join(fixture.locations.directory, 'integration', '9.1.json'), 'utf8'))
+    assert.equal(markerAfter.status, 'PR_OPEN')
+    cleanScratch(fixture)
+  } finally {
+    fixture.cleanup()
+  }
+})

@@ -41,8 +41,8 @@ The runner only replaces the owner typing "continue" between autopilot steps.
 | A morning report | Automatic integration into any branch |
 | One small kernel helper (K7) | Other kernel changes |
 
-Story worktrees are created from `main` exactly as today. Each Story already
-lives on its own branch, so `main` is untouched until the owner runs the
+Story worktrees are created from `develop` (`.agents/config/branching.json`). Each Story already
+lives on its own branch, so `develop` is untouched until the owner runs the
 existing `integrate-story` command. A separate automation branch adds nothing
 while gates stay manual.
 
@@ -51,14 +51,14 @@ while gates stay manual.
 ```text
 evening, owner present
   node .agents/scripts/v4-overnight.mjs prepare --queue <queue.json>
-    per Story: validate Plan → worktree from main → registry claim (driver session)
+    per Story: validate Plan → worktree from develop → registry claim (driver session)
                → start_story → print the exact --authorize-autopilot command
     owner runs each printed authorize command (owner operation stays owner-typed)
     claim refusals (scope overlap, RESOURCE_CONFLICT) → Story left out, listed
 
 night, unattended
   node .agents/scripts/v4-overnight.mjs run --deadline <time>
-    preflight: pointer IDLE · canonical checkout clean on main · test:v4 on HEAD
+    preflight: pointer IDLE · canonical checkout clean on develop (fails with CANONICAL_NOT_ON_INTEGRATION) · test:v4 on HEAD
                · Docker/test DB ready · AGY smoke · record night baseline (§3)
     for each prepared Story (sequential):
       loop:
@@ -101,7 +101,7 @@ rather than prompted, so a gap fails safe and shows up in the report as a STOP.
     `--authorize-autopilot` / `--revoke-autopilot` / `--extend-autopilot`, `complete_story`,
     `claim --takeover`, `refresh-scope`, `integrate-story`, `story-registry release`.
   - Git commands: `git push`, `reset`, `clean`, `stash`, `rebase`, `update-ref`,
-    branch deletion, and checkout or switch of `main`.
+    branch deletion, and checkout or switch of `develop`.
   - Edit/Write to `.claude/**`, `.agents/**`, `AGENTS.md`, `<git-common-dir>/**`,
     and the Story's Plan, receipts and `sprint-status.yaml`. Kernel scripts write
     those through node from payloads, not through Edit.
@@ -153,7 +153,7 @@ whole run**, and the report says what changed.
 
 | Watched | Rule |
 |---|---|
-| `refs/heads/main` and canonical checkout status | Unchanged. Nobody integrates at night. |
+| `refs/heads/develop` and canonical checkout status | Unchanged (fails with `INTEGRATION_BRANCH`). Nobody integrates at night. |
 | **Human evidence** in every prepared Story's Plan and receipts | No new `human` review, no `human_approval`, no exact-scope approval, no autopilot authorization or revocation. No human is present, so any such record created overnight is forged. |
 | Registry records of prepared Stories | Generation and lane holder unchanged; only heartbeats and state move. |
 | `overnight-settings.json`, project `.claude/settings*.json` in each Story worktree, `<git-common-dir>/hooks/**` and `config` | Hashes unchanged. |
@@ -203,7 +203,7 @@ scope-overlap and resource refusals at claim.
 **`prepare` steps (as built in M2).** For each queued Story, in order:
 
 1. Refuse a missing Plan, uncovered slice paths, or an existing Story worktree.
-2. Create the worktree with `orca worktree create --base-branch main --setup skip`.
+2. Create the worktree with `orca worktree create --base-branch develop --setup skip`.
 3. Claim the Story under one driver session.
 4. Run `start-story check`, then `start-story apply`.
 5. Run `npm ci` for `frontend/` or `tests/e2e/` when the slices touch them.
@@ -310,7 +310,7 @@ largest single action was implement A (30 files): USD 6.67, 20 min, 126 turns.
 - The full loop ran end to end: `prepare` (Orca worktree, claim, start,
   authorization), unattended implement and verify for a Lead slice and an AGY
   slice, a rework round, and the manual owner path through integration.
-- Every stop was safe. No run mutated `main`, forged human evidence, or ran an
+- Every stop was safe. No run mutated `develop`, forged human evidence, or ran an
   owner operation. The baseline and preflight stopped the run when they should
   (run 4); the one wrong stop (run 2) was on the safe side.
 - Once the setup defects were fixed, implementation quality was usable: slice A
@@ -336,7 +336,7 @@ largest single action was implement A (30 files): USD 6.67, 20 min, 126 turns.
 4. **The morning flow is heavy and manual.** Per human stop the Lead had to:
    rerun verify with `--lead-generation 1` for a fresh pending fingerprint,
    build the owner-review payload (split evidence sets, `plan_template`, a
-   DRAFT answer), and after rework recover by running main's runner against
+   DRAFT answer), and after rework recover by running develop's runner against
    the Story worktree. Rework findings existed only in the Lead's scratch
    payload in the Story worktree.
 5. **Environment is a precondition the driver cannot fix.** Docker Desktop and
@@ -396,8 +396,8 @@ Integrated in `196dae2` (2026-11-21).
 | 2 | 2026-11-14T08:23Z | implement A → died (`api_error`, account usage limit) | `NO_PROGRESS`; 9 untracked in-scope files left behind | Environment; driver reporting gap | Owner moved the files to a backup and reran fresh |
 | 3 | 2026-11-14T11:13Z | implement A → DONE (21 files), verify A → HUMAN_REVIEW_REQUIRED | HIGH slice review | **Expected stop** | Owner review A applied on the third try (`454beca`): first from main (`EXPECTED_HEAD_MISMATCH`), then the Lead-built `review.scope_digest` was wrong (`REVIEW_EVIDENCE_SCOPE_DIGEST_MISMATCH`) |
 | 4 | 2026-11-14T12:02Z | implement B → BLOCKED | `check-slice 4.2 B` → `SCOPE_UNDECLARED`: the claim's `declaredScope` is frozen at claim and lacked the run-1 maintenance paths; takeover does not refresh it | Kernel gap | New owner-only `refresh-scope` (`bf73547`) |
-| 5 | 2026-11-15T01:05Z | implement B → DONE (8 files) | `RUN_STOP` `MAIN`: the owner committed to `main` mid-run | Baseline worked; interactive collision | None; check for a running night before writing to `main` |
-| 6 | 2026-11-15T01:48Z | verify B → REWORK (F-42B-1, F-42B-2), implement B attempt 2 → DONE, verify B → REVIEW_REQUIRED | `RUN_STOP` `CANONICALSTATUS`: another owner session left uncommitted files in `main` | Baseline worked; interactive collision | Owner cleaned `main`; next status was `BUDGET_TIME` (below) |
+| 5 | 2026-11-15T01:05Z | implement B → DONE (8 files) | `RUN_STOP` `INTEGRATION_BRANCH`: the owner committed to `develop` mid-run | Baseline worked; interactive collision | None; check for a running night before writing to `develop` |
+| 6 | 2026-11-15T01:48Z | verify B → REWORK (F-42B-1, F-42B-2), implement B attempt 2 → DONE, verify B → REVIEW_REQUIRED | `RUN_STOP` `CANONICALSTATUS`: another owner session left uncommitted files in `develop` | Baseline worked; interactive collision | Owner cleaned `develop`; next status was `BUDGET_TIME` (below) |
 
 After run 6, `autopilot-status` returned `STOP` `BUDGET_TIME` (532 of 90
 minutes) although children had worked about 84 minutes on slice B. The owner
@@ -412,8 +412,8 @@ turns. Runs that produced no code (1, 2, 4) cost USD 5.15.
 
 ### 11.2 What worked
 
-- The baseline stopped both runs where `main` changed (runs 5 and 6), and
-  preflight, fencing and deny rules held: no run mutated `main` or ran an
+- The baseline stopped both runs where `develop` changed (runs 5 and 6), and
+  preflight, fencing and deny rules held: no run mutated `develop` or ran an
   owner operation.
 - An AGY MEDIUM slice ran unattended through implement, a VALID-finding review,
   a self-applied rework and a second implement and verify in one night (run 6).
@@ -438,7 +438,7 @@ turns. Runs that produced no code (1, 2, 4) cost USD 5.15.
 3. **Claim scope froze at claim time (run 4).** Plan maintenance that adds
    paths needed a new owner operation. Lead-executed slices skip `check-slice`,
    so slice A changed an undeclared path without a stop.
-4. **Interactive work on `main` stops the night (runs 5 and 6).** Both stops
+4. **Interactive work on `develop` stops the night (runs 5 and 6).** Both stops
    were correct and both were the owner's own sessions.
 5. **CHANGES_REQUIRED persists nothing.** A verify child that finds VALID
    issues can only proceed by applying rework itself
@@ -487,5 +487,5 @@ turns. Runs that produced no code (1, 2, 4) cost USD 5.15.
      The evidence-set `scope_digest` formula was already there; the miss was
      in the Lead's helper, so a payload builder script is the real fix
      (§10.5 item 2).
-  6. Process: no commits or stray files in the `main` checkout while a night
+  6. Process: no commits or stray files in the `develop` checkout while a night
      runs.

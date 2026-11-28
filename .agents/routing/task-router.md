@@ -5,7 +5,7 @@ Root `AGENTS.md` is authority; this file routes context, not runtime state.
 - authority: Root policy and BMAD intent; V3 policy remains authoritative for V3.
 - runtime: Read only `.agent-state/active-run.json` first; continue only on clear `IDLE` with no contradiction.
 - entry: Explicit V4 migration uses one L1 module; explicit Story request uses V4 Runner plus one validated action.
-- selection: control-plane → `context/control-plane.md`; context/router → `context/context-routing.md`; verification → `context/verification-context.md`.
+- selection: control-plane → `context/control-plane.md`; context/router → `context/context-routing.md`; verification → `context/verification-context.md`; branching/PR/release → `context/branching.md`.
 - evidence: Plan/Story/Git/receipts/freshness/scope/status are authoritative; unknown is not empty; prose is not evidence.
 - successor: One invocation may persist one explicit successor and must stop before executing it unless `autopilot-status` returns `CONTINUE`.
 - stop: Active/ambiguous/contradicted pointer, missing authority, stale state, unsafe scope, or unsupported work stops without takeover, recovery, or mutation.
