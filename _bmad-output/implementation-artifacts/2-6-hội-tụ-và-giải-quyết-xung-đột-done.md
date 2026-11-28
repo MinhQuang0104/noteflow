@@ -1,7 +1,7 @@
 ---
 story_id: "2.6"
 title: Hội tụ và giải quyết xung đột Done
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 2.6: Hội tụ và giải quyết xung đột Done
