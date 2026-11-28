@@ -1,6 +1,7 @@
 # GitFlow Lite migration plan
 
-Status: APPROVED by owner 2026-11-28 (D1–D5 decided). Not implemented. Base: `main` 3ef6618.
+Status: APPROVED by owner 2026-11-28 (D1–D5 decided; revision 2 adds `prod`). Not implemented.
+Base: `main` 3ef6618.
 Worktree: `C:/Users/ACER/orca/workspaces/New_Project_My_Note/gitflow-migration`, branch `feature/gitflow-migration`.
 Lane: V4 Lite migration (explicit owner request; pointer `IDLE` checked 2026-11-28).
 
@@ -12,18 +13,33 @@ New ideas, docs and architecture fixes wait for the running Story or for the own
 sequence merges by hand. The owner wants to run work in parallel, the way a company
 team does: short-lived branches, pull requests on GitHub, CI as the gate.
 
-## 2. Target model (owner chose option B, 2026-11-28)
+## 2. Target model
+
+Revision 1 (option B, 2026-11-28): `develop` integration, `main` release, PRs on GitHub.
+Revision 2 (owner, 2026-11-28): add `prod` as the release branch; `main` becomes the
+release candidate. There is no staging environment yet, so `main` is a branch state, not
+a deployment. All docs go through `develop`; the idea of docs going straight to `main`
+was considered and dropped (Story Plans, sprint status, feature maps and `.agents/**` are
+Story inputs and must be on the branch Stories start from).
+
+```
+prod     released code, tag vX.Y.Z           <- main (release PR), hotfix/*
+  ^
+main     release candidate, tag vX.Y.Z-rc.N   <- develop (promotion PR), prod (hotfix back-merge)
+  ^
+develop  integration, canonical checkout      <- feature/story-*, feature/*, docs/*, chore/*, arch/*, fix/*, main (back-merge)
+```
 
 | Branch | Role | Created from | Merges into | Who merges |
 |---|---|---|---|---|
-| `main` | Released code only; every merge is tagged `vX.Y.Z` | — | — | owner |
-| `develop` | Integration branch; canonical checkout lives here | `main` | `main` (release PR) | owner |
+| `prod` | Released code only; every merge is tagged `vX.Y.Z` | `main` (at G1) | — | owner |
+| `main` | Release candidate; every promotion is tagged `vX.Y.Z-rc.N`; stays the GitHub default branch | — | `prod` (release PR) | owner |
+| `develop` | Integration; canonical checkout lives here | `main` | `main` (promotion PR) | owner |
 | `feature/story-<e>-<s>` | One V4 Story | `develop` | `develop` | owner (= integration) |
-| `docs/*`, `chore/*`, `arch/*`, `fix/*` | Plans, docs, control-plane, non-Story fixes | `develop` | `develop` | owner |
-| `hotfix/<slug>` | Urgent fix of a release | `main` | `main`, then back-merge PR `main → develop` | owner |
+| `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` | Non-Story features, all docs and plans, control-plane, non-Story fixes | `develop` | `develop` | owner |
+| `hotfix/<slug>` | Urgent fix of a release | `prod` | `prod`, then back-merge PRs `prod → main` and `main → develop` | owner |
 
-No `release/*` branches yet (add when a production environment needs stabilisation).
-All integration happens through GitHub pull requests (owner choice: "like a company").
+No `release/*` branches: `main` already plays the stabilisation role.
 
 Invariants that must survive the migration:
 
@@ -32,8 +48,8 @@ Invariants that must survive the migration:
 2. **No commit after approval.** A Story PR's head must equal the Human-Gate-approved
    head; CI and `land` both check it. "Require branch up to date" stays off because
    updating the branch would change the approved head; CI tests GitHub's merge ref instead.
-3. **Agents never merge and never push `develop`/`main`.** They may push their own
-   `feature/*`/`docs/*`/`chore/*`/`arch/*` branch and open a PR.
+3. **Agents never merge and never push `develop`/`main`/`prod`.** They may push their
+   own `feature/*`/`docs/*`/`chore/*`/`arch/*`/`fix/*` branch and open a PR.
 4. Running Stories keep their pinned `controlPlaneCommit`; control-plane PRs into
    `develop` do not disturb them (existing rule).
 5. Existing V4 gates unchanged: Plan validation, freshness, exact scope, two-commit
@@ -44,14 +60,18 @@ Invariants that must survive the migration:
 
 | Area | Today | Change |
 |---|---|---|
-| `integrate-story.mjs` | local scratch merge → checks → ff canonical `main`, never pushes | `propose` (preflight merge + push branch + open PR) and `land` (verify merged PR, sync `develop`, release claim) |
+| `integrate-story.mjs` | local scratch merge → checks → ff canonical `main`, never pushes | `propose` (preflight merge + push branch + open PR into `develop`) and `land` (verify merged PR, sync `develop`, release claim) |
 | `story-registry.mjs:351` | reads `refs/heads/main` | integration branch from config; new heartbeat `PR_OPEN` |
 | `v4-overnight.mjs:134,243,322` | `--base-branch main`, `CANONICAL_NOT_ON_MAIN` | base `develop`, `--branch feature/story-x-y`, guard on integration branch |
 | fixtures (`v4-*-fixture.mjs`, `integration-test-fixture.mjs`) | hard-coded `main` | read config / create `develop` in fixture repos |
-| `.github/workflows/ci.yml` | every push + PR, no branch rules | PR into `develop`/`main` + push to `develop`/`main`; new `pr-policy` job |
-| GitHub repo | default `main`, no protection, all merge methods | default `develop`, rulesets on `main`/`develop`, merge commit only, delete head branch on merge |
-| Policy | "canonical main" in `AGENTS.md`, `autopilot.md`, `runner-payloads.md`, `ARCHITECTURE.md` | "canonical integration branch"; branching context module |
-| Permissions | `.claude/settings.json`, Codex rules | allow push of own branch + `gh pr create/view/checks`; deny `gh pr merge`, push to `develop`/`main` |
+| `.github/workflows/ci.yml` | every push + PR, no branch rules | PR into `develop`/`main`/`prod` + push to those three; new `pr-policy` job |
+| GitHub repo | default `main`, no protection, all merge methods | default stays `main`; rulesets on `develop`/`main`/`prod`, merge commit only, delete head branch on merge |
+| Policy | "canonical main" in `AGENTS.md`, `autopilot.md`, `runner-payloads.md`, `ARCHITECTURE.md` | "canonical integration branch (`develop`)"; branching context module |
+| Permissions | `.claude/settings.json`, Codex rules | allow push of own work branch + `gh pr create/view/checks`; deny `gh pr merge`, push to `develop`/`main`/`prod`, force push |
+
+Because `main` stays the GitHub default branch, a PR opened in the web UI targets `main`
+by default; `pr-policy` refuses every head other than `develop`/`prod` there, and
+`propose` always passes `--base develop`.
 
 Historical docs under `docs/` that mention `main` stay as they are (records, not policy).
 
@@ -61,19 +81,21 @@ Order: S1 → S2 → S3 → S4 → S5 → S6, then G1 (bootstrap) and G2 (dogfoo
 ends with its own focused tests; one full `npm run test:v4` + Python architecture tests on
 the final tree before the migration PR.
 
-### S1 — Branching config (LOW)
-- New `.agents/config/branching.json` (`schema: branching-v1`): `integrationBranch`,
-  `releaseBranch`, `storyPrefix: "feature/story-"`, `workPrefixes`, `hotfixPrefix`,
-  `legacyStoryPattern` (`<user>/story-<e>-<s>`, transition only, see G2).
-- New `.agents/scripts/branching.mjs`: `loadBranching(root)`, `branchKind(name)`,
+### S1 — Branching config (LOW) — done 6c770ca, revision 2 update pending
+- `.agents/config/branching.json` (`schema: branching-v1`): `integrationBranch`
+  (`develop`), `candidateBranch` (`main`), `releaseBranch` (`prod`), `storyPrefix`
+  (`feature/story-`), `legacyStoryPrefixes` (transition, see G2), `workPrefixes`,
+  `hotfixPrefix`.
+- `.agents/scripts/branching.mjs`: `loadBranching(root)`, `branchKind(name)`,
   `allowedTarget(head, base)`; CLI `check-pr <head> <base>` for CI.
-- Tests: valid/invalid config, every head/base pair (e.g. `feature/* → main` refused,
-  `main → develop` allowed only as back-merge, `hotfix/* → develop` refused).
+- Allowed pairs: into `develop` ← story, legacy story, work, `main`; into `main` ←
+  `develop`, `prod`; into `prod` ← `main`, hotfix. Everything else is refused
+  (e.g. `feature/* → main`, `docs/* → main`, `hotfix/* → main|develop`, `develop → prod`).
 
 ### S2 — Parameterise the scripts (MEDIUM)
 - `story-registry.mjs`, `v4-overnight.mjs`, fixtures read `branching.mjs`; overnight
   creates `feature/story-<e>-<s>` from `develop`.
-- Negative tests: canonical checkout on `main` (not integration branch) → `CANONICAL_NOT_ON_INTEGRATION`.
+- Negative tests: canonical checkout not on the integration branch → `CANONICAL_NOT_ON_INTEGRATION`.
 
 ### S3 — Integration through pull requests (HIGH: push, credentials, shared boundary)
 - `integrate-story.mjs propose <story> --generation <n> --canonical <path>`:
@@ -87,57 +109,67 @@ the final tree before the migration PR.
   `gh pr view` must say `MERGED`, base `develop`, `headRefOid` = approved Story head,
   merge commit second parent = Story head → fetch → fast-forward the clean canonical
   `develop` to `origin/develop` → release claim `--merged`.
-- Retire the local fast-forward path (see D4).
+- The local fast-forward path is retired (D4).
 - Tests use a local bare repo as `origin` and a stub `gh` executable (no network).
   Cases: open PR reused, PR closed unmerged, head moved after approval, merged with
   squash (SHA mismatch) → refused, `develop` dirty, push rejected.
 
 ### S4 — CI and PR policy (MEDIUM)
-- `ci.yml` triggers: `pull_request` (branches `develop`, `main`), `push` (`develop`,
-  `main`), `workflow_dispatch`; `concurrency` per ref.
+- `ci.yml` triggers: `pull_request` (branches `develop`, `main`, `prod`), `push`
+  (`develop`, `main`, `prod`), `workflow_dispatch`; `concurrency` per ref.
 - New job `pr-policy`: `node .agents/scripts/branching.mjs check-pr <head> <base>`; for a
   Story branch also check out `pull_request.head.sha` and run
   `check-story-completion.mjs check <id> --expected-head <head sha>`.
-- Required checks (ruleset): `backend`, `frontend`, `v4-control-plane`,
+- Required checks (rulesets): `backend`, `frontend`, `v4-control-plane`,
   `browser-smoke`, `deployment-config`, `pr-policy`.
 
-### S5 — Release and hotfix lanes (MEDIUM)
-- `.agents/scripts/release.mjs prepare <vX.Y.Z>`: `develop` clean and equal to
-  `origin/develop`, last `develop` CI green (`gh api` check runs), notes from Stories
-  marked done since the last tag + merged PR titles → opens PR `develop → main`
-  (no file commit; version lives in tags). `publish <vX.Y.Z>`: after the owner merged,
-  verify and `gh release create vX.Y.Z --target <merge sha>` with the notes.
-- Hotfix runbook: `hotfix/<slug>` from `main` → PR `main` → patch tag → PR `main → develop`.
-  Hotfixes are normal bug work, not V4 Stories.
+### S5 — Promotion, release and hotfix lanes (MEDIUM)
+Versions live in tags only; no file commit is needed for a release.
+- `.agents/scripts/release.mjs promote <vX.Y.Z>`: `develop` clean and equal to
+  `origin/develop`, last `develop` CI green (`gh api` check runs) → opens PR
+  `develop → main` with notes (Stories marked done since the last tag + merged PR titles).
+  `tag-rc <vX.Y.Z>`: after the owner merged, tag the merge commit `vX.Y.Z-rc.N`
+  (next free N) and push the tag.
+- `release.mjs release <vX.Y.Z>`: `main` CI green and tagged `vX.Y.Z-rc.N` at its head
+  → opens PR `main → prod`. `publish <vX.Y.Z>`: after the owner merged, verify and
+  `gh release create vX.Y.Z --target <merge sha>` with the notes.
+- Hotfix runbook: `hotfix/<slug>` from `prod` → PR `prod` → patch release `vX.Y.Z+1`
+  → back-merge PRs `prod → main`, then `main → develop`. Hotfixes are normal bug work,
+  not V4 Stories.
+- Tests with a local bare `origin` and stub `gh`: promotion refused when `develop` is
+  dirty/behind/red, rc numbering, release refused without an rc tag at `main` head,
+  publish refused when the PR is not merged.
 
 ### S6 — Policy, docs, permissions (MEDIUM)
 - New L1 module `.agents/context/branching.md` routed from `task-router.md`
-  (branch table, who may push/merge, PR recipe). `AGENTS.md` checkout-safety line:
-  "canonical main" → "canonical integration branch (`develop`)"; keep entry byte budget.
+  (branch table, who may push/merge, PR recipe, promotion/release/hotfix order).
+  `AGENTS.md` checkout-safety line: "canonical main" → "canonical integration branch
+  (`develop`)"; keep the entry byte budget.
 - Rewrite `autopilot.md` "Integration after complete_story" for `propose`/`land`;
   update `runner-payloads.md`, `ARCHITECTURE.md` (keep Agent Desk headings; registry
   status `PR_OPEN`).
-- `.claude/settings.json`: allow `git push origin feature/*` (and other work prefixes),
-  `gh pr create|view|checks`; deny `gh pr merge`, `git push * develop|main`,
-  `git push --force*`. Codex prefix rules listed for the owner to apply.
-- `.github/rulesets/develop.json`, `main.json` (source of truth for the settings) and a
-  runbook with the `gh api` commands the owner runs.
+- `.claude/settings.json`: allow `git push origin <work prefix>*`, `gh pr create|view|checks`;
+  deny `gh pr merge`, `git push * develop|main|prod`, `git push --force*`, tag pushes
+  except through `release.mjs`. Codex prefix rules listed for the owner to apply.
+- `.github/rulesets/develop.json`, `main.json`, `prod.json` (source of truth for the
+  settings, owner bypass per D5) and a runbook with the `gh api` commands the owner runs.
 
 ### G1 — Bootstrap (owner-run, outward-facing)
 1. Push `main` (currently 3ef6618, one commit ahead of `origin`).
-2. Create `develop` from `main`, push it.
+2. Create `develop` and `prod` from `main`, push both.
 3. Open the migration PR `feature/gitflow-migration → develop`; CI green; owner merges.
-4. Apply GitHub settings: default branch `develop`, merge commit only, delete head
+4. Apply GitHub settings: default branch stays `main`, merge commit only, delete head
    branch on merge, rulesets from S6.
 5. Move the canonical checkout `D:/Workspace/Tu_Hoc/New_Project_My_Note` to `develop`.
-6. First release `v0.1.0` (D3) with `release.mjs` → validates the release lane.
+6. First release (D3): `promote v0.1.0` → `v0.1.0-rc.1` on `main` → `release v0.1.0`
+   → `v0.1.0` on `prod`. This validates every lane once.
 
 ### G2 — Dogfood
-- A docs-only PR (e.g. the pending `ARCHITECTURE.md` §7 "Delivered" fix) through `docs/*`.
+- A docs-only PR (e.g. the pending `ARCHITECTURE.md` §7 "Delivered" fix) through `docs/* → develop`.
 - The next Story created by the new flow (`feature/story-*`) goes `propose → owner merge → land`.
-- Story 2.6 (`MinhQuang0104/story-2-6`, in flight) is allowed by `legacyStoryPattern`;
-  if it finishes before G1 it integrates the old way into `main` and `develop` is cut
-  after it. Remove `legacyStoryPattern` once no legacy branch is claimed.
+- Story 2.6 (`MinhQuang0104/story-2-6`, in flight) is allowed by `legacyStoryPrefixes`;
+  if it finishes before G1 it integrates the old way into `main` and `develop`/`prod`
+  are cut after it. Remove the legacy prefix once no legacy branch is claimed.
 
 ## 5. Owner decisions (decided 2026-11-28)
 
@@ -145,16 +177,20 @@ the final tree before the migration PR.
 |---|---|---|
 | D1 | Who clicks merge on a Story PR | Owner, on GitHub; the merge is the integration act |
 | D2 | Required approvals | 0 + required checks: GitHub forbids self-approval and agent PRs are opened with the owner's account; revisit with a bot account later |
-| D3 | First version | `v0.1.0` at G1 step 6 |
+| D3 | First version | `v0.1.0` at G1 step 6 (`v0.1.0-rc.1` on `main`, `v0.1.0` on `prod`) |
 | D4 | Local `integrate` command | Retire the fast-forward path; keep its scratch merge + checks only as `propose` preflight |
-| D5 | Ruleset bypass | Owner account may bypass the `main`/`develop` rulesets for emergencies (owner accepted, 2026-11-28); agents never use it, and the normal path stays PR + checks, `hotfix/*` for urgent fixes |
+| D5 | Ruleset bypass | Owner account may bypass the `develop`/`main`/`prod` rulesets for emergencies (owner accepted, 2026-11-28); agents never use it, and the normal path stays PR + checks, `hotfix/*` for urgent fixes |
+| D6 | Branch tiers (revision 2) | `prod` release, `main` release candidate (no staging environment), `develop` integration; all docs into `develop` |
 
 ## 6. Risks
 
 - Post-merge breakage on `develop` without "up to date" requirement → push CI on
   `develop` + fix-forward `fix/*` PR; user-owned repos have no merge queue.
+- Three tiers mean drift if back-merges are skipped after a hotfix; `release.mjs` and the
+  runbook check that `prod` is an ancestor of `main` and `main` of `develop` before promoting.
 - Agent Desk parses `ARCHITECTURE.md` and registry statuses; `PR_OPEN` is new.
-- Owner bypass (D5) also applies to agents using the owner's token: the deny rules in S6 must block direct pushes to `develop`/`main` and `gh pr merge`, since GitHub would accept them.
+- Owner bypass (D5) also applies to agents using the owner's token: the deny rules in S6
+  must block direct pushes to `develop`/`main`/`prod` and `gh pr merge`, since GitHub would accept them.
 - `gh` auth is the owner's token: agents act as the owner on GitHub. Mitigated by the
   deny rules and invariant 3, not by GitHub itself (see D2).
 - Python `_bmad/scripts/tests/test_agent_architecture.py` asserts policy text; run it

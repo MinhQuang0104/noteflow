@@ -20,10 +20,11 @@ const prefix = (value, end) => typeof value === 'string' && value.endsWith(end) 
 export function validateBranching(config) {
   const fail = () => { throw new Error('BRANCHING_INVALID') }
   if (!config || typeof config !== 'object' || Array.isArray(config) || config.schema !== 'branching-v1') fail()
-  const keys = ['schema', 'integrationBranch', 'releaseBranch', 'storyPrefix', 'legacyStoryPrefixes', 'workPrefixes', 'hotfixPrefix']
+  const keys = ['schema', 'integrationBranch', 'candidateBranch', 'releaseBranch', 'storyPrefix', 'legacyStoryPrefixes', 'workPrefixes', 'hotfixPrefix']
   if (Object.keys(config).some(key => !keys.includes(key)) || keys.some(key => config[key] === undefined)) fail()
-  const { integrationBranch, releaseBranch, storyPrefix, legacyStoryPrefixes, workPrefixes, hotfixPrefix } = config
-  if (!plainBranch(integrationBranch) || !plainBranch(releaseBranch) || integrationBranch === releaseBranch) fail()
+  const { integrationBranch, candidateBranch, releaseBranch, storyPrefix, legacyStoryPrefixes, workPrefixes, hotfixPrefix } = config
+  const tiers = [integrationBranch, candidateBranch, releaseBranch]
+  if (tiers.some(value => !plainBranch(value)) || new Set(tiers).size !== tiers.length) fail()
   if (!prefix(storyPrefix, '-') || !storyPrefix.includes('/') || !prefix(hotfixPrefix, '/')) fail()
   if (!Array.isArray(legacyStoryPrefixes) || legacyStoryPrefixes.some(value => !prefix(value, '-') || !value.includes('/'))) fail()
   if (!Array.isArray(workPrefixes) || !workPrefixes.length || workPrefixes.some(value => !prefix(value, '/'))) fail()
@@ -50,6 +51,7 @@ function storyMatch(storyPrefix, name) {
 export function branchKind(config, name) {
   if (!validBranchName(name)) return { kind: 'invalid' }
   if (name === config.releaseBranch) return { kind: 'release' }
+  if (name === config.candidateBranch) return { kind: 'candidate' }
   if (name === config.integrationBranch) return { kind: 'integration' }
   const storyId = storyMatch(config.storyPrefix, name)
   if (storyId) return { kind: 'story', storyId }
@@ -63,8 +65,13 @@ export function branchKind(config, name) {
   return { kind: 'unknown' }
 }
 
-const INTO_INTEGRATION = new Set(['story', 'legacy-story', 'work', 'release'])
-const INTO_RELEASE = new Set(['integration', 'hotfix'])
+// develop <- Story/work branches and the main back-merge; main <- develop promotion and the
+// prod back-merge after a hotfix; prod <- main release and hotfix branches.
+const INTO = {
+  integration: [new Set(['story', 'legacy-story', 'work', 'candidate']), 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
+  candidate: [new Set(['integration', 'release']), 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'],
+  release: [new Set(['candidate', 'hotfix']), 'HEAD_NOT_ALLOWED_INTO_RELEASE']
+}
 
 export function allowedTarget(config, head, base) {
   const headKind = branchKind(config, head), baseKind = branchKind(config, base)
@@ -73,9 +80,9 @@ export function allowedTarget(config, head, base) {
   if (headKind.kind === 'invalid' || baseKind.kind === 'invalid') return result('INVALID', 'BRANCH_NAME_INVALID')
   if (headKind.kind === 'malformed-story') return result('REFUSED', 'STORY_BRANCH_MALFORMED')
   if (headKind.kind === 'unknown') return result('REFUSED', 'HEAD_BRANCH_UNKNOWN')
-  if (baseKind.kind === 'integration') return INTO_INTEGRATION.has(headKind.kind) ? result('ALLOWED') : result('REFUSED', 'HEAD_NOT_ALLOWED_INTO_INTEGRATION')
-  if (baseKind.kind === 'release') return INTO_RELEASE.has(headKind.kind) ? result('ALLOWED') : result('REFUSED', 'HEAD_NOT_ALLOWED_INTO_RELEASE')
-  return result('REFUSED', 'BASE_UNSUPPORTED')
+  const rule = INTO[baseKind.kind]
+  if (!rule) return result('REFUSED', 'BASE_UNSUPPORTED')
+  return rule[0].has(headKind.kind) ? result('ALLOWED') : result('REFUSED', rule[1])
 }
 
 function main(argv, root) {

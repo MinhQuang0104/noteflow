@@ -9,14 +9,15 @@ import { allowedTarget, branchKind, CONFIG_PATH, loadBranching, validateBranchin
 
 const SCRIPT = fileURLToPath(new URL('./branching.mjs', import.meta.url))
 const base = () => ({
-  schema: 'branching-v1', integrationBranch: 'develop', releaseBranch: 'main', storyPrefix: 'feature/story-',
+  schema: 'branching-v1', integrationBranch: 'develop', candidateBranch: 'main', releaseBranch: 'prod', storyPrefix: 'feature/story-',
   legacyStoryPrefixes: ['MinhQuang0104/story-'], workPrefixes: ['feature/', 'docs/', 'chore/', 'arch/', 'fix/'], hotfixPrefix: 'hotfix/'
 })
 
-test('branching: committed config loads and names develop and main', () => {
+test('branching: committed config loads and names develop, main and prod', () => {
   const config = loadBranching()
   assert.equal(config.integrationBranch, 'develop')
-  assert.equal(config.releaseBranch, 'main')
+  assert.equal(config.candidateBranch, 'main')
+  assert.equal(config.releaseBranch, 'prod')
   assert.equal(config.storyPrefix, 'feature/story-')
 })
 
@@ -31,6 +32,8 @@ test('branching: invalid or missing config is refused', () => {
   const broken = [
     { schema: 'branching-v2' },
     { integrationBranch: 'main' },
+    { releaseBranch: 'develop' },
+    { candidateBranch: 'feature/main' },
     { integrationBranch: 'release/develop' },
     { storyPrefix: 'feature/story' },
     { storyPrefix: 'story-' },
@@ -58,7 +61,7 @@ test('branching: branch names follow git ref rules', () => {
 test('branching: branch kinds and story ids', () => {
   const config = base()
   const cases = [
-    ['main', 'release'], ['develop', 'integration'],
+    ['prod', 'release'], ['main', 'candidate'], ['develop', 'integration'],
     ['feature/story-2-6', 'story', '2.6'], ['feature/story-1-7-test-runtime', 'story', '1.7'],
     ['MinhQuang0104/story-2-6', 'legacy-story', '2.6'],
     ['feature/story-x', 'malformed-story'], ['feature/story-2-6-', 'malformed-story'], ['feature/story-02-6', 'malformed-story'],
@@ -76,13 +79,17 @@ test('branching: allowed pull request targets', () => {
   const config = base()
   const allowed = [
     ['feature/story-2-6', 'develop'], ['MinhQuang0104/story-2-6', 'develop'], ['docs/plan', 'develop'],
-    ['feature/gitflow-migration', 'develop'], ['main', 'develop'], ['develop', 'main'], ['hotfix/login', 'main']
+    ['feature/gitflow-migration', 'develop'], ['main', 'develop'], ['develop', 'main'], ['prod', 'main'],
+    ['main', 'prod'], ['hotfix/login', 'prod']
   ]
   for (const [head, target] of allowed) assert.equal(allowedTarget(config, head, target).status, 'ALLOWED', `${head} -> ${target}`)
   const refused = [
-    ['feature/story-2-6', 'main', 'HEAD_NOT_ALLOWED_INTO_RELEASE'], ['docs/plan', 'main', 'HEAD_NOT_ALLOWED_INTO_RELEASE'],
+    ['feature/story-2-6', 'main', 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'], ['docs/plan', 'main', 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'],
+    ['hotfix/login', 'main', 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'], ['main', 'main', 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'],
     ['hotfix/login', 'develop', 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'], ['develop', 'develop', 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
-    ['main', 'main', 'HEAD_NOT_ALLOWED_INTO_RELEASE'], ['docs/plan', 'feature/story-2-6', 'BASE_UNSUPPORTED'],
+    ['prod', 'develop', 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
+    ['develop', 'prod', 'HEAD_NOT_ALLOWED_INTO_RELEASE'], ['feature/story-2-6', 'prod', 'HEAD_NOT_ALLOWED_INTO_RELEASE'],
+    ['docs/plan', 'prod', 'HEAD_NOT_ALLOWED_INTO_RELEASE'], ['docs/plan', 'feature/story-2-6', 'BASE_UNSUPPORTED'],
     ['release/1.0', 'develop', 'HEAD_BRANCH_UNKNOWN'], ['feature/story-x', 'develop', 'STORY_BRANCH_MALFORMED']
   ]
   for (const [head, target, reason] of refused) {
@@ -103,6 +110,8 @@ test('branching: CLI check-pr reports JSON and exit codes', () => {
   assert.equal(code, 0); assert.equal(result.status, 'ALLOWED'); assert.equal(result.storyId, '2.6')
   ;({ code, result } = run('check-pr', 'feature/story-2-6', 'main'))
   assert.equal(code, 3); assert.equal(result.status, 'REFUSED')
+  ;({ code, result } = run('check-pr', 'main', 'prod'))
+  assert.equal(code, 0); assert.equal(result.status, 'ALLOWED')
   ;({ code, result } = run('check-pr', 'a..b', 'main'))
   assert.equal(code, 4); assert.equal(result.status, 'INVALID')
   ;({ code, result } = run('check-pr', 'only-one'))

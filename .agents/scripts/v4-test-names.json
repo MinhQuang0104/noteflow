@@ -187,7 +187,7 @@
   "branching: allowed pull request targets",
   "branching: branch kinds and story ids",
   "branching: branch names follow git ref rules",
-  "branching: committed config loads and names develop and main",
+  "branching: committed config loads and names develop, main and prod",
   "branching: invalid or missing config is refused",
   "builder blocks when context is not ready",
   "builder emits a deterministic AGY contract from projected context",
