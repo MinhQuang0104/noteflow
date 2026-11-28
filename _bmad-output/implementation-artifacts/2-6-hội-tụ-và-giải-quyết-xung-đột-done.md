@@ -1,7 +1,7 @@
 ---
 story_id: "2.6"
 title: Hội tụ và giải quyết xung đột Done
-status: in-progress
+status: review
 ---
 
 # Story 2.6: Hội tụ và giải quyết xung đột Done
@@ -68,3 +68,55 @@ As a chủ tài khoản, I want Done/undo đồng thời được xử lý an to
 - ux: docs/ux/ux-spec.md#52-challenge-và-hôm-nay
 - ux: docs/ux/ux-spec.md#85-cập-nhật-liên-màn-hình
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-2-6/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-6/A-verification.json (sha256:505c2d2aeeefcd0d6382ff517496264b3c3b5ada5b66f35c284565cba69f504b); _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json (sha256:42f49e90c153cc79442cf819802830c5b3eec849ce1dafe06d40c5ff6470050c)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-6/A-verification.json (sha256:505c2d2aeeefcd0d6382ff517496264b3c3b5ada5b66f35c284565cba69f504b); _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json (sha256:42f49e90c153cc79442cf819802830c5b3eec849ce1dafe06d40c5ff6470050c)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-6/A-verification.json (sha256:505c2d2aeeefcd0d6382ff517496264b3c3b5ada5b66f35c284565cba69f504b); _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json (sha256:42f49e90c153cc79442cf819802830c5b3eec849ce1dafe06d40c5ff6470050c)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-6/A-verification.json (sha256:505c2d2aeeefcd0d6382ff517496264b3c3b5ada5b66f35c284565cba69f504b); _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json (sha256:42f49e90c153cc79442cf819802830c5b3eec849ce1dafe06d40c5ff6470050c)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** hai request cùng desired Done hoặc cùng undo **When** xử lý đồng thời **Then** hội tụ cùng kết quả, không đếm trùng/không conflict và undo giữ journal.
+- Evidenced behavior: **Given** request Done và undo đối nghịch từ stale state **When** request sau tới **Then** không mutate và yêu cầu chọn trạng thái cuối.
+- Evidenced behavior: **Given** chưa resolve **When** render views **Then** giữ trạng thái saved gần nhất và báo conflict chưa áp dụng.
+- Evidenced behavior: **Given** owner resolve với current version/epoch **When** lưu **Then** thiết bị hội tụ và các projection được tính lại.
+
+### File List
+
+- backend/tests/Feature/ChallengeCompletionConcurrencyTest.php
+- backend/tests/Feature/ChallengeCompletionTest.php
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/CompletionConflictDialog.vue
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/CompletionConflictDialog.spec.ts
+- frontend/src/stores/__tests__/completionConflicts.spec.ts
+- frontend/src/stores/completionConflicts.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/done-conflict.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
