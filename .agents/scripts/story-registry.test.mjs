@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRegistryFixture as createV4Fixture } from './registry-test-fixture.mjs'
@@ -355,5 +355,29 @@ test('policy-drift treats paths absent from both policy commits as unchanged', (
     assert.equal(result.code, 0)
     assert.equal(result.status, 'NONE')
     assert.deepEqual(result.paths, [])
+  } finally { f.cleanup() }
+})
+
+test('policy-drift succeeds when inspected root lacks branching.json (legacy worktree)', () => {
+  const f = createV4Fixture()
+  try {
+    const branchingPath = path.join(f.root, '.agents/config/branching.json')
+    if (existsSync(branchingPath)) unlinkSync(branchingPath)
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const result = cli(f.root, ['policy-drift', '9.1'])
+    assert.equal(result.code, 0)
+    assert.equal(result.status, 'NONE')
+    assert.equal(result.canonicalBranch, 'develop')
+  } finally { f.cleanup() }
+})
+
+test('heartbeat accepts PR_OPEN state', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const hb = cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'PR_OPEN'])
+    assert.equal(hb.code, 0)
+    assert.equal(hb.status, 'APPLIED')
+    assert.equal(hb.record.state, 'PR_OPEN')
   } finally { f.cleanup() }
 })
