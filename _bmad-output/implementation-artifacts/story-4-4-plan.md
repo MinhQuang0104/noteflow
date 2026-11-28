@@ -1,0 +1,109 @@
+---
+schema_version: 2
+story_id: "4.4"
+story:
+  path: _bmad-output/implementation-artifacts/4-4-chuyển-và-xóa-note-an-toàn.md
+  normative_digest: sha256:d513fa1c05485ed739240909ce2be28ee981b5747ca07e055518fd4154233384
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:8d221cce57f865a1a83b45cfa813d709f40b696971dd842bb277c8d9d0887700
+sprint_key: 4-4-chuyển-và-xóa-note-an-toàn
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:d513fa1c05485ed739240909ce2be28ee981b5747ca07e055518fd4154233384
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:d513fa1c05485ed739240909ce2be28ee981b5747ca07e055518fd4154233384
+  dependency_sprint_keys: [4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, concurrency, migration, public_contract, destructive]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency, migration, public_contract, destructive]
+    scope:
+      paths: [backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php, backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php, backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php, backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php, backend/app/Http/Controllers/NoteController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/NoteMoveDeleteTest.php, backend/tests/Feature/NoteMoveDeleteApiTest.php, backend/tests/Feature/NoteUseCasesTest.php, backend/tests/Feature/NoteConcurrencyTest.php, backend/tests/Feature/NotePersistenceTest.php, backend/tests/Feature/NoteApiTest.php, backend/tests/Contract/NoteContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the unchanged notebook tests
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/notes.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts in frontend
+      - NotePersistenceTest proves the migration keeps every existing note with content_version equal to its row_version and membership_version 1, and PostgreSQL still restricts deleting a notebook that has notes and rejects a note in another owner's notebook
+      - NoteUseCasesTest proves a content update checks and advances content_version and row_version and leaves membership_version, and a content update based on the content_version still succeeds after a move of the same note
+      - NoteMoveDeleteTest covers a move to another notebook of the owner keeping ID, title, body and content_version and advancing membership_version, row_version and account_revision once, the source and target note_count, a move to the current notebook converging without a step, an unknown or foreign target notebook as not found, a stale base_membership_version returning the current snapshot with no change, a delete removing the row with no trash or soft-delete state, a delete with a stale base_content_version or base_membership_version returning the current snapshot without deleting, replay and reused command ID for both commands, stale data epoch, closed write fence and another owner's note
+      - NoteConcurrencyTest proves a concurrent move and content save of the same note both succeed on their own versions, two concurrent moves on the same base leave one winner and one version conflict, and a concurrent delete and content save leave either the deleted note or the saved note with a refused stale delete, never a partial state
+      - NoteMoveDeleteApiTest, NoteApiTest and NoteContractTest cover guest 401, another owner's note or notebook 404, unknown fields 422, missing or negative versions 422, every problem code and the content_version and membership_version fields in every note response against the OpenAPI schemas
+      - noteDrafts.spec.ts proves content saves send content_version as base_version, a move runs beside an in-flight content save and keeps the draft on the same note ID, a successful move moves the note between notebook list caches and note counts, a delete cancels the pending save, waits for an in-flight save and sends the acknowledged versions, the draft and caches are dropped only after the delete is acknowledged, and a failed, stale or unknown move or delete keeps the note, its notebook and its draft and never reports success
+  - id: B
+    status: pending
+    task_refs: [T-6]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/NoteMoveDialog.vue, frontend/src/components/NoteDeleteDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/__tests__/NoteDeleteDialog.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/NoteMoveDialog.spec.ts src/components/__tests__/NoteDeleteDialog.spec.ts src/views/__tests__/notes.spec.ts in frontend
+      - NoteMoveDialog.spec.ts proves the dialog lists only the other notebooks of the owner, "Chuyển" is disabled until a target is chosen, cancelling or Escape sends nothing, confirming sends one move, focus is trapped while open and returns to the note menu on close, and a failure shows that the note was not moved
+      - NoteDeleteDialog.spec.ts proves the dialog names the note label and notebook and says there is no trash, adds a warning that the unsaved draft will be lost only when the note has one, focuses "Hủy" by default, traps focus, cancelling or Escape sends nothing and changes nothing, and confirming sends one delete
+      - notes.spec.ts proves the editor header menu offers "Chuyển đến…" and "Xóa ghi chú", a successful move keeps the editor open with its draft and switches the list context to the target notebook, a failed or stale move keeps the note in the source notebook with its draft and no success message, a confirmed delete selects the adjacent note or the empty notebook state and moves focus there, and a failed delete keeps the note, its draft and the selection
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-move-delete.spec.ts (move a note with an unsaved edit and see it in the target notebook with its text after reload, cancel a delete and see no change, delete a note with a draft after the draft warning and see it gone after reload with focus on the adjacent note) and the existing notes e2e
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 4.4 execution plan
+
+Slice A (Lead) splits the note version as the approved D-05 conflict matrix
+requires: content_version for title and body, membership_version for the
+notebook, row_version kept as the whole-resource revision. It adds the move and
+delete commands under the AD-6 mutation protocol with their component version
+checks, POST /v1/notes/{id}/move and DELETE /v1/notes/{id} with the OpenAPI
+contract, regenerated types, moveNote and deleteNote in the typed client, and
+the noteDrafts store changes for content_version, move and delete. The contract
+change and its typed consumers stay in one slice so every checkpoint passes
+type-check. Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) adds the note menu in the editor header and the move and delete
+dialogs on top of that store, with focus handling and the draft warning.
+Slice B is MEDIUM with an AGY executor, so it takes the independent Lead review
+path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: content_version
+and membership_version are added here because Story 4.2 shipped only
+row_version, and without them a move would make an autosave of the same note
+fail as stale; PATCH keeps the field name base_version, documented as the
+content_version, so no consumer field is renamed; a move to the current
+notebook converges without a step; a stale move or delete only keeps the note
+and its draft with a notice, and Story 4.5 owns the choice and the remote
+delete rules.
+
+Sequencing: this Story follows Stories 4.3 and 4.6. Its migration is ordered
+after the Story 4.6 search migration, and slice A edits NoteController,
+routes, contracts/openapi.yaml, NoteContractTest, notes.ts and
+schema.generated.ts that Story 4.6 slice A also edits, so it starts from a main
+that contains Story 4.6.
+
+Every path in each slice scope is anchored by the notes-backend, notes-client,
+note-drafts or notes-view recipe; anchors of files that do not exist yet use
+the empty-blob placeholder, so the slice must create every listed path. A path
+that turns out to be unnecessary is a Plan maintenance, not an omission.
+Slice A paths are never anchored in the slice B map.
