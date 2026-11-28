@@ -139,7 +139,11 @@ function handlePromote(canonical, version, branching, git, gh) {
   try { openPrs = JSON.parse(listRes.stdout) } catch {}
   if (Array.isArray(openPrs) && openPrs.length > 0) {
     const pr = openPrs[0]
-    return { status: 'READY', reasons: [], command: 'promote', version, url: pr.url, prNumber: pr.number, title: pr.title }
+    const expectedTitle = `release: promote ${version}`
+    if (pr.title === expectedTitle) {
+      return { status: 'READY', reasons: [], command: 'promote', version, url: pr.url, prNumber: pr.number, title: pr.title }
+    }
+    return { status: 'BLOCKED', reasons: ['OPEN_PR_OTHER_VERSION'], command: 'promote', version, url: pr.url }
   }
 
   const notes = getNotes(git, `origin/${candidateBranch}`, `origin/${integrationBranch}`)
@@ -243,7 +247,11 @@ function handleRelease(canonical, version, branching, git, gh) {
   try { openPrs = JSON.parse(listRes.stdout) } catch {}
   if (Array.isArray(openPrs) && openPrs.length > 0) {
     const pr = openPrs[0]
-    return { status: 'READY', reasons: [], command: 'release', version, url: pr.url, prNumber: pr.number, title: pr.title }
+    const expectedTitle = `release: ${version}`
+    if (pr.title === expectedTitle) {
+      return { status: 'READY', reasons: [], command: 'release', version, url: pr.url, prNumber: pr.number, title: pr.title }
+    }
+    return { status: 'BLOCKED', reasons: ['OPEN_PR_OTHER_VERSION'], command: 'release', version, url: pr.url }
   }
 
   const notes = getNotes(git, `origin/${releaseBranch}`, `origin/${candidateBranch}`)

@@ -86,7 +86,7 @@ and resumes from `autopilot-status`; the previous session's writes are refused.
 
 The claim's `declaredScope` is fixed at claim time. After an owner-approved Plan
 maintenance commit adds scope paths, AGY dispatch reports `SCOPE_UNDECLARED`
-until only the owner runs, from the canonical main checkout (a Story pinned
+until only the owner runs, from the canonical integration branch checkout (a Story pinned
 before this command existed lacks it in its own checkout):
 
 ```text
@@ -101,47 +101,65 @@ runs it; takeover does not refresh scope.
 ## Integration after complete_story
 
 After the owner manually runs `complete_story`, require the Plan's
-`lifecycle_snapshot: done` and a READY completion check. From the owning
-Story worktree, use the held claim's generation:
+`lifecycle_snapshot: done` and a READY completion check. The old `integrate`
+verb returns `INTEGRATE_RETIRED`. Integration proceeds in two steps: `propose`
+and `land`.
+
+From the owning Story worktree, use the held claim's generation to propose:
 
 ```text
-node .agents/scripts/integrate-story.mjs integrate <story-id> --generation <n> --canonical <absolute-main-checkout>
+node .agents/scripts/integrate-story.mjs propose <story-id> --generation <n> --canonical <absolute-integration-checkout>
 ```
 
-The canonical checkout must be clean and on `main`. The command takes
-`<git-common-dir>/noteflow-v4-runs/integration.lock`, creates a scratch
-worktree at the current `main`, and merges the Story branch with `--no-ff` and
-message `merge(story-<id>): integrate`. It never rebases the Story: approval
-and checkpoint SHAs remain intact. The owner-maintained
-`.agents/config/integration-checks.json` initially runs full `npm run test:v4`
-and the Story completion check on that merge. Logs stay under
+The canonical checkout must be clean and on the integration branch (`develop`).
+The command takes `<git-common-dir>/noteflow-v4-runs/integration.lock`, fetches
+`origin/develop`, creates a scratch worktree at the current integration base,
+and runs a preflight merge with `--no-ff` and message `merge(story-<id>): integrate`.
+It never rebases the Story: approval and checkpoint SHAs remain intact. The
+owner-maintained `.agents/config/integration-checks.json` runs full `npm run test:v4`
+and the Story completion check on that preflight merge. Logs stay under
 `<git-common-dir>/noteflow-v4-runs/integration/`.
 
-Only after all checks pass and generation, Story head and main base still
-match does the command fast-forward the canonical `main` to the tested merge
-commit. It releases the registry claim and removes the scratch worktree and
-its lock. It never pushes. Integration is a first-come retry queue, without
-a daemon; a held lock yields `INTEGRATION_BUSY` and must not be deleted by
-the Lead. Retry after the current integration finishes.
+Only after all checks pass and generation and Story head still match does the command
+push the Story branch (without force) and open a pull request into the integration
+branch (`gh pr create --base develop`). An existing open PR for the same head is reused.
+The registry records heartbeat state `PR_OPEN`. Integration is a first-come retry
+queue, without a daemon; a held lock yields `INTEGRATION_BUSY` and must not be deleted
+by the Lead.
+
+The repository owner reviews and merges the pull request on GitHub using a merge
+commit (`--no-ff`).
+
+After the owner merges the PR, finalize the integration with `land`:
+
+```text
+node .agents/scripts/integrate-story.mjs land <story-id> --generation <n> --canonical <absolute-integration-checkout>
+```
+
+`land` verifies the merged PR via `gh pr view`. Refusals include `PR_NOT_MERGED`,
+`PR_CLOSED_UNMERGED`, `PR_HEAD_MISMATCH`, `MERGE_METHOD_INVALID`, and
+`CANONICAL_NOT_FAST_FORWARD`. On success, it fast-forwards the canonical
+integration branch to `origin/develop`, releases the registry claim (`--merged`),
+and removes the integration marker.
 
 `MERGE_CONFLICT` reports paths, aborts the scratch merge and stops for the
 owner; never resolve conflicts automatically, including lifecycle conflicts.
-Failing checks retain logs and leave main unchanged. Report the failure and
-stop. `MAIN_MOVED` means retry against the new main base. The dashboard shows
-`INTEGRATING`, `MERGE_CONFLICT` or `READY_TO_INTEGRATE` (done with completion
-READY), together with held hot paths and resources.
+Failing checks retain logs and leave the integration branch unchanged. Report
+the failure and stop. The dashboard shows `INTEGRATING`, `PR_OPEN`,
+`MERGE_CONFLICT` or `READY_TO_INTEGRATE` (done with completion READY), together
+with held hot paths and resources.
 
 `start_story` and `complete_story` write only the Story's own lifecycle entry
-on its branch; integration merges those entries into main. `complete_story`,
-owner review and the Human Gate stay manual.
+on its branch; integration merges those entries into the integration branch.
+`complete_story`, owner review and the Human Gate stay manual.
 
 ## Pinned policy
 
 A claimed V4 Auto Story uses the policy at its registry `controlPlaneCommit`.
 Run `node .agents/scripts/story-registry.mjs policy-drift <story-id>` to compare
-`AGENTS.md`, the router, Runner skill and V3 policy with canonical `main`.
+`AGENTS.md`, the router, Runner skill and V3 policy with the canonical integration branch.
 `NONE` means unchanged; report `INFO_DRIFT` and its paths as information, then
-continue under the pinned policy until integration adopts the latest `main`.
+continue under the pinned policy until integration adopts the latest integration branch.
 Policy drift does not stop the Story or authorize a policy change in its scope.
 
 ## The verify step
@@ -180,7 +198,25 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(node --test *)",
       "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)",
       "Bash(git show *)", "Bash(git rev-parse *)", "Bash(git ls-files *)",
-      "Bash(git merge-base *)", "Bash(git worktree list *)"
+      "Bash(git merge-base *)", "Bash(git worktree list *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(git push origin feature/*)",
+      "Bash(git push origin docs/*)",
+      "Bash(git push origin chore/*)",
+      "Bash(git push origin arch/*)",
+      "Bash(git push origin fix/*)"
+    ],
+    "deny": [
+      "Bash(gh pr merge*)",
+      "Bash(git push * develop*)",
+      "Bash(git push * main*)",
+      "Bash(git push * prod*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)"
     ]
   }
 }
@@ -216,13 +252,18 @@ prefix_rule(pattern=["git", "rev-parse"], decision="allow")
 prefix_rule(pattern=["git", "ls-files"], decision="allow")
 prefix_rule(pattern=["git", "merge-base"], decision="allow")
 prefix_rule(pattern=["git", "worktree", "list"], decision="allow")
+prefix_rule(pattern=["gh", "pr", "create"], decision="allow")
+prefix_rule(pattern=["gh", "pr", "view"], decision="allow")
+prefix_rule(pattern=["gh", "pr", "list"], decision="allow")
+prefix_rule(pattern=["gh", "pr", "checks"], decision="allow")
 ```
 
 A command written with backslashes (`.agents\scripts\...`) or through `node -e`
 does not match and still prompts.
 
-Git stays read-only: the kernel scripts make every commit, and `AGENTS.md`
+Git stays read-only except for pushing work branches: the kernel scripts make every commit, and `AGENTS.md`
 forbids reset, clean and stash, so `git add|commit|push|reset|clean|stash|
-checkout|rebase|branch -D` keep prompting. Add a Story's own declared
+checkout|rebase|branch -D` keep prompting. Pushes to `develop`/`main`/`prod` and `gh pr merge`
+must never be allowed. Add a Story's own declared
 verification commands (for example its `npm`/`php artisan test` lines) per
 Story rather than broad `npm *` or `php *` entries.

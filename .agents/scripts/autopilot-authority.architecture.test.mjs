@@ -14,12 +14,13 @@ test('authority keeps the one-successor rule outside autopilot', () => {
   assert.match(router, /must stop before executing it unless `autopilot-status` returns `CONTINUE`/)
 })
 
-test('autopilot allowlist keeps git read-only', () => {
+test('autopilot allowlist keeps git read-only except for work branch pushes', () => {
   const reference = read('.agents/skills/v4-story-runner/references/autopilot.md')
   assert.doesNotMatch(reference, /"Bash\(git \*\)"/)
-  for (const command of ['push', 'reset', 'clean', 'stash', 'commit']) {
+  for (const command of ['reset', 'clean', 'stash', 'commit']) {
     assert.doesNotMatch(reference, new RegExp(`"Bash\\(git ${command}`), command)
   }
+  assert.match(reference, /"Bash\(git push origin feature\/\*\)"/)
   assert.match(reference, /"Bash\(orca terminal \*\)"/)
   const codexGit = [...reference.matchAll(/prefix_rule\(pattern=\["git", ([^\]]*)\]/g)].map(match => match[1])
   assert.ok(codexGit.length > 0)
@@ -56,7 +57,9 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
   const settings = JSON.parse(raw('.claude/settings.json'))
   assert.deepEqual(settings, documented)
   for (const entry of settings.permissions.allow) {
-    if (entry.startsWith('Bash(git ')) {
+    if (entry.startsWith('Bash(git push origin ')) {
+      assert.match(entry, /^Bash\(git push origin (feature|docs|chore|arch|fix)\/\*\)$/, entry)
+    } else if (entry.startsWith('Bash(git ')) {
       assert.match(entry, /^Bash\(git (status|diff|log|show|rev-parse|ls-files|merge-base|worktree list) \*\)$/, entry)
     }
   }

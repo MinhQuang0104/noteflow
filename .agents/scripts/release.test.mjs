@@ -367,3 +367,48 @@ test('release: CLI invocation outputs JSON line and sets correct process exit co
     f.cleanup()
   }
 })
+
+test('promote: open PR with another title yields BLOCKED OPEN_PR_OTHER_VERSION', () => {
+  const f = createReleaseFixture()
+  try {
+    f.stubGh.setOpenPrs([
+      { number: 42, url: 'https://github.com/example/repo/pull/42', title: 'release: promote v0.0.9' }
+    ])
+    const res = runRelease('promote', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(res.status, 'BLOCKED')
+    assert.deepEqual(res.reasons, ['OPEN_PR_OTHER_VERSION'])
+    assert.equal(res.url, 'https://github.com/example/repo/pull/42')
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('release: open PR with another title yields BLOCKED OPEN_PR_OTHER_VERSION and matching title is reused', () => {
+  const f = createReleaseFixture()
+  try {
+    f.git('tag', '-a', 'v0.1.0-rc.1', 'main', '-m', 'v0.1.0-rc.1')
+    f.git('push', 'origin', 'refs/tags/v0.1.0-rc.1')
+    f.stubGh.setCheckRuns([
+      { id: 1, name: 'unit', status: 'completed', conclusion: 'success' }
+    ])
+    // Another title
+    f.stubGh.setOpenPrs([
+      { number: 50, url: 'https://github.com/example/repo/pull/50', title: 'release: v0.0.9' }
+    ])
+    const resBlocked = runRelease('release', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(resBlocked.status, 'BLOCKED')
+    assert.deepEqual(resBlocked.reasons, ['OPEN_PR_OTHER_VERSION'])
+    assert.equal(resBlocked.url, 'https://github.com/example/repo/pull/50')
+
+    // Matching title
+    f.stubGh.setOpenPrs([
+      { number: 50, url: 'https://github.com/example/repo/pull/50', title: 'release: v0.1.0' }
+    ])
+    const resReady = runRelease('release', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(resReady.status, 'READY')
+    assert.equal(resReady.url, 'https://github.com/example/repo/pull/50')
+    assert.equal(resReady.prNumber, 50)
+  } finally {
+    f.cleanup()
+  }
+})

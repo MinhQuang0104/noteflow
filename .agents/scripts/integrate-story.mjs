@@ -45,7 +45,7 @@ export function integrateStory() {
 }
 
 export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}) {
-  let locations, lock, token, scratchParent, scratch, logs = [], owned = false
+  let locations, lock, token, scratchParent, scratch, logs = [], owned = false, blocked = null
   try {
     if (!/^\d+\.\d+$/.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 ||
         typeof canonicalInput !== 'string' || !canonicalInput) return failure('INVALID', 'INTEGRATION_USAGE')
@@ -86,8 +86,8 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
       writeFileSync(temporary, JSON.stringify({ storyId, generation, status, base, logs, ...extra }) + '\n', { flag: 'wx' })
       renameSync(temporary, marker)
     }
-    const blocked = result => {
-      mark(result.reasons[0] === 'MERGE_CONFLICT' ? 'MERGE_CONFLICT' : 'BLOCKED', { reasons: result.reasons, paths: result.paths ?? [] })
+    blocked = result => {
+      mark(result.reasons?.[0] === 'MERGE_CONFLICT' ? 'MERGE_CONFLICT' : 'BLOCKED', { reasons: result.reasons ?? [], paths: result.paths ?? [], logs: result.logs ?? logs })
       const heartbeat = heartbeatStory(root, storyId, generation, 'BLOCKED')
       return heartbeat.status === 'APPLIED' ? result : { ...heartbeat, integrationResult: result }
     }
@@ -124,7 +124,7 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
     const mergedCompletion = inspectCompletion(scratch, storyId, preflightMerge)
     if (mergedCompletion.status !== 'READY') return blocked({ status: mergedCompletion.status, reasons: mergedCompletion.reasons, logs })
     const fence = checkLeadGeneration(root, storyId, generation)
-    if (fence.status !== 'READY') return fence
+    if (fence.status !== 'READY') return blocked(fence)
     if (output(root, ['rev-parse', 'HEAD']) !== storyHead || output(root, ['branch', '--show-current']) !== branch) {
       return blocked(failure('STALE', 'STORY_BRANCH_MOVED', { logs }))
     }
@@ -133,9 +133,9 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
     const pushRes = git(root, ['push', 'origin', `${storyHead}:refs/heads/${branch}`], false)
     if (pushRes.error || pushRes.status !== 0) return blocked(failure('BLOCKED', 'PUSH_REJECTED', { logs }))
     const listRes = invokeGh(root, ctx, ['pr', 'list', '--head', branch, '--base', integration, '--state', 'open', '--json', 'number,url,headRefOid'])
-    if (listRes.error || listRes.status !== 0) return failure('ERROR', `GH_FAILED:pr_list:${listRes.stderr || listRes.error?.message || ''}`)
+    if (listRes.error || listRes.status !== 0) return blocked(failure('ERROR', `GH_FAILED:pr_list:${listRes.stderr || listRes.error?.message || ''}`, { logs }))
     let openPrs
-    try { openPrs = JSON.parse(listRes.stdout || '[]') } catch { return failure('ERROR', 'GH_OUTPUT_INVALID') }
+    try { openPrs = JSON.parse(listRes.stdout || '[]') } catch { return blocked(failure('ERROR', 'GH_OUTPUT_INVALID', { logs })) }
     let prNumber, prUrl, isReused = false
     if (openPrs.length > 0) {
       if (openPrs[0].headRefOid !== storyHead) return blocked(failure('BLOCKED', 'PR_HEAD_MISMATCH', { logs }))
@@ -155,19 +155,19 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
       ].join('\n') + '\n'
       writeFileSync(bodyPath, bodyContent)
       const createRes = invokeGh(root, ctx, ['pr', 'create', '--base', integration, '--head', branch, '--title', `merge(story-${storyId}): integrate`, '--body-file', bodyPath])
-      if (createRes.error || createRes.status !== 0) return failure('ERROR', `GH_FAILED:pr_create:${createRes.stderr || createRes.error?.message || ''}`)
+      if (createRes.error || createRes.status !== 0) return blocked(failure('ERROR', `GH_FAILED:pr_create:${createRes.stderr || createRes.error?.message || ''}`, { logs }))
       const viewRes = invokeGh(root, ctx, ['pr', 'view', branch, '--json', 'number,url'])
-      if (viewRes.error || viewRes.status !== 0) return failure('ERROR', `GH_FAILED:pr_view:${viewRes.stderr || viewRes.error?.message || ''}`)
+      if (viewRes.error || viewRes.status !== 0) return blocked(failure('ERROR', `GH_FAILED:pr_view:${viewRes.stderr || viewRes.error?.message || ''}`, { logs }))
       let viewData
-      try { viewData = JSON.parse(viewRes.stdout) } catch { return failure('ERROR', 'GH_OUTPUT_INVALID') }
+      try { viewData = JSON.parse(viewRes.stdout) } catch { return blocked(failure('ERROR', 'GH_OUTPUT_INVALID', { logs })) }
       prNumber = viewData.number
       prUrl = viewData.url
     }
     const hb = heartbeatStory(root, storyId, generation, 'PR_OPEN')
-    if (hb.status !== 'APPLIED') return hb
+    if (hb.status !== 'APPLIED') return blocked(hb)
     mark('PR_OPEN', { prNumber, prUrl, storyHead, preflightMerge, logs })
     return { status: isReused ? 'READY' : 'APPLIED', reasons: [], storyId, generation, prNumber, prUrl, storyHead, base, preflightMerge, logs }
-  } catch (error) { return failure('ERROR', error.message, { logs }) }
+  } catch (error) { return blocked ? blocked(failure('ERROR', error.message, { logs })) : failure('ERROR', error.message, { logs }) }
   finally {
     try {
       if (scratch && existsSync(scratch)) git(root, ['worktree', 'remove', '--force', scratch])
