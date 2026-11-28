@@ -96,6 +96,18 @@ const conflictDialogState = ref<{
   error: null,
 })
 
+const activeConflict = computed(() => {
+  const { challenge, date } = conflictDialogState.value
+  if (!challenge || !date) return undefined
+  return completionConflicts.getConflict(challenge.id, date)
+})
+
+watch(activeConflict, (conflict) => {
+  if (conflictDialogState.value.open && !conflict) {
+    closeConflictDialog()
+  }
+})
+
 function openConflictDialog(challenge: ChallengeListItem) {
   const date = targetDateFor(challenge) ?? ''
   conflictDialogState.value = {
@@ -458,15 +470,14 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
     <!-- Completion Conflict Choice Dialog -->
     <CompletionConflictDialog
-      v-if="conflictDialogState.challenge"
+      v-if="conflictDialogState.challenge && activeConflict"
       :open="conflictDialogState.open"
       :challenge-name="conflictDialogState.challenge.name"
       :local-date="conflictDialogState.date"
-      :saved-is-done="conflictDialogState.challenge.today.is_done"
-      :saved-version="conflictDialogState.challenge.today.completion_version"
+      :saved-is-done="activeConflict.snapshot.is_done"
+      :saved-version="activeConflict.snapshot.completion_version"
       :busy="conflictDialogState.busy"
       :error="conflictDialogState.error"
-      @confirm="handleResolveConflict"
       @resolve="handleResolveConflict"
       @close="closeConflictDialog"
     />

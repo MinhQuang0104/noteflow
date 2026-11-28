@@ -12,7 +12,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  confirm: [chosenIsDone: boolean]
   resolve: [chosenIsDone: boolean]
   close: []
 }>()
@@ -101,7 +100,6 @@ function preventNativeCancel(event: Event): void {
 
 function confirmChoice(): void {
   if (selectedChoice.value === null || props.busy) return
-  emit('confirm', selectedChoice.value)
   emit('resolve', selectedChoice.value)
 }
 
@@ -222,6 +220,7 @@ onBeforeUnmount(() => {
         <p
           v-if="error"
           id="completion-conflict-error"
+          data-testid="completion-conflict-error"
           role="alert"
           aria-live="polite"
           class="rounded-md bg-rose-50 p-2.5 text-xs text-rose-800"

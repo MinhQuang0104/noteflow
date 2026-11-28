@@ -68,14 +68,31 @@ test('offers "Đã hoàn thành" and "Chưa hoàn thành" with no default choice
   await choiceDone.setValue()
   expect((confirmBtn.element as HTMLButtonElement).disabled).toBe(false)
   await confirmBtn.trigger('click')
-  expect(wrapper.emitted('confirm')).toEqual([[true]])
   expect(wrapper.emitted('resolve')).toEqual([[true]])
+  expect(wrapper.emitted('confirm')).toBeUndefined()
 
   // Selecting "Chưa hoàn thành" emits false
   await choiceNotDone.setValue()
   await confirmBtn.trigger('click')
-  expect(wrapper.emitted('confirm')).toEqual([[true], [false]])
   expect(wrapper.emitted('resolve')).toEqual([[true], [false]])
+  expect(wrapper.emitted('confirm')).toBeUndefined()
+})
+
+test('resets choice when savedIsDone or savedVersion props change', async () => {
+  const wrapper = mount(CompletionConflictDialog, { props: baseProps })
+  const choiceDone = wrapper.get('[data-testid="choice-done"]')
+  const confirmBtn = wrapper.get('[data-testid="completion-conflict-confirm"]')
+
+  await choiceDone.setValue()
+  expect((confirmBtn.element as HTMLButtonElement).disabled).toBe(false)
+
+  // Newer snapshot arrives
+  await wrapper.setProps({ savedIsDone: true, savedVersion: 3 })
+  await flushPromises()
+
+  // Choice is reset, confirm is disabled
+  expect(wrapper.findAll('input[type="radio"]:checked')).toHaveLength(0)
+  expect((confirmBtn.element as HTMLButtonElement).disabled).toBe(true)
 })
 
 test('closes on Escape with no change and returns focus to "Chọn trạng thái"', async () => {

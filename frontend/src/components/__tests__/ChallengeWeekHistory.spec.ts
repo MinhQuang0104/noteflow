@@ -7,6 +7,7 @@ import { h } from 'vue'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
 
@@ -439,6 +440,174 @@ test('a conflicting undo on a day keeps latest saved state and dialog resolves w
   expect(mark.mock.calls[1]?.[2]).toMatchObject({ is_done: false, base_completion_version: 2 })
   expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
   expect(w.find('#history-conflict-status').exists()).toBe(false)
+})
+
+test('clicking confirm in history conflict dialog calls completionConflicts.resolve exactly once and failed outcome keeps dialog open with error', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  const conflictsStore = useCompletionConflictsStore()
+  const resolveSpy = vi.spyOn(conflictsStore, 'resolve')
+
+  // Mock resolution failure
+  mark.mockRejectedValueOnce(new Error('Mạng bị lỗi khi gửi resolution'))
+
+  await w.get('[data-testid="choice-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Called exactly once per click (F-26B-1)
+  expect(resolveSpy).toHaveBeenCalledTimes(1)
+  expect(mark).toHaveBeenCalledTimes(2)
+
+  // Dialog stays open with error (F-26B-1)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
+})
+
+test('a second 409 conflict keeps the history conflict dialog open with updated saved state', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.get('[data-testid="completion-conflict-saved-state"]').text()).toContain('Chưa hoàn thành')
+
+  // Mock second 409 arriving during resolution (server advances to version 3, still opposite to choice)
+  mark.mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict 2', 409, {
+      message: 'conflict 2',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 3,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 3 },
+    }),
+  )
+
+  await w.get('[data-testid="choice-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Dialog stays open (F-26B-1, F-26B-2)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  const conflictsStore = useCompletionConflictsStore()
+  expect(conflictsStore.getConflict(challengeId, '2026-09-17')?.snapshot.completion_version).toBe(3)
+  const confirmBtn = w.get('[data-testid="completion-conflict-confirm"]').element as HTMLButtonElement
+  expect(confirmBtn.disabled).toBe(true)
+})
+
+test('a newer snapshot from week refetch updates the history conflict dialog or closes it if resolved', async () => {
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  // Refetch observes updated week data with version 3 (still is_done=false)
+  const conflictsStore = useCompletionConflictsStore()
+  conflictsStore.observeWeekDays(challengeId, {
+    week: serverWeek.week,
+    days: [
+      day('2026-09-14'),
+      day('2026-09-15'),
+      day('2026-09-16'),
+      day('2026-09-17', { is_done: false, completion_version: 3 }),
+      day('2026-09-18'),
+      day('2026-09-19'),
+      day('2026-09-20'),
+    ],
+  })
+  await flushPromises()
+
+  // Still open with version 3
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(conflictsStore.getConflict(challengeId, '2026-09-17')?.snapshot.completion_version).toBe(3)
+
+  // Another refetch observes server has converged to matching state (is_done=true, version 4)
+  conflictsStore.observeWeekDays(challengeId, {
+    week: serverWeek.week,
+    days: [
+      day('2026-09-14'),
+      day('2026-09-15'),
+      day('2026-09-16'),
+      day('2026-09-17', { is_done: true, completion_version: 4 }),
+      day('2026-09-18'),
+      day('2026-09-19'),
+      day('2026-09-20'),
+    ],
+  })
+  await flushPromises()
+
+  // Conflict resolved -> dialog closes automatically (F-26B-2)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(false)
+})
+
+test('day grid retains aria-label "Các ngày trong tuần", styling and markers, and retry button styling (F-26B-3)', async () => {
+  const w = await mountHistory()
+
+  // Day grid ol has aria-label="Các ngày trong tuần" and no role="list"
+  const ol = w.get('ol')
+  expect(ol.attributes('aria-label')).toBe('Các ngày trong tuần')
+  expect(ol.attributes('role')).toBeUndefined()
+
+  // Day button has correct classes (Story 2.4 ring-2 ring-indigo-500)
+  const selectedBtn = dayButton(w, '2026-09-19')
+  expect(selectedBtn.classes()).toContain('ring-2')
+  expect(selectedBtn.classes()).toContain('ring-indigo-500')
+
+  // Unselected day button
+  const otherBtn = dayButton(w, '2026-09-14')
+  expect(otherBtn.classes()).toContain('border-slate-200')
+  expect(otherBtn.classes()).not.toContain('ring-2')
 })
 
 test('a failed change keeps the latest saved state and retries the same command', async () => {

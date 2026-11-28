@@ -10,6 +10,7 @@ import * as notebooksApi from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 import TodayView from '../TodayView.vue'
@@ -515,6 +516,188 @@ test('choosing "Chưa hoàn thành" sends no request and clears the warning', as
   expect(wrapper.find('[data-testid="challenge-conflict-choose-button"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
   expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+})
+
+test('clicking confirm in conflict dialog calls completionConflicts.resolve exactly once and a failed outcome keeps the dialog open with error', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  // Trigger initial Done -> 409 conflict
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await wrapper.get('[data-testid="challenge-conflict-choose-button"]').trigger('click')
+  await flushPromises()
+
+  // Spy on resolve
+  const conflictsStore = useCompletionConflictsStore()
+  const resolveSpy = vi.spyOn(conflictsStore, 'resolve')
+
+  // Simulate network failure on resolution
+  markSpy.mockRejectedValueOnce(new Error('Lỗi kết nối khi gửi resolution'))
+
+  // Select "Đã hoàn thành" and click confirm ONCE
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Proves resolve was called exactly once on one click (F-26B-1)
+  expect(resolveSpy).toHaveBeenCalledTimes(1)
+  expect(markSpy).toHaveBeenCalledTimes(2)
+
+  // Proves dialog stays open with error message (F-26B-1)
+  expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(wrapper.get('[data-testid="completion-conflict-error"]').text()).toContain('Lỗi kết nối khi gửi resolution')
+})
+
+test('a second 409 conflict keeps the dialog open and updates the shown saved state', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  // Trigger initial Done -> 409 conflict
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await wrapper.get('[data-testid="challenge-conflict-choose-button"]').trigger('click')
+  await flushPromises()
+
+  // Initially shows saved state "Chưa hoàn thành" (version 2)
+  expect(wrapper.get('[data-testid="completion-conflict-saved-state"]').text()).toContain('Chưa hoàn thành')
+
+  // Resolution attempt encounters another 409 (server advanced to version 3, still opposite to chosen state)
+  markSpy.mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict 2', 409, {
+      message: 'Conflict 2',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 3,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 3 },
+    }),
+  )
+
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Dialog stays open (F-26B-1, F-26B-2)
+  expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  // Conflict store reflects the newer snapshot version 3
+  const conflictsStore = useCompletionConflictsStore()
+  expect(conflictsStore.getConflict(challenge.id, '2026-09-19')?.snapshot.completion_version).toBe(3)
+
+  // Confirm button is disabled again until user selects a new choice against the updated state
+  const confirmBtn = wrapper.get('[data-testid="completion-conflict-confirm"]').element as HTMLButtonElement
+  expect(confirmBtn.disabled).toBe(true)
+})
+
+test('a newer snapshot from refetch updates the shown saved state or closes when conflict disappears', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  // Trigger initial Done -> 409 conflict (intended is_done=true, server is_done=false v2)
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await wrapper.get('[data-testid="challenge-conflict-choose-button"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(wrapper.get('[data-testid="completion-conflict-saved-state"]').text()).toContain('Chưa hoàn thành')
+
+  // Background refetch / observation updates to newer snapshot v3 (still is_done=false, so still opposite)
+  const conflictsStore = useCompletionConflictsStore()
+  conflictsStore.observeChallengeList({
+    challenges: [
+      listItem(challenge, {
+        today: { local_date: '2026-09-19', is_done: false, completion_version: 3 },
+      }),
+    ],
+  })
+  await flushPromises()
+
+  // Dialog stays open and reflects the latest snapshot version (v3)
+  expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(conflictsStore.getConflict(challenge.id, '2026-09-19')?.snapshot.completion_version).toBe(3)
+
+  // Another refetch arrives where server has converged to is_done=true (matching intended choice!)
+  conflictsStore.observeChallengeList({
+    challenges: [
+      listItem(challenge, {
+        today: { local_date: '2026-09-19', is_done: true, completion_version: 4 },
+      }),
+    ],
+  })
+  await flushPromises()
+
+  // Conflict disappeared -> dialog automatically closes (F-26B-2)
+  expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(false)
 })
 
 test('an already-done day shows Done without a second request', async () => {

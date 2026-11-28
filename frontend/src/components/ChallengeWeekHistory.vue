@@ -122,6 +122,17 @@ const selectedDayConflict = computed(() => {
 
 const hasSelectedConflict = computed(() => selectedDayConflict.value !== undefined)
 
+const activeConflictDay = computed(() => {
+  if (!props.challengeId || !conflictDialogDay.value) return undefined
+  return completionConflicts.getConflict(props.challengeId, conflictDialogDay.value.local_date)
+})
+
+watch(activeConflictDay, (conflict) => {
+  if (conflictDialogDay.value && !conflict) {
+    closeConflictDialog()
+  }
+})
+
 // Before the week loads, today keeps its journal editor as it had before the history existed;
 // the server still validates every journal write against the challenge day window.
 const journalDate = computed<string | null>(() => {
@@ -144,9 +155,9 @@ function stateKey(challengeId: string, date: string): string {
   return `${challengeId}:${date}`
 }
 
-function shiftDate(date: string, numDays: number): string {
+function shiftDate(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`)
-  value.setUTCDate(value.getUTCDate() + numDays)
+  value.setUTCDate(value.getUTCDate() + days)
   return value.toISOString().slice(0, 10)
 }
 
@@ -464,37 +475,32 @@ async function retryLoad(): Promise<void> {
       <button
         id="week-history-load-retry"
         type="button"
-        class="text-xs font-semibold text-rose-800 underline hover:text-rose-950"
+        class="font-semibold text-indigo-700 underline hover:text-indigo-900"
         @click="retryLoad"
       >
         Thử lại
       </button>
     </div>
 
-    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5 sm:gap-2" role="list">
+    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
       <li v-for="(day, index) in days" :key="day.local_date">
         <button
           type="button"
-          :data-testid="'history-day-' + day.local_date"
+          :data-testid="`history-day-${day.local_date}`"
           :aria-label="dayLabel(day, index)"
-          :aria-pressed="day.local_date === selectedDate ? 'true' : 'false'"
-          class="flex w-full flex-col items-center rounded-lg border p-2 text-center transition focus-visible:outline-2 focus-visible:outline-indigo-600"
+          :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
+          class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
           :class="[
-            day.local_date === selectedDate ? 'border-indigo-600 bg-indigo-50/50 shadow-sm' : 'border-slate-200 bg-white hover:bg-slate-50',
-            !day.editable ? 'opacity-60' : '',
+            selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
+            day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
+            day.editable ? '' : 'bg-slate-50 text-slate-400',
           ]"
           @click="selectDay(day)"
         >
-          <span class="text-[11px] font-medium text-slate-500">{{ weekdayLabel(index) }}</span>
-          <span class="mt-0.5 text-xs font-semibold text-slate-900">{{ day.local_date.slice(8) }}</span>
-          <span
-            class="mt-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-            :class="day.is_done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
-          >
-            {{ day.is_done ? 'Done' : 'Chưa' }}
-          </span>
-          <span v-if="day.has_journal" class="mt-0.5 text-[10px] text-indigo-700" title="Có nhật ký">
-            📝
+          <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
+          <span>{{ day.local_date.slice(8) }}</span>
+          <span aria-hidden="true" class="mt-0.5 h-4">
+            {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
           </span>
           <span v-if="day.local_date === accountDate" aria-hidden="true" class="text-[10px] font-semibold text-indigo-700">
             Hôm nay
@@ -608,15 +614,14 @@ async function retryLoad(): Promise<void> {
 
     <!-- Completion Conflict Dialog -->
     <CompletionConflictDialog
-      v-if="conflictDialogDay"
+      v-if="conflictDialogDay && activeConflictDay"
       :open="Boolean(conflictDialogDay)"
       :challenge-name="challengeName"
       :local-date="conflictDialogDay.local_date"
-      :saved-is-done="conflictDialogDay.is_done"
-      :saved-version="conflictDialogDay.completion_version"
+      :saved-is-done="activeConflictDay.snapshot.is_done"
+      :saved-version="activeConflictDay.snapshot.completion_version"
       :busy="conflictDialogBusy"
       :error="conflictDialogError"
-      @confirm="handleResolveConflict"
       @resolve="handleResolveConflict"
       @close="closeConflictDialog"
     />
