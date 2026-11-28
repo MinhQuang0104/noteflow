@@ -234,3 +234,41 @@ test('two PostgreSQL opposite writers on the same base leave one winner and one 
         ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(1)
         ->and($conn2->table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(1);
 });
+
+test('the losing device resolves a PostgreSQL opposite race from the conflict snapshot once with one version and revision step', function () {
+    $owner = completionConcurrencyOwner();
+    $challengeId = completionConcurrencyChallenge($owner);
+    completionConcurrencyDone($owner, $challengeId);
+
+    [, $runSecond] = completionConcurrencyRace(
+        completionConcurrencyCommand($owner, $challengeId, false, 1),
+        completionConcurrencyCommand($owner, $challengeId, true, 1),
+    );
+
+    $snapshot = null;
+    try {
+        $runSecond();
+        $this->fail('Expected the stale opposite writer to conflict');
+    } catch (VersionConflictException $exception) {
+        $snapshot = $exception->currentSnapshot;
+    }
+    expect($snapshot)->toMatchArray(['is_done' => false, 'completion_version' => 2]);
+
+    // The owner chooses Done again: a new command from the snapshot's version with the current epoch.
+    $resolution = completionConcurrencyCommand($owner, $challengeId, true, $snapshot['completion_version']);
+    $resolved = app(MarkCompletionUseCase::class)->execute($resolution);
+    $replayed = app(MarkCompletionUseCase::class)->execute($resolution);
+
+    $conn2 = DB::connection('pgsql_second');
+    $row = $conn2->table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect($resolved['completion'])->toMatchArray(['is_done' => true, 'completion_version' => 3])
+        ->and($resolved['week_progress'])->toMatchArray(['done_days' => 1, 'target_days' => 3])
+        ->and($resolved['account_revision'])->toBe(2)
+        ->and($replayed)->toEqual($resolved)
+        ->and((bool) $row->is_done)->toBeTrue()
+        ->and((int) $row->completion_version)->toBe(3)
+        ->and($row->journal)->toBe('Kept')
+        ->and((int) $row->journal_version)->toBe(1)
+        ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(2)
+        ->and($conn2->table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(2);
+});

@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "story_id": "2.6",
+  "slice_id": "B",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "735dfeedaf650bb65a916247735e9f00346204f4",
+  "baseline_commit": "3c25bd6735a473e33c6cfc98032691bbedfb50e4",
+  "subject_digest": "sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e",
+  "created_from_head": "735dfeedaf650bb65a916247735e9f00346204f4",
+  "changed_paths_sha256": "sha256:45950a9c8e7b81368ce73532698720c65f26e47b8ab16bf03b5e17c179e8f5ff",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-6, Windows 11, Node frontend; Lead rerun after AGY worker_done; clean"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-6, Windows 11, Node frontend; Lead rerun after AGY worker_done; clean"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/CompletionConflictDialog.spec.ts src/views/__tests__/today.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/stores/__tests__/completionConflicts.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-6, Windows 11, Node frontend; Lead rerun after AGY worker_done; 5 files, 77 tests passed"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-2-6, Windows 11, Docker Desktop per-worktree runtime; 73 passed, 5 skipped (attempt 1 also 73/5)"
+    }
+  ],
+  "worker": {
+    "executor": "agy",
+    "orca": {
+      "run_id": "run_47952feeb101",
+      "task_id": "task_97e08025f3ed",
+      "dispatch_ids": [
+        "ctx_6ef1c0202e89"
+      ]
+    },
+    "attempt": 2,
+    "contract_sha256": "5460aea69d8cb53224cedbbf85dee60876e999a23fc5d55d75a41e6495a03642",
+    "worker_report_sha256": "f1ba6f80c6b316c6e9ea7b7096bfa65ebf86d7bb7a2e4e60240f6b37e96eebc2",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "3c25bd6735a473e33c6cfc98032691bbedfb50e4",
+      "allowed": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/CompletionConflictDialog.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/today.spec.ts",
+        "tests/e2e/done-conflict.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/CompletionConflictDialog.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/today.spec.ts"
+      ]
+    }
+  }
+}

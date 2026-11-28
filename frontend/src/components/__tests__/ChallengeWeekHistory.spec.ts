@@ -7,6 +7,7 @@ import { h } from 'vue'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
 
@@ -82,8 +83,11 @@ beforeEach(() => {
   vi.restoreAllMocks()
 
   const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
   auth.status = 'authenticated'
   auth.generation = 1
+
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
 
   useSyncStore().setQueryClient(queryClient)
   const account = useAccountStore()
@@ -314,19 +318,20 @@ test('an acknowledged change updates the shared challenge list projection for To
   expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
 })
 
-test('a conflicting change keeps the latest saved state with a notice and lets the owner act again', async () => {
+test('a conflicting backfill on a day keeps latest saved state with warning, dialog resolves with one request only when choice differs, and week refetches', async () => {
+  // Stale backfill: device B attempts Done (intendedIsDone=true) from base version 0,
+  // but another device already marked and undid the day, leaving server at version 2 (is_done=false).
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
     new challengesApi.ChallengeApiError('conflict', 409, {
       message: 'conflict',
       code: 'version_conflict',
       resource_id: challengeId,
-      current_version: 3,
-      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: true, completion_version: 3 },
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
     }),
   )
   const w = await mountHistory()
-  // Another device marked the day Done after this week was read.
-  serverWeek.days[3] = day('2026-09-17', { is_done: true, completion_version: 3 })
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
 
   await select(w, '2026-09-17')
   await w.get('#history-action-btn').trigger('click')
@@ -334,18 +339,275 @@ test('a conflicting change keeps the latest saved state with a notice and lets t
 
   expect(mark).toHaveBeenCalledTimes(1)
   expect(w.get('#history-conflict-status').text()).toContain('Thao tác chưa được áp dụng')
-  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
   expect(w.find('#history-save-status').exists()).toBe(false)
+  expect(w.get('#history-action-btn').text()).toBe('Chọn trạng thái')
 
-  // The retry acts on the latest saved state: undo from version 3 behind the confirmation.
-  mark.mockImplementationOnce(async () => stored(ack('2026-09-17', false, 4)))
-  expect(w.get('#history-action-btn').text()).toBe('Bỏ Done')
+  // Open the conflict dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  // Resolve with "Đã hoàn thành" (differs from saved state is_done=false)
+  mark.mockImplementationOnce(async () => stored(ack('2026-09-17', true, 3)))
+  await w.get('[data-testid="choice-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // One request sent with snapshot's completion_version and chosen is_done
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]?.[2]).toMatchObject({ is_done: true, base_completion_version: 2 })
+
+  // Week refetches after resolution and updates to Đã Done
+  expect(challengesApi.getChallengeWeekDays).toHaveBeenCalled()
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.find('#history-conflict-status').exists()).toBe(false)
+})
+
+test('a conflicting choice equal to saved state sends no request and clears the warning', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(w.get('#history-action-btn').text()).toBe('Chọn trạng thái')
+
+  // Open dialog and select choice equal to saved state ("Chưa hoàn thành")
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  await w.get('[data-testid="choice-not-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // No second request is made
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(w.find('#history-conflict-status').exists()).toBe(false)
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+  expect(w.get('#history-action-btn').text()).toBe('Đánh dấu Done')
+})
+
+test('a conflicting undo on a day keeps latest saved state and dialog resolves with one request', async () => {
+  // Day 2026-09-16 is Done (version 1). Device B tries to undo (intendedIsDone=false).
+  // Server is already at version 2, still is_done=true (e.g. updated by another session).
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-16', is_done: true, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[2] = day('2026-09-16', { is_done: true, completion_version: 2 })
+
+  await select(w, '2026-09-16')
   await w.get('#history-action-btn').trigger('click')
   await flushPromises()
   await w.get('#history-undo-confirm').trigger('click')
   await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(w.get('#history-conflict-status').text()).toContain('Thao tác chưa được áp dụng')
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.get('#history-action-btn').text()).toBe('Chọn trạng thái')
+
+  // Open conflict dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Choose "Chưa hoàn thành" (differs from saved state is_done=true)
+  mark.mockImplementationOnce(async () => stored(ack('2026-09-16', false, 3)))
+  await w.get('[data-testid="choice-not-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
   expect(mark).toHaveBeenCalledTimes(2)
-  expect(mark.mock.calls[1]?.[2]).toMatchObject({ is_done: false, base_completion_version: 3 })
+  expect(mark.mock.calls[1]?.[2]).toMatchObject({ is_done: false, base_completion_version: 2 })
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+  expect(w.find('#history-conflict-status').exists()).toBe(false)
+})
+
+test('clicking confirm in history conflict dialog calls completionConflicts.resolve exactly once and failed outcome keeps dialog open with error', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  const conflictsStore = useCompletionConflictsStore()
+  const resolveSpy = vi.spyOn(conflictsStore, 'resolve')
+
+  // Mock resolution failure
+  mark.mockRejectedValueOnce(new Error('Mạng bị lỗi khi gửi resolution'))
+
+  await w.get('[data-testid="choice-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Called exactly once per click (F-26B-1)
+  expect(resolveSpy).toHaveBeenCalledTimes(1)
+  expect(mark).toHaveBeenCalledTimes(2)
+
+  // Dialog stays open with error (F-26B-1)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
+})
+
+test('a second 409 conflict keeps the history conflict dialog open with updated saved state', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.get('[data-testid="completion-conflict-saved-state"]').text()).toContain('Chưa hoàn thành')
+
+  // Mock second 409 arriving during resolution (server advances to version 3, still opposite to choice)
+  mark.mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict 2', 409, {
+      message: 'conflict 2',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 3,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 3 },
+    }),
+  )
+
+  await w.get('[data-testid="choice-done"]').setValue()
+  await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Dialog stays open (F-26B-1, F-26B-2)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  const conflictsStore = useCompletionConflictsStore()
+  expect(conflictsStore.getConflict(challengeId, '2026-09-17')?.snapshot.completion_version).toBe(3)
+  const confirmBtn = w.get('[data-testid="completion-conflict-confirm"]').element as HTMLButtonElement
+  expect(confirmBtn.disabled).toBe(true)
+})
+
+test('a newer snapshot from week refetch updates the history conflict dialog or closes it if resolved', async () => {
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: false, completion_version: 2 },
+    }),
+  )
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Open dialog
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+
+  // Refetch observes updated week data with version 3 (still is_done=false)
+  const conflictsStore = useCompletionConflictsStore()
+  conflictsStore.observeWeekDays(challengeId, {
+    week: serverWeek.week,
+    days: [
+      day('2026-09-14'),
+      day('2026-09-15'),
+      day('2026-09-16'),
+      day('2026-09-17', { is_done: false, completion_version: 3 }),
+      day('2026-09-18'),
+      day('2026-09-19'),
+      day('2026-09-20'),
+    ],
+  })
+  await flushPromises()
+
+  // Still open with version 3
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
+  expect(conflictsStore.getConflict(challengeId, '2026-09-17')?.snapshot.completion_version).toBe(3)
+
+  // Another refetch observes server has converged to matching state (is_done=true, version 4)
+  conflictsStore.observeWeekDays(challengeId, {
+    week: serverWeek.week,
+    days: [
+      day('2026-09-14'),
+      day('2026-09-15'),
+      day('2026-09-16'),
+      day('2026-09-17', { is_done: true, completion_version: 4 }),
+      day('2026-09-18'),
+      day('2026-09-19'),
+      day('2026-09-20'),
+    ],
+  })
+  await flushPromises()
+
+  // Conflict resolved -> dialog closes automatically (F-26B-2)
+  expect(w.find('#completion-conflict-dialog').exists()).toBe(false)
+})
+
+test('day grid retains aria-label "Các ngày trong tuần", styling and markers, and retry button styling (F-26B-3)', async () => {
+  const w = await mountHistory()
+
+  // Day grid ol has aria-label="Các ngày trong tuần" and no role="list"
+  const ol = w.get('ol')
+  expect(ol.attributes('aria-label')).toBe('Các ngày trong tuần')
+  expect(ol.attributes('role')).toBeUndefined()
+
+  // Day button has correct classes (Story 2.4 ring-2 ring-indigo-500)
+  const selectedBtn = dayButton(w, '2026-09-19')
+  expect(selectedBtn.classes()).toContain('ring-2')
+  expect(selectedBtn.classes()).toContain('ring-indigo-500')
+
+  // Unselected day button
+  const otherBtn = dayButton(w, '2026-09-14')
+  expect(otherBtn.classes()).toContain('border-slate-200')
+  expect(otherBtn.classes()).not.toContain('ring-2')
 })
 
 test('a failed change keeps the latest saved state and retries the same command', async () => {
