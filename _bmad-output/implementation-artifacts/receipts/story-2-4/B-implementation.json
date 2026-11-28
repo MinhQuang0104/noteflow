@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "2.4",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "baseline_commit": "6b99600e00deb03b9d7456677871e4bc0c01a32e",
+  "subject_digest": "sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64",
+  "created_from_head": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+  "commands": [
+    {
+      "command": "npm run type-check (frontend)",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; no errors"
+    },
+    {
+      "command": "npm run lint (frontend)",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; no findings"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts (frontend)",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; 4 files, 50 passed"
+    },
+    {
+      "command": "npx vitest --run (frontend, full unit suite)",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; 20 files, 262 passed"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e (pre-checkpoint, identical working tree)",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend, per-worktree Docker test runtime; 67 passed, 5 skipped (3.1m), including challenge-history.spec.ts 3 tests on laptop and phone"
+    }
+  ]
+}
