@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "notes-view",
-  "purpose": "Notes workspace view (Story 4.1 notebook column, Story 4.2 note list and editor, Story 4.3 draft-backed editor, non-blocking switching, narrow-viewport drill-down and the AppShell unsaved-note guard; Story 4.4 note menu, move and delete dialogs; Story 4.6 search overlay and shortcut), the /notes route and the notes e2e paths.",
+  "purpose": "Notes workspace view (Story 4.1 notebook column, Story 4.2 note list and editor, Story 4.3 draft-backed editor, non-blocking switching, narrow-viewport drill-down and the AppShell unsaved-note guard; Story 4.4 note menu, move and delete dialogs; Story 4.5 note conflict dialog and remote-delete notice; Story 4.6 search overlay and shortcut), the /notes route and the notes e2e paths.",
   "scope_boundary": "Proves the Notes view and router unit tests, type-check and lint; does not prove e2e, backend behavior or the client.",
   "covered_paths": [
     "frontend/src/views/NotesView.vue",
@@ -22,7 +22,10 @@
     "frontend/src/components/NoteDeleteDialog.vue",
     "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
     "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
-    "tests/e2e/note-move-delete.spec.ts"
+    "tests/e2e/note-move-delete.spec.ts",
+    "frontend/src/components/NoteConflictDialog.vue",
+    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts",
+    "tests/e2e/note-conflict.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/views/NotesView.vue": "fef4f4d977bc4581ef3d04a9a0db7e5736cdfb85",
@@ -43,6 +46,9 @@
     "frontend/src/components/NoteDeleteDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/components/__tests__/NoteMoveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-move-delete.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/note-move-delete.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/NoteConflictDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/note-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }

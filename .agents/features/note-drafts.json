@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "note-drafts",
-  "purpose": "Story 4.3 slice A: the per-note in-session draft store (AD-7) with debounced autosave, non-blocking flush, coalescing and stale-acknowledgement protection.",
+  "purpose": "Story 4.3 slice A: the per-note in-session draft store (AD-7) with debounced autosave, non-blocking flush, coalescing and stale-acknowledgement protection, extended by Story 4.4 move and delete and Story 4.5 conflict resolution and remote delete.",
   "scope_boundary": "Proves the note draft store unit tests, type-check and lint; does not prove the Notes UI, e2e, backend behavior or the client.",
   "covered_paths": [
     "frontend/src/stores/noteDrafts.ts",

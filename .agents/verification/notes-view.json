@@ -43,11 +43,12 @@
         "src/components/__tests__/AppShell.spec.ts",
         "src/components/__tests__/NoteSearchOverlay.spec.ts",
         "src/components/__tests__/NoteMoveDialog.spec.ts",
-        "src/components/__tests__/NoteDeleteDialog.spec.ts"
+        "src/components/__tests__/NoteDeleteDialog.spec.ts",
+        "src/components/__tests__/NoteConflictDialog.spec.ts"
       ]
     }
   ],
   "unresolved": [
-    "E2E (tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/note-autosave.spec.ts, tests/e2e/note-search.spec.ts, tests/e2e/note-move-delete.spec.ts, db-helper.php) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
+    "E2E (tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/note-autosave.spec.ts, tests/e2e/note-search.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/note-conflict.spec.ts, db-helper.php) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
   ]
 }
