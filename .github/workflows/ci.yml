@@ -1,8 +1,15 @@
 name: CI
 
 on:
-  push:
   pull_request:
+    branches: [develop, main, prod]
+  push:
+    branches: [develop, main, prod]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -149,3 +156,65 @@ jobs:
           docker run --rm --add-host php-fpm:127.0.0.1
           -v "$PWD/deploy/nginx/noteflow.conf:/etc/nginx/conf.d/default.conf:ro"
           nginx:1.27-alpine nginx -t
+
+  pr-policy:
+    name: pr-policy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Non-PR notice
+        if: github.event_name != 'pull_request'
+        run: echo "No PR policy applies to non-pull_request events (${{ github.event_name }})."
+      - name: Check out base (policy)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: policy
+          fetch-depth: 0
+      - name: Check out head
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+      - name: Set up Node
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.12.0
+      - name: Resolve policy scripts
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ -f "policy/.agents/scripts/branching.mjs" ]; then
+            echo "SCRIPTS_DIR=$GITHUB_WORKSPACE/policy/.agents/scripts" >> "$GITHUB_ENV"
+          else
+            echo "Notice: policy/.agents/scripts/branching.mjs does not exist; using head/.agents/scripts instead"
+            echo "SCRIPTS_DIR=$GITHUB_WORKSPACE/head/.agents/scripts" >> "$GITHUB_ENV"
+          fi
+      - name: branch pair
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          node "${SCRIPTS_DIR}"/branching.mjs check-pr "$HEAD_REF" "$BASE_REF" > /tmp/branch-pair.json
+          exit_code=$?
+          cat /tmp/branch-pair.json
+          exit $exit_code
+      - name: story completion
+        if: github.event_name == 'pull_request'
+        working-directory: head
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          HEAD_KIND=$(node --input-type=module -e "import { readFileSync } from 'node:fs'; process.stdout.write(JSON.parse(readFileSync('/tmp/branch-pair.json', 'utf8')).headKind || '')")
+          if [ "$HEAD_KIND" != "story" ] && [ "$HEAD_KIND" != "legacy-story" ]; then
+            echo "Head kind is '$HEAD_KIND'; story completion check not required."
+            exit 0
+          fi
+          STORY_ID=$(node --input-type=module -e "import { readFileSync } from 'node:fs'; process.stdout.write(JSON.parse(readFileSync('/tmp/branch-pair.json', 'utf8')).storyId || '')")
+          node "${SCRIPTS_DIR}"/check-story-completion.mjs check "$STORY_ID" --expected-head "$HEAD_SHA"
