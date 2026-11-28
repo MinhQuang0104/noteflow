@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:6533a7b012ffa62b8a20eecb2a117f6a13640dc546794a03c81bbceca17914a1
   dependency_sprint_keys: [2-4-ghi-bù-và-sửa-lần-done-sai]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [concurrency, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: 00b19c3f3f07f1e3058f32b691df10960fbd978c
     checkpoint_commit: 7cbc66769b9ffb7ea731f47ad450048a52cc77e4
     subject_digest: sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-6/A-implementation.json
         digest: sha256:e1f28c2630bfbec80fa32d2bc005cfcb40bd38567c229e7313f57ed68b8750fa
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-6/A-verification.json
+        digest: sha256:505c2d2aeeefcd0d6382ff517496264b3c3b5ada5b66f35c284565cba69f504b
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-6/A-review.json
+        digest: sha256:2fdc13548502aaeafdb7d51100084e2f4edb9362616248152e316ce0702e6e1d
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -48,6 +54,23 @@ slices:
       - ChallengeCompletionConcurrencyTest keeps the Story 2.4 proofs that two concurrent identical Done commands and two concurrent identical undo commands from the same base each leave one completion_version step, one account_revision step and no version conflict and that undo keeps journal and journal_version, and proves that after two concurrent opposite commands on one base the losing device's resolution from the conflict snapshot's completion_version with the current epoch applies once with one completion_version step and one account_revision step
       - ChallengeCompletionTest proves a resolution command with the conflict snapshot's completion_version as base and the current epoch applies once and returns the recomputed week_progress, a resolution whose base was overtaken by another change and whose desired state differs from the saved state is a new version_conflict without mutation, and a resolution with a stale epoch is rejected without mutation
       - completionConflicts.spec.ts proves a 409 version_conflict records the intended is_done and the saved snapshot per owner, challenge and local date; the conflict stays across refetches until a choice unless a refetch shows the saved state equal to the intended state, which clears it; a refetch with a newer saved completion_version that still differs from the intended state replaces the snapshot; logout and a data epoch change discard it; choosing the option equal to the saved state sends no request and clears the conflict; choosing the other sends exactly one completion command with a new command_id, the snapshot's completion_version and the current epoch; a second 409 replaces the snapshot with the newer one; and another challenge's or day's conflict is unaffected
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored HIGH slice; focused completion backend tests, type-check, lint and the three focused unit specs PASS; full backend suite 233 passed
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 7cbc66769b9ffb7ea731f47ad450048a52cc77e4
+      risk_context_digest: sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-3, T-4]
@@ -69,8 +92,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-28T13:36:49.936Z"

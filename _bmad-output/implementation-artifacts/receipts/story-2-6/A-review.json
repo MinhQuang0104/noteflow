@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "story_id": "2.6",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "7cbc66769b9ffb7ea731f47ad450048a52cc77e4",
+  "baseline_commit": "00b19c3f3f07f1e3058f32b691df10960fbd978c",
+  "subject_digest": "sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e",
+  "created_from_head": "7cbc66769b9ffb7ea731f47ad450048a52cc77e4",
+  "changed_paths_sha256": "sha256:bbf0b71b1e6eb8f34d1cb381720c06a346bf07b3d84da76655a305b2aaaddd9a",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-2-6 worktree, Windows 11, Docker Desktop per-worktree test runtime noteflow-test-277d74bb48ed on the checkpoint tree; 233 passed (1685 assertions), no test warnings"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Owner decision: APPROVE slice A, given in chat on 2026-11-28 after the Lead review summary. Canonical verification PASS with all four focused checks PASS; bounded diff of the four changed paths reviewed. Backend: no product code change; four new tests prove the resolution from the conflict snapshot applies once with one completion_version and account_revision step and recomputed week_progress, an overtaken resolution is a new version_conflict without mutation, and a stale epoch is rejected without mutation; Story 2.4 identical Done/undo proofs unchanged. Frontend: session-only completionConflicts store keyed by owner, challenge and local date, fenced by owner, auth generation and data epoch; choice equal to saved sends nothing; the other sends one command from the latest snapshot completion_version with the current epoch. Nit, not blocking: after the preflight the record is matched by owner and generation only; a record replaced by a newer 409 is resolved from its newer snapshot, which stays correct."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php",
+      "unit_index": 0,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 1,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/completionConflicts.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/completionConflicts.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    },
+    {
+      "path": "frontend/src/stores/completionConflicts.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    },
+    {
+      "path": "frontend/src/stores/completionConflicts.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "bdadcbf563e8f7d2a0635b5ee87b62f682a98d11a9143e7d02a6b9461da3c1f6"
+    }
+  ],
+  "scope_digest": "sha256:472cd0a0de5ef03c50e9f72a964fdb0c8674b5f2e3bd78010d53574b45b3066c",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "7cbc66769b9ffb7ea731f47ad450048a52cc77e4",
+  "reviewer": {
+    "type": "human",
+    "vendor": null,
+    "independent": false
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/completionConflicts.spec.ts src/views/__tests__/today.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionConcurrencyTest keeps the Story 2.4 proofs that two concurrent identical Done commands and two concurrent identical undo commands from the same base each leave one completion_version step, one account_revision step and no version conflict and that undo keeps journal and journal_version, and proves that after two concurrent opposite commands on one base the losing device's resolution from the conflict snapshot's completion_version with the current epoch applies once with one completion_version step and one account_revision step",
+      "evidence": [
+        {
+          "check": "completion-backend-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionTest proves a resolution command with the conflict snapshot's completion_version as base and the current epoch applies once and returns the recomputed week_progress, a resolution whose base was overtaken by another change and whose desired state differs from the saved state is a new version_conflict without mutation, and a resolution with a stale epoch is rejected without mutation",
+      "evidence": [
+        {
+          "check": "completion-backend-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "completionConflicts.spec.ts proves a 409 version_conflict records the intended is_done and the saved snapshot per owner, challenge and local date; the conflict stays across refetches until a choice unless a refetch shows the saved state equal to the intended state, which clears it; a refetch with a newer saved completion_version that still differs from the intended state replaces the snapshot; logout and a data epoch change discard it; choosing the option equal to the saved state sends no request and clears the conflict; choosing the other sends exactly one completion command with a new command_id, the snapshot's completion_version and the current epoch; a second 409 replaces the snapshot with the newer one; and another challenge's or day's conflict is unaffected",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    }
+  ]
+}
