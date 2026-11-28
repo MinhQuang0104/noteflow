@@ -73,10 +73,10 @@ development_status:
   epic-4-retrospective: optional
 
   epic-5: backlog
-  5-1-tạo-và-quản-lý-event-có-giờ: backlog
-  5-2-xem-lịch-tháng-và-danh-sách-ngày: backlog
+  5-1-tạo-và-quản-lý-event-có-giờ: ready-for-dev
+  5-2-xem-lịch-tháng-và-danh-sách-ngày: ready-for-dev
   5-3-hiển-thị-challenge-done-trên-lịch: backlog
-  5-4-xem-event-trong-hôm-nay: backlog
+  5-4-xem-event-trong-hôm-nay: ready-for-dev
   epic-5-retrospective: optional
 
   epic-6: backlog

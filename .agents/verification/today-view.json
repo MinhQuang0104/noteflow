@@ -7,16 +7,37 @@
     {
       "id": "map",
       "cwd": ".",
-      "argv": ["node", ".agents/scripts/check-feature-map.mjs", "check", ".agents/features/today-view.json"]
+      "argv": [
+        "node",
+        ".agents/scripts/check-feature-map.mjs",
+        "check",
+        ".agents/features/today-view.json"
+      ]
     },
     {
       "id": "type-check",
-      "argv": ["npm", "run", "type-check"]
+      "argv": [
+        "npm",
+        "run",
+        "type-check"
+      ]
     },
     {
       "id": "mapped-tests",
-      "argv": ["npm", "run", "test:unit", "--", "--run", "src/views/__tests__/today.spec.ts", "src/views/__tests__/account-time.spec.ts"]
+      "argv": [
+        "npm",
+        "run",
+        "test:unit",
+        "--",
+        "--run",
+        "src/views/__tests__/today.spec.ts",
+        "src/views/__tests__/account-time.spec.ts",
+        "src/components/__tests__/TodayEvents.spec.ts"
+      ]
     }
   ],
-  "unresolved": ["The recipe does not prove the full time invariant, authentication, or backend behavior."]
+  "unresolved": [
+    "The recipe does not prove the full time invariant, authentication, or backend behavior.",
+    "E2E (tests/e2e/today-events.spec.ts) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
+  ]
 }

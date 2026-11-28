@@ -1,0 +1,74 @@
+---
+schema_version: 2
+story_id: "5.4"
+story:
+  path: _bmad-output/implementation-artifacts/5-4-xem-event-trong-hôm-nay.md
+  normative_digest: sha256:e541be8f07d17849f4857aa1b2571bcf8ea40fd8d6125157d1816c7aca3b6677
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:0878cf1dfffb65a2c953bfb0758c7c85d3e46d1106e6fa8fcafee66fcc9638c0
+sprint_key: 5-4-xem-event-trong-hôm-nay
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:e541be8f07d17849f4857aa1b2571bcf8ea40fd8d6125157d1816c7aca3b6677
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:e541be8f07d17849f4857aa1b2571bcf8ea40fd8d6125157d1816c7aca3b6677
+  dependency_sprint_keys: [5-1-tạo-và-quản-lý-event-có-giờ]
+current_slice: A
+risk:
+  level: MEDIUM
+  flags: []
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, tests/e2e/today-events.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/TodayEvents.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/account-time.spec.ts src/views/__tests__/calendar.spec.ts in frontend
+      - TodayEvents.spec.ts proves the section requests the day from account-today to the next day using the account context date and not the device date, lists events in starts_at order with account-local times, labels an event that started on an earlier day or ends on a later day with that date, shows "Không có sự kiện hôm nay" only after a successful empty load, shows retry on a load error, and links to the Calendar day
+      - today.spec.ts proves the events section sits after the challenge list in reading order, the challenge list, Done and journal behaviour are unchanged, a successful event mutation invalidating the ["events"] prefix refreshes the section, and an account revision change refetches it
+      - calendar.spec.ts proves Calendar and Today use queries under the same ["events"] key prefix and an event created, edited or deleted in Calendar is reflected when Today is shown
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including today-events.spec.ts (an event crossing midnight appears on Today on both account days, a browser context with a device timezone different from the account timezone shows the account-day membership, an event created, edited and deleted in Calendar is reflected on Today without a reload)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 5.4 execution plan
+
+Slice A (AGY) adds the "Sự kiện hôm nay" section to Today on top of the Story
+5.1 day-range query and typed client: account-today from the account context,
+events in time order with labels for events crossing from or into another day,
+empty, error and link states, and the shared ["events"] query prefix that every
+event mutation invalidates so Today and Calendar converge. It changes no
+backend, contract or client code. Slice A is MEDIUM with an AGY executor, so it
+takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: Today only
+shows events and links to the Calendar day for creating or editing; the
+section sits beside the challenge list when wide and below it when narrow,
+always after it in reading order so challenges stay first.
+
+Sequencing: slice A edits frontend/src/views/TodayView.vue and today.spec.ts,
+which Story 2.4 slice A also edits, so this Story starts after Story 2.4 is
+integrated.
+
+Every path in the slice scope is anchored by the today-view or calendar-view
+recipe; anchors of files that do not exist yet use the empty-blob placeholder,
+so the slice must create every listed path. A path that turns out to be
+unnecessary is a Plan maintenance, not an omission.
