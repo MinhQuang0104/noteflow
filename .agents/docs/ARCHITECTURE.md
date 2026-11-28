@@ -10,8 +10,8 @@ Story action should. Root `AGENTS.md`, `.agents/routing/task-router.md` and
 the Runner contracts stay authoritative; if this file disagrees with them, they
 win and this file is stale.
 
-**Last verified:** 2026-11-21 against `main` at `6139549` (`npm run test:v4`
-inventory: 842 test names).
+**Last verified:** 2026-11-28 against `main` at `fad4039` (`npm run test:v4`
+inventory: 848 test names).
 
 **Maintenance rule.** Any V4 Lite migration-lane change that adds, removes or
 re-scopes a component, gate, state store or decision updates this file in the
@@ -39,8 +39,8 @@ Roles:
 
 Principles that shape everything else:
 
-1. **State lives in artifacts, not chat.** Plan, Git, receipts, sprint status
-   and the registry are evidence; session memory and summaries never are.
+1. **State lives in artifacts, not chat.** Plan, Git, receipts and sprint
+   status are evidence; session memory and summaries never are.
 2. **Deterministic gates before model judgment.** Scripts decide scope,
    escalation, verification and policy; the model reviews only what they flag.
 3. **One writer per Story.** One Lead generation writes; AGY works in an
@@ -153,8 +153,8 @@ and `integrate-story` stay with the owner in the morning.
 
 | File | Role |
 |---|---|
-| `v4-overnight.mjs` | Driver. `prepare` (owner present): per queued Story refuse a missing Plan, uncovered recipe paths or an existing worktree, then Orca worktree → claim → `start-story` → `npm ci` where needed → print the authorize command. `run` (unattended): preflight, sequential per-Story loop on `autopilot-status`, one child per action, heartbeat, baseline check, `NO_PROGRESS` stop, deadline, report |
-| `.agents/config/overnight-settings.json` | Child permission allowlist and deny list (owner operations, `refresh-scope`, destructive git, `node -e`, network installs, `.env` reads, Edit of `.agents/**`, `.claude/**`, `_bmad-output/**`). Used with `claude -p --restricted --permission-prompts none`; its hash is part of the night baseline |
+| `v4-overnight.mjs` | Driver. `prepare` (owner present): per queued Story refuse a missing Plan, uncovered recipe paths or an existing worktree, then Orca worktree → claim → `start-story` → `npm ci` where needed → print the authorize command. `run` (unattended): preflight (exited `noteflow-test-*` containers of a prepared Story stop the run with `TEST_CONTAINERS_STOPPED:<story>` and the `docker start` command), sequential per-Story loop on `autopilot-status`, one child per action, heartbeat, baseline check, `NO_PROGRESS` stop, `CHILD_ENDED:<reason>` stop for a child whose `terminal_reason` is not `completed` (both stops list the worktree's uncommitted paths), deadline, report |
+| `.agents/config/overnight-settings.json` | Child permission allowlist and deny list (owner operations incl. `--extend-autopilot`, `refresh-scope`, destructive git, `node -e`, network installs, `.env` reads, Edit of `.agents/**`, `.claude/**`, `_bmad-output/**`). Used with `claude -p --restricted --permission-prompts none`; its hash is part of the night baseline |
 | `move-worker-contract.mjs` | K7, the only kernel addition for the runner (see Worker path) |
 
 ### Measurement and advisory data
@@ -177,7 +177,7 @@ are test support, not components. `v4-verification-fixture.mjs` is one of them
 web UI on `http://127.0.0.1:4777` for Human Gate and owner-review work. The
 control plane does not load, call or depend on it, and nothing in this repo
 references it except this section. This entry was added on 2026-11-15 and
-refreshed on 2026-11-21 from the tool's `main` at `606280a`; per-feature tasks
+refreshed on 2026-11-28 from the tool's `main` at `ba4db8a`; per-feature tasks
 and result reports are in its `docs/tasks/`.
 
 | Aspect | What it does |
@@ -191,7 +191,8 @@ and result reports are in its `docs/tasks/`.
 | Line comments → findings | Exports comments as kernel-shaped findings JSON (`HIGH/MEDIUM/LOW`, `VALID/FALSE_POSITIVE/SPEC_AMBIGUITY/NEEDS_HUMAN_DECISION`) or Markdown for a Lead prompt; stores them in the tool's own `data/reviews/` |
 | AGY analysis (on click only) | Launches a fresh AGY session through `orca agent launch`, **in the tool repo, not a project worktree**, using the tool's own skill `agent-desk-diff-analysis`. The server first builds a diff bundle (manifest and diff packs) in the tool's `data/analyses/<id>/bundle/`, so AGY needs few tool calls; it reads the project with `git -C` and warns if the project's `git status` changes during the run |
 | Agent status | Shows working / waiting for you / turn done / background / offline per agent from Orca's hook state (`orca agent list`), with the rendered screen (`orca terminal read --screen`) as fallback; browser notifications on transitions. Read-only: it sends nothing to terminals |
-| Architecture tab | Draws the Story flow from this file, mapped by heading text in its `maps/architecture.json`. It reads only the committed `main` (`git show` / `cat-file` / `log`), never the working tree, and reports commits under `.agents` since **Last verified** and changed scripts that §3 does not name. It opens only `.md` files under `.agents/docs/`, `.agents/skills/v4-story-runner/`, `.agents/review/`, `.agents/templates/`, `docs/agent-research/`, plus `AGENTS.md` and `CLAUDE.md` |
+| Progress tab ("Tiến độ") | Derives each Story's status from `epics.md`, `sprint-status.yaml` in every worktree, Story files, Plans and the Inbox, with sprint status as the lifecycle truth and the rest as sub-states. It runs **exactly one script of this repo**: the read-only `node .agents/scripts/story-registry.mjs status --json`, only the main worktree's copy, never a Story branch's. It flags sources that disagree (for example sprint status `done` with an open Plan, or an epic not `done` when all its Stories are) |
+| Architecture tab | Draws the Story flow from this file, mapped by heading text in its `maps/architecture.json`. It reads only the committed `main` (`git show` / `cat-file` / `log`), never the working tree, and reports commits under `.agents` since **Last verified** and changed scripts that §3 does not name. It opens only `.md` files under `.agents/docs/`, `.agents/skills/v4-story-runner/`, `.agents/review/`, `.agents/templates/`, `docs/agent-research/`, plus `AGENTS.md` and `CLAUDE.md`. **Research map:** reads the Index table of `docs/agent-research/README.md` and each note (its Status line, Takeaways, links), checks `adopted` notes against §6 Decision log, and ties notes to flow steps through the tool's `maps/research.json`. **Overview view ("Tổng quan"):** a layer frame and a catalog of 14 patterns in the tool's `maps/overview.json` and `maps/patterns.json` (the owner's reading, not authority); it shows ⚠ when a file, §3 subsection, §7 sentence, §6 row or a code evidence sentence (read with `git show main:<file>`) that a map points to disappears |
 | Terminals | Streams `orca terminal read` over SSE and can send prompts to Orca terminals |
 
 Boundaries:
@@ -213,7 +214,15 @@ Boundaries:
   takes backticked paths from the first column of §3 tables (a bare name
   resolves against the directory in the subsection title), and parses the
   **Last verified** line. Renaming any of these needs the matching change in
-  its `maps/architecture.json` or parser.
+  its `maps/architecture.json` or parser. The research map and overview view
+  also read the numbered list after "Principles that shape everything else"
+  and the `Role | Who | Owns` table in §1; the `###` subsection names of §3
+  (matched by name, the directory in parentheses dropped); the
+  `Store | Location | Authority` table in §4 (matched by the Store column,
+  parentheses dropped); the `Date | Decision | Source` table in §6; the
+  `- **Label:** …` bullets and their sub-bullets in §7; and the numbered
+  headings `## 1.`, `## 3.`, `## 4.`, `## 6.`, `## 7.`. Changing these breaks
+  nothing here; the tool shows ⚠ so the owner updates its maps.
 
 ## 4. State and sources of truth
 
@@ -255,7 +264,8 @@ Boundaries:
 - **Claim scope is frozen at claim.** Only the owner's additive
   `refresh-scope` widens it, after a committed Plan maintenance change.
 - **Always manual:** `complete_story`, owner review, Human Gate, takeover,
-  `refresh-scope`, merge-conflict resolution, push.
+  `refresh-scope`, autopilot authorize / revoke / `--extend-autopilot`,
+  merge-conflict resolution, push.
 - **Overnight tripwire:** `run` records `refs/heads/main` and canonical status,
   human evidence in each prepared Story's Plan and receipts, registry
   generation and holder, and settings and hook hashes; any change after a child
@@ -324,11 +334,12 @@ Boundaries:
     independent Lead review caught both. The kernel now refuses an approval
     with a Plan obligation unevidenced (2026-11-21), but it cannot detect a
     review that simply misses a defect.
-  - Overnight: the slice time budget measures wall clock (idle nights count)
-    and has no extend operation; the driver reports a crashed child as
-    `NO_PROGRESS`; children share the owner's usage limit; owner work on
-    `main` during a run stops it.
-  - Control plane (~30.2k lines of `.agents/scripts/*.mjs`, tests included) is
+  - Overnight: the slice time budget measures wall clock (idle nights count);
+    the owner can open a fresh window for one slice with `--extend-autopilot`.
+    A child that ends abnormally stops its Story with `CHILD_ENDED:<reason>`;
+    children share the owner's usage limit; owner work on `main` during a run
+    stops it.
+  - Control plane (~30.5k lines of `.agents/scripts/*.mjs`, tests included) is
     larger than the product it serves; new layers must justify their
     maintenance cost.
 - **Historical:** `.agents/policies/orchestration-v3.md` and
