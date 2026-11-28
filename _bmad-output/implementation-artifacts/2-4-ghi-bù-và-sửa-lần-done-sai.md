@@ -1,7 +1,7 @@
 ---
 story_id: "2.4"
 title: Ghi bù và sửa lần Done sai
-status: review
+status: done
 ---
 
 # Story 2.4: Ghi bù và sửa lần Done sai
@@ -131,4 +131,5 @@ As a chủ tài khoản, I want backfill hoặc undo một ngày hợp lệ, So 
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
