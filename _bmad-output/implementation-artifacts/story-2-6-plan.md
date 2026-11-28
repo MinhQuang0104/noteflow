@@ -72,7 +72,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 3c25bd6735a473e33c6cfc98032691bbedfb50e4
     checkpoint_commit: 735dfeedaf650bb65a916247735e9f00346204f4
     subject_digest: sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e
@@ -81,6 +81,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-implementation-attempt-2.json
         digest: sha256:80b5dcb15875a0ee7cc291583bd44037042bbc29e1f68e925f61c6d70996118d
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json
+        digest: sha256:42f49e90c153cc79442cf819802830c5b3eec849ce1dafe06d40c5ff6470050c
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-review-attempt-2.json
+        digest: sha256:7df1f7b70f1381f5a1fe8fd168b8516dd36b3d90f286c28b18086ee8d9cbf78b
     task_refs: [T-3, T-4]
     depends_on: [A]
     executor: agy
@@ -97,6 +103,23 @@ slices:
       - today.spec.ts proves a conflicting Done keeps the latest saved state with the unapplied warning and "Chọn trạng thái" across refetches, choosing "Đã hoàn thành" sends one Done from the snapshot version and updates the row and week progress from the result, choosing "Chưa hoàn thành" sends no request and clears the warning, Today offers no undo control, and Done without a conflict is unchanged
       - ChallengeWeekHistory.spec.ts proves a conflicting backfill or undo on a day keeps the latest saved state with the warning, the dialog resolves it with one request only when the choice differs from the saved state, the week refetches after the resolution, and backfill, undo confirmation and the selected-day journal from Story 2.4 still pass
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts with two browser contexts against the real backend on a challenge created on account-today (both mark the same day Done and converge with one count in week progress and no warning; device A marks the day Done and then undoes it in the history while device B's challenge reads are held so it still shows the day not Done at the old completion_version, device B marks it Done from that stale state, sees the unapplied warning and "Chọn trạng thái", and each choice leaves both devices on the same final state and week progress after refetch with the journal of that day kept) and the existing challenge-history.spec.ts
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: independent Lead review of the AGY-authored MEDIUM slice B attempt 2 after the F-26B-1..3 rework; focused type-check, lint and five unit files PASS; full e2e 73 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 735dfeedaf650bb65a916247735e9f00346204f4
+      risk_context_digest: sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
     attempt_history:
       - attempt_id: 1
         status: checkpointed
@@ -120,8 +143,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-28T13:36:49.936Z"
