@@ -72,15 +72,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
-    baseline_commit: 62090003750f34a575cc7aebdc9a7e67bc679c55
-    checkpoint_commit: 6837d119e5e8fa3459b6d50d8f0816038ffc2b25
-    subject_digest: sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e
-    changed_paths_sha256: sha256:87dca27996b6273f23569d5a284e813dca1e60e03bb84b65c976de97d8d22a6d
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-implementation.json
-        digest: sha256:f4accb14cdee0b87e20663a9617414717c0d1b4a1af21b7adb0d3652fc75a829
+    status: pending
     task_refs: [T-3, T-4]
     depends_on: [A]
     executor: agy
@@ -97,10 +89,30 @@ slices:
       - today.spec.ts proves a conflicting Done keeps the latest saved state with the unapplied warning and "Chọn trạng thái" across refetches, choosing "Đã hoàn thành" sends one Done from the snapshot version and updates the row and week progress from the result, choosing "Chưa hoàn thành" sends no request and clears the warning, Today offers no undo control, and Done without a conflict is unchanged
       - ChallengeWeekHistory.spec.ts proves a conflicting backfill or undo on a day keeps the latest saved state with the warning, the dialog resolves it with one request only when the choice differs from the saved state, the week refetches after the resolution, and backfill, undo confirmation and the selected-day journal from Story 2.4 still pass
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts with two browser contexts against the real backend on a challenge created on account-today (both mark the same day Done and converge with one count in week progress and no warning; device A marks the day Done and then undoes it in the history while device B's challenge reads are held so it still shows the day not Done at the old completion_version, device B marks it Done from that stale state, sees the unapplied warning and "Chọn trạng thái", and each choice leaves both devices on the same final state and week progress after refetch with the journal of that day kept) and the existing challenge-history.spec.ts
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 62090003750f34a575cc7aebdc9a7e67bc679c55
+        checkpoint_commit: 6837d119e5e8fa3459b6d50d8f0816038ffc2b25
+        subject_digest: sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e
+        changed_paths_sha256: sha256:87dca27996b6273f23569d5a284e813dca1e60e03bb84b65c976de97d8d22a6d
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-implementation.json
+            digest: sha256:f4accb14cdee0b87e20663a9617414717c0d1b4a1af21b7adb0d3652fc75a829
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-6/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 autopilot:
   schema_version: 1

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "2.6",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "62090003750f34a575cc7aebdc9a7e67bc679c55",
+  "checkpoint_commit": "6837d119e5e8fa3459b6d50d8f0816038ffc2b25",
+  "implementation_receipt_digest": "sha256:f4accb14cdee0b87e20663a9617414717c0d1b4a1af21b7adb0d3652fc75a829",
+  "rework_paths": [
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/CompletionConflictDialog.vue",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/done-conflict.spec.ts",
+    "tests/e2e/helpers/db-helper.php"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "F-26B-1",
+      "class": "VALID",
+      "severity": "high",
+      "paths": [
+        "frontend/src/components/CompletionConflictDialog.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue"
+      ],
+      "summary": "CompletionConflictDialog emits both 'confirm' and 'resolve' for one choice and TodayView and ChallengeWeekHistory listen to both, so one click runs handleResolveConflict twice. The second call gets 'busy' (or 'missing' after a kept choice) from the store and falls through to closeConflictDialog() plus a refetch while the first resolution is still in flight, so a 'failed' or second 'conflict' outcome of the real resolution is never shown in the dialog and 'kept' refetches twice.",
+      "fix": "Emit a single event for a confirmed choice (keep one name, e.g. 'resolve'), listen to it once in both views, and add unit tests that one click calls completionConflicts.resolve exactly once and that a failed or conflict outcome keeps the dialog open with its error or the newer saved state."
+    },
+    {
+      "id": "F-26B-2",
+      "class": "VALID",
+      "severity": "medium",
+      "paths": [
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue"
+      ],
+      "summary": "The dialog's saved state comes from the row or day object captured when the dialog opened (conflictDialogState.challenge.today / conflictDialogDay), not from the store conflict snapshot. After a refetch advances the snapshot, or after a resolution returns a second 409 with a newer snapshot, the dialog still shows the old saved state, contrary to T-3 (show the latest saved state) and AC-3.",
+      "fix": "Bind saved-is-done and saved-version to completionConflicts.getConflict(challengeId, localDate)?.snapshot (and close the dialog if the conflict disappears), with a unit test that a newer snapshot from a refetch or a second 409 updates the shown saved state."
+    },
+    {
+      "id": "F-26B-3",
+      "class": "VALID",
+      "severity": "low",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue"
+      ],
+      "summary": "Unrequested UI changes outside T-3/T-4 in the week history: the day list lost aria-label 'Các ngày trong tuần' (replaced by role='list'), the day cell styling and the ✓/–/✎ markers were replaced by 'Done/Chưa' badges and an emoji, the selected-day ring changed, and the load retry button colours changed.",
+      "fix": "Restore the Story 2.4 markup and classes of the day grid and the retry button; keep only the conflict-related changes (Chọn trạng thái action, warning, dialog wiring, observeWeekDays)."
+    }
+  ],
+  "findings_digest": "sha256:629b051802bc8e27a7100f076f994823b5c9c39054db5c707f88d9ddddd17f27"
+}
