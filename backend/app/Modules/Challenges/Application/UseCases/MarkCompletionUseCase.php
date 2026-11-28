@@ -3,9 +3,11 @@
 namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\MarkCompletionCommand;
+use App\Modules\Challenges\Domain\ChallengeDayWindow;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidCompletionDayException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
+use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
 use App\Modules\Identity\Application\AccountTimeContextFactory;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +21,11 @@ final readonly class MarkCompletionUseCase
     ) {}
 
     /**
-     * Done is accepted for account-today only; marking an already Done day converges
-     * without a new completion, version step or account revision.
+     * Done or undo one day inside the challenge day window.
+     *
+     * A desired state equal to the stored state converges without a version step, even
+     * from a stale base. An opposite change from a stale base_completion_version is a
+     * version conflict that mutates nothing. Only completion fields are ever written.
      *
      * @return array{
      *     completion: array{challenge_id: string, local_date: string, is_done: bool, completion_version: int},
@@ -48,6 +53,7 @@ final readonly class MarkCompletionUseCase
             }
 
             $canonicalData = [
+                'base_completion_version' => $command->baseCompletionVersion,
                 'challenge_id' => $command->challengeId,
                 'is_done' => $command->isDone,
                 'local_date' => $command->localDate,
@@ -79,12 +85,9 @@ final readonly class MarkCompletionUseCase
             }
 
             $timeContext = $this->timeContextFactory->capture((string) $accountState->timezone);
-            if ($command->localDate !== $timeContext->accountDate
-                || $timeContext->accountDate < (string) $challenge->start_date) {
+            $window = new ChallengeDayWindow((string) $challenge->start_date, $timeContext->accountDate);
+            if (! $window->contains($command->localDate)) {
                 throw new InvalidCompletionDayException('local_date');
-            }
-            if (! $command->isDone) {
-                throw new InvalidCompletionDayException('is_done');
             }
 
             $record = DB::table('challenge_daily_records')
@@ -92,14 +95,29 @@ final readonly class MarkCompletionUseCase
                 ->where('challenge_id', $command->challengeId)
                 ->where('local_date', $command->localDate)
                 ->first();
+            $currentDone = $record !== null && (bool) $record->is_done;
             $currentVersion = $record !== null ? (int) $record->completion_version : 0;
-            $isChanged = $record === null || ! (bool) $record->is_done;
+            $isChanged = $command->isDone !== $currentDone;
+
+            if ($isChanged && $command->baseCompletionVersion !== $currentVersion) {
+                throw new VersionConflictException(
+                    resourceId: $command->challengeId,
+                    currentVersion: $currentVersion,
+                    currentSnapshot: [
+                        'challenge_id' => $command->challengeId,
+                        'local_date' => $command->localDate,
+                        'is_done' => $currentDone,
+                        'completion_version' => $currentVersion,
+                    ],
+                );
+            }
+
             $nextVersion = $currentVersion + ($isChanged ? 1 : 0);
             $nextRevision = (int) $accountState->account_revision + ($isChanged ? 1 : 0);
             $now = now();
 
-            // Only completion fields are written; journal text and journal_version stay as they are.
-            if ($record === null) {
+            // Only completion fields are written; journal and journal_version stay as they are.
+            if ($isChanged && $record === null) {
                 DB::table('challenge_daily_records')->insert([
                     'owner_id' => $command->ownerId,
                     'challenge_id' => $command->challengeId,
@@ -115,7 +133,7 @@ final readonly class MarkCompletionUseCase
                     ->where('challenge_id', $command->challengeId)
                     ->where('local_date', $command->localDate)
                     ->update([
-                        'is_done' => true,
+                        'is_done' => $command->isDone,
                         'completion_version' => $nextVersion,
                         'row_version' => (int) $record->row_version + 1,
                         'updated_at' => $now,
@@ -133,7 +151,7 @@ final readonly class MarkCompletionUseCase
                 'completion' => [
                     'challenge_id' => $command->challengeId,
                     'local_date' => $command->localDate,
-                    'is_done' => true,
+                    'is_done' => $command->isDone,
                     'completion_version' => $nextVersion,
                 ],
                 'week_progress' => $projection[$command->challengeId]['week_progress'],

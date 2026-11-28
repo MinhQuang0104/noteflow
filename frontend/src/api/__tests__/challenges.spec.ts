@@ -5,12 +5,14 @@ import {
   getChallenge,
   getChallenges,
   getChallengeJournal,
-  markChallengeDone,
+  getChallengeWeekDays,
+  markChallengeCompletion,
   saveChallengeJournal,
   updateChallengeMetadata,
   ChallengeApiError,
   type JournalSnapshot,
   type JournalProblemDetails,
+  type CompletionProblemDetails,
 } from '../challenges'
 
 beforeEach(() => {
@@ -454,12 +456,12 @@ const doneResult = {
   data_epoch: 4,
 }
 
-test('markChallengeDone sends one PUT for the day with command, epoch and is_done only', async () => {
-  const payload = { command_id: 'command-done', data_epoch: 4, is_done: true as const }
+test('markChallengeCompletion sends one PUT for the day with command, epoch, is_done and base version only', async () => {
+  const payload = { command_id: 'command-done', data_epoch: 4, is_done: true, base_completion_version: 0 }
   const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(doneResult), { status: 200 }))
   vi.stubGlobal('fetch', fetchSpy)
 
-  await expect(markChallengeDone('challenge-1', '2026-09-21', payload)).resolves.toEqual(doneResult)
+  await expect(markChallengeCompletion('challenge-1', '2026-09-21', payload)).resolves.toEqual(doneResult)
   expect(fetchSpy).toHaveBeenCalledTimes(1)
   expect(fetchSpy).toHaveBeenCalledWith(
     '/api/v1/challenges/challenge-1/completions/2026-09-21',
@@ -472,36 +474,131 @@ test('markChallengeDone sends one PUT for the day with command, epoch and is_don
   )
 })
 
-test('markChallengeDone does not trust an acknowledgement that does not match the contract', async () => {
+test('markChallengeCompletion accepts an undo acknowledgement, including version 0 for a day never Done', async () => {
+  const undone = { ...doneResult, completion: { ...doneResult.completion, is_done: false, completion_version: 2 } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(undone), { status: 200 })))
+  await expect(markChallengeCompletion('challenge-1', '2026-09-21', {
+    command_id: 'u', data_epoch: 4, is_done: false, base_completion_version: 1,
+  })).resolves.toEqual(undone)
+
+  const neverDone = { ...doneResult, completion: { ...doneResult.completion, is_done: false, completion_version: 0 } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(neverDone), { status: 200 })))
+  await expect(markChallengeCompletion('challenge-1', '2026-09-21', {
+    command_id: 'u2', data_epoch: 4, is_done: false, base_completion_version: 0,
+  })).resolves.toEqual(neverDone)
+})
+
+test('markChallengeCompletion does not trust an acknowledgement that does not match the contract', async () => {
   for (const body of [
     { ...doneResult, week_progress: undefined },
+    // Acknowledges the opposite of the requested state.
     { ...doneResult, completion: { ...doneResult.completion, is_done: false } },
+    // A Done day always has a stored completion version.
+    { ...doneResult, completion: { ...doneResult.completion, completion_version: 0 } },
     { ...doneResult, extra: true },
     { challenges: [] },
   ]) {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
-    const error = await markChallengeDone('challenge-1', '2026-09-21', { command_id: 'c', data_epoch: 4, is_done: true }).catch(caught => caught)
+    const error = await markChallengeCompletion('challenge-1', '2026-09-21', {
+      command_id: 'c', data_epoch: 4, is_done: true, base_completion_version: 0,
+    }).catch(caught => caught)
     expect(error).toBeInstanceOf(ChallengeApiError)
-    expect(error.message).toBe('Done acknowledgement did not match the contract.')
+    expect(error.message).toBe('Completion acknowledgement did not match the contract.')
   }
 })
 
-test('markChallengeDone exposes state problems and validation errors without a saved result', async () => {
+test('markChallengeCompletion exposes a version conflict with the current snapshot', async () => {
+  const conflict = {
+    message: 'The resource has been updated by another session or device.',
+    code: 'version_conflict',
+    resource_id: 'challenge-1',
+    current_version: 2,
+    current_snapshot: { challenge_id: 'challenge-1', local_date: '2026-09-21', is_done: false, completion_version: 2 },
+  }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify(conflict), { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+  )))
+  const error = await markChallengeCompletion('challenge-1', '2026-09-21', {
+    command_id: 'c', data_epoch: 4, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(error?.status).toBe(409)
+  expect(error?.problem).toEqual(conflict)
+
+  // A conflict body whose version disagrees with its snapshot is not trusted as a conflict.
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ ...conflict, current_version: 3 }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+  )))
+  const mismatched = await markChallengeCompletion('challenge-1', '2026-09-21', {
+    command_id: 'c', data_epoch: 4, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(mismatched?.status).toBe(409)
+  expect(mismatched?.problem).toBeUndefined()
+})
+
+test('markChallengeCompletion exposes state problems and validation errors without a saved result', async () => {
   vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
     JSON.stringify({ code: 'write_fence_active', message: 'Writes are paused.' }),
     { status: 423, headers: { 'Content-Type': 'application/problem+json' } },
   )))
-  const fenced = await markChallengeDone('challenge-1', '2026-09-21', { command_id: 'c', data_epoch: 4, is_done: true }).catch(caught => caught)
+  const fenced = await markChallengeCompletion('challenge-1', '2026-09-21', {
+    command_id: 'c', data_epoch: 4, is_done: true, base_completion_version: 0,
+  }).catch(caught => caught)
   expect(fenced).toBeInstanceOf(ChallengeApiError)
   expect(fenced.status).toBe(423)
   expect(fenced.problem).toEqual({ code: 'write_fence_active', message: 'Writes are paused.' })
 
   vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
-    JSON.stringify({ message: 'Validation failed', errors: { local_date: ['Done can only be recorded for the account-today date.'] } }),
+    JSON.stringify({ message: 'Validation failed', errors: { local_date: ['The day must be from the challenge start date to the account-today date.'] } }),
     { status: 422 },
   )))
-  const invalid = await markChallengeDone('challenge-1', '2026-09-20', { command_id: 'c', data_epoch: 4, is_done: true }).catch(caught => caught)
+  const invalid = await markChallengeCompletion('challenge-1', '2026-09-30', {
+    command_id: 'c', data_epoch: 4, is_done: true, base_completion_version: 0,
+  }).catch(caught => caught)
   expect(invalid.status).toBe(422)
   expect(invalid.validation.errors.local_date).toHaveLength(1)
   expect(invalid.problem).toBeUndefined()
+})
+
+const weekDays = (overrides: Record<string, unknown> = {}) => ({
+  week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: true },
+  days: ['14', '15', '16', '17', '18', '19', '20'].map((day, index) => ({
+    local_date: `2026-09-${day}`,
+    is_done: index === 2,
+    completion_version: index === 2 ? 1 : 0,
+    has_journal: index === 3,
+    editable: index >= 1,
+    not_editable_reason: index >= 1 ? null : 'before_start',
+  })),
+  ...overrides,
+})
+
+test('getChallengeWeekDays requests one Monday week and returns the seven days', async () => {
+  const body = weekDays()
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  await expect(getChallengeWeekDays('challenge-1', '2026-09-14')).resolves.toEqual(body)
+  expect(fetchSpy).toHaveBeenCalledWith(
+    '/api/v1/challenges/challenge-1/weeks/2026-09-14/days',
+    expect.objectContaining({ credentials: 'same-origin' }),
+  )
+})
+
+test('getChallengeWeekDays does not trust a week that does not match the contract', async () => {
+  const valid = weekDays()
+  const bodies = [
+    { ...valid, days: valid.days.slice(0, 6) },
+    { ...valid, days: [...valid.days.slice(1), valid.days[0]] },
+    { ...valid, days: valid.days.map((day, index) => index === 0 ? { ...day, editable: true } : day) },
+    { ...valid, days: valid.days.map((day, index) => index === 1 ? { ...day, not_editable_reason: 'future' } : day) },
+    { ...valid, days: valid.days.map((day, index) => index === 0 ? { ...day, not_editable_reason: 'closed' } : day) },
+    { ...valid, week: { ...valid.week, has_next: undefined } },
+    { ...valid, extra: true },
+  ]
+  for (const body of bodies) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeWeekDays('challenge-1', '2026-09-14').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Week day history did not match the contract.')
+  }
 })

@@ -6,6 +6,7 @@ use App\Modules\Challenges\Application\UseCases\MarkCompletionUseCase;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidCompletionDayException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
+use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
 use App\Modules\Identity\Contracts\Clock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,15 +15,22 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function () {
-    $this->app->instance(Clock::class, new class implements Clock
+function completionClock(string $instant): void
+{
+    app()->instance(Clock::class, new class($instant) implements Clock
     {
+        public function __construct(private string $instant) {}
+
         public function now(): DateTimeImmutable
         {
-            // Monday 2026-09-21 in the account's UTC+7 timezone.
-            return new DateTimeImmutable('2026-09-20T20:00:00+00:00');
+            return new DateTimeImmutable($this->instant);
         }
     });
+}
+
+beforeEach(function () {
+    // Monday 2026-09-21 in the account's UTC+7 timezone.
+    completionClock('2026-09-20T20:00:00+00:00');
 });
 
 function completionOwner(int $epoch = 1, string $writeState = 'open', bool $isOwner = true): User
@@ -62,7 +70,7 @@ function completionChallenge(User $owner, string $startDate = '2026-09-19'): str
     return $id;
 }
 
-function completionCommand(User $owner, string $challengeId, string $date = '2026-09-21', bool $isDone = true, ?string $commandId = null, int $dataEpoch = 1): MarkCompletionCommand
+function completionCommand(User $owner, string $challengeId, string $date = '2026-09-21', bool $isDone = true, ?string $commandId = null, int $dataEpoch = 1, int $baseVersion = 0): MarkCompletionCommand
 {
     return new MarkCompletionCommand(
         ownerId: $owner->id,
@@ -71,7 +79,24 @@ function completionCommand(User $owner, string $challengeId, string $date = '202
         commandId: $commandId ?? (string) Str::uuid(),
         dataEpoch: $dataEpoch,
         isDone: $isDone,
+        baseCompletionVersion: $baseVersion,
     );
+}
+
+function completionRecord(User $owner, string $challengeId, string $date, bool $isDone, int $completionVersion, ?string $journal = null, int $journalVersion = 0, int $rowVersion = 1): void
+{
+    DB::table('challenge_daily_records')->insert([
+        'owner_id' => $owner->id,
+        'challenge_id' => $challengeId,
+        'local_date' => $date,
+        'is_done' => $isDone,
+        'completion_version' => $completionVersion,
+        'journal' => $journal,
+        'journal_version' => $journalVersion,
+        'row_version' => $rowVersion,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
 }
 
 function completionRevision(User $owner): int
@@ -156,23 +181,70 @@ test('repeated Done with a new command converges without another completion, ver
         ->and(DB::table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(2);
 });
 
-test('Done is accepted only for a canonical account-today date', function () {
+test('backfill records Done for a past day of the current week and updates the current-week projection', function () {
+    // Thursday 2026-09-24 in UTC+7; the week is 2026-09-21..27.
+    completionClock('2026-09-24T03:00:00+00:00');
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+
+    $result = app(MarkCompletionUseCase::class)->execute(completionCommand($owner, $challengeId, '2026-09-22'));
+
+    $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect($row->local_date)->toBe('2026-09-22')
+        ->and((bool) $row->is_done)->toBeTrue()
+        ->and((int) $row->completion_version)->toBe(1)
+        ->and(completionRevision($owner))->toBe(1)
+        ->and($result['completion'])->toBe([
+            'challenge_id' => $challengeId,
+            'local_date' => '2026-09-22',
+            'is_done' => true,
+            'completion_version' => 1,
+        ])
+        ->and($result['week_progress'])->toBe([
+            'start_date' => '2026-09-21',
+            'end_date' => '2026-09-27',
+            'done_days' => 1,
+            'target_days' => 4,
+        ]);
+});
+
+test('backfill of a day in an earlier week is stored without changing the current-week projection', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner, '2026-09-10');
+
+    $result = app(MarkCompletionUseCase::class)->execute(completionCommand($owner, $challengeId, '2026-09-15'));
+
+    expect(DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->where('local_date', '2026-09-15')->value('is_done'))->toBeTrue()
+        ->and($result['completion']['local_date'])->toBe('2026-09-15')
+        ->and($result['week_progress']['done_days'])->toBe(0)
+        ->and(completionRevision($owner))->toBe(1);
+});
+
+test('the start date and account-today are accepted; earlier, future and malformed days are rejected without changes', function () {
     $owner = completionOwner();
     $challengeId = completionChallenge($owner);
     $useCase = app(MarkCompletionUseCase::class);
 
-    foreach (['2026-09-20', '2026-09-22', '2026-02-30', '2026-9-21', "2026-09-21\0", 'today'] as $date) {
-        try {
-            $useCase->execute(completionCommand($owner, $challengeId, $date));
-            $this->fail("Expected {$date} to be rejected");
-        } catch (InvalidCompletionDayException $exception) {
-            expect($exception->field)->toBe('local_date');
+    expect($useCase->execute(completionCommand($owner, $challengeId, '2026-09-19'))['completion']['is_done'])->toBeTrue()
+        ->and($useCase->execute(completionCommand($owner, $challengeId, '2026-09-21'))['completion']['is_done'])->toBeTrue();
+    $records = DB::table('challenge_daily_records')->count();
+    $revision = completionRevision($owner);
+    $commands = DB::table('mutation_commands')->count();
+
+    foreach (['2026-09-18', '2026-09-22', '2027-01-01', '2026-02-30', '2026-9-21', "2026-09-21\0", 'today', ''] as $date) {
+        foreach ([true, false] as $isDone) {
+            try {
+                $useCase->execute(completionCommand($owner, $challengeId, $date, $isDone));
+                $this->fail("Expected {$date} to be rejected");
+            } catch (InvalidCompletionDayException $exception) {
+                expect($exception->field)->toBe('local_date');
+            }
         }
     }
 
-    expect(DB::table('challenge_daily_records')->count())->toBe(0)
-        ->and(DB::table('mutation_commands')->count())->toBe(0)
-        ->and(completionRevision($owner))->toBe(0);
+    expect(DB::table('challenge_daily_records')->count())->toBe($records)
+        ->and(DB::table('mutation_commands')->count())->toBe($commands)
+        ->and(completionRevision($owner))->toBe($revision);
 });
 
 test('Done is rejected when account-today is before the challenge start date', function () {
@@ -189,24 +261,123 @@ test('Done is rejected when account-today is before the challenge start date', f
     expect(DB::table('challenge_daily_records')->count())->toBe(0);
 });
 
-test('is_done false is rejected and leaves an existing completion untouched', function () {
+test('undo of a Done day with a journal keeps the journal and advances completion, row and account versions once', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    completionRecord($owner, $challengeId, '2026-09-20', true, 1, 'Kept context', 2, 3);
+    $before = completionRevision($owner);
+
+    $result = app(MarkCompletionUseCase::class)->execute(completionCommand($owner, $challengeId, '2026-09-20', false, baseVersion: 1));
+
+    $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect((bool) $row->is_done)->toBeFalse()
+        ->and((int) $row->completion_version)->toBe(2)
+        ->and((int) $row->row_version)->toBe(4)
+        ->and($row->journal)->toBe('Kept context')
+        ->and((int) $row->journal_version)->toBe(2)
+        ->and(completionRevision($owner))->toBe($before + 1)
+        ->and($result['completion'])->toBe([
+            'challenge_id' => $challengeId,
+            'local_date' => '2026-09-20',
+            'is_done' => false,
+            'completion_version' => 2,
+        ]);
+});
+
+test('undo then Done again of today updates the current-week projection each time', function () {
     $owner = completionOwner();
     $challengeId = completionChallenge($owner);
     $useCase = app(MarkCompletionUseCase::class);
-    $useCase->execute(completionCommand($owner, $challengeId));
 
-    try {
-        $useCase->execute(completionCommand($owner, $challengeId, isDone: false));
-        $this->fail('Expected undo to be rejected');
-    } catch (InvalidCompletionDayException $exception) {
-        expect($exception->field)->toBe('is_done');
+    expect($useCase->execute(completionCommand($owner, $challengeId))['week_progress']['done_days'])->toBe(1);
+    $undone = $useCase->execute(completionCommand($owner, $challengeId, isDone: false, baseVersion: 1));
+    expect($undone['week_progress']['done_days'])->toBe(0)
+        ->and($undone['completion']['completion_version'])->toBe(2);
+    $redone = $useCase->execute(completionCommand($owner, $challengeId, baseVersion: 2));
+    expect($redone['week_progress']['done_days'])->toBe(1)
+        ->and($redone['completion']['completion_version'])->toBe(3)
+        ->and(completionRevision($owner))->toBe(3);
+});
+
+test('a change equal to the stored state converges from a stale base without a version step', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    completionRecord($owner, $challengeId, '2026-09-20', true, 3);
+    completionRecord($owner, $challengeId, '2026-09-19', false, 2, 'Note', 1, 4);
+    $useCase = app(MarkCompletionUseCase::class);
+
+    $done = $useCase->execute(completionCommand($owner, $challengeId, '2026-09-20', true, baseVersion: 0));
+    $undone = $useCase->execute(completionCommand($owner, $challengeId, '2026-09-19', false, baseVersion: 1));
+
+    expect($done['completion'])->toMatchArray(['is_done' => true, 'completion_version' => 3])
+        ->and($undone['completion'])->toMatchArray(['is_done' => false, 'completion_version' => 2])
+        ->and(DB::table('challenge_daily_records')->where('local_date', '2026-09-20')->value('row_version'))->toBe(1)
+        ->and(DB::table('challenge_daily_records')->where('local_date', '2026-09-19')->value('row_version'))->toBe(4)
+        ->and(completionRevision($owner))->toBe(0)
+        ->and(DB::table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(2);
+});
+
+test('undo of a day without a record converges without creating one and reports completion_version 0', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+
+    $result = app(MarkCompletionUseCase::class)->execute(completionCommand($owner, $challengeId, '2026-09-20', false));
+
+    expect(DB::table('challenge_daily_records')->count())->toBe(0)
+        ->and(completionRevision($owner))->toBe(0)
+        ->and($result['completion'])->toBe([
+            'challenge_id' => $challengeId,
+            'local_date' => '2026-09-20',
+            'is_done' => false,
+            'completion_version' => 0,
+        ]);
+});
+
+test('an opposite change from a stale base is a version conflict with the current snapshot and changes nothing', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    // Another device marked Done (v1) then undid it (v2); this device still saw v1 Done and undoes.
+    completionRecord($owner, $challengeId, '2026-09-20', true, 3, 'Text', 1, 5);
+    $useCase = app(MarkCompletionUseCase::class);
+
+    foreach ([[false, 2], [false, 0], [false, 4]] as [$isDone, $base]) {
+        try {
+            $useCase->execute(completionCommand($owner, $challengeId, '2026-09-20', $isDone, baseVersion: $base));
+            $this->fail('Expected a version conflict');
+        } catch (VersionConflictException $exception) {
+            expect($exception->resourceId)->toBe($challengeId)
+                ->and($exception->currentVersion)->toBe(3)
+                ->and($exception->currentSnapshot)->toBe([
+                    'challenge_id' => $challengeId,
+                    'local_date' => '2026-09-20',
+                    'is_done' => true,
+                    'completion_version' => 3,
+                ]);
+        }
     }
+    // Done on a day without a record from a nonzero base is also stale.
+    expect(fn () => $useCase->execute(completionCommand($owner, $challengeId, '2026-09-21', true, baseVersion: 1)))
+        ->toThrow(VersionConflictException::class);
 
     $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
     expect((bool) $row->is_done)->toBeTrue()
-        ->and((int) $row->completion_version)->toBe(1)
-        ->and(completionRevision($owner))->toBe(1)
-        ->and(DB::table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(1);
+        ->and((int) $row->completion_version)->toBe(3)
+        ->and((int) $row->row_version)->toBe(5)
+        ->and($row->journal)->toBe('Text')
+        ->and(completionRevision($owner))->toBe(0)
+        ->and(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('the same command ID with another base version is a reused key, not a replay', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    $useCase = app(MarkCompletionUseCase::class);
+    $commandId = (string) Str::uuid();
+
+    $useCase->execute(completionCommand($owner, $challengeId, commandId: $commandId));
+    expect(fn () => $useCase->execute(completionCommand($owner, $challengeId, commandId: $commandId, baseVersion: 1)))
+        ->toThrow(IdempotencyKeyReusedException::class);
+    expect(completionRevision($owner))->toBe(1);
 });
 
 test('an identical command replays its acknowledgement and a reused command ID with another payload is rejected', function () {

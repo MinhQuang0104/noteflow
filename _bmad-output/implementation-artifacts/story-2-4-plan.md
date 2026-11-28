@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:eeb94cca4c23d7fdb36d0523efb2403829a8289eeed1f2a83f2790c98175cd13
 sprint_key: 2-4-ghi-bù-và-sửa-lần-done-sai
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: done
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -19,13 +19,27 @@ readiness:
   status: READY
   story_normative_digest: sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581
   dependency_sprint_keys: [2-2-xem-challenge-và-done-nhanh-từ-hôm-nay, 2-3-ghi-và-sửa-journal-tùy-chọn]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, concurrency, public_contract, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: reviewed
+    baseline_commit: 01ba560725ecda9ed5cfcf58f061e56e975febc3
+    checkpoint_commit: a10b21af9373b806dbed744a99bbc18b2cddd97c
+    subject_digest: sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64
+    changed_paths_sha256: sha256:039ff6984609fe72851c46e95da4fdea6f9e7efefe8a2535013f066a0fb2d11f
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-implementation.json
+        digest: sha256:3fbdafce1a1561db54934e0744d54fd7bc35998fe4b347106a9d9527639baed6
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-verification.json
+        digest: sha256:3289e55e5517f9c317098b6a39b9a0915d0d9ea571bb91176cc112b92faa990a
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/A-review.json
+        digest: sha256:7ebd02949174a83263a3dea032e173ee5e2f4f345453037af15c39e7f2a2639e
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -45,8 +59,39 @@ slices:
       - ChallengeWeekDaysTest covers seven days from Monday to Sunday with is_done, completion_version, has_journal, editable and not_editable_reason, a week containing the start date, the week containing account-today, has_previous false for the start week and has_next false for the account-today week, and owner scope
       - ChallengeCompletionApiTest, ChallengeWeekDaysApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields 422, missing or negative base_completion_version 422, a malformed or non-Monday week_start 422, the 409 version_conflict body with the current completion snapshot, and every success and problem response against the OpenAPI schemas
       - today.spec.ts proves Done sends the current completion_version as base_completion_version and, on a version conflict, refetches and shows the latest saved state with a notice that the action was not applied, never showing Done as saved before the acknowledgement
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored HIGH slice; canonical challenges-backend, challenges-client, today-view, journal-frontend and challenge-list recipes PASS; full e2e 61 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: a10b21af9373b806dbed744a99bbc18b2cddd97c
+      risk_context_digest: sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
-    status: pending
+    status: reviewed
+    baseline_commit: 6b99600e00deb03b9d7456677871e4bc0c01a32e
+    checkpoint_commit: aad2f2cad1a0148fa00f98e3024408a34feeb124
+    subject_digest: sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64
+    changed_paths_sha256: sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-implementation.json
+        digest: sha256:cfa7fac6d895d7001bddde27f7b4e2973e84429dbe431399bac7e7ce6f3cd9bc
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-verification.json
+        digest: sha256:acf37397daa6c6374f2bfc3f0fc6cfafb3b7460d6be43d05005e757820e8d829
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-review.json
+        digest: sha256:af4dd9a05d7af6b22934cb9047de862aca06bb78076236aa1f8d6137fa51510d
     task_refs: [T-5]
     depends_on: [A]
     executor: lead
@@ -62,11 +107,66 @@ slices:
       - ChallengeWeekHistory.spec.ts proves the week shows seven labelled day buttons distinguishing today, Done, journal and not editable with a readable reason, previous and next navigation follow has_previous and has_next, "Đánh dấu Done" on a valid day that is not Done sends one completion with the day's completion_version and shows Done only after the acknowledgement, "Bỏ Done" opens a confirmation dialog naming the challenge and the day and saying the journal is kept, cancelling sends nothing, confirming sends one undo, focus returns to the triggering control after the dialog, a not editable day offers no action, and a failed or conflicting change keeps the latest saved state with a notice and a retry
       - challenges.spec.ts, journal.spec.ts and journal-draft-lifecycle.spec.ts prove the detail shows the week history, selecting a day opens the journal editor for that day, and the existing journal draft behavior still passes
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-history.spec.ts (backfill a past day and see Today and list week progress update, a day before the start date offers no Done, undo a Done day with a journal after confirmation and the journal is still there)
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored MEDIUM slice; canonical challenge-history-view, challenges-client and journal-frontend recipes and the focused type-check, lint and four declared unit specs PASS; full e2e 67 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: aad2f2cad1a0148fa00f98e3024408a34feeb124
+      risk_context_digest: sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
 blockers: []
 unresolved_questions: []
-next_action:
-  kind: start_story
-  target: story
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-2-4/finalization.json
+  receipt_digest: sha256:8ccf63666a28546a437ccb22c06ff9cddb3bdb5d201b6c7ea5c5911d922864b8
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:4ccec6db16e29092c75d8946cfd579499d0ee40c3055d1f5619f2dd250ebb870
+  implementation_commit_set_digest: sha256:928cd3a103b877519574ef218c1167d758054361b56568e427d30df2766ed285
+  final_scoped_tree_digest: sha256:2b8b9282dcebb2e9d04188d18a0643ca543df6b4fa21e1a5e70dd7d8feb9b704
+  prepared_from_head: 2fca1eafddd795e27acb049d6026c2719f43cbe3
+human_approval:
+  schema_version: 1
+  story_id: "2.4"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-11-28T09:20:15.329Z"
+  story_normative_digest: "sha256:381e7cec3e33829dcf86a6c02c2c5375c316aea4bdd0b58a417dd16af98ee581"
+  finalization_receipt_digest: "sha256:8ccf63666a28546a437ccb22c06ff9cddb3bdb5d201b6c7ea5c5911d922864b8"
+  done_gate_summary_digest: "sha256:0dc08bd554008537290a02614dcbaf17e0db46c8e61b79d8dcce2aadad20e490"
+  scope_paths_digest: "sha256:4ccec6db16e29092c75d8946cfd579499d0ee40c3055d1f5619f2dd250ebb870"
+  implementation_commit_set_digest: "sha256:928cd3a103b877519574ef218c1167d758054361b56568e427d30df2766ed285"
+  final_scope_digest: "sha256:2b8b9282dcebb2e9d04188d18a0643ca543df6b4fa21e1a5e70dd7d8feb9b704"
+  final_scoped_tree_digest: "sha256:2b8b9282dcebb2e9d04188d18a0643ca543df6b4fa21e1a5e70dd7d8feb9b704"
+  approved_review_head: "3e75df0e8b3f60dc239f003be9925ca23264383c"
+  approved_commit: "3e75df0e8b3f60dc239f003be9925ca23264383c"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
+autopilot:
+  schema_version: 1
+  authorized_at: "2026-11-22T03:19:24.964Z"
+  authorized_plan_digest: sha256:d2d9297178377f9057f8cb43d61ca1756cfa6f1a33e9b05564aaafa4b7cd5437
+  authorized_head: 4b84960a761d2765ffd2f17d9ac3ab48235eba0b
+  budgets:
+    max_slices: 2
+    max_rework_per_slice: 3
+    max_minutes_per_slice: 120
+  lead_vendor: claude
+  revoked: false
+  time_extensions:
+    - slice_id: "A"
+      minutes: 240
+      granted_at: "2026-11-22T03:19:39.175Z"
 ---
 
 # Story 2.4 execution plan

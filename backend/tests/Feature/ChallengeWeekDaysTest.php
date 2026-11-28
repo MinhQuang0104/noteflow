@@ -1,0 +1,123 @@
+<?php
+
+use App\Models\User;
+use App\Modules\Challenges\Application\UseCases\GetChallengeWeekDaysQuery;
+use App\Modules\Identity\Contracts\Clock;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->app->instance(Clock::class, new class implements Clock
+    {
+        public function now(): DateTimeImmutable
+        {
+            // Wednesday 2026-09-23 10:00 in the account's UTC+7 timezone.
+            return new DateTimeImmutable('2026-09-23T03:00:00+00:00');
+        }
+    });
+});
+
+function weekDaysOwner(bool $isOwner = true): User
+{
+    $owner = $isOwner ? User::factory()->owner()->create() : User::factory()->create(['is_owner' => false]);
+    DB::table('account_states')->updateOrInsert(['owner_id' => $owner->id], [
+        'timezone' => 'Asia/Ho_Chi_Minh',
+        'account_revision' => 0,
+        'data_epoch' => 1,
+        'write_state' => 'open',
+    ]);
+
+    return $owner;
+}
+
+function weekDaysChallenge(User $owner, string $startDate = '2026-09-16'): string
+{
+    $id = (string) Str::uuid();
+    DB::table('challenges')->insert([
+        'id' => $id, 'owner_id' => $owner->id, 'name' => 'Walk', 'start_date' => $startDate,
+        'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 3, 'effective_from' => $startDate,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    return $id;
+}
+
+function weekDaysRecord(User $owner, string $challengeId, string $date, bool $isDone, int $version, ?string $journal = null): void
+{
+    DB::table('challenge_daily_records')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $challengeId, 'local_date' => $date, 'is_done' => $isDone,
+        'completion_version' => $version, 'journal' => $journal, 'journal_version' => $journal === null ? 0 : 1,
+        'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+
+test('the week containing the start date lists seven days with stored state and editability', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner);
+    weekDaysRecord($owner, $id, '2026-09-16', true, 1);
+    weekDaysRecord($owner, $id, '2026-09-18', false, 2, 'Undone, kept');
+    weekDaysRecord($owner, $id, '2026-09-19', false, 0, 'Journal only');
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
+
+    $day = fn (string $date, bool $done, int $version, bool $journal, bool $editable, ?string $reason): array => [
+        'local_date' => $date, 'is_done' => $done, 'completion_version' => $version,
+        'has_journal' => $journal, 'editable' => $editable, 'not_editable_reason' => $reason,
+    ];
+    expect($result)->toBe([
+        'week' => ['start_date' => '2026-09-14', 'end_date' => '2026-09-20', 'has_previous' => false, 'has_next' => true],
+        'days' => [
+            $day('2026-09-14', false, 0, false, false, 'before_start'),
+            $day('2026-09-15', false, 0, false, false, 'before_start'),
+            $day('2026-09-16', true, 1, false, true, null),
+            $day('2026-09-17', false, 0, false, true, null),
+            $day('2026-09-18', false, 2, true, true, null),
+            $day('2026-09-19', false, 0, true, true, null),
+            $day('2026-09-20', false, 0, false, true, null),
+        ],
+    ]);
+});
+
+test('the week containing account-today marks later days future and has no next week', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner);
+    weekDaysRecord($owner, $id, '2026-09-23', true, 3);
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+
+    expect($result['week'])->toBe(['start_date' => '2026-09-21', 'end_date' => '2026-09-27', 'has_previous' => true, 'has_next' => false])
+        ->and(array_column($result['days'], 'editable'))->toBe([true, true, true, false, false, false, false])
+        ->and(array_column($result['days'], 'not_editable_reason'))->toBe([null, null, null, 'future', 'future', 'future', 'future'])
+        ->and($result['days'][2])->toMatchArray(['local_date' => '2026-09-23', 'is_done' => true, 'completion_version' => 3]);
+});
+
+test('a challenge that starts on a Monday has no previous week from its start week', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-21');
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+
+    expect($result['week']['has_previous'])->toBeFalse()
+        ->and($result['week']['has_next'])->toBeFalse()
+        ->and($result['days'][0]['editable'])->toBeTrue();
+});
+
+test('another owner challenge is not found and records of other challenges never leak in', function () {
+    $owner = weekDaysOwner();
+    $other = weekDaysOwner(false);
+    $id = weekDaysChallenge($owner);
+    $otherId = weekDaysChallenge($owner);
+    weekDaysRecord($owner, $otherId, '2026-09-17', true, 1, 'Other challenge');
+
+    expect(app(GetChallengeWeekDaysQuery::class)->execute($other->id, $id, '2026-09-14'))->toBeNull()
+        ->and(app(GetChallengeWeekDaysQuery::class)->execute($owner->id, (string) Str::uuid(), '2026-09-14'))->toBeNull();
+    $days = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14')['days'];
+    expect(array_column($days, 'is_done'))->toBe([false, false, false, false, false, false, false])
+        ->and(array_column($days, 'has_journal'))->toBe([false, false, false, false, false, false, false]);
+});

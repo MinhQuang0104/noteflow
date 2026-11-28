@@ -20,7 +20,16 @@ export type UpdateChallengeMetadataRequest = components['schemas']['UpdateChalle
 export type StateProblemDetails = components['schemas']['StateProblemDetails']
 export type ChallengeConflictProblemDetails = components['schemas']['ChallengeConflictProblemDetails']
 export type JournalConflictProblemDetails = components['schemas']['JournalConflictProblemDetails']
-export type ProblemDetails = StateProblemDetails | ChallengeConflictProblemDetails | JournalConflictProblemDetails
+export type CompletionConflictProblemDetails = components['schemas']['CompletionConflictProblemDetails']
+export type CompletionProblemDetails = components['schemas']['CompletionProblemDetails']
+export type ChallengeWeek = components['schemas']['ChallengeWeek']
+export type ChallengeWeekDay = components['schemas']['ChallengeWeekDay']
+export type ChallengeWeekDaysResult = components['schemas']['ChallengeWeekDaysResult']
+export type ProblemDetails =
+  | StateProblemDetails
+  | ChallengeConflictProblemDetails
+  | JournalConflictProblemDetails
+  | CompletionConflictProblemDetails
 export type ValidationError = components['schemas']['ValidationError']
 export type ChallengeProblemDetails = components['schemas']['ChallengeProblemDetails']
 export type JournalProblemDetails = components['schemas']['JournalProblemDetails']
@@ -279,31 +288,110 @@ function isWeekProgress(value: unknown): value is WeekProgress {
     isPositiveInteger(value.target_days) && value.target_days <= 7
 }
 
-/** A Done acknowledgement is trusted only when it matches the contract exactly (AC-4). */
+export function isCompletionSnapshot(value: unknown): value is CompletionSnapshot {
+  if (!isRecord(value) || !hasExactKeys(value, ['challenge_id', 'local_date', 'is_done', 'completion_version'])) return false
+  return typeof value.challenge_id === 'string' && value.challenge_id.length > 0 &&
+    typeof value.local_date === 'string' && value.local_date.length > 0 &&
+    typeof value.is_done === 'boolean' && isNonNegativeInteger(value.completion_version) &&
+    // A Done day always has a stored completion; version 0 only describes a day that is not Done.
+    (value.completion_version > 0 || value.is_done === false)
+}
+
+/** A completion acknowledgement is trusted only when it matches the contract exactly. */
 export function isCompletionMutationResult(value: unknown): value is CompletionMutationResult {
   if (!isRecord(value) || !hasExactKeys(value, ['completion', 'week_progress', 'account_revision', 'data_epoch'])) return false
-  const completion = value.completion
-  return isRecord(completion) &&
-    hasExactKeys(completion, ['challenge_id', 'local_date', 'is_done', 'completion_version']) &&
-    typeof completion.challenge_id === 'string' && completion.challenge_id.length > 0 &&
-    typeof completion.local_date === 'string' && completion.local_date.length > 0 &&
-    completion.is_done === true && isPositiveInteger(completion.completion_version) &&
+  return isCompletionSnapshot(value.completion) &&
     isWeekProgress(value.week_progress) &&
     isNonNegativeInteger(value.account_revision) && isPositiveInteger(value.data_epoch)
 }
 
-export async function markChallengeDone(
+function parseCompletionConflictProblemDetails(value: unknown): CompletionConflictProblemDetails | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, [
+    'message',
+    'code',
+    'resource_id',
+    'current_version',
+    'current_snapshot',
+  ]) || value.code !== 'version_conflict' || typeof value.message !== 'string' ||
+    typeof value.resource_id !== 'string' || value.resource_id.length === 0 ||
+    !isNonNegativeInteger(value.current_version) || !isCompletionSnapshot(value.current_snapshot) ||
+    value.current_version !== value.current_snapshot.completion_version) {
+    return undefined
+  }
+
+  return {
+    message: value.message,
+    code: 'version_conflict',
+    resource_id: value.resource_id,
+    current_version: value.current_version,
+    current_snapshot: value.current_snapshot,
+  }
+}
+
+export function parseCompletionProblemDetails(value: unknown): CompletionProblemDetails | undefined {
+  return parseStateProblemDetails(value) ?? parseCompletionConflictProblemDetails(value)
+}
+
+/**
+ * Done (is_done true) or undo (is_done false) for one day. base_completion_version is the
+ * completion_version the caller last saw for that day; an opposite change from a stale base
+ * rejects with a version_conflict problem carrying the current snapshot.
+ */
+export async function markChallengeCompletion(
   id: string,
   date: string,
   payload: MarkCompletionRequest,
 ): Promise<CompletionMutationResult> {
-  const result = await requestJson<unknown, StateProblemDetails>(
+  const result = await requestJson<unknown, CompletionProblemDetails>(
     `/api/v1/challenges/${encodeURIComponent(id)}/completions/${encodeURIComponent(date)}`,
     { method: 'PUT', body: JSON.stringify(payload) },
-    parseStateProblemDetails,
+    parseCompletionProblemDetails,
   )
-  if (!isCompletionMutationResult(result)) {
-    throw new ChallengeApiError<StateProblemDetails>('Done acknowledgement did not match the contract.', 200)
+  if (!isCompletionMutationResult(result) || result.completion.is_done !== payload.is_done) {
+    throw new ChallengeApiError<CompletionProblemDetails>('Completion acknowledgement did not match the contract.', 200)
+  }
+  return result
+}
+
+const notEditableReasons: ReadonlySet<string> = new Set(['before_start', 'future', 'after_archive'])
+
+function isChallengeWeekDay(value: unknown): value is ChallengeWeekDay {
+  if (!isRecord(value) || !hasExactKeys(value, [
+    'local_date',
+    'is_done',
+    'completion_version',
+    'has_journal',
+    'editable',
+    'not_editable_reason',
+  ])) return false
+  const reasonMatches = value.editable === true
+    ? value.not_editable_reason === null
+    : typeof value.not_editable_reason === 'string' && notEditableReasons.has(value.not_editable_reason)
+  return typeof value.local_date === 'string' && value.local_date.length > 0 &&
+    typeof value.is_done === 'boolean' && isNonNegativeInteger(value.completion_version) &&
+    typeof value.has_journal === 'boolean' && typeof value.editable === 'boolean' && reasonMatches
+}
+
+/** A week is trusted only with exactly seven well-formed days in date order. */
+export function isChallengeWeekDaysResult(value: unknown): value is ChallengeWeekDaysResult {
+  if (!isRecord(value) || !hasExactKeys(value, ['week', 'days'])) return false
+  const week = value.week
+  if (!isRecord(week) || !hasExactKeys(week, ['start_date', 'end_date', 'has_previous', 'has_next']) ||
+    typeof week.start_date !== 'string' || typeof week.end_date !== 'string' ||
+    typeof week.has_previous !== 'boolean' || typeof week.has_next !== 'boolean') return false
+  const days = value.days
+  if (!Array.isArray(days) || days.length !== 7 || !days.every(isChallengeWeekDay)) return false
+  const dates = days.map(day => day.local_date)
+  return dates[0] === week.start_date && dates[6] === week.end_date &&
+    dates.every((date, index) => index === 0 || date > (dates[index - 1] ?? date))
+}
+
+export async function getChallengeWeekDays(id: string, weekStart: string): Promise<ChallengeWeekDaysResult> {
+  const result = await requestJson<unknown>(
+    `/api/v1/challenges/${encodeURIComponent(id)}/weeks/${encodeURIComponent(weekStart)}/days`,
+  )
+  if (!isChallengeWeekDaysResult(result)) {
+    throw new ChallengeApiError('Week day history did not match the contract.', 200)
   }
   return result
 }

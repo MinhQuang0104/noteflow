@@ -1,0 +1,207 @@
+{
+  "schema_version": 2,
+  "story_id": "2.4",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "baseline_commit": "6b99600e00deb03b9d7456677871e4bc0c01a32e",
+  "subject_digest": "sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64",
+  "created_from_head": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+  "commands": [
+    {
+      "command": "npm run type-check (frontend)",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; no errors"
+    },
+    {
+      "command": "npm run lint (frontend)",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; no findings"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts (frontend)",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; 4 files, 50 passed"
+    },
+    {
+      "command": "npx vitest --run (frontend, full unit suite)",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend; 20 files, 262 passed"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-2-4 (Windows 11, Git Bash), Node frontend, per-worktree Docker test runtime (Compose mode); 67 passed, 5 skipped (3.1m), including challenge-history.spec.ts 3 tests on laptop and phone. Run on the working tree that became checkpoint aad2f2c with no edit between the run and the checkpoint (owner rule: one green run on the identical tree, no rerun on the commit)"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "DRAFT by the Lead for the owner to reread and edit before running record-owner-review. Exact 7-path diff 6b99600..aad2f2c (Story 2.4 slice B, Lead-authored in-session under autopilot, claim generation 2). Canonical verification PASS; focused type-check, lint and the four declared unit specs PASS; full unit suite and full e2e suite run as review commands. Checked in the diff: (1) ChallengeWeekHistory reads GET /v1/challenges/{id}/weeks/{week_start}/days through the typed client and never decides editability; the action button exists only for a day the server marks editable, and a not editable day shows its server reason with no action and no journal editor. (2) \"Đánh dấu Done\" is one action with no confirmation; \"Bỏ Done\" opens a modal confirmation that names the challenge and the day and says the journal is kept; Hủy has focus first, Escape and Hủy send nothing, and focus returns to the action button after the dialog. (3) Each change sends base_completion_version from the day the owner saw; Done or undo is shown only from the acknowledgement or a later server read, never optimistically; a repeat click while saving sends nothing (aria-disabled guard). (4) A version_conflict writes the returned current snapshot and shows a notice that the action was not applied; the next action is a new command on the latest base. A network failure keeps the saved state and \"Thử lại\" resends the same command; a 422 refetches the week and hides the retry for a day that is no longer editable. (5) The week query key is [challenges, id, week-days, week_start], under the [challenges] prefix, so the existing sync store refetches it after every acknowledged write, revision poll and epoch reset together with Today and the list; the acknowledgement also writes week_progress into the shared list cache and changes today only when the acknowledged date is today. (6) The journal editor follows the selected day; before the week loads, today keeps its editor as before, and the server still validates every journal write. Disclosures: challenge-history.spec.ts uses a stateful route-mocked fake of the challenge API, not the real backend, because no test DB helper can create a challenge whose start date is in the past and tests/e2e/helpers/db-helper.php is outside slice B scope; the real backend behaviour of the same endpoints is covered by slice A backend tests. The list progress line renders only when week_progress is present, because the Story 2.1 mocks in tests/e2e/challenges.spec.ts (outside scope) omit it. journal-draft-lifecycle.spec.ts is unchanged and passes. The journal header label changed from \"Ngày tài khoản\" to \"Ngày ghi nhật ký\" because the editor can now show a past day. Findings: none open."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "tests/e2e/challenge-history.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    },
+    {
+      "path": "tests/e2e/challenge-history.spec.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "0488c869b371fe167b585b59f40f745c6b18be81cbc6095913b5aae2f32b04b5"
+    }
+  ],
+  "scope_digest": "sha256:bcc84f78ef291fb6d807eee4366ba126988c5896b8bfb77679972428deb3c674",
+  "risk_context_digest": "sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f",
+  "reviewed_commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "reviewer": {
+    "vendor": null,
+    "independent": false,
+    "type": "human"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekHistory.spec.ts proves the week shows seven labelled day buttons distinguishing today, Done, journal and not editable with a readable reason, previous and next navigation follow has_previous and has_next, \"Đánh dấu Done\" on a valid day that is not Done sends one completion with the day's completion_version and shows Done only after the acknowledgement, \"Bỏ Done\" opens a confirmation dialog naming the challenge and the day and saying the journal is kept, cancelling sends nothing, confirming sends one undo, focus returns to the triggering control after the dialog, a not editable day offers no action, and a failed or conflicting change keeps the latest saved state with a notice and a retry",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts, journal.spec.ts and journal-draft-lifecycle.spec.ts prove the detail shows the week history, selecting a day opens the journal editor for that day, and the existing journal draft behavior still passes",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-history.spec.ts (backfill a past day and see Today and list week progress update, a day before the start date offers no Done, undo a Done day with a journal after confirmation and the journal is still there)",
+      "evidence": [
+        {
+          "command": 4
+        }
+      ]
+    }
+  ]
+}

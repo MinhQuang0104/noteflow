@@ -1,7 +1,7 @@
 ---
 story_id: "2.4"
 title: Ghi bù và sửa lần Done sai
-status: ready-for-dev
+status: done
 ---
 
 # Story 2.4: Ghi bù và sửa lần Done sai
@@ -69,3 +69,67 @@ As a chủ tài khoản, I want backfill hoặc undo một ngày hợp lệ, So 
 - ux: docs/ux/ux-spec.md#pf-07-sửa-lịch-sử-mục-tiêu-và-lưu-trữ-challenge
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-2-4/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-4/A-verification.json (sha256:3289e55e5517f9c317098b6a39b9a0915d0d9ea571bb91176cc112b92faa990a); _bmad-output/implementation-artifacts/receipts/story-2-4/B-verification.json (sha256:acf37397daa6c6374f2bfc3f0fc6cfafb3b7460d6be43d05005e757820e8d829)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-4/A-verification.json (sha256:3289e55e5517f9c317098b6a39b9a0915d0d9ea571bb91176cc112b92faa990a); _bmad-output/implementation-artifacts/receipts/story-2-4/B-verification.json (sha256:acf37397daa6c6374f2bfc3f0fc6cfafb3b7460d6be43d05005e757820e8d829)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-4/A-verification.json (sha256:3289e55e5517f9c317098b6a39b9a0915d0d9ea571bb91176cc112b92faa990a); _bmad-output/implementation-artifacts/receipts/story-2-4/B-verification.json (sha256:acf37397daa6c6374f2bfc3f0fc6cfafb3b7460d6be43d05005e757820e8d829)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** challenge active **When** Done ngày từ start date đến account-today **Then** lưu đúng ngày và cập nhật các read view.
+- Evidenced behavior: **Given** ngày trước start date hoặc tương lai **When** Done **Then** từ chối không đổi history.
+- Evidenced behavior: **Given** ngày Done có journal **When** xác nhận undo **Then** chuyển chưa Done và giữ journal.
+
+### File List
+
+- backend/app/Http/Controllers/ChallengeCompletionController.php
+- backend/app/Http/Controllers/ChallengeWeekDaysController.php
+- backend/app/Modules/Challenges/Application/Commands/MarkCompletionCommand.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php
+- backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php
+- backend/routes/api.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeCompletionApiTest.php
+- backend/tests/Feature/ChallengeCompletionConcurrencyTest.php
+- backend/tests/Feature/ChallengeCompletionTest.php
+- backend/tests/Feature/ChallengeWeekDaysApiTest.php
+- backend/tests/Feature/ChallengeWeekDaysTest.php
+- backend/tests/Unit/ChallengeDayWindowTest.php
+- contracts/openapi.yaml
+- docs/architecture/daily-record-field-ownership.md
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/challenge-history.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

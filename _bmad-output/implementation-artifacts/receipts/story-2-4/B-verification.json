@@ -1,0 +1,789 @@
+{
+  "schema_version": 1,
+  "story_id": "2.4",
+  "slice_id": "B",
+  "kind": "verification",
+  "checkpoint_commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "baseline_commit": "6b99600e00deb03b9d7456677871e4bc0c01a32e",
+  "subject_digest": "sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64",
+  "created_from_head": "aad2f2cad1a0148fa00f98e3024408a34feeb124",
+  "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+  "commands": [
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-4 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-4 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:frontend-focused-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-4 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "tests/e2e/challenge-history.spec.ts"
+    ],
+    "matchedPaths": [
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "tests/e2e/challenge-history.spec.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "tests/e2e/challenge-history.spec.ts"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:30c5a5931688cf09073bf1d973a7b66e3e875842672a7c776bdb19d0a8e252a1"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:ef4a49d1926552e8e52066dc2d06f151ca2b99728abbca9951ceca768ca5afe8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:747ce9a0735a06b38c70eae2e078f861d3a75538219fe8ab7facec5fb3ff2ba0"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts",
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/journal.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:df2fca9008a05324837cef9c1ad2907ec99e26ae9e9416b27d38c134d8ad6b70"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:ef4a49d1926552e8e52066dc2d06f151ca2b99728abbca9951ceca768ca5afe8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:d53a01778de094a00451984b6677fa88e39496b75a8293d4126fad8aee882f7b"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:51b905716de0d07b614eb3e5dcf6f82a9298755067033cc3c7fab45cd87750cf"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "tests/e2e/challenge-history.spec.ts"
+        ],
+        "unmatchedPaths": [],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/components/ChallengeWeekHistory.vue",
+            "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts",
+            "frontend/src/views/__tests__/journal.spec.ts",
+            "tests/e2e/challenge-history.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:07d9ae36c95a927786482120a03aa32d8b33a9392a6ab8bd9b96cc8514cbb4aa"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:ef4a49d1926552e8e52066dc2d06f151ca2b99728abbca9951ceca768ca5afe8"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:4857482f2a8cd72381e7b89d4238bcba01f09011d2877ecf4664fcb184bc80ff"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  4 passed (4)",
+            "evidence_ref": "sha256:ab06ab603aa8a6c76e98f59f7f8c0e7a9947d3232c5ba56975bbd94d30e555b7"
+          }
+        ],
+        "escalationReasons": [],
+        "status": "PASS",
+        "complete": true
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:30c5a5931688cf09073bf1d973a7b66e3e875842672a7c776bdb19d0a8e252a1",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:ef4a49d1926552e8e52066dc2d06f151ca2b99728abbca9951ceca768ca5afe8",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:747ce9a0735a06b38c70eae2e078f861d3a75538219fe8ab7facec5fb3ff2ba0",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:df2fca9008a05324837cef9c1ad2907ec99e26ae9e9416b27d38c134d8ad6b70",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:d53a01778de094a00451984b6677fa88e39496b75a8293d4126fad8aee882f7b",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:51b905716de0d07b614eb3e5dcf6f82a9298755067033cc3c7fab45cd87750cf",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:07d9ae36c95a927786482120a03aa32d8b33a9392a6ab8bd9b96cc8514cbb4aa",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:4857482f2a8cd72381e7b89d4238bcba01f09011d2877ecf4664fcb184bc80ff",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  4 passed (4)",
+        "evidence_ref": "sha256:ab06ab603aa8a6c76e98f59f7f8c0e7a9947d3232c5ba56975bbd94d30e555b7",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5948,
+      "command_digest": "sha256:ec955b5409c023ee03a917ff4c213d1ee36ccdf18fe83836854083624f9c14bd",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:14:53.832Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-60f351a35918dfe602a885d7360fd13b8504d1d0d5fb2123",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-60f351a35918dfe602a885d7360fd13b8504d1d0d5fb2123.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "tests/e2e/challenge-history.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4627,
+      "command_digest": "sha256:22f519c6ddf465c3a128c874c3956719ef7fabf54c38e055fdbc357435e6b19a",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:15:00.108Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6faf39bfd827de0f07e68843ce8b05d7182e7e307b3f5ef9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-6faf39bfd827de0f07e68843ce8b05d7182e7e307b3f5ef9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "tests/e2e/challenge-history.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3898,
+      "command_digest": "sha256:1e38219295742019283c798060d0810e488f327bf96bda7baa912f02682f8c10",
+      "output_digest": "sha256:bbf51221800c4395a4a09af026f46b336f3b959eb8e5ef577c9ce47b8b178b27",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-2-4/frontend\n\n\n Test Files  4 passed (4)\n      Tests  50 passed (50)\n   Start at  16:15:06\n   Duration  2.83s (environment 59%, tests 16%, transform 14%, import 11%)",
+      "subject": {
+        "commit": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5241f0c6c5b4b1369965be1140135121f46665f5c02ee084a589868589c94cfb"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:15:05.053Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c3df3be949fcebbb08c8963225d1d097d9d2514c863b96e9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-c3df3be949fcebbb08c8963225d1d097d9d2514c863b96e9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "tests/e2e/challenge-history.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:ab2c690624e435f1fe46c98a40f3b1fb4e0a756b7a70ea9cb398af6670a97ce7",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5948,
+      "command_digest": "sha256:ec955b5409c023ee03a917ff4c213d1ee36ccdf18fe83836854083624f9c14bd",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:14:53.832Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-60f351a35918dfe602a885d7360fd13b8504d1d0d5fb2123",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-60f351a35918dfe602a885d7360fd13b8504d1d0d5fb2123.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4627,
+      "command_digest": "sha256:22f519c6ddf465c3a128c874c3956719ef7fabf54c38e055fdbc357435e6b19a",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:15:00.108Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6faf39bfd827de0f07e68843ce8b05d7182e7e307b3f5ef9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-6faf39bfd827de0f07e68843ce8b05d7182e7e307b3f5ef9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3898,
+      "command_digest": "sha256:1e38219295742019283c798060d0810e488f327bf96bda7baa912f02682f8c10",
+      "output_digest": "sha256:bbf51221800c4395a4a09af026f46b336f3b959eb8e5ef577c9ce47b8b178b27",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/journal.spec.ts src/views/__tests__/journal-draft-lifecycle.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-2-4/frontend\n\n\n Test Files  4 passed (4)\n      Tests  50 passed (50)\n   Start at  16:15:06\n   Duration  2.83s (environment 59%, tests 16%, transform 14%, import 11%)",
+      "subject": {
+        "kind": "commit",
+        "value": "aad2f2cad1a0148fa00f98e3024408a34feeb124"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-4 worktree",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5241f0c6c5b4b1369965be1140135121f46665f5c02ee084a589868589c94cfb"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-28T09:15:05.053Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c3df3be949fcebbb08c8963225d1d097d9d2514c863b96e9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-4\\.agent-state\\v4-observations\\events\\hook-check_finished-c3df3be949fcebbb08c8963225d1d097d9d2514c863b96e9.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-5"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3"
+    ],
+    "evidence_refs": [
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-focused-tests"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:d922bbf2010ccb1e9103e5a95af3657e03211429a4a4d046dde65f95bf923e1f"
+}
