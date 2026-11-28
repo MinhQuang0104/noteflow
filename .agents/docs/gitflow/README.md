@@ -1,6 +1,6 @@
 # GitFlow Lite migration plan
 
-Status: APPROVED by owner 2026-11-28 (D1–D5 decided; revision 2 adds `prod`). Not implemented.
+Status: S1–S6 IMPLEMENTED on `feature/gitflow-migration` (2026-11-28); G1 (owner bootstrap) and G2 (dogfood) pending.
 Base: `main` 3ef6618.
 Worktree: `C:/Users/ACER/orca/workspaces/New_Project_My_Note/gitflow-migration`, branch `feature/gitflow-migration`.
 Lane: V4 Lite migration (explicit owner request; pointer `IDLE` checked 2026-11-28).
@@ -81,7 +81,7 @@ Order: S1 → S2 → S3 → S4 → S5 → S6, then G1 (bootstrap) and G2 (dogfoo
 ends with its own focused tests; one full `npm run test:v4` + Python architecture tests on
 the final tree before the migration PR.
 
-### S1 — Branching config (LOW) — done 6c770ca, revision 2 update pending
+### S1 — Branching config (LOW) — done 6c770ca + e2b9b23
 - `.agents/config/branching.json` (`schema: branching-v1`): `integrationBranch`
   (`develop`), `candidateBranch` (`main`), `releaseBranch` (`prod`), `storyPrefix`
   (`feature/story-`), `legacyStoryPrefixes` (transition, see G2), `workPrefixes`,
@@ -92,12 +92,12 @@ the final tree before the migration PR.
   `develop`, `prod`; into `prod` ← `main`, hotfix. Everything else is refused
   (e.g. `feature/* → main`, `docs/* → main`, `hotfix/* → main|develop`, `develop → prod`).
 
-### S2 — Parameterise the scripts (MEDIUM)
+### S2 — Parameterise the scripts (MEDIUM) — done, merge 56a556a
 - `story-registry.mjs`, `v4-overnight.mjs`, fixtures read `branching.mjs`; overnight
   creates `feature/story-<e>-<s>` from `develop`.
 - Negative tests: canonical checkout not on the integration branch → `CANONICAL_NOT_ON_INTEGRATION`.
 
-### S3 — Integration through pull requests (HIGH: push, credentials, shared boundary)
+### S3 — Integration through pull requests (HIGH: push, credentials, shared boundary) — done, merge 6366d91
 - `integrate-story.mjs propose <story> --generation <n> --canonical <path>`:
   all current preconditions (claim fence, `done`, completion `READY`, branch = registry
   record) → `git fetch origin develop` → existing scratch merge + `integration-checks.json`
@@ -114,7 +114,7 @@ the final tree before the migration PR.
   Cases: open PR reused, PR closed unmerged, head moved after approval, merged with
   squash (SHA mismatch) → refused, `develop` dirty, push rejected.
 
-### S4 — CI and PR policy (MEDIUM)
+### S4 — CI and PR policy (MEDIUM) — done, merge 71d1069
 - `ci.yml` triggers: `pull_request` (branches `develop`, `main`, `prod`), `push`
   (`develop`, `main`, `prod`), `workflow_dispatch`; `concurrency` per ref.
 - New job `pr-policy`: `node .agents/scripts/branching.mjs check-pr <head> <base>`; for a
@@ -123,7 +123,7 @@ the final tree before the migration PR.
 - Required checks (rulesets): `backend`, `frontend`, `v4-control-plane`,
   `browser-smoke`, `deployment-config`, `pr-policy`.
 
-### S5 — Promotion, release and hotfix lanes (MEDIUM)
+### S5 — Promotion, release and hotfix lanes (MEDIUM) — done, merge 18f989e
 Versions live in tags only; no file commit is needed for a release.
 - `.agents/scripts/release.mjs promote <vX.Y.Z>`: `develop` clean and equal to
   `origin/develop`, last `develop` CI green (`gh api` check runs) → opens PR
@@ -140,7 +140,7 @@ Versions live in tags only; no file commit is needed for a release.
   dirty/behind/red, rc numbering, release refused without an rc tag at `main` head,
   publish refused when the PR is not merged.
 
-### S6 — Policy, docs, permissions (MEDIUM)
+### S6 — Policy, docs, permissions (MEDIUM) — done, merge 559dcd1
 - New L1 module `.agents/context/branching.md` routed from `task-router.md`
   (branch table, who may push/merge, PR recipe, promotion/release/hotfix order).
   `AGENTS.md` checkout-safety line: "canonical main" → "canonical integration branch
@@ -154,7 +154,7 @@ Versions live in tags only; no file commit is needed for a release.
 - `.github/rulesets/develop.json`, `main.json`, `prod.json` (source of truth for the
   settings, owner bypass per D5) and a runbook with the `gh api` commands the owner runs.
 
-### G1 — Bootstrap (owner-run, outward-facing)
+### G1 — Bootstrap (owner-run, outward-facing) — commands in `github-settings.md`
 1. Push `main` (currently 3ef6618, one commit ahead of `origin`).
 2. Create `develop` and `prod` from `main`, push both.
 3. Open the migration PR `feature/gitflow-migration → develop`; CI green; owner merges.
@@ -195,3 +195,21 @@ Versions live in tags only; no file commit is needed for a release.
   deny rules and invariant 3, not by GitHub itself (see D2).
 - Python `_bmad/scripts/tests/test_agent_architecture.py` asserts policy text; run it
   after S6.
+
+## 7. Implementation record (2026-11-28)
+
+S2–S6 were implemented by Antigravity workers (Gemini 3.8 Flash) in child Orca worktrees, Run
+`run_86ec94e7d328`, and reviewed and merged one at a time by the Lead (Claude). Waves: S2, S4, S5 in
+parallel; then S3; then S6. Every attempt passed `check-worker-scope.mjs`; the Lead reran each slice's
+focused tests before merging.
+
+| Slice | Task | Branch | Lead findings |
+|---|---|---|---|
+| S2 | task_c8dc6c4fdda5 | `arch/gitflow-s2-scripts` | F-S2-1 LOW (policyDrift read the inspected root's config) → fixed in S3 |
+| S4 | task_8fe416ae05f2 | `arch/gitflow-s4-ci` | none; workflow not yet run on GitHub |
+| S5 | task_f70bb5d82d3c | `arch/gitflow-s5-release` | F-S5-1 LOW (open PR reused regardless of version) → fixed in S6 |
+| S3 | task_24bec64cc31c | `arch/gitflow-s3-integrate` | F-S3-1 LOW (gh failure after push left registry `INTEGRATING`) → fixed in S6 |
+| S6 | task_b46bb1993956 | `arch/gitflow-s6-policy` | F-S6-1 VALID (push deny list missed refspec/`+`/`--all`/`--mirror`/`--delete`/`--tags`/trailing `-f`), F-S6-2 VALID (doc said `land` removes the marker) → correction attempt 2 |
+
+Open owner question: rulesets use `bypass_mode: always` (D5). `pull_request` would keep emergency
+merges but stop direct pushes to `develop`/`main`/`prod`, including by agents using the owner's token.
