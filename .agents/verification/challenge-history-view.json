@@ -41,11 +41,13 @@
         "src/components/__tests__/ChallengeWeekHistory.spec.ts",
         "src/views/__tests__/challenges.spec.ts",
         "src/views/__tests__/journal.spec.ts",
-        "src/views/__tests__/journal-draft-lifecycle.spec.ts"
+        "src/views/__tests__/journal-draft-lifecycle.spec.ts",
+        "src/components/__tests__/CompletionConflictDialog.spec.ts",
+        "src/components/__tests__/ChallengeArchiveDialog.spec.ts"
       ]
     }
   ],
   "unresolved": [
-    "E2E (tests/e2e/challenge-history.spec.ts) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
+    "E2E (tests/e2e/challenge-history.spec.ts, tests/e2e/done-conflict.spec.ts, tests/e2e/challenge-archive.spec.ts) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
   ]
 }

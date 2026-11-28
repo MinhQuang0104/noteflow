@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "challenge-history-view",
-  "purpose": "Story 2.4 slice B: the week history in challenge detail (day selection, backfill, undo confirmation, selected-day journal) and its e2e path.",
+  "purpose": "Story 2.4 slice B: the week history in challenge detail (day selection, backfill, undo confirmation, selected-day journal), Story 2.6 completion conflict dialog, Story 2.5 archive confirmation and archived list and detail, and their e2e paths.",
   "scope_boundary": "Proves the challenge view and history unit tests, type-check and lint; does not prove e2e, backend behavior or the client.",
   "covered_paths": [
     "frontend/src/components/ChallengeWeekHistory.vue",
@@ -11,7 +11,13 @@
     "frontend/src/views/__tests__/challenges.spec.ts",
     "frontend/src/views/__tests__/journal.spec.ts",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts",
-    "tests/e2e/challenge-history.spec.ts"
+    "tests/e2e/challenge-history.spec.ts",
+    "frontend/src/components/CompletionConflictDialog.vue",
+    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
+    "tests/e2e/done-conflict.spec.ts",
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "tests/e2e/challenge-archive.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeWeekHistory.vue": "594312a149a5a5d5f527f0f29c172a68b9a60986",
@@ -21,6 +27,12 @@
     "frontend/src/views/__tests__/challenges.spec.ts": "a2eaeccf37cab7faf83bc833b1b98db4bbaebbe6",
     "frontend/src/views/__tests__/journal.spec.ts": "6d8548cc5f7dc2d0c897103a9b2f6be8dd782715",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "1a9ff36fb7278cb8698106af54fc4d14d8c2468c",
-    "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f"
+    "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
+    "frontend/src/components/CompletionConflictDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/done-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/ChallengeArchiveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-archive.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }

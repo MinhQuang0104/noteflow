@@ -50,8 +50,8 @@ development_status:
   2-2-xem-challenge-và-done-nhanh-từ-hôm-nay: done
   2-3-ghi-và-sửa-journal-tùy-chọn: done
   2-4-ghi-bù-và-sửa-lần-done-sai: done
-  2-5-lưu-trữ-challenge: backlog
-  2-6-hội-tụ-và-giải-quyết-xung-đột-done: backlog
+  2-5-lưu-trữ-challenge: ready-for-dev
+  2-6-hội-tụ-và-giải-quyết-xung-đột-done: ready-for-dev
   epic-2-retrospective: optional
 
   epic-3: backlog

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "featureId": "completion-conflicts",
+  "featureMap": ".agents/features/completion-conflicts.json",
+  "cwd": "frontend",
+  "checks": [
+    {
+      "id": "map",
+      "cwd": ".",
+      "argv": [
+        "node",
+        ".agents/scripts/check-feature-map.mjs",
+        "check",
+        ".agents/features/completion-conflicts.json"
+      ]
+    },
+    {
+      "id": "type-check",
+      "argv": [
+        "npm",
+        "run",
+        "type-check"
+      ]
+    },
+    {
+      "id": "lint",
+      "argv": [
+        "npm",
+        "run",
+        "lint"
+      ]
+    },
+    {
+      "id": "mapped-tests",
+      "argv": [
+        "npm",
+        "run",
+        "test:unit",
+        "--",
+        "--run",
+        "src/stores/__tests__/completionConflicts.spec.ts"
+      ]
+    }
+  ]
+}

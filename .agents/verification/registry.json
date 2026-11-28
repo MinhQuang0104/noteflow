@@ -85,6 +85,11 @@
       "featureId": "calendar-view",
       "path": ".agents/verification/calendar-view.json",
       "enabled": true
+    },
+    {
+      "featureId": "completion-conflicts",
+      "path": ".agents/verification/completion-conflicts.json",
+      "enabled": true
     }
   ]
 }

@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "id": "completion-conflicts",
+  "purpose": "Story 2.6 slice A: the in-session completion conflict store (intended state, saved snapshot, resolution command, epoch and session fencing).",
+  "scope_boundary": "Proves the completion conflict store unit tests, type-check and lint; does not prove the Today or history UI, e2e, backend behavior or the client.",
+  "covered_paths": [
+    "frontend/src/stores/completionConflicts.ts",
+    "frontend/src/stores/__tests__/completionConflicts.spec.ts"
+  ],
+  "dependencies": [
+    "frontend/src/api/challenges.ts"
+  ],
+  "anchor_blobs": {
+    "frontend/src/stores/completionConflicts.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/stores/__tests__/completionConflicts.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a"
+  }
+}
