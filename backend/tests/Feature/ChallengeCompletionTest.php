@@ -368,6 +368,125 @@ test('an opposite change from a stale base is a version conflict with the curren
         ->and(DB::table('mutation_commands')->count())->toBe(0);
 });
 
+/**
+ * Device A undid today's Done (v1 → v2) while device B still showed today not Done at v0;
+ * B's Done from that stale view conflicts. Returns the conflict snapshot.
+ *
+ * @return array<string, mixed>
+ */
+function completionStaleDoneConflict(User $owner, string $challengeId): array
+{
+    completionRecord($owner, $challengeId, '2026-09-21', true, 1, 'Kept', 1, 2);
+    $useCase = app(MarkCompletionUseCase::class);
+    $undo = $useCase->execute(completionCommand($owner, $challengeId, isDone: false, baseVersion: 1));
+    expect($undo['week_progress']['done_days'])->toBe(0);
+
+    try {
+        $useCase->execute(completionCommand($owner, $challengeId, isDone: true, baseVersion: 0));
+    } catch (VersionConflictException $exception) {
+        return $exception->currentSnapshot;
+    }
+
+    throw new RuntimeException('Expected the stale Done to conflict');
+}
+
+test('a resolution from the conflict snapshot version with the current epoch applies once and returns the recomputed week progress', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    $snapshot = completionStaleDoneConflict($owner, $challengeId);
+    expect($snapshot)->toBe([
+        'challenge_id' => $challengeId,
+        'local_date' => '2026-09-21',
+        'is_done' => false,
+        'completion_version' => 2,
+    ])->and(completionRevision($owner))->toBe(1);
+
+    $resolution = completionCommand($owner, $challengeId, isDone: true, dataEpoch: 1, baseVersion: $snapshot['completion_version']);
+    $useCase = app(MarkCompletionUseCase::class);
+    $result = $useCase->execute($resolution);
+
+    expect($result)->toBe([
+        'completion' => [
+            'challenge_id' => $challengeId,
+            'local_date' => '2026-09-21',
+            'is_done' => true,
+            'completion_version' => 3,
+        ],
+        'week_progress' => [
+            'start_date' => '2026-09-21',
+            'end_date' => '2026-09-27',
+            'done_days' => 1,
+            'target_days' => 4,
+        ],
+        'account_revision' => 2,
+        'data_epoch' => 1,
+    ]);
+    // A retry of the same resolution replays instead of applying twice.
+    expect($useCase->execute($resolution))->toEqual($result);
+
+    $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect((bool) $row->is_done)->toBeTrue()
+        ->and((int) $row->completion_version)->toBe(3)
+        ->and($row->journal)->toBe('Kept')
+        ->and((int) $row->journal_version)->toBe(1)
+        ->and(completionRevision($owner))->toBe(2)
+        ->and(DB::table('mutation_commands')->count())->toBe(2);
+});
+
+test('a resolution whose base was overtaken by another opposite change is a new version conflict without mutation', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    $snapshot = completionStaleDoneConflict($owner, $challengeId);
+    $useCase = app(MarkCompletionUseCase::class);
+    // A third device marks Done (v3) and undoes it again (v4) before the owner's choice arrives.
+    $useCase->execute(completionCommand($owner, $challengeId, isDone: true, baseVersion: 2));
+    $useCase->execute(completionCommand($owner, $challengeId, isDone: false, baseVersion: 3));
+    $commands = DB::table('mutation_commands')->count();
+    $revision = completionRevision($owner);
+
+    try {
+        $useCase->execute(completionCommand($owner, $challengeId, isDone: true, baseVersion: $snapshot['completion_version']));
+        $this->fail('Expected the overtaken resolution to conflict');
+    } catch (VersionConflictException $exception) {
+        expect($exception->currentVersion)->toBe(4)
+            ->and($exception->currentSnapshot)->toBe([
+                'challenge_id' => $challengeId,
+                'local_date' => '2026-09-21',
+                'is_done' => false,
+                'completion_version' => 4,
+            ]);
+    }
+
+    $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect((bool) $row->is_done)->toBeFalse()
+        ->and((int) $row->completion_version)->toBe(4)
+        ->and($row->journal)->toBe('Kept')
+        ->and(completionRevision($owner))->toBe($revision)
+        ->and(DB::table('mutation_commands')->count())->toBe($commands);
+
+    // Choosing again from the newer snapshot applies.
+    expect($useCase->execute(completionCommand($owner, $challengeId, isDone: true, baseVersion: 4))['completion'])
+        ->toMatchArray(['is_done' => true, 'completion_version' => 5]);
+});
+
+test('a resolution with a stale data epoch is rejected without mutation', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    $snapshot = completionStaleDoneConflict($owner, $challengeId);
+    DB::table('account_states')->where('owner_id', $owner->id)->update(['data_epoch' => 2]);
+    $commands = DB::table('mutation_commands')->count();
+
+    expect(fn () => app(MarkCompletionUseCase::class)->execute(
+        completionCommand($owner, $challengeId, isDone: true, dataEpoch: 1, baseVersion: $snapshot['completion_version']),
+    ))->toThrow(StaleDataEpochException::class);
+
+    $row = DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->sole();
+    expect((bool) $row->is_done)->toBeFalse()
+        ->and((int) $row->completion_version)->toBe(2)
+        ->and(completionRevision($owner))->toBe(1)
+        ->and(DB::table('mutation_commands')->count())->toBe($commands);
+});
+
 test('the same command ID with another base version is a reused key, not a replay', function () {
     $owner = completionOwner();
     $challengeId = completionChallenge($owner);

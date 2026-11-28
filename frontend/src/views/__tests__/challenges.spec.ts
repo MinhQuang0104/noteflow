@@ -8,6 +8,7 @@ import * as accountApi from '../../api/account'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengesView from '../ChallengesView.vue'
 
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 
   const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
   auth.status = 'authenticated'
   auth.generation = 1
 
@@ -178,6 +180,36 @@ test('detail shows the week history and the list shows the stored week progress'
   await flushPromises()
   expect(wrapper.get('#history-action-btn').text()).toBe('Bỏ Done')
   expect(wrapper.get('#challenge-journal-date').text()).toBe('Ngày ghi nhật ký: 2026-09-16')
+})
+
+test('observes challenge list in completion conflicts store when challenges data loads', async () => {
+  const challenge = {
+    id: 'c1111111-2026-4444-9999-000000000001',
+    name: 'Đọc sách mỗi ngày',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 3,
+    row_version: 1,
+    created_at: '2026-09-16T10:00:00Z',
+    updated_at: '2026-09-16T10:00:00Z',
+  }
+  const conflictsStore = useCompletionConflictsStore()
+  const observeSpy = vi.spyOn(conflictsStore, 'observeChallengeList')
+
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({
+    challenges: [{ ...listItem(challenge), week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 3 } }],
+  })
+  const router = createTestRouter()
+  await router.push('/challenges')
+
+  mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  expect(observeSpy).toHaveBeenCalled()
 })
 
 test('AC1 — create form captures account-today and does not have weekday or start-date picker', async () => {

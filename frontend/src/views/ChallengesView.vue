@@ -17,6 +17,7 @@ import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
+import { useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useSyncStore } from '../stores/sync'
 
 const route = useRoute()
@@ -25,6 +26,7 @@ const queryClient = useQueryClient()
 const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
+const completionConflicts = useCompletionConflictsStore()
 
 // State
 const mode = ref<'list' | 'detail' | 'create' | 'edit'>('list')
@@ -86,6 +88,14 @@ const {
   queryKey: ['challenges'],
   queryFn: getChallenges,
 })
+
+watch(
+  challengesData,
+  (data) => {
+    if (data) completionConflicts.observeChallengeList(data)
+  },
+  { immediate: true },
+)
 
 const challenges = computed<ChallengeListItem[]>(() => challengesData.value?.challenges ?? [])
 

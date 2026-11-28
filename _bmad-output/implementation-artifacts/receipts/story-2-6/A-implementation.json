@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "2.6",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "7cbc66769b9ffb7ea731f47ad450048a52cc77e4",
+  "baseline_commit": "00b19c3f3f07f1e3058f32b691df10960fbd978c",
+  "subject_digest": "sha256:ca3d0eb097767deb5faa60e306d1cbd2f74b59f2110755fbf24b98505b267d7e",
+  "created_from_head": "7cbc66769b9ffb7ea731f47ad450048a52cc77e4",
+  "changed_paths_sha256": "sha256:bbf0b71b1e6eb8f34d1cb381720c06a346bf07b3d84da76655a305b2aaaddd9a",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-2-6, Windows 11, Node + Docker Desktop per-worktree test runtime; 233 passed (1685 assertions), no test warnings"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-6, Windows 11, Node + Docker Desktop per-worktree test runtime; frontend; clean"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-6, Windows 11, Node + Docker Desktop per-worktree test runtime; frontend; clean"
+    },
+    {
+      "command": "npm run test:unit -- --run src/stores/__tests__/completionConflicts.spec.ts src/views/__tests__/today.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-6, Windows 11, Node + Docker Desktop per-worktree test runtime; frontend; 3 files, 43 tests passed (23 in completionConflicts.spec.ts)"
+    }
+  ]
+}

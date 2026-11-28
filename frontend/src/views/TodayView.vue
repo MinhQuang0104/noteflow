@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
-  ChallengeApiError,
   getChallenges,
   markChallengeCompletion,
   generateCommandId,
   type ChallengeListItem,
   type ChallengeListResult,
 } from '../api/challenges'
+import CompletionConflictDialog from '../components/CompletionConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
+import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useSyncStore } from '../stores/sync'
 
 const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
+const completionConflicts = useCompletionConflictsStore()
 const queryClient = useQueryClient()
 const router = useRouter()
 
@@ -35,6 +37,14 @@ const {
   queryFn: getChallenges,
 })
 
+watch(
+  challengesData,
+  (data) => {
+    if (data) completionConflicts.observeChallengeList(data)
+  },
+  { immediate: true },
+)
+
 const challenges = computed<ChallengeListItem[]>(() => challengesData.value?.challenges ?? [])
 
 async function retryChallengesLoad(): Promise<void> {
@@ -49,12 +59,124 @@ export interface RowActionState {
 
 const actionStates = ref<Record<string, RowActionState>>({})
 
+function closeConflictDialog() {
+  conflictDialogState.value.open = false
+}
+
 auth.registerPrivateStateReset(() => {
   actionStates.value = {}
+  closeConflictDialog()
 })
 
 function getRowState(challengeId: string): RowActionState {
   return actionStates.value[challengeId] ?? { status: 'idle' }
+}
+
+function targetDateFor(challenge: ChallengeListItem): string | undefined {
+  return challenge.today.local_date || account.context?.account_date
+}
+
+function hasConflict(challenge: ChallengeListItem): boolean {
+  const date = targetDateFor(challenge)
+  if (!date) return false
+  return completionConflicts.hasConflict(challenge.id, date)
+}
+
+const conflictDialogState = ref<{
+  open: boolean
+  challenge: ChallengeListItem | null
+  date: string
+  busy: boolean
+  error: string | null
+}>({
+  open: false,
+  challenge: null,
+  date: '',
+  busy: false,
+  error: null,
+})
+
+const activeConflict = computed(() => {
+  const { challenge, date } = conflictDialogState.value
+  if (!challenge || !date) return undefined
+  return completionConflicts.getConflict(challenge.id, date)
+})
+
+watch(activeConflict, (conflict) => {
+  if (conflictDialogState.value.open && !conflict) {
+    closeConflictDialog()
+  }
+})
+
+function openConflictDialog(challenge: ChallengeListItem) {
+  const date = targetDateFor(challenge) ?? ''
+  conflictDialogState.value = {
+    open: true,
+    challenge,
+    date,
+    busy: false,
+    error: null,
+  }
+}
+
+async function handleResolveConflict(chosenIsDone: boolean) {
+  const { challenge, date } = conflictDialogState.value
+  if (!challenge || !date) return
+
+  conflictDialogState.value.busy = true
+  conflictDialogState.value.error = null
+
+  const outcome = await completionConflicts.resolve(challenge.id, date, chosenIsDone)
+
+  if (outcome.status === 'applied') {
+    const result = outcome.result
+    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+      if (!old) return old
+      return {
+        ...old,
+        challenges: old.challenges.map((c) =>
+          c.id === result.completion.challenge_id
+            ? {
+                ...c,
+                week_progress: result.week_progress,
+                today: {
+                  local_date: result.completion.local_date,
+                  is_done: result.completion.is_done,
+                  completion_version: result.completion.completion_version,
+                },
+              }
+            : c,
+        ),
+      }
+    })
+    actionStates.value[challenge.id] = {
+      status: 'saved',
+    }
+    closeConflictDialog()
+    await refetchChallenges()
+    return
+  }
+
+  if (outcome.status === 'kept') {
+    actionStates.value[challenge.id] = { status: 'idle' }
+    closeConflictDialog()
+    await refetchChallenges()
+    return
+  }
+
+  if (outcome.status === 'conflict') {
+    conflictDialogState.value.busy = false
+    return
+  }
+
+  if (outcome.status === 'failed') {
+    conflictDialogState.value.busy = false
+    conflictDialogState.value.error = outcome.error
+    return
+  }
+
+  closeConflictDialog()
+  await refetchChallenges()
 }
 
 async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
@@ -72,7 +194,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     ? currentState.commandId
     : generateCommandId()
   const epoch = account.context?.data_epoch ?? 1
-  const targetDate = challenge.today.local_date || account.context?.account_date
+  const targetDate = targetDateFor(challenge)
 
   if (!targetDate) {
     actionStates.value[challenge.id] = {
@@ -126,10 +248,9 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       commandId,
     }
   } catch (err: unknown) {
-    if (err instanceof ChallengeApiError && err.status === 409 && err.problem?.code === 'version_conflict' &&
-      'current_snapshot' in err.problem && 'is_done' in err.problem.current_snapshot) {
-      // The day changed on another device: show its latest saved state, never this unapplied Done.
-      const snapshot = err.problem.current_snapshot
+    const snapshot = completionConflictSnapshot(err, challenge.id, targetDate)
+    if (snapshot) {
+      completionConflicts.recordConflict(challenge.id, targetDate, true, snapshot)
       queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
         if (!old) return old
         return {
@@ -246,25 +367,34 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
             <!-- Saved status notification -->
             <span
-              v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved'"
+              v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved' && !hasConflict(challenge)"
               data-testid="challenge-saved-status"
               class="text-xs font-medium text-emerald-600"
             >
               Đã lưu
             </span>
 
-            <!-- Stale opposite change: the latest saved state is shown and the action was not applied -->
-            <span
-              v-if="getRowState(challenge.id).status === 'conflict'"
-              data-testid="challenge-conflict-status"
-              class="text-xs text-amber-800"
-              role="status"
-            >
-              {{ getRowState(challenge.id).error }}
-            </span>
+            <!-- Conflict warning and "Chọn trạng thái" action -->
+            <template v-if="hasConflict(challenge)">
+              <span
+                data-testid="challenge-conflict-status"
+                class="text-xs text-amber-800"
+                role="status"
+              >
+                Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.
+              </span>
+              <button
+                type="button"
+                data-testid="challenge-conflict-choose-button"
+                class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-600"
+                @click="openConflictDialog(challenge)"
+              >
+                Chọn trạng thái
+              </button>
+            </template>
 
             <!-- Saving state -->
-            <template v-if="getRowState(challenge.id).status === 'saving'">
+            <template v-else-if="getRowState(challenge.id).status === 'saving'">
               <span
                 data-testid="challenge-saving-status"
                 class="text-xs text-slate-500"
@@ -337,5 +467,19 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
         </li>
       </ul>
     </section>
+
+    <!-- Completion Conflict Choice Dialog -->
+    <CompletionConflictDialog
+      v-if="conflictDialogState.challenge && activeConflict"
+      :open="conflictDialogState.open"
+      :challenge-name="conflictDialogState.challenge.name"
+      :local-date="conflictDialogState.date"
+      :saved-is-done="activeConflict.snapshot.is_done"
+      :saved-version="activeConflict.snapshot.completion_version"
+      :busy="conflictDialogState.busy"
+      :error="conflictDialogState.error"
+      @resolve="handleResolveConflict"
+      @close="closeConflictDialog"
+    />
   </section>
 </template>
