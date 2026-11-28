@@ -20,6 +20,22 @@ const listItem = (challenge: challengesApi.Challenge): challengesApi.ChallengeLi
 
 let queryClient: QueryClient
 
+// A Monday to Sunday week day history for a challenge started on 2026-09-16 (Story 2.4).
+function historyWeek(): challengesApi.ChallengeWeekDaysResult {
+  const dates = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20']
+  return {
+    week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: false },
+    days: dates.map(local_date => ({
+      local_date,
+      is_done: local_date === '2026-09-16',
+      completion_version: local_date === '2026-09-16' ? 1 : 0,
+      has_journal: false,
+      editable: local_date >= '2026-09-16' && local_date <= '2026-09-19',
+      not_editable_reason: local_date < '2026-09-16' ? 'before_start' : local_date > '2026-09-19' ? 'future' : null,
+    })),
+  }
+}
+
 beforeEach(() => {
   setActivePinia(createPinia())
   queryClient = new QueryClient({
@@ -57,6 +73,8 @@ beforeEach(() => {
     write_state: 'open',
   }
   account.status = 'ready'
+
+  vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => historyWeek())
 })
 
 function createTestRouter() {
@@ -121,6 +139,45 @@ test('challenge list exposes keyboard-operable named links and selected state', 
 
   expect(router.currentRoute.value.path).toBe(`/challenges/${challenges[0]!.id}`)
   expect(link.attributes('aria-current')).toBe('page')
+})
+
+test('detail shows the week history and the list shows the stored week progress', async () => {
+  const challenge = {
+    id: 'c1111111-2026-4444-9999-000000000001',
+    name: 'Đọc sách mỗi ngày',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 3,
+    row_version: 1,
+    created_at: '2026-09-16T10:00:00Z',
+    updated_at: '2026-09-16T10:00:00Z',
+  }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({
+    challenges: [{ ...listItem(challenge), week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 3 } }],
+  })
+  vi.spyOn(challengesApi, 'getChallengeJournal').mockImplementation(async (challengeId, localDate) => ({
+    journal: { challenge_id: challengeId, local_date: localDate, journal: null, journal_version: 0 },
+  }))
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="challenge-list-progress"]').text()).toBe('1/3 ngày tuần này')
+  expect(challengesApi.getChallengeWeekDays).toHaveBeenCalledWith(challenge.id, '2026-09-14')
+  expect(wrapper.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+  expect(wrapper.get('[data-testid="history-day-2026-09-19"]').attributes('aria-pressed')).toBe('true')
+  expect(wrapper.get('#challenge-journal-date').text()).toBe('Ngày ghi nhật ký: 2026-09-19')
+
+  await wrapper.get('[data-testid="history-day-2026-09-16"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('#history-action-btn').text()).toBe('Bỏ Done')
+  expect(wrapper.get('#challenge-journal-date').text()).toBe('Ngày ghi nhật ký: 2026-09-16')
 })
 
 test('AC1 — create form captures account-today and does not have weekday or start-date picker', async () => {

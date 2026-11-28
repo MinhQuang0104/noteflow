@@ -22,6 +22,22 @@ const listItem = (challenge: challengesApi.Challenge): challengesApi.ChallengeLi
 
 let queryClient: QueryClient
 
+// A Monday to Sunday week day history for a challenge started on 2026-09-16 (Story 2.4).
+function historyWeek(): challengesApi.ChallengeWeekDaysResult {
+  const dates = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20']
+  return {
+    week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: false },
+    days: dates.map(local_date => ({
+      local_date,
+      is_done: local_date === '2026-09-16',
+      completion_version: local_date === '2026-09-16' ? 1 : 0,
+      has_journal: false,
+      editable: local_date >= '2026-09-16' && local_date <= '2026-09-19',
+      not_editable_reason: local_date < '2026-09-16' ? 'before_start' : local_date > '2026-09-19' ? 'future' : null,
+    })),
+  }
+}
+
 const challenge = {
   id: 'c1111111-2026-4444-9999-000000000001',
   name: 'Đọc sách 30 phút',
@@ -121,6 +137,7 @@ beforeEach(() => {
   vi.spyOn(challengesApi, 'getChallengeJournal').mockImplementation(async (challengeId, localDate) => ({
     journal: { ...emptyJournal, challenge_id: challengeId, local_date: localDate },
   }))
+  vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => historyWeek())
 })
 
 test('renders an optional account-day journal editor for the selected challenge', async () => {
@@ -133,6 +150,31 @@ test('renders an optional account-day journal editor for the selected challenge'
   expect(wrapper.get('#journal-editor').attributes('aria-label')).toContain('2026-09-19')
   expect(wrapper.get('#journal-save-btn').text()).toContain('Lưu nhật ký')
   expect(wrapper.get('#journal-empty-state').text()).toContain('Chưa có nhật ký')
+})
+
+test('selecting a history day opens the journal editor for that day and keeps each day draft', async () => {
+  const getJournalSpy = vi.mocked(challengesApi.getChallengeJournal)
+  const wrapper = await mountChallengeDetail()
+
+  expect(wrapper.get('#challenge-week-history').text()).toContain('Lịch sử tuần')
+  await wrapper.get('#journal-editor').setValue('draft for today')
+
+  await wrapper.get('[data-testid="history-day-2026-09-17"]').trigger('click')
+  await flushPromises()
+
+  expect(getJournalSpy).toHaveBeenCalledWith(challenge.id, '2026-09-17')
+  expect(wrapper.get('#challenge-journal-date').text()).toBe('Ngày ghi nhật ký: 2026-09-17')
+  expect(wrapper.get('#journal-editor').attributes('aria-label')).toBe('Nhật ký ngày 2026-09-17')
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('')
+
+  // A day outside the challenge window has no journal editor.
+  await wrapper.get('[data-testid="history-day-2026-09-15"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#challenge-journal').exists()).toBe(false)
+
+  await wrapper.get('[data-testid="history-day-2026-09-19"]').trigger('click')
+  await flushPromises()
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('draft for today')
 })
 
 test('loads existing journal text and saves it with the typed journal version only', async () => {

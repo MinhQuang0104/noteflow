@@ -1,0 +1,486 @@
+<script setup lang="ts">
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+import {
+  ChallengeApiError,
+  generateCommandId,
+  getChallengeWeekDays,
+  markChallengeCompletion,
+  type ChallengeListResult,
+  type ChallengeWeekDay,
+  type ChallengeWeekDaysResult,
+  type CompletionSnapshot,
+} from '../api/challenges'
+import { useAccountStore } from '../stores/account'
+import { useAuthStore } from '../stores/auth'
+import { useSyncStore } from '../stores/sync'
+
+const props = defineProps<{
+  challengeId: string
+  challengeName: string
+  accountDate: string
+  initialWeekStart: string
+}>()
+
+defineSlots<{
+  journal(props: { date: string }): unknown
+}>()
+
+const account = useAccountStore()
+const auth = useAuthStore()
+const sync = useSyncStore()
+const queryClient = useQueryClient()
+
+const weekdayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const
+
+const notEditableLabels: Record<NonNullable<ChallengeWeekDay['not_editable_reason']>, string> = {
+  before_start: 'Trước ngày bắt đầu challenge nên không thể ghi Done.',
+  future: 'Ngày trong tương lai nên chưa thể ghi Done.',
+  after_archive: 'Sau ngày lưu trữ challenge nên không thể ghi Done.',
+}
+
+const conflictMessage =
+  'Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.'
+
+interface DayActionState {
+  status: 'saving' | 'saved' | 'failed' | 'conflict'
+  isDone: boolean
+  baseVersion: number
+  dataEpoch: number
+  commandId: string
+  message?: string
+}
+
+const weekStart = ref(props.initialWeekStart)
+const selectedDate = ref<string | null>(props.accountDate)
+const actionStates = ref<Record<string, DayActionState>>({})
+const undoDialogDay = ref<ChallengeWeekDay | null>(null)
+const actionButton = ref<HTMLButtonElement | null>(null)
+const dialogCancelButton = ref<HTMLButtonElement | null>(null)
+const dialogConfirmButton = ref<HTMLButtonElement | null>(null)
+
+const unregisterPrivateStateReset = auth.registerPrivateStateReset(() => {
+  actionStates.value = {}
+  undoDialogDay.value = null
+})
+onBeforeUnmount(unregisterPrivateStateReset)
+
+watch(() => props.challengeId, () => {
+  weekStart.value = props.initialWeekStart
+  selectedDate.value = props.accountDate
+  undoDialogDay.value = null
+})
+
+/** Lives under ['challenges'] so every acknowledged write, poll and epoch reset refreshes it. */
+function weekQueryKey(challengeId: string, start: string) {
+  return ['challenges', challengeId, 'week-days', start] as const
+}
+
+const {
+  data: weekData,
+  isLoading,
+  isError,
+  refetch,
+} = useQuery({
+  queryKey: computed(() => weekQueryKey(props.challengeId, weekStart.value)),
+  queryFn: () => getChallengeWeekDays(props.challengeId, weekStart.value),
+  enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId && weekStart.value)),
+  retry: false,
+})
+
+const days = computed<ChallengeWeekDay[]>(() => weekData.value?.days ?? [])
+const selectedDay = computed<ChallengeWeekDay | null>(
+  () => days.value.find((day) => day.local_date === selectedDate.value) ?? null,
+)
+const selectedState = computed<DayActionState | null>(() =>
+  selectedDate.value ? actionStates.value[stateKey(props.challengeId, selectedDate.value)] ?? null : null,
+)
+const isSelectedSaving = computed(() => selectedState.value?.status === 'saving')
+// Before the week loads, today keeps its journal editor as it had before the history existed;
+// the server still validates every journal write against the challenge day window.
+const journalDate = computed<string | null>(() => {
+  if (selectedDay.value) return selectedDay.value.editable ? selectedDay.value.local_date : null
+  if (!weekData.value && selectedDate.value === props.accountDate) return props.accountDate
+  return null
+})
+
+const mutationBlockedReason = computed<string | null>(() => {
+  if (account.status !== 'ready' || !account.context) {
+    return 'Chưa thể ghi nhận: ngữ cảnh tài khoản chưa sẵn sàng.'
+  }
+  if (account.context.write_state !== 'open') {
+    return `Chưa thể ghi nhận: tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+  }
+  return null
+})
+
+function stateKey(challengeId: string, date: string): string {
+  return `${challengeId}:${date}`
+}
+
+function shiftDate(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+function weekdayLabel(index: number): string {
+  return weekdayLabels[index] ?? ''
+}
+
+function dayLabel(day: ChallengeWeekDay, index: number): string {
+  const parts = [`${weekdayLabel(index)} ${day.local_date}`]
+  if (day.local_date === props.accountDate) parts.push('hôm nay')
+  parts.push(day.is_done ? 'đã Done' : 'chưa Done')
+  if (day.has_journal) parts.push('có nhật ký')
+  if (!day.editable && day.not_editable_reason) parts.push(`không thể chỉnh sửa: ${notEditableLabels[day.not_editable_reason]}`)
+  return parts.join(', ')
+}
+
+function reasonText(day: ChallengeWeekDay): string {
+  return day.not_editable_reason ? notEditableLabels[day.not_editable_reason] : 'Ngày này không thể chỉnh sửa.'
+}
+
+function goToWeek(offset: -1 | 1): void {
+  const week = weekData.value?.week
+  if (!week || (offset < 0 ? !week.has_previous : !week.has_next)) return
+  weekStart.value = shiftDate(week.start_date, offset * 7)
+}
+
+function selectDay(day: ChallengeWeekDay): void {
+  selectedDate.value = day.local_date
+}
+
+function writeWeekDay(challengeId: string, start: string, snapshot: CompletionSnapshot): void {
+  queryClient.setQueryData<ChallengeWeekDaysResult>(weekQueryKey(challengeId, start), (old) => {
+    if (!old) return old
+    return {
+      ...old,
+      days: old.days.map((day) =>
+        day.local_date === snapshot.local_date
+          ? { ...day, is_done: snapshot.is_done, completion_version: snapshot.completion_version }
+          : day,
+      ),
+    }
+  })
+}
+
+async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: DayActionState): Promise<void> {
+  const challengeId = props.challengeId
+  const date = day.local_date
+  const start = weekStart.value
+  const key = stateKey(challengeId, date)
+  const current = actionStates.value[key]
+  if (current?.status === 'saving') return
+
+  const context = account.context
+  if (mutationBlockedReason.value || !context) {
+    actionStates.value[key] = {
+      status: 'failed',
+      isDone,
+      baseVersion: day.completion_version,
+      dataEpoch: context?.data_epoch ?? 0,
+      commandId: current?.commandId ?? generateCommandId(),
+      message: mutationBlockedReason.value ?? 'Chưa thể ghi nhận.',
+    }
+    return
+  }
+
+  // A retry of an unknown outcome resends the same command; any other change is a new command.
+  const sameCommand = retry && retry.status === 'failed' && retry.dataEpoch === context.data_epoch
+  const baseVersion = sameCommand ? retry.baseVersion : day.completion_version
+  const commandId = sameCommand ? retry.commandId : generateCommandId()
+  const authGeneration = auth.generation
+  actionStates.value[key] = { status: 'saving', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
+
+  try {
+    const result = await markChallengeCompletion(challengeId, date, {
+      command_id: commandId,
+      data_epoch: context.data_epoch,
+      is_done: isDone,
+      base_completion_version: baseVersion,
+    })
+    if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+
+    writeWeekDay(challengeId, start, result.completion)
+    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+      if (!old) return old
+      return {
+        ...old,
+        challenges: old.challenges.map((item) =>
+          item.id === challengeId
+            ? {
+                ...item,
+                week_progress: result.week_progress,
+                today: item.today.local_date === result.completion.local_date
+                  ? {
+                      local_date: result.completion.local_date,
+                      is_done: result.completion.is_done,
+                      completion_version: result.completion.completion_version,
+                    }
+                  : item.today,
+              }
+            : item,
+        ),
+      }
+    })
+    await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
+    actionStates.value[key] = { status: 'saved', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
+  } catch (error: unknown) {
+    if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+    if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict' &&
+      'current_snapshot' in error.problem && 'is_done' in error.problem.current_snapshot) {
+      // Never show the unapplied change: show the latest saved state the server returned.
+      const snapshot = error.problem.current_snapshot
+      if (snapshot.challenge_id === challengeId && snapshot.local_date === date) writeWeekDay(challengeId, start, snapshot)
+      actionStates.value[key] = {
+        status: 'conflict',
+        isDone,
+        baseVersion,
+        dataEpoch: context.data_epoch,
+        commandId,
+        message: conflictMessage,
+      }
+      void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
+      return
+    }
+    const message = error instanceof ChallengeApiError && error.status === 422
+      ? 'Ngày này không thể ghi Done. Đang tải lại trạng thái mới nhất.'
+      : error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
+    actionStates.value[key] = { status: 'failed', isDone, baseVersion, dataEpoch: context.data_epoch, commandId, message }
+    if (error instanceof ChallengeApiError && error.status === 422) {
+      void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
+    }
+  }
+}
+
+function handleAction(): void {
+  const day = selectedDay.value
+  if (!day || !day.editable || isSelectedSaving.value) return
+  if (day.is_done) {
+    undoDialogDay.value = day
+    void nextTick(() => dialogCancelButton.value?.focus())
+    return
+  }
+  void changeCompletion(day, true)
+}
+
+function retryAction(): void {
+  const day = selectedDay.value
+  const state = selectedState.value
+  if (!day || !state || state.status !== 'failed') return
+  void changeCompletion(day, state.isDone, state)
+}
+
+function closeUndoDialog(): void {
+  undoDialogDay.value = null
+  void nextTick(() => actionButton.value?.focus())
+}
+
+function confirmUndo(): void {
+  const day = undoDialogDay.value
+  closeUndoDialog()
+  if (day) void changeCompletion(day, false)
+}
+
+function handleDialogKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeUndoDialog()
+    return
+  }
+  if (event.key !== 'Tab') return
+  const first = dialogCancelButton.value
+  const last = dialogConfirmButton.value
+  if (!first || !last) return
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+async function retryLoad(): Promise<void> {
+  await refetch()
+}
+</script>
+
+<template>
+  <section
+    id="challenge-week-history"
+    aria-labelledby="challenge-week-history-heading"
+    class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div>
+        <h4 id="challenge-week-history-heading" class="text-base font-semibold text-slate-900">Lịch sử tuần</h4>
+        <p id="week-history-range" class="mt-1 text-xs text-slate-500">
+          {{ weekData ? `${weekData.week.start_date} – ${weekData.week.end_date}` : weekStart }}
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <button
+          id="week-history-previous"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          :disabled="!weekData?.week.has_previous"
+          @click="goToWeek(-1)"
+        >
+          Tuần trước
+        </button>
+        <button
+          id="week-history-next"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          :disabled="!weekData?.week.has_next"
+          @click="goToWeek(1)"
+        >
+          Tuần sau
+        </button>
+      </div>
+    </div>
+
+    <p v-if="isLoading && !weekData" class="mt-4 text-sm text-slate-500" role="status">Đang tải lịch sử tuần…</p>
+
+    <div v-else-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
+      <p>Không thể tải lịch sử tuần.</p>
+      <button
+        id="week-history-load-retry"
+        type="button"
+        class="font-semibold text-indigo-700 underline hover:text-indigo-900"
+        @click="retryLoad"
+      >
+        Thử lại
+      </button>
+    </div>
+
+    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
+      <li v-for="(day, index) in days" :key="day.local_date">
+        <button
+          type="button"
+          :data-testid="`history-day-${day.local_date}`"
+          :aria-label="dayLabel(day, index)"
+          :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
+          class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          :class="[
+            selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
+            day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
+            day.editable ? '' : 'bg-slate-50 text-slate-400',
+          ]"
+          @click="selectDay(day)"
+        >
+          <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
+          <span>{{ day.local_date.slice(8) }}</span>
+          <span aria-hidden="true" class="mt-0.5 h-4">
+            {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
+          </span>
+          <span v-if="day.local_date === accountDate" aria-hidden="true" class="text-[10px] font-semibold text-indigo-700">
+            Hôm nay
+          </span>
+        </button>
+      </li>
+    </ol>
+
+    <div v-if="selectedDay" id="history-selected-day" class="mt-4 space-y-3 rounded-lg bg-slate-50 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm font-semibold text-slate-900">
+          Ngày {{ selectedDay.local_date }}<span v-if="selectedDay.local_date === accountDate"> (hôm nay)</span>:
+          <span id="history-selected-state">{{ selectedDay.is_done ? 'Đã Done' : 'Chưa Done' }}</span>
+        </p>
+        <button
+          v-if="selectedDay.editable"
+          id="history-action-btn"
+          ref="actionButton"
+          type="button"
+          :aria-disabled="isSelectedSaving || !!mutationBlockedReason ? 'true' : 'false'"
+          :aria-busy="isSelectedSaving ? 'true' : 'false'"
+          class="rounded-lg px-3 py-1.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          :class="selectedDay.is_done
+            ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
+            : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
+          @click="mutationBlockedReason ? undefined : handleAction()"
+        >
+          {{ isSelectedSaving ? 'Đang lưu…' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}
+        </button>
+      </div>
+
+      <p v-if="!selectedDay.editable" id="history-not-editable-reason" class="text-xs text-slate-600">
+        {{ reasonText(selectedDay) }}
+      </p>
+      <p v-else-if="mutationBlockedReason" class="text-xs text-amber-800" role="status">{{ mutationBlockedReason }}</p>
+
+      <p
+        v-if="selectedState?.status === 'saved' && selectedState.isDone === selectedDay.is_done"
+        id="history-save-status"
+        role="status"
+        class="text-xs font-medium text-emerald-700"
+      >
+        {{ selectedState.isDone ? 'Đã lưu Done cho ngày này.' : 'Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.' }}
+      </p>
+      <p v-if="selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
+        {{ selectedState.message }}
+      </p>
+      <div v-if="selectedState?.status === 'failed'" class="flex flex-wrap items-center gap-2">
+        <p id="history-error-status" role="alert" class="text-xs text-rose-700">{{ selectedState.message }}</p>
+        <button
+          v-if="selectedDay.editable"
+          id="history-retry-btn"
+          type="button"
+          class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-600"
+          @click="retryAction"
+        >
+          Thử lại
+        </button>
+      </div>
+    </div>
+    <p v-else-if="weekData" class="mt-4 text-xs text-slate-500">Chọn một ngày trong tuần để xem chi tiết.</p>
+
+    <div v-if="journalDate" class="mt-4">
+      <slot name="journal" :date="journalDate" />
+    </div>
+
+    <div
+      v-if="undoDialogDay"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      @keydown="handleDialogKeydown"
+    >
+      <div
+        id="history-undo-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="history-undo-title"
+        aria-describedby="history-undo-description"
+        class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
+      >
+        <h5 id="history-undo-title" class="text-base font-semibold text-slate-900">Bỏ Done?</h5>
+        <p id="history-undo-description" class="mt-2 text-sm text-slate-700">
+          Bỏ Done cho challenge “{{ challengeName }}” ngày {{ undoDialogDay.local_date }}.
+          Nhật ký của ngày này vẫn được giữ nguyên.
+        </p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button
+            id="history-undo-cancel"
+            ref="dialogCancelButton"
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="closeUndoDialog"
+          >
+            Hủy
+          </button>
+          <button
+            id="history-undo-confirm"
+            ref="dialogConfirmButton"
+            type="button"
+            class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-rose-600"
+            @click="confirmUndo"
+          >
+            Bỏ Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
