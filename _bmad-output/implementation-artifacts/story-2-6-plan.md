@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:68232a81628fc8a6e52cbd9a4d8f860fbb6e09ac62124a185f4b3b3f4b25b748
 sprint_key: 2-6-hội-tụ-và-giải-quyết-xung-đột-done
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -167,9 +167,7 @@ human_approval:
   approved_commit: "28d673c63c8cc1b8862491306d96ccce68f66103"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-28T13:36:49.936Z"

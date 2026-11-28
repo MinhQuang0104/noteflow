@@ -1,7 +1,7 @@
 ---
 story_id: "2.6"
 title: Hội tụ và giải quyết xung đột Done
-status: review
+status: done
 ---
 
 # Story 2.6: Hội tụ và giải quyết xung đột Done
@@ -119,4 +119,5 @@ As a chủ tài khoản, I want Done/undo đồng thời được xử lý an to
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
