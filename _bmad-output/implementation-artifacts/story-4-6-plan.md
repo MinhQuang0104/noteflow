@@ -1,0 +1,104 @@
+---
+schema_version: 2
+story_id: "4.6"
+story:
+  path: _bmad-output/implementation-artifacts/4-6-tìm-và-mở-note-đã-lưu.md
+  normative_digest: sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:dfb460edc1fc1a8ecce7f073c9f8c5d9c7c3acc0bb10f88dc3ab20a6496cc38e
+sprint_key: 4-6-tìm-và-mở-note-đã-lưu
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f
+  dependency_sprint_keys: [4-2-tạo-quick-note-với-title-tùy-chọn, 4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, migration, public_contract, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, migration, public_contract, shared_boundary]
+    scope:
+      paths: [backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php, backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php, backend/app/Http/Controllers/NoteController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/NoteSearchTest.php, backend/tests/Feature/NoteSearchApiTest.php, backend/tests/Contract/NoteContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the unchanged NoteUseCasesTest, NoteApiTest, NotePersistenceTest and ChallengeJournalTest
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/notes.spec.ts in frontend
+      - NoteSearchTest proves "HOC TIENG ANH" finds a note whose saved title is "Học tiếng Anh" and another whose saved body contains it, "đi học" and "DI HOC" match each other, every token must match (AND) and as a whole token ("hoc" does not match "học2" or "họcsinh"), a challenge journal containing the words is never returned, another owner's note is never returned, results carry note ID, notebook ID and name, label, a plain-text snippet from the saved body and the saved row_version, an update is searchable with its new text and no longer with the old text, ordering is rank then updated_at descending then id, and at most 50 results are returned
+      - NoteSearchTest proves the migration keeps existing notes searchable without a backfill step, the normalization routine is immutable and used by both the index and the query, and the GIN index exists on the search vector
+      - NoteSearchApiTest and NoteContractTest cover guest 401, a blank or whitespace-only query 422, a query of 200 characters accepted and of 201 characters 422, an unknown query parameter 422 and every success and problem response against the OpenAPI schemas
+      - notes.spec.ts proves searchNotes sends the trimmed query, aborts a superseded request through its signal and validates the response shape
+  - id: B
+    status: pending
+    task_refs: [T-4, T-5]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/NoteSearchOverlay.vue, frontend/src/components/__tests__/NoteSearchOverlay.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-search.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/NoteSearchOverlay.spec.ts src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend
+      - NoteSearchOverlay.spec.ts proves opening focuses the query field labelled as searching every saved note, an empty query shows a prompt and sends no request, results show label, notebook and snippet as plain text, no match shows an empty state that offers no note creation, a slower earlier response arriving after a later one is discarded and the latest results stay, Up/Down move the active result with aria-activedescendant, Enter or click opens the active result, and Escape closes the overlay and returns focus to the control that opened it
+      - AppShell.spec.ts proves the header search button and Ctrl/Cmd+K open the overlay from any private page, the shortcut is ignored while the overlay is already open, and opening a result navigates to the /notes deep link with the result's notebook and note
+      - notes.spec.ts proves the /notes deep link from a search result selects that notebook and note, shows the note's draft when one exists, otherwise its current saved version even when it is newer than the result's row_version, and falls back to the list for an unknown or foreign note
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts (accent and case-insensitive whole-token search finds title and body matches and not journal text, the keyboard flow opens the right note in the right notebook, Escape returns focus) and its 1,000 short-note fixture, which records the time from the last keystroke to visible results with the browser and device and marks the one-second target met or not met without failing on a miss
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 4.6 execution plan
+
+Slice A (Lead) adds saved-note search as AD-10 prescribes: a migration that
+enables unaccent and creates one versioned immutable normalization routine
+(NFC, lower case, unaccent with đ/Đ), a stored tsvector over the normalized
+title and body with the simple configuration and a GIN index, the owner-scoped
+Notes module search query with whole-token AND matching, and
+GET /v1/notes/search with the OpenAPI contract, regenerated types and
+searchNotes in the typed notes client. Slice A is HIGH, so its review stops for
+the owner.
+
+Slice B (AGY) adds the search overlay opened from the header button and
+Ctrl/Cmd+K, current-results-only display, keyboard navigation, and opening a
+result through the Story 4.3 /notes deep link. Its e2e carries the 1,000
+short-note fixture that measures and reports the one-second target. Slice B is
+MEDIUM with an AGY executor, so it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: Story 4.3 is
+an added dependency because opening a result reuses its deep link and draft
+store; the performance fixture runs on the local stack with Chromium and
+records a miss instead of failing, because DEP-005 and DEP-006 are still open;
+search returns at most 50 results and accepts a query of at most 200
+characters, both stated in the contract; matching stays whole-token AND as the
+Epic AC fixes, without prefix or substring matching.
+
+Sequencing: slice A edits contracts/openapi.yaml and
+frontend/src/api/schema.generated.ts, which Story 2.4 slice A also edits, so
+this Story starts only after Story 2.4 is integrated into main.
+
+Every path in each slice scope is anchored by the notes-backend, notes-client
+or notes-view recipe; anchors of files that do not exist yet use the
+empty-blob placeholder, so the slice must create every listed path. A path that
+turns out to be unnecessary is a Plan maintenance, not an omission. Slice A
+paths are never anchored in the slice B map.
