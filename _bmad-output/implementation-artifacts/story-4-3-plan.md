@@ -1,0 +1,100 @@
+---
+schema_version: 2
+story_id: "4.3"
+story:
+  path: _bmad-output/implementation-artifacts/4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn.md
+  normative_digest: sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:44580d72cbadd01a1cc6ad222d9d62a596ee74193158405286db40a84b6cc0f5
+sprint_key: 4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e
+  dependency_sprint_keys: [4-2-tạo-quick-note-với-title-tùy-chọn]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, shared_boundary]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts]
+    verification_obligations:
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts in frontend
+      - noteDrafts.spec.ts uses fake timers and proves an edit marks the note unsaved at once and bumps its client revision, a save is sent 800 ms after the last edit and not before, continued typing restarts the wait, and the request carries the note ID, the acknowledged row_version as base_version, the captured data epoch and a fresh command_id
+      - noteDrafts.spec.ts proves an edit made while a save is in flight keeps the note unsaved after that acknowledgement and sends exactly one follow-up save from the acknowledged version, only an acknowledgement for the latest client revision marks the note saved, and an older acknowledgement arriving after a newer one changes nothing
+      - noteDrafts.spec.ts proves flush sends a pending change at once without waiting for the timer, returns without blocking the caller, and a brand-new draft flushed, switched away from and edited again before its create returns sends one create followed by updates on the new note ID
+      - noteDrafts.spec.ts proves two notes save concurrently and each acknowledgement, error or conflict changes only its own draft, a network failure keeps the draft and retries the identical command ID and payload before any newer save, a 409 version_conflict keeps the draft with the current snapshot as conflict and never marks it saved, and a list refetch or hydrate never replaces a dirty draft
+      - noteDrafts.spec.ts proves a response from another auth generation or data epoch is discarded and the draft quarantined, a closed write state or failed preflight blocks the save with the draft kept, logout clears drafts and hasUnsavedNotes reports dirty, saving, error and conflict drafts of the current owner
+  - id: B
+    status: pending
+    task_refs: [T-3, T-4, T-5]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/views/NotesView.vue, frontend/src/components/NoteEditor.vue, frontend/src/components/AppShell.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/components/__tests__/AppShell.spec.ts, tests/e2e/note-autosave.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/views/__tests__/notes.spec.ts src/components/__tests__/AppShell.spec.ts src/stores/__tests__/noteDrafts.spec.ts in frontend
+      - notes.spec.ts proves selecting B while A has a pending or in-flight save opens B at once without waiting, A's acknowledgement then updates A's list row and leaves B's text, focus and caret unchanged, returning to A shows A's latest text, an unsaved, error or conflict note is marked in the list, a failed save of a note that is not open is announced in a live region, and creating a note, changing notebook and leaving the route also never wait for a save
+      - notes.spec.ts proves the /notes query carries the notebook, the open note and the narrow-viewport pane, back and forward move between panes without remounting the editor, a viewport change keeps the same editor instance with its text, caret and scroll, a reopened note restores its caret, selection and scroll clamped to the text, the note list scroll is kept when returning from the editor, an unknown or foreign note ID falls back to the list, and the Today "Ghi chú mới" entry (?new=1) still opens a new editor in the default notebook
+      - AppShell.spec.ts proves beforeunload warns and logout asks for confirmation when a note draft or a journal draft is unsaved, and neither warns when all drafts are saved
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (type in A, switch to B before A's save returns, A becomes saved while B keeps focus and text, reload shows A's saved text, a narrow-viewport drill-down with browser back and forward keeps the draft) and the updated quick-note.spec.ts and notebooks.spec.ts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 4.3 execution plan
+
+Slice A (Lead) adds the noteDrafts Pinia store that AD-7 prescribes: per-note
+draft, client revision, acknowledged version, pending command and error or
+conflict in browser memory, a save 800 ms after the last edit, a non-blocking
+flush, one save per note in flight with coalescing, unknown-outcome retry with
+the identical command and session and epoch fencing, following the
+journalDrafts precedent. It changes no UI, backend or contract, so it can be
+proven by store unit tests alone. Slice A is HIGH (client-side concurrency on
+note writes), so its review stops for the owner.
+
+Slice B (AGY) moves NoteEditor and NotesView onto the store: switching note,
+notebook or route flushes without waiting, acknowledgements touch only their
+own note, list rows mark unsaved, error and conflict notes, and the AppShell
+guard covers unsaved notes. It adds the narrow-viewport drill-down with the
+notebook, note and pane in the /notes query so browser back and forward move
+between panes, keeps the editor mounted across viewport changes and restores
+each note's caret, selection and scroll. Slice B is MEDIUM with an AGY
+executor, so it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: no backend or
+contract change (the client revision stays in memory); a version conflict only
+keeps the draft with retry disabled, because Story 4.5 owns the choice; the
+AppShell beforeunload and logout guard is extended to notes in this Story;
+selection and pane go in the /notes query rather than new routes, so
+router/index.ts and TodayView.vue are untouched.
+
+Every path in each slice scope is anchored by the note-drafts or notes-view
+recipe; anchors of files that do not exist yet use the empty-blob placeholder,
+so the slice must create every listed path. A path that turns out to be
+unnecessary is a Plan maintenance, not an omission. Slice A paths are never
+anchored in the slice B map. No path overlaps Story 2.4.

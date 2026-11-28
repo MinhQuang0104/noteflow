@@ -1,0 +1,96 @@
+---
+schema_version: 2
+story_id: "3.2"
+story:
+  path: _bmad-output/implementation-artifacts/3-2-áp-dụng-tuần-khởi-động.md
+  normative_digest: sha256:b7b032cdd8a663fea0dfc761d090fdd507f6e105e7db38b6d015bb1658a5063c
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:91c22d4a51aa88355cac35a64866e72e051b4fe842eb4bbdcbf1feb1573b0b11
+sprint_key: 3-2-áp-dụng-tuần-khởi-động
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:b7b032cdd8a663fea0dfc761d090fdd507f6e105e7db38b6d015bb1658a5063c
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:b7b032cdd8a663fea0dfc761d090fdd507f6e105e7db38b6d015bb1658a5063c
+  dependency_sprint_keys: [3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [time_invariant, public_contract, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [time_invariant, public_contract, shared_boundary]
+    scope:
+      paths: [backend/app/Modules/Challenges/Domain/Progress/StreakAnchor.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php, backend/app/Http/Controllers/ChallengeProgressController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Unit/StreakAnchorTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Feature/ChallengeProgressSummaryApiTest.php, backend/tests/Feature/ChallengeWeekDaysTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts in frontend
+      - StreakAnchorTest proves counting_from is the start date for a Monday start and the next Monday for a start on Tuesday to Sunday, identically for 1–6/7 and 7/7 targets, including a Sunday start and a start across a month and year boundary
+      - ProgressEngineTest proves the week before counting_from is evaluated as warm_up with its done days and result kept, and a Monday start has no warm-up week
+      - ChallengeProgressSummaryTest proves counting_from and warm_up_active from the server account-today and not the device date, warm_up_active true during the warm-up week and false from counting_from, and another owner's challenge as not found
+      - ChallengeProgressSummaryApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, the progress summary and the warm_up week evaluation against the OpenAPI schemas
+  - id: B
+    status: pending
+    task_refs: [T-3]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, tests/e2e/challenge-streak.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts in frontend
+      - ChallengeProgressSummary.spec.ts proves the detail shows during the warm-up week that its Done days are kept and that the streak starts counting from the stated Monday, shows nothing about warm-up from counting_from on, and shows loading and error states
+      - ChallengeWeekHistory.spec.ts proves the warm-up week is labelled "Tuần khởi động" with its done days still shown
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (a challenge started mid-week shows the warm-up notice with the next Monday and its history week labelled "Tuần khởi động"; a Monday start shows no warm-up) and the existing challenge e2e
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 3.2 execution plan
+
+Slice A (Lead) adds the streak anchor to the progress engine and the
+owner-scoped progress summary at GET /v1/challenges/{id}/progress with
+counting_from and warm_up_active, plus the warm_up week evaluation. Stories
+3.3 to 3.6 extend this summary. Slice A is HIGH, so its review stops for the
+owner.
+
+Slice B (AGY) adds the progress summary block to the challenge detail with the
+warm-up notice and labels the warm-up week in the history. Slice B is MEDIUM
+with an AGY executor, so it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: one progress
+summary endpoint for the challenge detail instead of adding streaks to the
+challenge list, so the list and Today stay light; the warm-up notice shows
+only while the warm-up week is running.
+
+Sequencing: Epic 3 runs in the order 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 after Story
+2.5; slice A edits contracts/openapi.yaml and schema.generated.ts, which other
+Stories also edit, so each Story starts from a main where the running Story is
+integrated.
+
+Every path in each slice scope is anchored by the challenges-backend,
+challenges-client or challenge-history-view recipe; anchors of files that do
+not exist yet use the empty-blob placeholder, so the slice must create every
+listed path. A path that turns out to be unnecessary is a Plan maintenance,
+not an omission. Slice A paths are never anchored in the slice B map.

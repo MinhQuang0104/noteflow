@@ -1,0 +1,103 @@
+---
+schema_version: 2
+story_id: "4.5"
+story:
+  path: _bmad-output/implementation-artifacts/4-5-giải-quyết-conflict-note-và-remote-delete.md
+  normative_digest: sha256:e19f539cbb42764a01a07b8df043c6a4383be1a41a57f0e0c4d8684fb79fe374
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:e4a673574a22866ba71ecd92bc37600944ba3ebf363f77e810336bbb1d378a9f
+sprint_key: 4-5-giải-quyết-conflict-note-và-remote-delete
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:e19f539cbb42764a01a07b8df043c6a4383be1a41a57f0e0c4d8684fb79fe374
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:e19f539cbb42764a01a07b8df043c6a4383be1a41a57f0e0c4d8684fb79fe374
+  dependency_sprint_keys: [4-4-chuyển-và-xóa-note-an-toàn]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, shared_boundary]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, backend/tests/Feature/NoteMoveDeleteTest.php]
+    verification_obligations:
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/api/__tests__/notes.spec.ts src/views/__tests__/notes.spec.ts in frontend
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - noteDrafts.spec.ts proves a 409 version_conflict keeps the local title and body and stores the saved snapshot with its content_version, stops automatic retry and never marks the note saved, a saved snapshot equal to the draft converges to saved without a conflict, and an edit during the conflict stays in the draft without resolving it
+      - noteDrafts.spec.ts proves choosing the saved version replaces the draft with the snapshot and marks it saved with no request, choosing the local version sends exactly one content save of the whole draft with the snapshot's content_version as base_version, a second 409 after that choice shows a new conflict with the newer snapshot, a resolution with a stale content_version or client revision sends nothing and cancels, and an unknown outcome replays the identical frozen command before any newer save
+      - noteDrafts.spec.ts proves a 404 on a content save, or a list refetch without a note whose draft is unsaved, marks the draft remote-deleted with its title and body kept, no create, update or retry is ever sent for it afterwards, a clean draft of a deleted note is dropped, another note's saves are unaffected, and logout clears remote-deleted drafts
+      - notes.spec.ts proves the notes client reports a 404 on a content save as a not-found error distinct from network and validation errors
+      - NoteMoveDeleteTest proves a content update and the replay of a command after the note is deleted return not found or the stored acknowledgement and never insert a note, and the note count stays unchanged
+  - id: B
+    status: pending
+    task_refs: [T-4]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/NoteConflictDialog.vue, frontend/src/components/__tests__/NoteConflictDialog.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-conflict.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/NoteConflictDialog.spec.ts src/views/__tests__/notes.spec.ts src/components/__tests__/ContentConflictDialog.spec.ts in frontend
+      - NoteConflictDialog.spec.ts proves the dialog labels "Bản trên thiết bị này" and "Bản đã lưu", shows each title and body in full with scrolling, places them side by side on a wide viewport and stacked on a narrow one, has no default choice so confirm is disabled until one is chosen, traps focus, closes on Escape without a change, and emits the choice with the snapshot's content_version and the draft's client revision
+      - notes.spec.ts proves a conflict shows a notice in the affected editor and a marker on its list row, the dialog opens only from that note and never over another open note, choosing the saved version shows the saved text marked saved, choosing the local version shows "Đã lưu" only after the acknowledgement, a remote-deleted note shows the notice with its text read-only, the copy action copies title and body, closing asks to discard the draft and then removes the note from the view, and the unchanged journal conflict dialog test still passes
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts with two browser contexts (both edit the same note, the later save shows the conflict, each choice saves the chosen snapshot and the other device converges after refetch; one device deletes the note while the other is typing, the typing device shows the remote-delete notice with its text and no note is recreated after reload on either device)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 4.5 execution plan
+
+Slice A (Lead) extends the noteDrafts store with the D-05 whole-note conflict:
+a 409 keeps the draft and the saved snapshot side by side, the owner's choice
+is bound to the snapshot's content_version and the draft's client revision as
+in the Story 1.6 journal flow, choosing the local version sends one content
+save from that version, and a server change after the choice leads to a new
+conflict. It adds the remote-delete state: a 404 or a missing note with an
+unsaved draft keeps the text in the session and stops every write for it, and
+a backend test proves an update or replay never recreates a deleted note.
+Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) adds the note conflict dialog, the conflict notice and list
+marker, and the remote-delete notice with read-only text, copy and close.
+Slice B is MEDIUM with an AGY executor, so it takes the independent Lead review
+path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: a new
+NoteConflictDialog is added instead of changing the journal ContentConflictDialog,
+so the journal flow stays untouched; a saved snapshot equal to the draft
+converges without a dialog; a remote-deleted draft is read-only with copy and
+close, and no "save as new note" action, because D-05 marks recreate as new
+behaviour; a list refetch that drops a note with an unsaved draft is treated as
+a remote delete.
+
+Re-check before start: this Plan was written at the owner's request before
+Stories 4.3 and 4.4 are built. Before start_story, compare slice A with the
+built noteDrafts store and the Story 4.4 delete flow, and update the Plan as a
+maintenance if names or states differ.
+
+Every path in each slice scope is anchored by the note-drafts, notes-client,
+notes-backend or notes-view recipe; anchors of files that do not exist yet use
+the empty-blob placeholder, so the slice must create every listed path. A path
+that turns out to be unnecessary is a Plan maintenance, not an omission.
+Slice A paths are never anchored in the slice B map.

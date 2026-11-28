@@ -1,0 +1,95 @@
+---
+schema_version: 2
+story_id: "2.6"
+story:
+  path: _bmad-output/implementation-artifacts/2-6-hội-tụ-và-giải-quyết-xung-đột-done.md
+  normative_digest: sha256:6533a7b012ffa62b8a20eecb2a117f6a13640dc546794a03c81bbceca17914a1
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:68232a81628fc8a6e52cbd9a4d8f860fbb6e09ac62124a185f4b3b3f4b25b748
+sprint_key: 2-6-hội-tụ-và-giải-quyết-xung-đột-done
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:6533a7b012ffa62b8a20eecb2a117f6a13640dc546794a03c81bbceca17914a1
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:6533a7b012ffa62b8a20eecb2a117f6a13640dc546794a03c81bbceca17914a1
+  dependency_sprint_keys: [2-4-ghi-bù-và-sửa-lần-done-sai]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, shared_boundary]
+    scope:
+      paths: [frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts, backend/tests/Feature/ChallengeCompletionConcurrencyTest.php, backend/tests/Feature/ChallengeCompletionTest.php]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/completionConflicts.spec.ts src/views/__tests__/today.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts in frontend
+      - ChallengeCompletionConcurrencyTest keeps the Story 2.4 proofs that two concurrent identical Done commands and two concurrent identical undo commands from the same base each leave one completion_version step, one account_revision step and no version conflict and that undo keeps journal and journal_version, and proves that after two concurrent opposite commands on one base the losing device's resolution from the conflict snapshot's completion_version with the current epoch applies once with one completion_version step and one account_revision step
+      - ChallengeCompletionTest proves a resolution command with the conflict snapshot's completion_version as base and the current epoch applies once and returns the recomputed week_progress, a resolution whose base was overtaken by another change and whose desired state differs from the saved state is a new version_conflict without mutation, and a resolution with a stale epoch is rejected without mutation
+      - completionConflicts.spec.ts proves a 409 version_conflict records the intended is_done and the saved snapshot per owner, challenge and local date; the conflict stays across refetches until a choice unless a refetch shows the saved state equal to the intended state, which clears it; a refetch with a newer saved completion_version that still differs from the intended state replaces the snapshot; logout and a data epoch change discard it; choosing the option equal to the saved state sends no request and clears the conflict; choosing the other sends exactly one completion command with a new command_id, the snapshot's completion_version and the current epoch; a second 409 replaces the snapshot with the newer one; and another challenge's or day's conflict is unaffected
+  - id: B
+    status: pending
+    task_refs: [T-3, T-4]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/CompletionConflictDialog.vue, frontend/src/components/__tests__/CompletionConflictDialog.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/done-conflict.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/CompletionConflictDialog.spec.ts src/views/__tests__/today.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/stores/__tests__/completionConflicts.spec.ts in frontend
+      - CompletionConflictDialog.spec.ts proves the dialog names the challenge and the day, shows the latest saved state, offers "Đã hoàn thành" and "Chưa hoàn thành" with no default choice so confirm is disabled until one is chosen, says the journal is kept, traps focus, closes on Escape with no change and returns focus to "Chọn trạng thái"
+      - today.spec.ts proves a conflicting Done keeps the latest saved state with the unapplied warning and "Chọn trạng thái" across refetches, choosing "Đã hoàn thành" sends one Done from the snapshot version and updates the row and week progress from the result, choosing "Chưa hoàn thành" sends no request and clears the warning, Today offers no undo control, and Done without a conflict is unchanged
+      - ChallengeWeekHistory.spec.ts proves a conflicting backfill or undo on a day keeps the latest saved state with the warning, the dialog resolves it with one request only when the choice differs from the saved state, the week refetches after the resolution, and backfill, undo confirmation and the selected-day journal from Story 2.4 still pass
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts with two browser contexts against the real backend on a challenge created on account-today (both mark the same day Done and converge with one count in week progress and no warning; device A marks the day Done and then undoes it in the history while device B's challenge reads are held so it still shows the day not Done at the old completion_version, device B marks it Done from that stale state, sees the unapplied warning and "Chọn trạng thái", and each choice leaves both devices on the same final state and week progress after refetch with the journal of that day kept) and the existing challenge-history.spec.ts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 2.6 execution plan
+
+Slice A (Lead) adds the in-session completion conflict store: a 409 from a
+completion command records the intended state and the saved snapshot until the
+owner chooses, a refetch that already shows the intended state clears it,
+logout and an epoch change discard it, and a choice either closes it with no
+request or sends one new command from the snapshot's completion_version with
+the current epoch. It also extends the backend tests that prove identical
+concurrent Done or undo converge and a resolution applies once with recomputed
+week progress. No backend code, contract or client changes, because Story 2.4
+built the server rules. Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) adds the completion conflict dialog and wires it into Today and
+the challenge history in place of the Story 2.4 notice, keeping the warning
+until a choice, plus the two-device e2e. Slice B is MEDIUM with an AGY
+executor, so it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: no backend
+change; only the option that differs from the saved state sends a request, so
+Today never sends an undo; a refetch showing the intended state clears the
+conflict without asking; the conflict lives only in the session.
+
+Every path in each slice scope is anchored by the completion-conflicts,
+challenges-backend, today-view or challenge-history-view recipe; anchors of
+files that do not exist yet use the empty-blob placeholder, so the slice must
+create every listed path. A path that turns out to be unnecessary is a Plan
+maintenance, not an omission. Slice A paths are never anchored in the slice B
+map.

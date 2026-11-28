@@ -1,0 +1,97 @@
+---
+schema_version: 2
+story_id: "3.5"
+story:
+  path: _bmad-output/implementation-artifacts/3-5-lên-lịch-thay-đổi-target.md
+  normative_digest: sha256:fd6f32ce7f35031e80319c044da25d422cc5369ccb33a64dbdade62e265d1de7
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:42b7bd5293a1f846a0dec8276996c92eff4da2594bcf19b783d4a526af3bc31f
+sprint_key: 3-5-lên-lịch-thay-đổi-target
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:fd6f32ce7f35031e80319c044da25d422cc5369ccb33a64dbdade62e265d1de7
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:fd6f32ce7f35031e80319c044da25d422cc5369ccb33a64dbdade62e265d1de7
+  dependency_sprint_keys: [2-5-lưu-trữ-challenge, 3-3-tính-streak-theo-tuần-cho-target-1-6-7, 3-4-tính-streak-theo-ngày-cho-target-7-7]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, concurrency, public_contract, time_invariant, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency, public_contract, time_invariant, shared_boundary]
+    scope:
+      paths: [backend/app/Modules/Challenges/Application/Commands/SetPendingTargetCommand.php, backend/app/Modules/Challenges/Application/Commands/CancelPendingTargetCommand.php, backend/app/Modules/Challenges/Application/UseCases/SetPendingTargetUseCase.php, backend/app/Modules/Challenges/Application/UseCases/CancelPendingTargetUseCase.php, backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Http/Controllers/ChallengeTargetController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/ChallengePendingTargetTest.php, backend/tests/Feature/ChallengePendingTargetApiTest.php, backend/tests/Feature/ChallengeArchiveTest.php, backend/tests/Unit/TargetTimelineTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts in frontend
+      - ChallengePendingTargetTest covers set with effective_from the Monday after the server account-today, set again replacing the one pending period, cancel removing only it, the period in effect unchanged, target_days outside 1 to 7 rejected, an archived challenge rejected, replay, reused command ID, stale base_version with the current snapshot, stale data epoch, closed write fence, another owner's challenge as not found, and one row_version and account_revision step per real change
+      - ChallengeArchiveTest proves archive removes the pending period in the same transaction and a failed archive leaves it in place
+      - TargetTimelineTest and ProgressEngineTest prove a change within 1–6/7 continues the weekly streak with each week judged by its own target, a switch to 7/7 or back starts the current streak at 0 from the effective Monday with no warm-up and without joining an earlier run of that unit, and the longest streak is kept per unit and never added across units
+      - ChallengeProgressSummaryTest, ChallengePendingTargetApiTest and ChallengeContractTest cover current_target, pending_target with effective_from, per-unit longest_streak, guest 401, another owner's challenge 404, unknown fields 422 and every problem code against the OpenAPI schemas
+  - id: B
+    status: pending
+    task_refs: [T-5]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/ChallengeTargetEditor.vue, frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts, frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-target.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/ChallengeTargetEditor.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend
+      - ChallengeTargetEditor.spec.ts proves the current target, the pending target with its effective Monday, set, change and cancel each sending one command with the latest base_version, a field error for a value outside 1 to 7 keeping the input, a stale or failed change keeping the previous state with a message, and no editor for an archived challenge
+      - ChallengeProgressSummary.spec.ts proves a record per unit ("Kỷ lục: N tuần" and "Kỷ lục: N ngày") once both exist and the current streak in the current unit only
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-target.spec.ts (set a pending target and see it with next Monday, change it, cancel it, set one and archive the challenge and see no pending target; a seeded unit switch shows the current streak from 0 and both records) and the existing challenge e2e
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 3.5 execution plan
+
+Slice A (Lead) adds the set and cancel pending target commands under the AD-6
+mutation protocol with the challenge row_version as base, proves archive
+removes a pending period in the same transaction, splits the target timeline
+into unit segments in the progress engine with per-unit records, and exposes
+the endpoints and summary fields through the OpenAPI contract and typed
+client. Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) adds the target editor to the challenge detail and shows
+per-unit records. Slice B is MEDIUM with an AGY executor, so it takes the
+independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: the challenge
+row_version is the base version of a pending target change; a pending target
+equal to the current target is allowed and simply keeps the target; the editor
+is hidden for archived challenges.
+
+Sequencing: Epic 3 runs in the order 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 after Story
+2.5; slice A edits contracts/openapi.yaml and schema.generated.ts, which other
+Stories also edit, so each Story starts from a main where the running Story is
+integrated.
+
+Every path in each slice scope is anchored by the challenges-backend,
+challenges-client or challenge-history-view recipe; anchors of files that do
+not exist yet use the empty-blob placeholder, so the slice must create every
+listed path. A path that turns out to be unnecessary is a Plan maintenance,
+not an omission. Slice A paths are never anchored in the slice B map.

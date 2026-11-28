@@ -1,12 +1,15 @@
 {
   "schema_version": 2,
   "id": "today-view",
-  "purpose": "Today account-day rendering, journal entry point, and read failure behavior.",
+  "purpose": "Today account-day rendering, journal entry point, read failure behavior, and the Story 5.4 events section.",
   "scope_boundary": "This recipe does not prove the full time invariant, authentication, or backend behavior.",
   "covered_paths": [
     "frontend/src/views/TodayView.vue",
     "frontend/src/views/__tests__/today.spec.ts",
-    "frontend/src/views/__tests__/account-time.spec.ts"
+    "frontend/src/views/__tests__/account-time.spec.ts",
+    "frontend/src/components/TodayEvents.vue",
+    "frontend/src/components/__tests__/TodayEvents.spec.ts",
+    "tests/e2e/today-events.spec.ts"
   ],
   "dependencies": [
     "frontend/src/api/challenges.ts",
@@ -14,11 +17,14 @@
     "frontend/src/stores/auth.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/TodayView.vue": "1018173e2ed7f9897f3202f01828ec94afc9db8c",
-    "frontend/src/views/__tests__/today.spec.ts": "31edb03fe716085a0dca764892b5c504aac23a2b",
+    "frontend/src/views/TodayView.vue": "c960eb40490018548f48a592066a6b17633bb8d0",
+    "frontend/src/views/__tests__/today.spec.ts": "0dd120b6a4780681bf03f4008375fef80e5b99f8",
     "frontend/src/views/__tests__/account-time.spec.ts": "4ca9fcb47939d4884fcd16839e6e24d5f4c5c627",
-    "frontend/src/api/challenges.ts": "5fa839dc88046684249f6a0a9557ed69c4bdbf3a",
+    "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76"
+    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
+    "frontend/src/components/TodayEvents.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/TodayEvents.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/today-events.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }

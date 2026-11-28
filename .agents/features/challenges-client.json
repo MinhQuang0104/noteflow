@@ -9,8 +9,8 @@
     "frontend/src/api/__tests__/challenges.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/api/schema.generated.ts": "b7976cd8f738474e5bfe4114aee56463ed9cb109",
-    "frontend/src/api/challenges.ts": "5fa839dc88046684249f6a0a9557ed69c4bdbf3a",
-    "frontend/src/api/__tests__/challenges.spec.ts": "e9f4f44e4878db88007af66ee5e37a98155d39d7"
+    "frontend/src/api/schema.generated.ts": "4479f8d6e456638bc93f19f446cf33cfc8a227bb",
+    "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a",
+    "frontend/src/api/__tests__/challenges.spec.ts": "02ea42f34ad86c8d5b7eadab25c8bebc3c301e26"
   }
 }

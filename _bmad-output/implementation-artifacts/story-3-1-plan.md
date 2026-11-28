@@ -1,0 +1,95 @@
+---
+schema_version: 2
+story_id: "3.1"
+story:
+  path: _bmad-output/implementation-artifacts/3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target.md
+  normative_digest: sha256:7718c877f2aa84305de0b125cf909556cda34fcd244a68dffacbd0a7e6df4287
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:fae1cc15a2508e6820a6d736da1776103bc8036f43092ceb51de5426d538dd61
+sprint_key: 3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:7718c877f2aa84305de0b125cf909556cda34fcd244a68dffacbd0a7e6df4287
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:7718c877f2aa84305de0b125cf909556cda34fcd244a68dffacbd0a7e6df4287
+  dependency_sprint_keys: [2-4-ghi-bù-và-sửa-lần-done-sai, 2-5-lưu-trữ-challenge]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [time_invariant, public_contract, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [time_invariant, public_contract, shared_boundary]
+    scope:
+      paths: [backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php, backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php, backend/app/Http/Controllers/ChallengeWeekDaysController.php, contracts/openapi.yaml, backend/tests/Unit/TargetTimelineTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeWeekProgressTest.php, backend/tests/Feature/ChallengeWeekDaysTest.php, backend/tests/Feature/ChallengeWeekDaysApiTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend
+      - TargetTimelineTest proves the target in effect for a week is the latest period effective on or before that week's Monday, the initial period applies from the start date, and a period effective next Monday does not apply to the current week
+      - ProgressEngineTest proves a 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3, days before the start date, after account-today and after archived_on do not count, a week not ended and below target is in_progress, a week reaching its target is met even before it ends, an ended week below target is not_met, and each week uses its own target when periods change
+      - ChallengeWeekProgressTest and ChallengeWeekDaysTest prove Today, the challenge list and the week day history return the same done_days and target_days for the same week through the engine, an older week with an earlier target is evaluated with it, and the week day history carries the evaluation
+      - ChallengeWeekDaysApiTest and ChallengeContractTest cover the evaluation in every week day history response against the OpenAPI schemas and the unchanged week_progress shape of the list
+  - id: B
+    status: pending
+    task_refs: [T-4]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-progress.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts in frontend
+      - ChallengeWeekHistory.spec.ts proves the week shows "x/y ngày" with the week's target and "Đạt mục tiêu", "Chưa đạt" or "Đang diễn ra" from the evaluation, more Done days than the target such as 4/3 are shown, loading shows a status, an error shows retry and never the empty state, a week without data shows the no-data state, and the Story 2.4 and 2.6 history behaviour still passes
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-progress.spec.ts (a 3/7 challenge shows 2/3 then 4/3 after more Done days in Today and the history alike; an older week seeded with another target shows that target; a failed history load shows retry) and the existing challenge e2e
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 3.1 execution plan
+
+Slice A (Lead) adds the pure progress engine that AD-3 requires: a target
+timeline from the challenge target periods and a weekly evaluation bounded by
+the start date, account-today and archived_on. Today, the challenge list and
+the week day history read the same engine, and the week day history gains the
+evaluation. Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) shows the weekly result in the challenge history and separates
+loading, error and no-data states. Slice B is MEDIUM with an AGY executor, so
+it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: Story 2.5 is
+an added dependency because the evaluation stops at archived_on; a week is met
+as soon as its Done days reach the target, even before the week ends; tests
+seed extra target periods directly until Story 3.5 adds the commands.
+
+Sequencing: Epic 3 runs in the order 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 after Story
+2.5; slice A edits contracts/openapi.yaml and schema.generated.ts, which other
+Stories also edit, so each Story starts from a main where the running Story is
+integrated.
+
+Every path in each slice scope is anchored by the challenges-backend,
+challenges-client or challenge-history-view recipe; anchors of files that do
+not exist yet use the empty-blob placeholder, so the slice must create every
+listed path. A path that turns out to be unnecessary is a Plan maintenance,
+not an omission. Slice A paths are never anchored in the slice B map.

@@ -65,6 +65,31 @@
       "featureId": "challenge-history-view",
       "path": ".agents/verification/challenge-history-view.json",
       "enabled": true
+    },
+    {
+      "featureId": "note-drafts",
+      "path": ".agents/verification/note-drafts.json",
+      "enabled": true
+    },
+    {
+      "featureId": "events-backend",
+      "path": ".agents/verification/events-backend.json",
+      "enabled": true
+    },
+    {
+      "featureId": "events-client",
+      "path": ".agents/verification/events-client.json",
+      "enabled": true
+    },
+    {
+      "featureId": "calendar-view",
+      "path": ".agents/verification/calendar-view.json",
+      "enabled": true
+    },
+    {
+      "featureId": "completion-conflicts",
+      "path": ".agents/verification/completion-conflicts.json",
+      "enabled": true
     }
   ]
 }
