@@ -65,6 +65,11 @@
       "featureId": "challenge-history-view",
       "path": ".agents/verification/challenge-history-view.json",
       "enabled": true
+    },
+    {
+      "featureId": "note-drafts",
+      "path": ".agents/verification/note-drafts.json",
+      "enabled": true
     }
   ]
 }

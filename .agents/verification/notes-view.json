@@ -39,11 +39,12 @@
         "--",
         "--run",
         "src/views/__tests__/notes.spec.ts",
-        "src/router/__tests__/router.spec.ts"
+        "src/router/__tests__/router.spec.ts",
+        "src/components/__tests__/AppShell.spec.ts"
       ]
     }
   ],
   "unresolved": [
-    "E2E (tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, db-helper.php) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
+    "E2E (tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/note-autosave.spec.ts, db-helper.php) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
   ]
 }

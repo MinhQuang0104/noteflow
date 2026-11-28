@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "note-drafts",
+  "purpose": "Story 4.3 slice A: the per-note in-session draft store (AD-7) with debounced autosave, non-blocking flush, coalescing and stale-acknowledgement protection.",
+  "scope_boundary": "Proves the note draft store unit tests, type-check and lint; does not prove the Notes UI, e2e, backend behavior or the client.",
+  "covered_paths": [
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts"
+  ],
+  "dependencies": [
+    "frontend/src/api/notes.ts",
+    "frontend/src/stores/sync.ts"
+  ],
+  "anchor_blobs": {
+    "frontend/src/stores/noteDrafts.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/api/notes.ts": "d97dfb214cf9a6ea22b14357b2e0902056ee0a77",
+    "frontend/src/stores/sync.ts": "f6c69076e71b496d59ba91aa0f1ce91b10766e0b"
+  }
+}
