@@ -77,7 +77,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 6b99600e00deb03b9d7456677871e4bc0c01a32e
     checkpoint_commit: aad2f2cad1a0148fa00f98e3024408a34feeb124
     subject_digest: sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64
@@ -86,6 +86,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-implementation.json
         digest: sha256:cfa7fac6d895d7001bddde27f7b4e2973e84429dbe431399bac7e7ce6f3cd9bc
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-verification.json
+        digest: sha256:acf37397daa6c6374f2bfc3f0fc6cfafb3b7460d6be43d05005e757820e8d829
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-4/B-review.json
+        digest: sha256:af4dd9a05d7af6b22934cb9047de862aca06bb78076236aa1f8d6137fa51510d
     task_refs: [T-5]
     depends_on: [A]
     executor: lead
@@ -101,11 +107,28 @@ slices:
       - ChallengeWeekHistory.spec.ts proves the week shows seven labelled day buttons distinguishing today, Done, journal and not editable with a readable reason, previous and next navigation follow has_previous and has_next, "Đánh dấu Done" on a valid day that is not Done sends one completion with the day's completion_version and shows Done only after the acknowledgement, "Bỏ Done" opens a confirmation dialog naming the challenge and the day and saying the journal is kept, cancelling sends nothing, confirming sends one undo, focus returns to the triggering control after the dialog, a not editable day offers no action, and a failed or conflicting change keeps the latest saved state with a notice and a retry
       - challenges.spec.ts, journal.spec.ts and journal-draft-lifecycle.spec.ts prove the detail shows the week history, selecting a day opens the journal editor for that day, and the existing journal draft behavior still passes
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-history.spec.ts (backfill a past day and see Today and list week progress update, a day before the start date offers no Done, undo a Done day with a journal after confirmation and the journal is still there)
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored MEDIUM slice; canonical challenge-history-view, challenges-client and journal-frontend recipes and the focused type-check, lint and four declared unit specs PASS; full e2e 67 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: aad2f2cad1a0148fa00f98e3024408a34feeb124
+      risk_context_digest: sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-22T03:19:24.964Z"
