@@ -1,0 +1,92 @@
+---
+schema_version: 2
+story_id: "3.3"
+story:
+  path: _bmad-output/implementation-artifacts/3-3-tính-streak-theo-tuần-cho-target-1-6-7.md
+  normative_digest: sha256:f7d96ed98d00d2487e92e0176d765087e772d77f8064cc36a2d51a310670439b
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:d91c96cda1bea8abf5588ca9e2c8403d2bf41d5dfe461078eaf25d44a7368050
+sprint_key: 3-3-tính-streak-theo-tuần-cho-target-1-6-7
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:f7d96ed98d00d2487e92e0176d765087e772d77f8064cc36a2d51a310670439b
+  approved_at: 2026-11-28
+readiness:
+  status: READY
+  story_normative_digest: sha256:f7d96ed98d00d2487e92e0176d765087e772d77f8064cc36a2d51a310670439b
+  dependency_sprint_keys: [3-2-áp-dụng-tuần-khởi-động]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [time_invariant, public_contract]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [time_invariant, public_contract]
+    scope:
+      paths: [backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, contracts/openapi.yaml, backend/tests/Unit/WeeklyStreakTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Feature/ChallengeProgressSummaryApiTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts in frontend
+      - WeeklyStreakTest proves consecutive met weeks add one week each, extra Done days in a week add nothing, the current week adds once met, the current week below target and not ended does not break the streak, an ended week below target resets the current streak to zero, weeks before counting_from neither add nor break, and the longest streak is kept across a break
+      - ChallengeProgressSummaryTest proves streak_unit week, current_streak and longest_streak for a 1–6/7 challenge from the server account-today, and that a backfill or undo in an earlier week changes them on the next read
+      - ChallengeProgressSummaryApiTest and ChallengeContractTest cover the streak fields against the OpenAPI schemas
+  - id: B
+    status: pending
+    task_refs: [T-3]
+    depends_on: [A]
+    executor: agy
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-streak.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend
+      - ChallengeProgressSummary.spec.ts proves "Chuỗi hiện tại: N tuần" and "Kỷ lục: N tuần" with their accessible names, kept apart from "x/y ngày tuần này", and refetched after Done, backfill or undo
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (seeded met weeks show the weekly streak and record; backfilling a missing day in an ended week restores the streak; the current week below target keeps it) and the existing challenge e2e
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 3.3 execution plan
+
+Slice A (Lead) adds the weekly streak for 1–6/7 targets to the progress engine
+and the current and longest streak with the week unit to the progress summary.
+Slice A is HIGH, so its review stops for the owner.
+
+Slice B (AGY) shows the weekly streak and record in the challenge detail
+summary. Slice B is MEDIUM with an AGY executor, so it takes the independent
+Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-11-28: the current
+week adds to the streak as soon as it is met; streaks are recalculated on
+every read with no stored counter; Story 3.4 runs after this Story because
+both extend the same engine and summary.
+
+Sequencing: Epic 3 runs in the order 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 after Story
+2.5; slice A edits contracts/openapi.yaml and schema.generated.ts, which other
+Stories also edit, so each Story starts from a main where the running Story is
+integrated.
+
+Every path in each slice scope is anchored by the challenges-backend,
+challenges-client or challenge-history-view recipe; anchors of files that do
+not exist yet use the empty-blob placeholder, so the slice must create every
+listed path. A path that turns out to be unnecessary is a Plan maintenance,
+not an omission. Slice A paths are never anchored in the slice B map.

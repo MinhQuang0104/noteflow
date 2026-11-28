@@ -55,12 +55,12 @@ development_status:
   epic-2-retrospective: optional
 
   epic-3: backlog
-  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: backlog
-  3-2-áp-dụng-tuần-khởi-động: backlog
-  3-3-tính-streak-theo-tuần-cho-target-1-6-7: backlog
-  3-4-tính-streak-theo-ngày-cho-target-7-7: backlog
-  3-5-lên-lịch-thay-đổi-target: backlog
-  3-6-tính-lại-và-chốt-streak-khi-archive: backlog
+  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: ready-for-dev
+  3-2-áp-dụng-tuần-khởi-động: ready-for-dev
+  3-3-tính-streak-theo-tuần-cho-target-1-6-7: ready-for-dev
+  3-4-tính-streak-theo-ngày-cho-target-7-7: ready-for-dev
+  3-5-lên-lịch-thay-đổi-target: ready-for-dev
+  3-6-tính-lại-và-chốt-streak-khi-archive: ready-for-dev
   epic-3-retrospective: optional
 
   epic-4: in-progress

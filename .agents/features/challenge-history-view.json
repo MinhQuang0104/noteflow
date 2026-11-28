@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "challenge-history-view",
-  "purpose": "Story 2.4 slice B: the week history in challenge detail (day selection, backfill, undo confirmation, selected-day journal), Story 2.6 completion conflict dialog, Story 2.5 archive confirmation and archived list and detail, and their e2e paths.",
+  "purpose": "Story 2.4 slice B: the week history in challenge detail (day selection, backfill, undo confirmation, selected-day journal), Story 2.6 completion conflict dialog, Story 2.5 archive confirmation and archived list and detail, Epic 3 weekly result, progress summary, target editor and archived streak labels, and their e2e paths.",
   "scope_boundary": "Proves the challenge view and history unit tests, type-check and lint; does not prove e2e, backend behavior or the client.",
   "covered_paths": [
     "frontend/src/components/ChallengeWeekHistory.vue",
@@ -17,7 +17,15 @@
     "tests/e2e/done-conflict.spec.ts",
     "frontend/src/components/ChallengeArchiveDialog.vue",
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
-    "tests/e2e/challenge-archive.spec.ts"
+    "tests/e2e/challenge-archive.spec.ts",
+    "tests/e2e/challenge-progress.spec.ts",
+    "frontend/src/components/ChallengeProgressSummary.vue",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+    "tests/e2e/challenge-streak.spec.ts",
+    "frontend/src/components/ChallengeTargetEditor.vue",
+    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+    "tests/e2e/challenge-target.spec.ts",
+    "tests/e2e/challenge-archive-streak.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeWeekHistory.vue": "594312a149a5a5d5f527f0f29c172a68b9a60986",
@@ -33,6 +41,14 @@
     "tests/e2e/done-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/components/ChallengeArchiveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/challenge-archive.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/challenge-archive.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-progress.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/ChallengeProgressSummary.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-streak.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/ChallengeTargetEditor.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-target.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-archive-streak.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }
