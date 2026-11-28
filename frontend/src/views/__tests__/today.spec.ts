@@ -162,7 +162,7 @@ test('renders name, Done/target this week and today state directly from projecti
 })
 
 test('one tap sends a single Done command for account-today without journal', async () => {
-  const item = listItem(challenge)
+  const item = listItem(challenge, { today: { local_date: '2026-09-19', is_done: false, completion_version: 2 } })
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
 
   const doneResult: challengesApi.CompletionMutationResult = {
@@ -182,7 +182,7 @@ test('one tap sends a single Done command for account-today without journal', as
     data_epoch: 1,
   }
 
-  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeDone').mockResolvedValue(doneResult)
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValue(doneResult)
 
   const router = createTestRouter()
   await router.push('/today')
@@ -208,6 +208,7 @@ test('one tap sends a single Done command for account-today without journal', as
       command_id: expect.any(String),
       data_epoch: 1,
       is_done: true,
+      base_completion_version: 2,
     }),
   )
 
@@ -226,7 +227,7 @@ test('saved appears only after server acknowledgement', async () => {
   const donePromise = new Promise<challengesApi.CompletionMutationResult>((resolve) => {
     resolveDone = resolve
   })
-  vi.spyOn(challengesApi, 'markChallengeDone').mockReturnValue(donePromise)
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(donePromise)
 
   const router = createTestRouter()
   await router.push('/today')
@@ -280,7 +281,7 @@ test('a failed request keeps previous state and offers retry', async () => {
   })
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
 
-  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeDone').mockRejectedValueOnce(
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
     new Error('Mất kết nối máy chủ.'),
   )
 
@@ -334,13 +335,72 @@ test('a failed request keeps previous state and offers retry', async () => {
   expect(wrapper.get('[data-testid="challenge-progress"]').text()).toContain('1/5 ngày tuần này')
 })
 
+test('a stale Done conflict shows the latest saved state with a notice and never reports Done as saved', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  // Another device marked Done then undid the day: the server is at version 2, not Done.
+  const refreshed = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 2 },
+  })
+  const listSpy = vi.spyOn(challengesApi, 'getChallenges')
+    .mockResolvedValueOnce({ challenges: [item] })
+    .mockResolvedValue({ challenges: [refreshed] })
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'The resource has been updated by another session or device.',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  expect(markSpy).toHaveBeenCalledTimes(1)
+  expect(listSpy).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('[data-testid="challenge-conflict-status"]').text()).toContain('chưa được áp dụng')
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+
+  // A new attempt is a new command on the refreshed base.
+  markSpy.mockResolvedValueOnce({
+    completion: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: true, completion_version: 3 },
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 5 },
+    account_revision: 5,
+    data_epoch: 1,
+  })
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  const first = markSpy.mock.calls[0]![2]
+  const second = markSpy.mock.calls[1]![2]
+  expect(second.base_completion_version).toBe(2)
+  expect(second.command_id).not.toBe(first.command_id)
+  expect(wrapper.find('[data-testid="challenge-conflict-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+})
+
 test('an already-done day shows Done without a second request', async () => {
   const item = listItem(challenge, {
     week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 3, target_days: 5 },
     today: { local_date: '2026-09-19', is_done: true, completion_version: 1 },
   })
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })
-  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeDone')
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
 
   const router = createTestRouter()
   await router.push('/today')

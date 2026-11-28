@@ -1,0 +1,398 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { h } from 'vue'
+
+import * as challengesApi from '../../api/challenges'
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
+import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
+
+const challengeId = 'c1111111-2026-4444-9999-000000000001'
+const challengeName = 'Đọc sách 30 phút'
+
+type WeekDay = challengesApi.ChallengeWeekDay
+
+function day(local_date: string, overrides: Partial<WeekDay> = {}): WeekDay {
+  return {
+    local_date,
+    is_done: false,
+    completion_version: 0,
+    has_journal: false,
+    editable: true,
+    not_editable_reason: null,
+    ...overrides,
+  }
+}
+
+// Start date 2026-09-16, account-today 2026-09-19.
+function currentWeek(): challengesApi.ChallengeWeekDaysResult {
+  return {
+    week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: false },
+    days: [
+      day('2026-09-14', { editable: false, not_editable_reason: 'before_start' }),
+      day('2026-09-15', { editable: false, not_editable_reason: 'before_start' }),
+      day('2026-09-16', { is_done: true, completion_version: 1, has_journal: true }),
+      day('2026-09-17'),
+      day('2026-09-18', { is_done: true, completion_version: 2 }),
+      day('2026-09-19', { has_journal: true }),
+      day('2026-09-20', { editable: false, not_editable_reason: 'future' }),
+    ],
+  }
+}
+
+function weekStarting(start: string, has_previous: boolean, has_next: boolean): challengesApi.ChallengeWeekDaysResult {
+  const dates = Array.from({ length: 7 }, (_, index) => {
+    const value = new Date(`${start}T00:00:00Z`)
+    value.setUTCDate(value.getUTCDate() + index)
+    return value.toISOString().slice(0, 10)
+  })
+  return {
+    week: { start_date: dates[0]!, end_date: dates[6]!, has_previous, has_next },
+    days: dates.map(date => day(date)),
+  }
+}
+
+function ack(local_date: string, is_done: boolean, completion_version: number): challengesApi.CompletionMutationResult {
+  return {
+    completion: { challenge_id: challengeId, local_date, is_done, completion_version },
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: is_done ? 3 : 1, target_days: 3 },
+    account_revision: 5,
+    data_epoch: 1,
+  }
+}
+
+let queryClient: QueryClient
+let wrapper: VueWrapper | null = null
+// The fake server's stored week: every read returns it, every acknowledged change updates it.
+let serverWeek: challengesApi.ChallengeWeekDaysResult
+
+function stored(result: challengesApi.CompletionMutationResult): challengesApi.CompletionMutationResult {
+  serverWeek.days = serverWeek.days.map(d => d.local_date === result.completion.local_date
+    ? { ...d, is_done: result.completion.is_done, completion_version: result.completion.completion_version }
+    : d)
+  return result
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.restoreAllMocks()
+
+  const auth = useAuthStore()
+  auth.status = 'authenticated'
+  auth.generation = 1
+
+  useSyncStore().setQueryClient(queryClient)
+  const account = useAccountStore()
+  account.context = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    account_date: '2026-09-19',
+    week: { start_date: '2026-09-14', end_date: '2026-09-20' },
+    account_revision: 1,
+    data_epoch: 1,
+    write_state: 'open',
+  }
+  account.status = 'ready'
+
+  serverWeek = currentWeek()
+  vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => structuredClone(serverWeek))
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+async function mountHistory() {
+  wrapper = mount(ChallengeWeekHistory, {
+    attachTo: document.body,
+    props: { challengeId, challengeName, accountDate: '2026-09-19', initialWeekStart: '2026-09-14' },
+    slots: { journal: ({ date }: { date: string }) => h('p', { id: 'slot-journal' }, `journal ${date}`) },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+function dayButton(w: VueWrapper, date: string) {
+  return w.get(`[data-testid="history-day-${date}"]`)
+}
+
+async function select(w: VueWrapper, date: string) {
+  await dayButton(w, date).trigger('click')
+  await flushPromises()
+}
+
+test('shows seven labelled day buttons that distinguish today, Done, journal and not editable with a readable reason', async () => {
+  const w = await mountHistory()
+
+  expect(challengesApi.getChallengeWeekDays).toHaveBeenCalledWith(challengeId, '2026-09-14')
+  const buttons = w.findAll('[data-testid^="history-day-"]')
+  expect(buttons).toHaveLength(7)
+  expect(dayButton(w, '2026-09-14').attributes('aria-label'))
+    .toBe('Thứ Hai 2026-09-14, chưa Done, không thể chỉnh sửa: Trước ngày bắt đầu challenge nên không thể ghi Done.')
+  expect(dayButton(w, '2026-09-16').attributes('aria-label')).toBe('Thứ Tư 2026-09-16, đã Done, có nhật ký')
+  expect(dayButton(w, '2026-09-17').attributes('aria-label')).toBe('Thứ Năm 2026-09-17, chưa Done')
+  expect(dayButton(w, '2026-09-19').attributes('aria-label')).toBe('Thứ Bảy 2026-09-19, hôm nay, chưa Done, có nhật ký')
+  expect(dayButton(w, '2026-09-20').attributes('aria-label'))
+    .toBe('Chủ Nhật 2026-09-20, chưa Done, không thể chỉnh sửa: Ngày trong tương lai nên chưa thể ghi Done.')
+
+  // Today is selected first and shows its journal editor.
+  expect(dayButton(w, '2026-09-19').attributes('aria-pressed')).toBe('true')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-19')
+})
+
+test('a not editable day offers no action and no journal, only its reason', async () => {
+  const w = await mountHistory()
+
+  await select(w, '2026-09-15')
+  expect(w.find('#history-action-btn').exists()).toBe(false)
+  expect(w.find('#slot-journal').exists()).toBe(false)
+  expect(w.get('#history-not-editable-reason').text()).toBe('Trước ngày bắt đầu challenge nên không thể ghi Done.')
+
+  await select(w, '2026-09-20')
+  expect(w.find('#history-action-btn').exists()).toBe(false)
+  expect(w.get('#history-not-editable-reason').text()).toBe('Ngày trong tương lai nên chưa thể ghi Done.')
+})
+
+test('previous and next navigation follow has_previous and has_next', async () => {
+  vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(async (_id, start) => {
+    if (start === '2026-09-14') return weekStarting('2026-09-14', true, false)
+    if (start === '2026-09-07') return weekStarting('2026-09-07', false, true)
+    throw new Error(`unexpected week ${start}`)
+  })
+  const w = await mountHistory()
+
+  expect(w.get('#week-history-previous').attributes('disabled')).toBeUndefined()
+  expect(w.get('#week-history-next').attributes('disabled')).toBeDefined()
+
+  await w.get('#week-history-previous').trigger('click')
+  await flushPromises()
+  expect(challengesApi.getChallengeWeekDays).toHaveBeenLastCalledWith(challengeId, '2026-09-07')
+  expect(w.get('#week-history-range').text()).toBe('2026-09-07 – 2026-09-13')
+  expect(w.get('#week-history-previous').attributes('disabled')).toBeDefined()
+  expect(w.get('#week-history-next').attributes('disabled')).toBeUndefined()
+  // Today is not in this week, so nothing is selected and no journal is offered.
+  expect(w.find('#slot-journal').exists()).toBe(false)
+
+  await w.get('#week-history-next').trigger('click')
+  await flushPromises()
+  expect(w.get('#week-history-range').text()).toBe('2026-09-14 – 2026-09-20')
+  expect(challengesApi.getChallengeWeekDays).toHaveBeenLastCalledWith(challengeId, '2026-09-14')
+  expect(w.get('#week-history-next').attributes('disabled')).toBeDefined()
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-19')
+})
+
+test('"Đánh dấu Done" sends one completion with the day\'s version and shows Done only after the acknowledgement', async () => {
+  let resolveAck!: (value: challengesApi.CompletionMutationResult) => void
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(new Promise((resolve) => {
+    resolveAck = resolve
+  }))
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-17')
+  const action = w.get('#history-action-btn')
+  expect(action.text()).toBe('Đánh dấu Done')
+
+  await action.trigger('click')
+  await action.trigger('click')
+  await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(mark).toHaveBeenCalledWith(challengeId, '2026-09-17', {
+    command_id: expect.any(String),
+    data_epoch: 1,
+    is_done: true,
+    base_completion_version: 0,
+  })
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+  expect(w.get('#history-action-btn').text()).toBe('Đang lưu…')
+  expect(w.get('#history-action-btn').attributes('aria-busy')).toBe('true')
+
+  resolveAck(stored(ack('2026-09-17', true, 1)))
+  await flushPromises()
+
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(dayButton(w, '2026-09-17').attributes('aria-label')).toContain('đã Done')
+  expect(w.get('#history-save-status').text()).toBe('Đã lưu Done cho ngày này.')
+  expect(w.get('#history-action-btn').text()).toBe('Bỏ Done')
+})
+
+test('"Bỏ Done" asks for confirmation naming the challenge and day; cancel sends nothing and returns focus', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  const w = await mountHistory()
+
+  await select(w, '2026-09-16')
+  const action = w.get('#history-action-btn')
+  expect(action.text()).toBe('Bỏ Done')
+  ;(action.element as HTMLButtonElement).focus()
+  await action.trigger('click')
+  await flushPromises()
+
+  const dialog = w.get('[role="dialog"]')
+  expect(dialog.attributes('aria-modal')).toBe('true')
+  expect(dialog.get('#history-undo-description').text()).toContain(`“${challengeName}”`)
+  expect(dialog.get('#history-undo-description').text()).toContain('2026-09-16')
+  expect(dialog.get('#history-undo-description').text()).toContain('Nhật ký của ngày này vẫn được giữ nguyên')
+  // The safe action has focus first.
+  expect(document.activeElement?.id).toBe('history-undo-cancel')
+
+  await w.get('#history-undo-cancel').trigger('click')
+  await flushPromises()
+
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+  expect(mark).not.toHaveBeenCalled()
+  expect(document.activeElement?.id).toBe('history-action-btn')
+
+  // Escape also closes without sending.
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  await w.get('#history-undo-dialog').trigger('keydown', { key: 'Escape' })
+  await flushPromises()
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+  expect(mark).not.toHaveBeenCalled()
+  expect(document.activeElement?.id).toBe('history-action-btn')
+})
+
+test('confirming "Bỏ Done" sends one undo with the day\'s version, keeps the journal and returns focus', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockImplementation(async () => stored(ack('2026-09-16', false, 2)))
+  const w = await mountHistory()
+
+  await select(w, '2026-09-16')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  await w.get('#history-undo-confirm').trigger('click')
+  await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(mark).toHaveBeenCalledWith(challengeId, '2026-09-16', {
+    command_id: expect.any(String),
+    data_epoch: 1,
+    is_done: false,
+    base_completion_version: 1,
+  })
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+  expect(document.activeElement?.id).toBe('history-action-btn')
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+  expect(w.get('#history-save-status').text()).toBe('Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.')
+  expect(dayButton(w, '2026-09-16').attributes('aria-label')).toBe('Thứ Tư 2026-09-16, chưa Done, có nhật ký')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-16')
+})
+
+test('an acknowledged change updates the shared challenge list projection for Today and the list', async () => {
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValue(ack('2026-09-17', true, 1))
+  vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
+  queryClient.setQueryData<challengesApi.ChallengeListResult>(['challenges'], {
+    challenges: [{
+      id: challengeId,
+      name: challengeName,
+      description: null,
+      start_date: '2026-09-16',
+      target_days: 3,
+      row_version: 1,
+      created_at: '2026-09-16T10:00:00Z',
+      updated_at: '2026-09-16T10:00:00Z',
+      week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 2, target_days: 3 },
+      today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+    }],
+  })
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  const list = queryClient.getQueryData<challengesApi.ChallengeListResult>(['challenges'])
+  expect(list?.challenges[0]?.week_progress.done_days).toBe(3)
+  // A backfilled past day never changes today's state.
+  expect(list?.challenges[0]?.today).toEqual({ local_date: '2026-09-19', is_done: false, completion_version: 0 })
+  expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
+})
+
+test('a conflicting change keeps the latest saved state with a notice and lets the owner act again', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError('conflict', 409, {
+      message: 'conflict',
+      code: 'version_conflict',
+      resource_id: challengeId,
+      current_version: 3,
+      current_snapshot: { challenge_id: challengeId, local_date: '2026-09-17', is_done: true, completion_version: 3 },
+    }),
+  )
+  const w = await mountHistory()
+  // Another device marked the day Done after this week was read.
+  serverWeek.days[3] = day('2026-09-17', { is_done: true, completion_version: 3 })
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(w.get('#history-conflict-status').text()).toContain('Thao tác chưa được áp dụng')
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.find('#history-save-status').exists()).toBe(false)
+
+  // The retry acts on the latest saved state: undo from version 3 behind the confirmation.
+  mark.mockImplementationOnce(async () => stored(ack('2026-09-17', false, 4)))
+  expect(w.get('#history-action-btn').text()).toBe('Bỏ Done')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  await w.get('#history-undo-confirm').trigger('click')
+  await flushPromises()
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]?.[2]).toMatchObject({ is_done: false, base_completion_version: 3 })
+})
+
+test('a failed change keeps the latest saved state and retries the same command', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockImplementationOnce(async () => stored(ack('2026-09-17', true, 1)))
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(w.get('#history-error-status').text()).toBe('Failed to fetch')
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+
+  await w.get('#history-retry-btn').trigger('click')
+  await flushPromises()
+
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]?.[2]).toEqual(mark.mock.calls[0]?.[2])
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+})
+
+test('does not send a change while account writes are blocked', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  const account = useAccountStore()
+  account.context = { ...account.context!, write_state: 'locked_for_import' }
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  expect(w.get('#history-action-btn').attributes('aria-disabled')).toBe('true')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  expect(mark).not.toHaveBeenCalled()
+})
+
+test('a failed week load offers a retry and keeps today\'s journal', async () => {
+  vi.mocked(challengesApi.getChallengeWeekDays)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(currentWeek())
+  const w = await mountHistory()
+
+  expect(w.get('#week-history-error').text()).toContain('Không thể tải lịch sử tuần')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-19')
+
+  await w.get('#week-history-load-retry').trigger('click')
+  await flushPromises()
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+})

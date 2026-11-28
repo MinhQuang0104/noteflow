@@ -229,7 +229,7 @@ async function saveJournal(): Promise<void> {
         <h4 id="challenge-journal-heading" class="text-base font-semibold text-slate-900">
           Nhật ký (tùy chọn)
         </h4>
-        <p class="mt-1 text-xs text-slate-500">Ngày tài khoản: {{ localDate }}</p>
+        <p id="challenge-journal-date" class="mt-1 text-xs text-slate-500">Ngày ghi nhật ký: {{ localDate }}</p>
       </div>
       <span class="text-xs text-slate-500">Độc lập với Done và tiến độ</span>
     </div>

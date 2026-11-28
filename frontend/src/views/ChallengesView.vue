@@ -10,9 +10,11 @@ import {
   updateChallengeMetadata,
   ChallengeApiError,
   type Challenge,
+  type ChallengeListItem,
   type ChallengeSnapshot,
 } from '../api/challenges'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
+import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useSyncStore } from '../stores/sync'
@@ -85,9 +87,9 @@ const {
   queryFn: getChallenges,
 })
 
-const challenges = computed<Challenge[]>(() => challengesData.value?.challenges ?? [])
+const challenges = computed<ChallengeListItem[]>(() => challengesData.value?.challenges ?? [])
 
-const selectedChallenge = computed<Challenge | null>(() => {
+const selectedChallenge = computed<ChallengeListItem | null>(() => {
   if (!selectedId.value) return null
   return challenges.value.find((c) => c.id === selectedId.value) ?? null
 })
@@ -574,6 +576,13 @@ async function submitEditInternal(): Promise<void> {
                 <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
                 <span>Từ {{ challenge.start_date }}</span>
               </div>
+              <p
+                v-if="challenge.week_progress"
+                class="mt-1 text-xs font-medium text-slate-700"
+                data-testid="challenge-list-progress"
+              >
+                {{ challenge.week_progress.done_days }}/{{ challenge.week_progress.target_days }} ngày tuần này
+              </p>
             </a>
           </li>
         </ul>
@@ -924,11 +933,18 @@ async function submitEditInternal(): Promise<void> {
             </div>
           </dl>
 
-          <ChallengeJournalEditor
+          <ChallengeWeekHistory
             v-if="account.context"
+            :key="selectedChallenge.id"
             :challenge-id="selectedChallenge.id"
-            :local-date="account.context.account_date"
-          />
+            :challenge-name="selectedChallenge.name"
+            :account-date="account.context.account_date"
+            :initial-week-start="account.context.week.start_date"
+          >
+            <template #journal="{ date }">
+              <ChallengeJournalEditor :challenge-id="selectedChallenge.id" :local-date="date" />
+            </template>
+          </ChallengeWeekHistory>
         </div>
 
         <!-- EMPTY STATE (Nothing selected) -->

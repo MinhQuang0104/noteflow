@@ -56,12 +56,13 @@ function completionApiChallenge(User $owner, string $startDate = '2026-09-19', i
     return $id;
 }
 
-function completionApiPayload(?string $commandId = null, int $epoch = 1, bool $isDone = true): array
+function completionApiPayload(?string $commandId = null, int $epoch = 1, bool $isDone = true, int $base = 0): array
 {
     return [
         'command_id' => $commandId ?? (string) Str::uuid(),
         'data_epoch' => $epoch,
         'is_done' => $isDone,
+        'base_completion_version' => $base,
     ];
 }
 
@@ -134,29 +135,99 @@ test('Done over HTTP is authenticated, owner scoped and private', function () {
         ->and(DB::table('mutation_commands')->count())->toBe(0);
 });
 
-test('Done over HTTP rejects unknown fields, other days, is_done false and malformed input', function () {
+test('Done over HTTP rejects unknown fields, days outside the window and malformed input', function () {
     $owner = completionApiOwner();
     $id = completionApiChallenge($owner);
     $base = "/api/v1/challenges/{$id}/completions";
 
     $this->actingAs($owner)->putJson("{$base}/2026-09-21", completionApiPayload() + ['journal' => 'x'])
         ->assertStatus(422)->assertJsonValidationErrors(['journal']);
-    foreach (['2026-09-20', '2026-09-22', 'not-a-date'] as $day) {
-        $this->actingAs($owner)->putJson("{$base}/{$day}", completionApiPayload())
-            ->assertStatus(422)->assertJsonValidationErrors(['local_date']);
+    foreach (['2026-09-18', '2026-09-22', '2026-02-30', 'not-a-date'] as $day) {
+        foreach ([true, false] as $isDone) {
+            $this->actingAs($owner)->putJson("{$base}/{$day}", completionApiPayload(isDone: $isDone))
+                ->assertStatus(422)
+                ->assertExactJson(['message' => 'Validation failed', 'errors' => ['local_date' => ['The day must be from the challenge start date to the account-today date.']]]);
+        }
     }
-    $this->actingAs($owner)->putJson("{$base}/2026-09-21", completionApiPayload(isDone: false))
-        ->assertStatus(422)->assertJsonValidationErrors(['is_done']);
-    $this->actingAs($owner)->putJson("{$base}/2026-09-21", ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => 'true'])
+    $this->actingAs($owner)->putJson("{$base}/2026-09-21", ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => 'true', 'base_completion_version' => 0])
         ->assertStatus(422)->assertJsonValidationErrors(['is_done']);
     $this->actingAs($owner)->putJson("{$base}/2026-09-21", ['command_id' => 'nope', 'data_epoch' => 0])
-        ->assertStatus(422)->assertJsonValidationErrors(['command_id', 'data_epoch', 'is_done']);
+        ->assertStatus(422)->assertJsonValidationErrors(['command_id', 'data_epoch', 'is_done', 'base_completion_version']);
+    foreach ([-1, '0', 1.5, null] as $version) {
+        $this->actingAs($owner)->putJson("{$base}/2026-09-21", ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => $version])
+            ->assertStatus(422)->assertJsonValidationErrors(['base_completion_version']);
+    }
 
     $late = completionApiChallenge($owner, '2026-09-22');
     $this->actingAs($owner)->putJson("/api/v1/challenges/{$late}/completions/2026-09-21", completionApiPayload())
         ->assertStatus(422)->assertJsonValidationErrors(['local_date']);
     expect(DB::table('challenge_daily_records')->count())->toBe(0)
         ->and(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('backfill and undo over HTTP update the day and the list projection and keep the journal', function () {
+    $owner = completionApiOwner();
+    $id = completionApiChallenge($owner);
+    DB::table('challenge_daily_records')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'local_date' => '2026-09-20', 'is_done' => false,
+        'completion_version' => 0, 'journal' => 'Sunday note', 'journal_version' => 1, 'row_version' => 1,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $url = "/api/v1/challenges/{$id}/completions/2026-09-20";
+
+    $this->actingAs($owner)->putJson($url, completionApiPayload())->assertOk()
+        ->assertJsonPath('completion', ['challenge_id' => $id, 'local_date' => '2026-09-20', 'is_done' => true, 'completion_version' => 1])
+        ->assertJsonPath('account_revision', 1);
+    $this->actingAs($owner)->putJson($url, completionApiPayload(isDone: false, base: 1))->assertOk()
+        ->assertJsonPath('completion', ['challenge_id' => $id, 'local_date' => '2026-09-20', 'is_done' => false, 'completion_version' => 2])
+        ->assertJsonPath('account_revision', 2);
+    $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/journals/2026-09-20")->assertOk()
+        ->assertJsonPath('journal.journal', 'Sunday note')
+        ->assertJsonPath('journal.journal_version', 1);
+
+    // Today is part of the list projection: undo removes it from the current week.
+    $today = "/api/v1/challenges/{$id}/completions/2026-09-21";
+    $this->actingAs($owner)->putJson($today, completionApiPayload())->assertOk()->assertJsonPath('week_progress.done_days', 1);
+    $this->actingAs($owner)->putJson($today, completionApiPayload(isDone: false, base: 1))->assertOk()->assertJsonPath('week_progress.done_days', 0);
+    $this->actingAs($owner)->getJson('/api/v1/challenges')->assertOk()
+        ->assertJsonPath('challenges.0.week_progress.done_days', 0)
+        ->assertJsonPath('challenges.0.today', ['local_date' => '2026-09-21', 'is_done' => false, 'completion_version' => 2]);
+});
+
+test('an undo of a day without a record over HTTP converges with completion_version 0', function () {
+    $owner = completionApiOwner();
+    $id = completionApiChallenge($owner);
+
+    $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-20", completionApiPayload(isDone: false))
+        ->assertOk()
+        ->assertJsonPath('completion', ['challenge_id' => $id, 'local_date' => '2026-09-20', 'is_done' => false, 'completion_version' => 0])
+        ->assertJsonPath('account_revision', 0);
+    expect(DB::table('challenge_daily_records')->count())->toBe(0);
+});
+
+test('a stale opposite change over HTTP returns version_conflict with the current snapshot', function () {
+    $owner = completionApiOwner();
+    $id = completionApiChallenge($owner);
+    $url = "/api/v1/challenges/{$id}/completions/2026-09-21";
+    $this->actingAs($owner)->putJson($url, completionApiPayload())->assertOk();
+    $this->actingAs($owner)->putJson($url, completionApiPayload(isDone: false, base: 1))->assertOk();
+
+    // A device that still saw Done at version 1 tries to undo: the day is already not Done, so it converges.
+    $this->actingAs($owner)->putJson($url, completionApiPayload(isDone: false, base: 1))->assertOk()
+        ->assertJsonPath('completion.completion_version', 2);
+    // A device that saw the day not Done at version 0 marks Done: opposite from a stale base.
+    $this->actingAs($owner)->putJson($url, completionApiPayload(base: 0))
+        ->assertStatus(409)
+        ->assertHeader('content-type', 'application/problem+json')
+        ->assertExactJson([
+            'code' => 'version_conflict',
+            'message' => 'The resource has been updated by another session or device.',
+            'resource_id' => $id,
+            'current_version' => 2,
+            'current_snapshot' => ['challenge_id' => $id, 'local_date' => '2026-09-21', 'is_done' => false, 'completion_version' => 2],
+        ]);
+    expect((int) DB::table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(2)
+        ->and(DB::table('challenge_daily_records')->where('challenge_id', $id)->value('is_done'))->toBeFalse();
 });
 
 test('Done over HTTP returns problem details for a stale epoch and the write fence', function () {

@@ -122,7 +122,8 @@ export interface components {
     "MarkCompletionRequest": {
       "command_id": string
       "data_epoch": number
-      "is_done": true
+      "is_done": boolean
+      "base_completion_version": number
     }
     "ChallengeDetailResult": {
       "challenge": components['schemas']["Challenge"]
@@ -165,6 +166,32 @@ export interface components {
       "current_snapshot": components['schemas']["JournalSnapshot"]
     }
     "ChallengeProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["ChallengeConflictProblemDetails"]
+    "CompletionConflictProblemDetails": {
+      "message": string
+      "code": "version_conflict"
+      "resource_id": string
+      "current_version": number
+      "current_snapshot": components['schemas']["CompletionSnapshot"]
+    }
+    "CompletionProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["CompletionConflictProblemDetails"]
+    "ChallengeWeekDay": {
+      "local_date": string
+      "is_done": boolean
+      "completion_version": number
+      "has_journal": boolean
+      "editable": boolean
+      "not_editable_reason": "before_start" | "future" | "after_archive" | null
+    }
+    "ChallengeWeek": {
+      "start_date": string
+      "end_date": string
+      "has_previous": boolean
+      "has_next": boolean
+    }
+    "ChallengeWeekDaysResult": {
+      "week": components['schemas']["ChallengeWeek"]
+      "days": Array<components['schemas']["ChallengeWeekDay"]>
+    }
     "JournalProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["JournalConflictProblemDetails"]
     "Notebook": {
       "id": string
@@ -678,7 +705,8 @@ export interface operations {
         "application/json": {
       "command_id": string
       "data_epoch": number
-      "is_done": true
+      "is_done": boolean
+      "base_completion_version": number
     }
       }
     }
@@ -705,7 +733,7 @@ export interface operations {
       }
       "409": {
         content: {
-          "application/problem+json": components['schemas']["StateProblemDetails"]
+          "application/problem+json": components['schemas']["CompletionProblemDetails"]
         }
       }
       "422": {
@@ -716,6 +744,51 @@ export interface operations {
       "423": {
         content: {
           "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "getChallengeWeekDays": {
+    path: "/api/v1/challenges/{id}/weeks/{week_start}/days"
+    method: "GET"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+      "path:week_start": {
+        name: "week_start"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["ChallengeWeekDaysResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
         }
       }
     }

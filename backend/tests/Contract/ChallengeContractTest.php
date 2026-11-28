@@ -393,7 +393,7 @@ test('challenge list with week progress and today state satisfies OpenAPI contra
     $validator->validate('GET', '/api/v1/challenges', challengePsrResponse($list));
 
     $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-21", [
-        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true,
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => 0,
     ])->assertOk();
     $done = $this->actingAs($owner)->getJson('/api/v1/challenges');
     $done->assertJsonPath('challenges.0.today.is_done', true);
@@ -408,7 +408,7 @@ test('completion Done, replay, problem, validation, fence and access branches sa
     $validator = challengeContractValidator();
     $path = '/api/v1/challenges/{id}/completions/{date}';
     $url = "/api/v1/challenges/{$id}/completions/2026-09-21";
-    $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true];
+    $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => 0];
 
     assertChallengeContractResponse($validator, 'PUT', $path, $this->putJson($url, $command), 401);
     assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($other)->putJson($url, $command), 403);
@@ -423,14 +423,85 @@ test('completion Done, replay, problem, validation, fence and access branches sa
     assertChallengeContractResponse($validator, 'PUT', $path,
         $this->actingAs($owner)->putJson('/api/v1/challenges/'.Str::uuid().'/completions/2026-09-21', [...$command, 'command_id' => (string) Str::uuid()]), 404);
     assertChallengeContractResponse($validator, 'PUT', $path,
-        $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-20", [...$command, 'command_id' => (string) Str::uuid()]), 422);
+        $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-22", [...$command, 'command_id' => (string) Str::uuid()]), 422);
+    assertChallengeContractResponse($validator, 'PUT', $path,
+        $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true]), 422);
+
+    // Undo (version 2), an undo that converges on a day never Done (version 0) and a stale opposite change.
+    assertChallengeContractResponse($validator, 'PUT', $path,
+        $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => false, 'base_completion_version' => 1]), 200);
+    assertChallengeContractResponse($validator, 'PUT', $path,
+        $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-20", ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => false, 'base_completion_version' => 0]), 200);
+    $conflict = $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => 1]);
+    assertChallengeContractResponse($validator, 'PUT', $path, $conflict, 409);
+    expect($conflict->json('code'))->toBe('version_conflict');
 
     DB::table('account_states')->where('owner_id', $owner->id)->update(['data_epoch' => 2]);
     assertChallengeContractResponse($validator, 'PUT', $path,
         $this->actingAs($owner)->putJson($url, [...$command, 'command_id' => (string) Str::uuid()]), 409);
     DB::table('account_states')->where('owner_id', $owner->id)->update(['write_state' => 'locked_for_import']);
     assertChallengeContractResponse($validator, 'PUT', $path,
-        $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 2, 'is_done' => true]), 423);
+        $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 2, 'is_done' => true, 'base_completion_version' => 2]), 423);
+});
+
+test('completion conflict contract rejects a missing or wrong-family snapshot', function () {
+    $validator = challengeContractValidator();
+    $headers = ['Content-Type' => 'application/problem+json', 'Cache-Control' => 'private, no-store'];
+    $base = ['message' => 'Version conflict', 'code' => 'version_conflict', 'resource_id' => (string) Str::uuid(), 'current_version' => 2];
+
+    foreach ([
+        $base,
+        [...$base, 'current_snapshot' => ['challenge_id' => (string) Str::uuid(), 'local_date' => '2026-09-21', 'journal' => 'x', 'journal_version' => 2]],
+    ] as $payload) {
+        expect(fn () => $validator->validate('PUT', '/api/v1/challenges/{id}/completions/{date}', new Response(409, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+});
+
+test('week day history success, validation and access branches satisfy OpenAPI contract', function () {
+    completionContractClock();
+    $owner = createContractOwner();
+    $other = User::factory()->create(['is_owner' => false]);
+    $id = completionContractChallenge($owner);
+    $validator = challengeContractValidator();
+    $path = '/api/v1/challenges/{id}/weeks/{week_start}/days';
+    $url = "/api/v1/challenges/{$id}/weeks/2026-09-14/days";
+
+    assertChallengeContractResponse($validator, 'GET', $path, $this->getJson($url), 401);
+    assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($other)->getJson($url), 403);
+    $this->actingAsGuest('web');
+    $this->actingAsGuest('sanctum');
+
+    $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-20", [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => 0,
+    ])->assertOk();
+    $week = $this->actingAs($owner)->getJson($url);
+    assertChallengeContractResponse($validator, 'GET', $path, $week, 200);
+    expect($week->json('days.5.not_editable_reason'))->toBeNull()
+        ->and($week->json('days.0.not_editable_reason'))->toBe('before_start');
+    $current = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-21/days");
+    assertChallengeContractResponse($validator, 'GET', $path, $current, 200);
+    expect($current->json('days.1.not_editable_reason'))->toBe('future');
+
+    assertChallengeContractResponse($validator, 'GET', $path,
+        $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-16/days"), 422);
+    assertChallengeContractResponse($validator, 'GET', $path,
+        $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/weeks/2026-09-14/days'), 404);
+});
+
+test('week day history contract rejects an unknown reason and a short week', function () {
+    $validator = challengeContractValidator();
+    $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
+    $day = ['local_date' => '2026-09-14', 'is_done' => false, 'completion_version' => 0, 'has_journal' => false, 'editable' => false, 'not_editable_reason' => 'before_start'];
+    $week = ['start_date' => '2026-09-14', 'end_date' => '2026-09-20', 'has_previous' => false, 'has_next' => true];
+
+    foreach ([
+        ['week' => $week, 'days' => array_fill(0, 6, $day)],
+        ['week' => $week, 'days' => array_fill(0, 7, [...$day, 'not_editable_reason' => 'closed'])],
+    ] as $payload) {
+        expect(fn () => $validator->validate('GET', '/api/v1/challenges/{id}/weeks/{week_start}/days', new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
 });
 
 test('completion contract rejects a result without the shared week projection', function () {

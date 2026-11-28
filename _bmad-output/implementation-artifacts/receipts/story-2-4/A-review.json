@@ -1,0 +1,552 @@
+{
+  "schema_version": 2,
+  "story_id": "2.4",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "a10b21af9373b806dbed744a99bbc18b2cddd97c",
+  "baseline_commit": "01ba560725ecda9ed5cfcf58f061e56e975febc3",
+  "subject_digest": "sha256:2b757f58387c034ea522fec85ddd771ee706b4c30ae4b11e2ce530349e66ef64",
+  "created_from_head": "a10b21af9373b806dbed744a99bbc18b2cddd97c",
+  "changed_paths_sha256": "sha256:039ff6984609fe72851c46e95da4fdea6f9e7efefe8a2535013f066a0fb2d11f",
+  "commands": [
+    {
+      "command": "owner exact-scope review of Story 2.4 slice A (a10b21a), Lead-authored",
+      "exit_code": 0,
+      "tool": "reviewer",
+      "environment": "owner"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-2-4 worktree at a232f68 (product identical to checkpoint a10b21a), Windows 11, per-worktree Docker test runtime noteflow-test-43de04d6d87e; 229 passed (1635 assertions), no warnings"
+    },
+    {
+      "command": "npm run contract:validate (frontend)",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "story-2-4 worktree at a232f68 (product identical to checkpoint a10b21a), Windows 11, per-worktree Docker test runtime noteflow-test-43de04d6d87e"
+    },
+    {
+      "command": "npm run contract:check (frontend)",
+      "exit_code": 0,
+      "tool": "generate-openapi-types",
+      "environment": "story-2-4 worktree at a232f68 (product identical to checkpoint a10b21a), Windows 11, per-worktree Docker test runtime noteflow-test-43de04d6d87e"
+    },
+    {
+      "command": "npm run type-check (frontend)",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-2-4 worktree at a232f68 (product identical to checkpoint a10b21a), Windows 11, per-worktree Docker test runtime noteflow-test-43de04d6d87e"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-2-4 worktree at a232f68 (product identical to checkpoint a10b21a), Windows 11, per-worktree Docker test runtime noteflow-test-43de04d6d87e; 61 passed, 5 skipped, 0 failed"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "DRAFT by the Lead for the owner to reread and edit before running record-owner-review. Exact 22-path diff 01ba560..a10b21a (Story 2.4 slice A, Lead-authored in-session under autopilot). Canonical verification PASS (challenges-backend, challenges-client, today-view, journal-frontend, challenge-list, notebooks/notes recipes); focused challenge/journal backend tests, pint --test, composer analyse, frontend lint and the challenges client and Today unit tests PASS; full backend suite, contract:validate, contract:check, type-check and the full e2e suite re-run as review commands. Invariants checked in the diff: (1) ChallengeDayWindow is the single day rule for MarkCompletionUseCase, SaveJournalUseCase and GetChallengeWeekDaysQuery; it accepts only a canonical Y-m-d calendar date from the challenge start date to server account-today, names before_start/future/after_archive otherwise, and the journal writer still returns the same InvalidJournalDayException response. (2) Completion writer: a desired state equal to the stored state converges with no completion_version, row_version or account_revision step even from a stale base; an opposite change whose base_completion_version differs from the stored version raises version_conflict with the current CompletionSnapshot inside the transaction (rolled back, no ledger row, no revision); a real change advances completion_version, row_version and account_revision exactly once; only is_done/completion_version/row_version/updated_at are written, so undo keeps journal and journal_version; undo of a day without a record creates nothing and reports version 0; the request hash includes base_completion_version. (3) The account-row lock, write fence, data epoch and command ledger order is unchanged; concurrency tests prove identical undo converges and opposite writers on one base leave one winner and one conflict. (4) GET /v1/challenges/{id}/weeks/{week_start}/days is behind private.no-store, auth:sanctum and owner middleware, rejects a malformed or non-Monday week_start with a week_start field error, returns 404 for another owner's challenge, and derives editable/not_editable_reason on the server. (5) OpenAPI: MarkCompletionRequest requires base_completion_version (JSON integer >= 0) and accepts is_done true or false; CompletionSnapshot.completion_version minimum 0; 409 is CompletionProblemDetails (state problem or version_conflict); generated types match. (6) Client trusts a completion acknowledgement only when it matches the requested is_done, a Done snapshot has version >= 1, and a conflict whose current_version disagrees with its snapshot is not trusted; the week reader requires seven ordered days and a reason exactly when not editable. (7) Today sends the day's completion_version as base, shows Done only from the server state, and on version_conflict applies the server snapshot, refetches, shows a notice that the action was not applied, and uses a new command ID for the next attempt. Residual notes, not blocking: InvalidCompletionDayException keeps its old today-only message and an unused is_done branch because that file is outside the slice scope; the controller returns its own window message instead. No RED run was captured before the change (tests were written after the edits); the replaced baseline tests asserted the opposite behaviour."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 1,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 2,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 3,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 4,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 5,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeWeekDaysController.php",
+      "unit_index": 6,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/Commands/MarkCompletionCommand.php",
+      "unit_index": 7,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 8,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 9,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 10,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 11,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 12,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 13,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 14,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "unit_index": 15,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "unit_index": 16,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "unit_index": 17,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php",
+      "unit_index": 18,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 19,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 20,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 21,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 22,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 23,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionApiTest.php",
+      "unit_index": 24,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionApiTest.php",
+      "unit_index": 25,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionApiTest.php",
+      "unit_index": 26,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php",
+      "unit_index": 27,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php",
+      "unit_index": 28,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php",
+      "unit_index": 29,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php",
+      "unit_index": 30,
+      "evidence_set_digest": "707f079b3ee8b37594709668b6eda9c7d807b8bea3075ddb33671d8dde874fe2"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 0,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 1,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 2,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 3,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 4,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysApiTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "unit_index": 7,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "backend/tests/Unit/ChallengeDayWindowTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 9,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 10,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 11,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 12,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 13,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 14,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 15,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 16,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "docs/architecture/daily-record-field-ownership.md",
+      "unit_index": 17,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "docs/architecture/daily-record-field-ownership.md",
+      "unit_index": 18,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 24,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 25,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 26,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 27,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 28,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 29,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 30,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 31,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 32,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 33,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 34,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 35,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 36,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 37,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 38,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 39,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 40,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 41,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 42,
+      "evidence_set_digest": "603c6993cb6385cf3248f66d110351ba144fcd5f9e9aeae9392e42071512f4a8"
+    }
+  ],
+  "scope_digest": "sha256:ff561c9eb5780f4a8388720f5c6f4ae8b8c64e9090e4a91e7c32ee1c5dfdf313",
+  "risk_context_digest": "sha256:0ad146d3a0b61c2e49f1273e059c5eaf2646a65e1a1c12ea2a79250a00e9654f",
+  "reviewed_commit": "a10b21af9373b806dbed744a99bbc18b2cddd97c",
+  "reviewer": {
+    "vendor": null,
+    "independent": false,
+    "type": "human"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the unchanged ChallengeJournalTest, ChallengeJournalApiTest and JournalConflictConcurrencyTest",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "composer-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "command": 2
+        },
+        {
+          "command": 3
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend",
+      "evidence": [
+        {
+          "command": 4
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeDayWindowTest proves the start date and account-today are inside the window, the day before the start date is before_start, the day after account-today is future, a date after a given archive date is after_archive, and malformed or impossible dates (2026-02-30, 2026-1-5, empty) are rejected",
+      "evidence": [
+        {
+          "check": "challenge-backend-tests"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionTest covers Done for account-today, for a past day in the current week and for a day in an earlier week; rejection of the day before the start date, a future day and a malformed date with no record, completion_version, row_version or account_revision change; undo of a Done day that has a journal keeping journal and journal_version and advancing completion_version, row_version and account_revision once; Done of an already Done day and undo of a day that is not Done converging from a stale base without a step; undo of a day without a record creating no record and reporting completion_version 0; an opposite change from a stale base_completion_version raising a version conflict with the current snapshot and no mutation; replay, a reused command ID with another payload, stale data epoch, closed write fence and another owner's challenge",
+      "evidence": [
+        {
+          "check": "challenge-backend-tests"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionConcurrencyTest proves two concurrent identical Done or identical undo commands on the same base leave one completion_version step, and two concurrent opposite commands on the same base leave one winner and one version conflict",
+      "evidence": [
+        {
+          "check": "challenge-backend-tests"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekDaysTest covers seven days from Monday to Sunday with is_done, completion_version, has_journal, editable and not_editable_reason, a week containing the start date, the week containing account-today, has_previous false for the start week and has_next false for the account-today week, and owner scope",
+      "evidence": [
+        {
+          "check": "challenge-backend-tests"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionApiTest, ChallengeWeekDaysApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields 422, missing or negative base_completion_version 422, a malformed or non-Monday week_start 422, the 409 version_conflict body with the current completion snapshot, and every success and problem response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "challenge-backend-tests"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves Done sends the current completion_version as base_completion_version and, on a version conflict, refetches and shows the latest saved state with a notice that the action was not applied, never showing Done as saved before the acknowledgement",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    }
+  ]
+}
