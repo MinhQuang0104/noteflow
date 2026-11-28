@@ -12,8 +12,10 @@ import {
   type ChallengeWeekDaysResult,
   type CompletionSnapshot,
 } from '../api/challenges'
+import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
+import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useSyncStore } from '../stores/sync'
 
 const props = defineProps<{
@@ -30,6 +32,7 @@ defineSlots<{
 const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
+const completionConflicts = useCompletionConflictsStore()
 const queryClient = useQueryClient()
 
 const weekdayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const
@@ -56,6 +59,10 @@ const weekStart = ref(props.initialWeekStart)
 const selectedDate = ref<string | null>(props.accountDate)
 const actionStates = ref<Record<string, DayActionState>>({})
 const undoDialogDay = ref<ChallengeWeekDay | null>(null)
+const conflictDialogDay = ref<ChallengeWeekDay | null>(null)
+const conflictDialogBusy = ref(false)
+const conflictDialogError = ref<string | null>(null)
+
 const actionButton = ref<HTMLButtonElement | null>(null)
 const dialogCancelButton = ref<HTMLButtonElement | null>(null)
 const dialogConfirmButton = ref<HTMLButtonElement | null>(null)
@@ -63,6 +70,7 @@ const dialogConfirmButton = ref<HTMLButtonElement | null>(null)
 const unregisterPrivateStateReset = auth.registerPrivateStateReset(() => {
   actionStates.value = {}
   undoDialogDay.value = null
+  conflictDialogDay.value = null
 })
 onBeforeUnmount(unregisterPrivateStateReset)
 
@@ -70,6 +78,7 @@ watch(() => props.challengeId, () => {
   weekStart.value = props.initialWeekStart
   selectedDate.value = props.accountDate
   undoDialogDay.value = null
+  conflictDialogDay.value = null
 })
 
 /** Lives under ['challenges'] so every acknowledged write, poll and epoch reset refreshes it. */
@@ -89,6 +98,14 @@ const {
   retry: false,
 })
 
+watch(
+  weekData,
+  (data) => {
+    if (data) completionConflicts.observeWeekDays(props.challengeId, data)
+  },
+  { immediate: true },
+)
+
 const days = computed<ChallengeWeekDay[]>(() => weekData.value?.days ?? [])
 const selectedDay = computed<ChallengeWeekDay | null>(
   () => days.value.find((day) => day.local_date === selectedDate.value) ?? null,
@@ -97,6 +114,14 @@ const selectedState = computed<DayActionState | null>(() =>
   selectedDate.value ? actionStates.value[stateKey(props.challengeId, selectedDate.value)] ?? null : null,
 )
 const isSelectedSaving = computed(() => selectedState.value?.status === 'saving')
+
+const selectedDayConflict = computed(() => {
+  if (!selectedDate.value) return undefined
+  return completionConflicts.getConflict(props.challengeId, selectedDate.value)
+})
+
+const hasSelectedConflict = computed(() => selectedDayConflict.value !== undefined)
+
 // Before the week loads, today keeps its journal editor as it had before the history existed;
 // the server still validates every journal write against the challenge day window.
 const journalDate = computed<string | null>(() => {
@@ -119,9 +144,9 @@ function stateKey(challengeId: string, date: string): string {
   return `${challengeId}:${date}`
 }
 
-function shiftDate(date: string, days: number): string {
+function shiftDate(date: string, numDays: number): string {
   const value = new Date(`${date}T00:00:00Z`)
-  value.setUTCDate(value.getUTCDate() + days)
+  value.setUTCDate(value.getUTCDate() + numDays)
   return value.toISOString().slice(0, 10)
 }
 
@@ -229,11 +254,13 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     actionStates.value[key] = { status: 'saved', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
   } catch (error: unknown) {
     if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
-    if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict' &&
-      'current_snapshot' in error.problem && 'is_done' in error.problem.current_snapshot) {
+    const snapshot = completionConflictSnapshot(error, challengeId, date)
+    if (snapshot) {
       // Never show the unapplied change: show the latest saved state the server returned.
-      const snapshot = error.problem.current_snapshot
-      if (snapshot.challenge_id === challengeId && snapshot.local_date === date) writeWeekDay(challengeId, start, snapshot)
+      if (snapshot.challenge_id === challengeId && snapshot.local_date === date) {
+        writeWeekDay(challengeId, start, snapshot)
+      }
+      completionConflicts.recordConflict(challengeId, date, isDone, snapshot)
       actionStates.value[key] = {
         status: 'conflict',
         isDone,
@@ -255,9 +282,96 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
   }
 }
 
+function openConflictDialog(day: ChallengeWeekDay): void {
+  conflictDialogDay.value = day
+  conflictDialogBusy.value = false
+  conflictDialogError.value = null
+}
+
+function closeConflictDialog(): void {
+  conflictDialogDay.value = null
+  conflictDialogBusy.value = false
+  conflictDialogError.value = null
+}
+
+async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
+  const day = conflictDialogDay.value
+  if (!day) return
+
+  conflictDialogBusy.value = true
+  conflictDialogError.value = null
+
+  const outcome = await completionConflicts.resolve(props.challengeId, day.local_date, chosenIsDone)
+
+  if (outcome.status === 'applied') {
+    const result = outcome.result
+    writeWeekDay(props.challengeId, weekStart.value, result.completion)
+    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+      if (!old) return old
+      return {
+        ...old,
+        challenges: old.challenges.map((item) =>
+          item.id === props.challengeId
+            ? {
+                ...item,
+                week_progress: result.week_progress,
+                today: item.today.local_date === result.completion.local_date
+                  ? {
+                      local_date: result.completion.local_date,
+                      is_done: result.completion.is_done,
+                      completion_version: result.completion.completion_version,
+                    }
+                  : item.today,
+              }
+            : item,
+        ),
+      }
+    })
+    const key = stateKey(props.challengeId, day.local_date)
+    actionStates.value[key] = {
+      status: 'saved',
+      isDone: result.completion.is_done,
+      baseVersion: result.completion.completion_version,
+      dataEpoch: result.data_epoch,
+      commandId: '',
+    }
+    closeConflictDialog()
+    await refetch()
+    await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+    return
+  }
+
+  if (outcome.status === 'kept') {
+    const key = stateKey(props.challengeId, day.local_date)
+    delete actionStates.value[key]
+    closeConflictDialog()
+    await refetch()
+    await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+    return
+  }
+
+  if (outcome.status === 'conflict') {
+    conflictDialogBusy.value = false
+    return
+  }
+
+  if (outcome.status === 'failed') {
+    conflictDialogBusy.value = false
+    conflictDialogError.value = outcome.error
+    return
+  }
+
+  closeConflictDialog()
+  await refetch()
+}
+
 function handleAction(): void {
   const day = selectedDay.value
   if (!day || !day.editable || isSelectedSaving.value) return
+  if (hasSelectedConflict.value) {
+    openConflictDialog(day)
+    return
+  }
   if (day.is_done) {
     undoDialogDay.value = day
     void nextTick(() => dialogCancelButton.value?.focus())
@@ -350,32 +464,37 @@ async function retryLoad(): Promise<void> {
       <button
         id="week-history-load-retry"
         type="button"
-        class="font-semibold text-indigo-700 underline hover:text-indigo-900"
+        class="text-xs font-semibold text-rose-800 underline hover:text-rose-950"
         @click="retryLoad"
       >
         Thử lại
       </button>
     </div>
 
-    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
+    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5 sm:gap-2" role="list">
       <li v-for="(day, index) in days" :key="day.local_date">
         <button
           type="button"
-          :data-testid="`history-day-${day.local_date}`"
+          :data-testid="'history-day-' + day.local_date"
           :aria-label="dayLabel(day, index)"
-          :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
-          class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          :aria-pressed="day.local_date === selectedDate ? 'true' : 'false'"
+          class="flex w-full flex-col items-center rounded-lg border p-2 text-center transition focus-visible:outline-2 focus-visible:outline-indigo-600"
           :class="[
-            selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
-            day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
-            day.editable ? '' : 'bg-slate-50 text-slate-400',
+            day.local_date === selectedDate ? 'border-indigo-600 bg-indigo-50/50 shadow-sm' : 'border-slate-200 bg-white hover:bg-slate-50',
+            !day.editable ? 'opacity-60' : '',
           ]"
           @click="selectDay(day)"
         >
-          <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
-          <span>{{ day.local_date.slice(8) }}</span>
-          <span aria-hidden="true" class="mt-0.5 h-4">
-            {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
+          <span class="text-[11px] font-medium text-slate-500">{{ weekdayLabel(index) }}</span>
+          <span class="mt-0.5 text-xs font-semibold text-slate-900">{{ day.local_date.slice(8) }}</span>
+          <span
+            class="mt-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+            :class="day.is_done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+          >
+            {{ day.is_done ? 'Done' : 'Chưa' }}
+          </span>
+          <span v-if="day.has_journal" class="mt-0.5 text-[10px] text-indigo-700" title="Có nhật ký">
+            📝
           </span>
           <span v-if="day.local_date === accountDate" aria-hidden="true" class="text-[10px] font-semibold text-indigo-700">
             Hôm nay
@@ -397,13 +516,16 @@ async function retryLoad(): Promise<void> {
           type="button"
           :aria-disabled="isSelectedSaving || !!mutationBlockedReason ? 'true' : 'false'"
           :aria-busy="isSelectedSaving ? 'true' : 'false'"
+          data-testid="history-action-btn"
           class="rounded-lg px-3 py-1.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-          :class="selectedDay.is_done
-            ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
-            : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
+          :class="hasSelectedConflict
+            ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus-visible:outline-amber-600'
+            : selectedDay.is_done
+              ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
+              : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
           @click="mutationBlockedReason ? undefined : handleAction()"
         >
-          {{ isSelectedSaving ? 'Đang lưu…' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}
+          {{ isSelectedSaving ? 'Đang lưu…' : hasSelectedConflict ? 'Chọn trạng thái' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}
         </button>
       </div>
 
@@ -413,17 +535,17 @@ async function retryLoad(): Promise<void> {
       <p v-else-if="mutationBlockedReason" class="text-xs text-amber-800" role="status">{{ mutationBlockedReason }}</p>
 
       <p
-        v-if="selectedState?.status === 'saved' && selectedState.isDone === selectedDay.is_done"
+        v-if="selectedState?.status === 'saved' && selectedState.isDone === selectedDay.is_done && !hasSelectedConflict"
         id="history-save-status"
         role="status"
         class="text-xs font-medium text-emerald-700"
       >
         {{ selectedState.isDone ? 'Đã lưu Done cho ngày này.' : 'Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.' }}
       </p>
-      <p v-if="selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
-        {{ selectedState.message }}
+      <p v-if="hasSelectedConflict || selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
+        {{ conflictMessage }}
       </p>
-      <div v-if="selectedState?.status === 'failed'" class="flex flex-wrap items-center gap-2">
+      <div v-if="selectedState?.status === 'failed' && !hasSelectedConflict" class="flex flex-wrap items-center gap-2">
         <p id="history-error-status" role="alert" class="text-xs text-rose-700">{{ selectedState.message }}</p>
         <button
           v-if="selectedDay.editable"
@@ -442,6 +564,7 @@ async function retryLoad(): Promise<void> {
       <slot name="journal" :date="journalDate" />
     </div>
 
+    <!-- Undo confirmation dialog -->
     <div
       v-if="undoDialogDay"
       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
@@ -482,5 +605,20 @@ async function retryLoad(): Promise<void> {
         </div>
       </div>
     </div>
+
+    <!-- Completion Conflict Dialog -->
+    <CompletionConflictDialog
+      v-if="conflictDialogDay"
+      :open="Boolean(conflictDialogDay)"
+      :challenge-name="challengeName"
+      :local-date="conflictDialogDay.local_date"
+      :saved-is-done="conflictDialogDay.is_done"
+      :saved-version="conflictDialogDay.completion_version"
+      :busy="conflictDialogBusy"
+      :error="conflictDialogError"
+      @confirm="handleResolveConflict"
+      @resolve="handleResolveConflict"
+      @close="closeConflictDialog"
+    />
   </section>
 </template>

@@ -1,0 +1,278 @@
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+import { getTestJournalState, resetTestDatabase } from './helpers/db-state'
+
+async function login(page: Page) {
+  await page.goto('/sign-in')
+  await page.locator('input[name="email"]').fill('owner@example.test')
+  await page.locator('input[name="password"]').fill('secret123')
+  await page.locator('button[type="submit"]').click()
+  await expect(page).toHaveURL(/\/today$/)
+}
+
+const isJournalWrite = (response: import('@playwright/test').Response) =>
+  response.request().method() === 'PUT' && /\/journals\//.test(response.url())
+
+async function createChallengeWithJournal(pageA: Page, pageB: Page, name: string) {
+  await pageA.goto('/challenges')
+  await pageA.locator('#create-challenge-btn').click()
+  await pageA.locator('#create-name').fill(name)
+  await pageA.locator('#create-target').fill('5')
+  const read = pageA.waitForResponse((res) => res.request().method() === 'GET' && /\/journals\//.test(res.url()))
+  await pageA.locator('#create-submit-btn').click()
+  const initial = await (await read).json()
+  const { challenge_id: id, local_date: date } = initial.journal as { challenge_id: string; local_date: string }
+
+  // Save a journal on this day
+  await pageA.locator('#journal-editor').fill('Nhật ký ngày tài khoản')
+  const saveRes = pageA.waitForResponse(isJournalWrite)
+  await pageA.locator('#journal-save-btn').click()
+  expect((await saveRes).status()).toBe(200)
+
+  // Navigate pageB to see the challenge
+  await pageB.goto('/challenges')
+  await pageB.getByRole('region', { name: 'Danh sách Challenge' }).getByText(name, { exact: true }).click()
+  await expect(pageB.locator('#journal-editor')).toHaveValue('Nhật ký ngày tài khoản')
+
+  return { id, date }
+}
+
+test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('AC-1: two devices mark the same day Done and converge with one count in week progress and no warning', async ({
+    browser,
+    baseURL,
+  }) => {
+    const contextA = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageA = await contextA.newPage()
+    const contextB = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      await login(pageB)
+
+      // Create challenge on account-today
+      await pageA.goto('/challenges')
+      await pageA.locator('#create-challenge-btn').click()
+      await pageA.locator('#create-name').fill('Đồng thời Done')
+      await pageA.locator('#create-target').fill('5')
+      await pageA.locator('#create-submit-btn').click()
+      await expect(pageA.locator('#challenge-detail-name')).toHaveText('Đồng thời Done')
+
+      // Both navigate to /today
+      await pageA.goto('/today')
+      await pageB.goto('/today')
+
+      await expect(pageA.locator('[data-testid="challenge-name"]')).toHaveText('Đồng thời Done')
+      await expect(pageB.locator('[data-testid="challenge-name"]')).toHaveText('Đồng thời Done')
+
+      // Both initially see 0/5
+      await expect(pageA.locator('[data-testid="challenge-progress"]')).toContainText('0/5 ngày tuần này')
+      await expect(pageB.locator('[data-testid="challenge-progress"]')).toContainText('0/5 ngày tuần này')
+
+      // Both devices mark Done
+      await pageA.locator('[data-testid="challenge-done-button"]').click()
+      await expect(pageA.locator('[data-testid="challenge-today-state"]')).toHaveText('Đã xong')
+
+      await pageB.locator('[data-testid="challenge-done-button"]').click()
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Đã xong')
+
+      // Both converge with one count in week progress and no warning
+      await expect(pageA.locator('[data-testid="challenge-progress"]')).toContainText('1/5 ngày tuần này')
+      await expect(pageB.locator('[data-testid="challenge-progress"]')).toContainText('1/5 ngày tuần này')
+
+      await expect(pageA.locator('[data-testid="challenge-conflict-status"]')).not.toBeVisible()
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).not.toBeVisible()
+    } finally {
+      await contextA.close()
+      await contextB.close()
+    }
+  })
+
+  test('AC-2/AC-3/AC-4: stale Done after undo shows warning and dialog; choosing "Đã hoàn thành" converges both devices and keeps journal', async ({
+    browser,
+    baseURL,
+  }) => {
+    const contextA = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageA = await contextA.newPage()
+    const contextB = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      await login(pageB)
+
+      const { id, date } = await createChallengeWithJournal(pageA, pageB, 'Xung đột chọn Đã xong')
+
+      // Device B goes to /today and sees the challenge (day not Done, completion_version 0)
+      await pageB.goto('/today')
+      await expect(pageB.locator('[data-testid="challenge-name"]')).toHaveText('Xung đột chọn Đã xong')
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
+
+      // Hold Device B's challenge reads so it doesn't receive Device A's changes
+      let holdBReads = true
+      await pageB.route('**/api/v1/challenges**', async (route) => {
+        if (holdBReads && route.request().method() === 'GET') {
+          return
+        }
+        await route.continue()
+      })
+
+      // Device A marks the day Done and then undoes it in the history
+      await pageA.goto(`/challenges/${id}`)
+      // Day is selected; click Done
+      await pageA.locator('#history-action-btn').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Đã Done')
+
+      // Device A undoes it: clicks "Bỏ Done" -> confirms
+      await pageA.locator('#history-action-btn').click()
+      await pageA.locator('#history-undo-confirm').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Chưa Done')
+
+      // Server is now at completion_version 2, is_done = false
+      const midState = getTestJournalState(id, date)
+      expect(midState).toMatchObject({ is_done: false, completion_version: 2, journal: 'Nhật ký ngày tài khoản' })
+
+      // Device B marks it Done from that stale state (version 0)
+      const bWrite = pageB.waitForResponse(
+        (res) => res.request().method() === 'PUT' && /\/completions\//.test(res.url()),
+      )
+      await pageB.locator('[data-testid="challenge-done-button"]').click()
+      const conflictRes = await bWrite
+      expect(conflictRes.status()).toBe(409)
+
+      // Unhold reads so resolution and refetches work
+      holdBReads = false
+
+      // Device B sees the unapplied warning and "Chọn trạng thái"
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).toBeVisible()
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).toContainText('chưa được áp dụng')
+      await expect(pageB.locator('[data-testid="challenge-conflict-choose-button"]')).toHaveText('Chọn trạng thái')
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
+
+      // Device B clicks "Chọn trạng thái" to open the dialog
+      await pageB.locator('[data-testid="challenge-conflict-choose-button"]').click()
+
+      const dialog = pageB.locator('#completion-conflict-dialog')
+      await expect(dialog).toBeVisible()
+      await expect(dialog.locator('[data-testid="completion-conflict-challenge-name"]')).toHaveText('Xung đột chọn Đã xong')
+      await expect(dialog.locator('[data-testid="completion-conflict-saved-state"]')).toHaveText('Chưa hoàn thành')
+      await expect(dialog.locator('[data-testid="completion-conflict-journal-note"]')).toContainText('Nhật ký của ngày này vẫn được giữ nguyên')
+      await expect(dialog.locator('input[type="radio"]:checked')).toHaveCount(0)
+      await expect(dialog.locator('#completion-conflict-confirm')).toBeDisabled()
+
+      // Device B chooses "Đã hoàn thành"
+      await dialog.locator('[data-testid="choice-done"]').click()
+      await expect(dialog.locator('#completion-conflict-confirm')).toBeEnabled()
+      await dialog.locator('#completion-conflict-confirm').click()
+
+      // Device B updates to Done with 1 count in week progress and no warning
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Đã xong')
+      await expect(pageB.locator('[data-testid="challenge-progress"]')).toContainText('1/5 ngày tuần này')
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).not.toBeVisible()
+
+      // Device A navigates to /today and refetches: converges to same final state!
+      await pageA.goto('/today')
+      await expect(pageA.locator('[data-testid="challenge-today-state"]')).toHaveText('Đã xong')
+      await expect(pageA.locator('[data-testid="challenge-progress"]')).toContainText('1/5 ngày tuần này')
+
+      // Database state proves resolution applied at version 3 and journal is kept
+      const finalState = getTestJournalState(id, date)
+      expect(finalState).toMatchObject({
+        is_done: true,
+        completion_version: 3,
+        journal: 'Nhật ký ngày tài khoản',
+      })
+    } finally {
+      await contextA.close()
+      await contextB.close()
+    }
+  })
+
+  test('AC-2/AC-3/AC-4: stale Done after undo shows warning and dialog; choosing "Chưa hoàn thành" keeps saved state and journal', async ({
+    browser,
+    baseURL,
+  }) => {
+    const contextA = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageA = await contextA.newPage()
+    const contextB = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      await login(pageB)
+
+      const { id, date } = await createChallengeWithJournal(pageA, pageB, 'Xung đột chọn Chưa xong')
+
+      // Device B goes to /today
+      await pageB.goto('/today')
+      await expect(pageB.locator('[data-testid="challenge-name"]')).toHaveText('Xung đột chọn Chưa xong')
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
+
+      // Hold Device B's challenge reads
+      let holdBReads = true
+      await pageB.route('**/api/v1/challenges**', async (route) => {
+        if (holdBReads && route.request().method() === 'GET') {
+          return
+        }
+        await route.continue()
+      })
+
+      // Device A marks Done then undoes it
+      await pageA.goto(`/challenges/${id}`)
+      await pageA.locator('#history-action-btn').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Đã Done')
+
+      await pageA.locator('#history-action-btn').click()
+      await pageA.locator('#history-undo-confirm').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Chưa Done')
+
+      // Device B marks Done from stale state
+      const bWrite = pageB.waitForResponse(
+        (res) => res.request().method() === 'PUT' && /\/completions\//.test(res.url()),
+      )
+      await pageB.locator('[data-testid="challenge-done-button"]').click()
+      const conflictRes = await bWrite
+      expect(conflictRes.status()).toBe(409)
+
+      holdBReads = false
+
+      // Device B sees warning and "Chọn trạng thái"
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).toBeVisible()
+      await expect(pageB.locator('[data-testid="challenge-conflict-choose-button"]')).toHaveText('Chọn trạng thái')
+
+      // Device B opens dialog and chooses "Chưa hoàn thành" (equal to saved state)
+      await pageB.locator('[data-testid="challenge-conflict-choose-button"]').click()
+      const dialog = pageB.locator('#completion-conflict-dialog')
+      await expect(dialog).toBeVisible()
+
+      await dialog.locator('[data-testid="choice-not-done"]').click()
+      await dialog.locator('#completion-conflict-confirm').click()
+
+      // Warning disappears, row stays Chưa xong with 0/5
+      await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).not.toBeVisible()
+      await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
+      await expect(pageB.locator('[data-testid="challenge-progress"]')).toContainText('0/5 ngày tuần này')
+
+      // Device A also remains on Chưa xong with 0/5
+      await pageA.goto('/today')
+      await expect(pageA.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
+      await expect(pageA.locator('[data-testid="challenge-progress"]')).toContainText('0/5 ngày tuần này')
+
+      // Database state proves no new command was sent; remains at version 2 and journal is kept
+      const finalState = getTestJournalState(id, date)
+      expect(finalState).toMatchObject({
+        is_done: false,
+        completion_version: 2,
+        journal: 'Nhật ký ngày tài khoản',
+      })
+    } finally {
+      await contextA.close()
+      await contextB.close()
+    }
+  })
+})

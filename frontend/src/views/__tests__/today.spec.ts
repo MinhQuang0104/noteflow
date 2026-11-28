@@ -10,6 +10,7 @@ import * as notebooksApi from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 import TodayView from '../TodayView.vue'
 
@@ -60,8 +61,11 @@ beforeEach(() => {
   vi.restoreAllMocks()
 
   const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
   auth.status = 'authenticated'
   auth.generation = 1
+
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
 
   vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({
     timezone: 'Asia/Ho_Chi_Minh',
@@ -335,7 +339,7 @@ test('a failed request keeps previous state and offers retry', async () => {
   expect(wrapper.get('[data-testid="challenge-progress"]').text()).toContain('1/5 ngày tuần này')
 })
 
-test('a stale Done conflict shows the latest saved state with a notice and never reports Done as saved', async () => {
+test('a stale Done conflict keeps the latest saved state with unapplied warning and "Chọn trạng thái" across refetches, and Today offers no undo control', async () => {
   const item = listItem(challenge, {
     week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
     today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
@@ -373,25 +377,144 @@ test('a stale Done conflict shows the latest saved state with a notice and never
   expect(markSpy).toHaveBeenCalledTimes(1)
   expect(listSpy).toHaveBeenCalledTimes(2)
   expect(wrapper.get('[data-testid="challenge-conflict-status"]').text()).toContain('chưa được áp dụng')
+  expect(wrapper.get('[data-testid="challenge-conflict-choose-button"]').text()).toBe('Chọn trạng thái')
   expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
 
-  // A new attempt is a new command on the refreshed base.
+  // Today offers no undo control
+  expect(wrapper.text()).not.toContain('Bỏ Done')
+
+  // Across refetches, the conflict warning and "Chọn trạng thái" are kept
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="challenge-conflict-status"]').text()).toContain('chưa được áp dụng')
+  expect(wrapper.get('[data-testid="challenge-conflict-choose-button"]').text()).toBe('Chọn trạng thái')
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+})
+
+test('choosing "Đã hoàn thành" sends one Done from the snapshot version and updates the row and week progress from the result', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  const refreshed = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 2 },
+  })
+  const resolved = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: true, completion_version: 3 },
+  })
+  vi.spyOn(challengesApi, 'getChallenges')
+    .mockResolvedValueOnce({ challenges: [item] })
+    .mockResolvedValueOnce({ challenges: [refreshed] })
+    .mockResolvedValue({ challenges: [resolved] })
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'The resource has been updated by another session or device.',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="challenge-conflict-choose-button"]').text()).toBe('Chọn trạng thái')
+
+  // Open the conflict dialog
+  await wrapper.get('[data-testid="challenge-conflict-choose-button"]').trigger('click')
+  await flushPromises()
+
+  // Choosing "Đã hoàn thành" sends one Done from snapshot version
   markSpy.mockResolvedValueOnce({
     completion: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: true, completion_version: 3 },
     week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 5 },
     account_revision: 5,
     data_epoch: 1,
   })
+
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(markSpy).toHaveBeenCalledTimes(2)
+  const resolveCall = markSpy.mock.calls[1]![2]
+  expect(resolveCall.base_completion_version).toBe(2)
+  expect(resolveCall.is_done).toBe(true)
+
+  // Row and week progress update from the result
+  expect(wrapper.find('[data-testid="challenge-conflict-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-conflict-choose-button"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+  expect(wrapper.get('[data-testid="challenge-progress"]').text()).toContain('1/5 ngày tuần này')
+})
+
+test('choosing "Chưa hoàn thành" sends no request and clears the warning', async () => {
+  const item = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 0 },
+  })
+  const refreshed = listItem(challenge, {
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 0, target_days: 5 },
+    today: { local_date: '2026-09-19', is_done: false, completion_version: 2 },
+  })
+  vi.spyOn(challengesApi, 'getChallenges')
+    .mockResolvedValueOnce({ challenges: [item] })
+    .mockResolvedValue({ challenges: [refreshed] })
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
+    new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'The resource has been updated by another session or device.',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 2,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
   await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
   await flushPromises()
 
-  const first = markSpy.mock.calls[0]![2]
-  const second = markSpy.mock.calls[1]![2]
-  expect(second.base_completion_version).toBe(2)
-  expect(second.command_id).not.toBe(first.command_id)
+  expect(markSpy).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('[data-testid="challenge-conflict-status"]').text()).toContain('chưa được áp dụng')
+
+  // Open dialog and choose "Chưa hoàn thành" (equal to saved state)
+  await wrapper.get('[data-testid="challenge-conflict-choose-button"]').trigger('click')
+  await flushPromises()
+
+  await wrapper.get('[data-testid="choice-not-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await flushPromises()
+
+  // Sends no request
+  expect(markSpy).toHaveBeenCalledTimes(1)
+
+  // Clears the warning and restores normal row state
   expect(wrapper.find('[data-testid="challenge-conflict-status"]').exists()).toBe(false)
-  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+  expect(wrapper.find('[data-testid="challenge-conflict-choose-button"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
 })
 
 test('an already-done day shows Done without a second request', async () => {
