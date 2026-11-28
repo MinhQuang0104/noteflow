@@ -63,4 +63,22 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
       assert.match(entry, /^Bash\(git (status|diff|log|show|rev-parse|ls-files|merge-base|worktree list) \*\)$/, entry)
     }
   }
+  const expectedDeny = [
+    'Bash(gh pr merge*)',
+    'Bash(git push * develop*)',
+    'Bash(git push * main*)',
+    'Bash(git push * prod*)',
+    'Bash(git push --force*)',
+    'Bash(git push -f*)',
+    'Bash(git push * --force*)',
+    'Bash(git push *:*)',
+    'Bash(git push *+*)',
+    'Bash(git push *--all*)',
+    'Bash(git push *--mirror*)',
+    'Bash(git push *--delete*)',
+    'Bash(git push * -d *)',
+    'Bash(git push *--tags*)',
+    'Bash(git push * -f*)'
+  ]
+  assert.deepEqual(settings.permissions.deny, expectedDeny)
 })

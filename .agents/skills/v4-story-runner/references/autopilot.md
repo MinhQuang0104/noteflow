@@ -140,7 +140,8 @@ node .agents/scripts/integrate-story.mjs land <story-id> --generation <n> --cano
 `PR_CLOSED_UNMERGED`, `PR_HEAD_MISMATCH`, `MERGE_METHOD_INVALID`, and
 `CANONICAL_NOT_FAST_FORWARD`. On success, it fast-forwards the canonical
 integration branch to `origin/develop`, releases the registry claim (`--merged`),
-and removes the integration marker.
+and keeps the integration marker, rewriting it with status `MERGED` and
+`mergeCommit` so a rerun returns `READY`.
 
 `MERGE_CONFLICT` reports paths, aborts the scratch merge and stops for the
 owner; never resolve conflicts automatically, including lifecycle conflicts.
@@ -216,7 +217,15 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(git push * prod*)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
-      "Bash(git push * --force*)"
+      "Bash(git push * --force*)",
+      "Bash(git push *:*)",
+      "Bash(git push *+*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push * -d *)",
+      "Bash(git push *--tags*)",
+      "Bash(git push * -f*)"
     ]
   }
 }
