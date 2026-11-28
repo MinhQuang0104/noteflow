@@ -8,6 +8,7 @@ import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { autopilotStatus, exitCodeForStatus } from './v4-story-runner.mjs'
 import { declaredScope, declaredResources, heldHotPaths, resourceConflicts, scopeConflicts } from './story-scope.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
+import { loadBranching } from './branching.mjs'
 
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
@@ -348,7 +349,8 @@ export function policyDrift(root, storyId) {
     if (loaded.status !== 'READY') return loaded
     const controlPlaneCommit = loaded.record.controlPlaneCommit
     git(root, ['cat-file', '-e', `${controlPlaneCommit}^{commit}`])
-    const canonicalMain = git(root, ['rev-parse', '--verify', 'refs/heads/main'])
+    const { integrationBranch } = loadBranching(root)
+    const canonicalMain = git(root, ['rev-parse', '--verify', `refs/heads/${integrationBranch}`])
     const blob = (commit, relative) => {
       const result = spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', `${commit}:${relative}`], {
         cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000
@@ -358,7 +360,7 @@ export function policyDrift(root, storyId) {
       return result.stdout.trim()
     }
     const paths = POLICY_PATHS.filter(relative => blob(controlPlaneCommit, relative) !== blob(canonicalMain, relative)).sort()
-    return { status: paths.length ? 'INFO_DRIFT' : 'NONE', paths, controlPlaneCommit, canonicalMain }
+    return { status: paths.length ? 'INFO_DRIFT' : 'NONE', paths, controlPlaneCommit, canonicalMain, canonicalBranch: integrationBranch }
   } catch (error) { return failure('ERROR', error.message) }
 }
 
