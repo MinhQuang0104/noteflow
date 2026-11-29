@@ -1060,8 +1060,8 @@ test('a confirmed archive removes the challenge from the active list at once and
   expect(wrapper.text()).not.toContain('Mở lại')
 })
 
-test('a failed or stale archive keeps it active with a message and no success state', async () => {
-  const challenge = {
+test('after a version_conflict during archive, the list is refetched, challenge remains active, and a second confirm sends the refreshed base_version', async () => {
+  const challengeV1 = {
     id: 'c2000000-0000-4000-8000-000000000002',
     name: 'Uống đủ 2 lít nước',
     description: null,
@@ -1071,26 +1071,45 @@ test('a failed or stale archive keeps it active with a message and no success st
     created_at: '2026-09-16T00:00:00Z',
     updated_at: '2026-09-16T00:00:00Z',
   }
+  const challengeV2 = {
+    ...challengeV1,
+    row_version: 2,
+    updated_at: '2026-09-19T00:00:00Z',
+  }
+  const challengeV3Archived = {
+    ...challengeV2,
+    row_version: 3,
+    archived_on: '2026-09-19',
+    updated_at: '2026-09-19T10:00:00Z',
+  }
 
-  vi.spyOn(challengesApi, 'getChallenges')
-    .mockResolvedValueOnce({ challenges: [listItem(challenge)] })
+  const getChallengesSpy = vi.spyOn(challengesApi, 'getChallenges')
+    .mockResolvedValueOnce({ challenges: [listItem(challengeV1)] })
+    .mockResolvedValueOnce({ challenges: [listItem(challengeV2)] })
     .mockResolvedValue({ challenges: [] })
+
   vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({
-    challenges: [],
+    challenges: [listItem(challengeV3Archived)],
   })
 
-  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(
-    new challengesApi.ChallengeApiError('Xung đột phiên bản dữ liệu.', 409, {
-      code: 'version_conflict',
-      message: 'Xung đột phiên bản dữ liệu.',
-      resource_id: challenge.id,
-      current_version: 2,
-      current_snapshot: { ...challenge, row_version: 2, archived_on: null },
-    }),
-  )
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValueOnce(
+      new challengesApi.ChallengeApiError('Xung đột phiên bản dữ liệu.', 409, {
+        code: 'version_conflict',
+        message: 'Xung đột phiên bản dữ liệu.',
+        resource_id: challengeV1.id,
+        current_version: 2,
+        current_snapshot: { ...challengeV2, archived_on: null },
+      }),
+    )
+    .mockResolvedValueOnce({
+      challenge: challengeV3Archived,
+      account_revision: 5,
+      data_epoch: 1,
+    })
 
   const router = createTestRouter()
-  await router.push(`/challenges/${challenge.id}`)
+  await router.push(`/challenges/${challengeV1.id}`)
 
   const wrapper = mount(ChallengesView, {
     global: {
@@ -1105,21 +1124,110 @@ test('a failed or stale archive keeps it active with a message and no success st
   await wrapper.get('#archive-challenge-btn').trigger('click')
   await flushPromises()
 
-  // Confirm in dialog -> fails with 409
+  // First confirm sends base_version 1 -> fails with 409
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
+
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+  expect(archiveSpy).toHaveBeenNthCalledWith(1, challengeV1.id, expect.objectContaining({
+    base_version: 1,
+  }))
 
   // Message displayed
   expect(wrapper.text()).toContain('Xung đột phiên bản dữ liệu.')
 
   // Challenge remains active in the list
   expect(wrapper.text()).toContain('1 challenge')
-  expect(wrapper.text()).toContain(challenge.name)
+  expect(wrapper.text()).toContain(challengeV1.name)
 
-  // No success state: active badge remains, no archived label, edit/archive buttons remain
-  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(false)
-  expect(wrapper.find('#edit-challenge-btn').exists()).toBe(true)
-  expect(wrapper.find('#archive-challenge-btn').exists()).toBe(true)
+  // getChallenges was refetched
+  expect(getChallengesSpy).toHaveBeenCalledTimes(2)
+
+  // Dialog is still open and base_version was refreshed to 2
+  // Second confirm sends refreshed base_version 2 -> succeeds
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).toHaveBeenCalledTimes(2)
+  expect(archiveSpy).toHaveBeenNthCalledWith(2, challengeV1.id, expect.objectContaining({
+    base_version: 2,
+  }))
+
+  // Success state: removed from active list, opened archived detail
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.get('[data-testid="challenge-archived-label"]').text()).toContain('Đã lưu trữ ngày 2026-09-19')
+  expect(wrapper.find('#edit-challenge-btn').exists()).toBe(false)
+  expect(wrapper.find('#archive-challenge-btn').exists()).toBe(false)
+})
+
+test('when archive fails with challenge_archived, refetches both active and archived lists and updates detail', async () => {
+  const challengeActive = {
+    id: 'c2000000-0000-4000-8000-000000000002',
+    name: 'Uống đủ 2 lít nước',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 7,
+    row_version: 1,
+    created_at: '2026-09-16T00:00:00Z',
+    updated_at: '2026-09-16T00:00:00Z',
+  }
+  const challengeArchivedOnServer = {
+    ...challengeActive,
+    row_version: 2,
+    archived_on: '2026-09-19',
+    updated_at: '2026-09-19T08:00:00Z',
+  }
+
+  const getChallengesSpy = vi.spyOn(challengesApi, 'getChallenges')
+    .mockResolvedValueOnce({ challenges: [listItem(challengeActive)] })
+    .mockResolvedValue({ challenges: [] })
+
+  const getArchivedSpy = vi.spyOn(challengesApi, 'getArchivedChallenges')
+    .mockResolvedValueOnce({ challenges: [] })
+    .mockResolvedValue({ challenges: [listItem(challengeArchivedOnServer)] })
+
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Challenge đã được lưu trữ trên thiết bị khác.', 409, {
+      code: 'challenge_archived',
+      message: 'Challenge đã được lưu trữ trên thiết bị khác.',
+      archived_on: '2026-09-19',
+    }),
+  )
+
+  const router = createTestRouter()
+  await router.push(`/challenges/${challengeActive.id}`)
+
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+    attachTo: document.body,
+  })
+
+  await flushPromises()
+
+  // Click archive button
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await flushPromises()
+
+  // Confirm in dialog -> fails with 409 challenge_archived
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+
+  // Invalidation refetches BOTH active challenges and archived challenges
+  expect(getChallengesSpy).toHaveBeenCalledTimes(2)
+  expect(getArchivedSpy).toHaveBeenCalledTimes(2)
+
+  // Message displayed
+  expect(wrapper.text()).toContain('Challenge đã được lưu trữ trên thiết bị khác.')
+
+  // Detail now reflects archived state: shows archived label, no edit/archive buttons
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.get('[data-testid="challenge-archived-label"]').text()).toContain('Đã lưu trữ ngày 2026-09-19')
+  expect(wrapper.find('#edit-challenge-btn').exists()).toBe(false)
+  expect(wrapper.find('#archive-challenge-btn').exists()).toBe(false)
 })
 
 test('the "Đã lưu trữ" entry lists archived challenges with "Chưa có challenge đã lưu trữ." when empty', async () => {
@@ -1187,6 +1295,60 @@ test('the "Đã lưu trữ" entry lists archived challenges with "Chưa có chal
   expect(wrapper.text()).not.toContain('Chưa có challenge đã lưu trữ.')
   expect(wrapper.text()).toContain('Challenge đã kết thúc kỳ')
   expect(wrapper.text()).toContain('Lưu trữ ngày 2026-09-01')
+})
+
+test('the "Đã lưu trữ" entry under the active list never shows a count that disagrees with the archived list', async () => {
+  const activeChallenge = {
+    id: 'c2000000-0000-4000-8000-000000000010',
+    name: 'Đang theo dõi thói quen',
+    description: null,
+    start_date: '2026-09-10',
+    target_days: 5,
+    row_version: 1,
+    created_at: '2026-09-10T00:00:00Z',
+    updated_at: '2026-09-10T00:00:00Z',
+  }
+  const archivedChallenge = {
+    id: 'c2000000-0000-4000-8000-000000000011',
+    name: 'Challenge đã kết thúc kỳ',
+    description: 'Đã hoàn thành',
+    start_date: '2026-08-01',
+    archived_on: '2026-09-01',
+    target_days: 3,
+    row_version: 5,
+    created_at: '2026-08-01T00:00:00Z',
+    updated_at: '2026-09-01T00:00:00Z',
+  }
+
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({
+    challenges: [listItem(activeChallenge)],
+  })
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({
+    challenges: [listItem(archivedChallenge)],
+  })
+
+  const router = createTestRouter()
+  await router.push('/challenges')
+
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+
+  await flushPromises()
+
+  // On active view, the entry under the active list does not display a misleading count (e.g. 0) that disagrees with the archived list
+  const entry = wrapper.get('#archived-challenges-entry-btn')
+  expect(entry.text()).toContain('Đã lưu trữ')
+  expect(entry.text()).not.toContain('0')
+
+  // Clicking entry switches to archived tab
+  await entry.trigger('click')
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('Challenge đã kết thúc kỳ')
+  expect(wrapper.text()).toContain('1 challenge')
 })
 
 test('the archived detail shows the archived label with its date and offers no edit, archive or reopen action', async () => {

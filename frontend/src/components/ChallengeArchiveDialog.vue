@@ -21,7 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   success: [result: ChallengeMutationResult]
-  error: [message: string]
+  error: [message: string, error?: unknown]
 }>()
 
 const account = useAccountStore()
@@ -133,7 +133,7 @@ async function confirmArchive(): Promise<void> {
   } catch (error: unknown) {
     const message = error instanceof Error && error.message ? error.message : 'Lưu trữ challenge thất bại.'
     errorMessage.value = message
-    emit('error', message)
+    emit('error', message, error)
   } finally {
     isSubmitting.value = false
   }

@@ -323,9 +323,31 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
   void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
 }
 
-function handleArchiveError(msg: string) {
+function handleArchiveError(msg: string, error?: unknown) {
   archiveGeneralError.value = msg
+
+  const isConflictOrArchived =
+    (error instanceof ChallengeApiError && (error.status === 409 || error.problem?.code === 'version_conflict' || error.problem?.code === 'challenge_archived')) ||
+    (error && typeof error === 'object' && 'status' in error && (error as { status?: number }).status === 409) ||
+    (error && typeof error === 'object' && 'statusCode' in error && (error as { statusCode?: number }).statusCode === 409) ||
+    (error && typeof error === 'object' && 'problem' in error && (error as { problem?: { code?: string } }).problem?.code === 'version_conflict') ||
+    (error && typeof error === 'object' && 'problem' in error && (error as { problem?: { code?: string } }).problem?.code === 'challenge_archived') ||
+    (typeof msg === 'string' && (msg.includes('409') || msg.toLowerCase().includes('xung đột') || msg.includes('version_conflict') || msg.includes('challenge_archived')))
+
+  if (isConflictOrArchived) {
+    void queryClient.invalidateQueries({ queryKey: ['challenges'] })
+    void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
+  }
 }
+
+watch(
+  () => selectedChallenge.value?.archived_on,
+  (archivedOn) => {
+    if (archivedOn && isArchiveDialogOpen.value) {
+      isArchiveDialogOpen.value = false
+    }
+  },
+)
 
 function startEdit() {
   if (!selectedChallenge.value || selectedChallenge.value.archived_on) return
@@ -722,7 +744,7 @@ async function submitEditInternal(): Promise<void> {
                 @click="listFilter = 'archived'"
               >
                 <span>📁 Đã lưu trữ</span>
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{{ archivedChallenges.length }}</span>
+                <span class="text-slate-400">→</span>
               </button>
             </div>
           </div>
