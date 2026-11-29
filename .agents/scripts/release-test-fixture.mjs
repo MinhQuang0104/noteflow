@@ -103,10 +103,15 @@ export function createReleaseFixture() {
     return res.stdout.trim()
   }
 
-  git('config', 'user.name', 'Test Runner')
-  git('config', 'user.email', 'test@example.com')
-  git('config', 'commit.gpgsign', 'false')
-  git('config', 'core.autocrlf', 'false')
+  // Pin identity and signing in both repositories: CI runners have no global git
+  // identity, and the stubbed `gh release create` tags inside the bare origin.
+  for (const run of [git, gitOrigin]) {
+    run('config', 'user.name', 'Test Runner')
+    run('config', 'user.email', 'test@example.com')
+    run('config', 'commit.gpgsign', 'false')
+    run('config', 'tag.gpgSign', 'false')
+    run('config', 'core.autocrlf', 'false')
+  }
 
   const branchingConfig = {
     schema: 'branching-v1',
