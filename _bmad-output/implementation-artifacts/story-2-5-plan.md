@@ -76,7 +76,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 337ffecf0f5a69d1f7ec390c365df329aa38540d
     checkpoint_commit: c298b434ec83013fb4ae3d24f51db4c9d0117600
     subject_digest: sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8
@@ -85,6 +85,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-implementation-attempt-2.json
         digest: sha256:43d6f7b8e085f9dc121ffa80f214f7a834ef6dd81813a19011a6cd5f766bc391
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-verification-attempt-2.json
+        digest: sha256:c80173c8c7f15fe56dac9346b51d1bf5d4310c8d1a682462a4626480740c4041
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-review-attempt-2.json
+        digest: sha256:1c055c90f11714cbfcc7fcf991656ab37a8eb171935f1b790e53755209e578d2
     task_refs: [T-5]
     depends_on: [A]
     executor: agy
@@ -101,6 +107,23 @@ slices:
       - challenges.spec.ts proves a confirmed archive removes the challenge from the active list at once and opens its archived detail, a failed or stale archive keeps it active with a message and no success state, the "Đã lưu trữ" entry lists archived challenges with "Chưa có challenge đã lưu trữ." when empty, the archived detail shows the archived label with its date and offers no edit, archive or reopen action, and the active list, create and edit flows still pass
       - ChallengeWeekHistory.spec.ts proves an archived challenge's history allows backfill, undo and journal edits from the start date to the archive date, shows days after the archive date as not editable with a readable reason, and has no next week after the archive week
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-archive.spec.ts (archive a challenge after confirmation, it leaves the active list and Today at once, it appears under "Đã lưu trữ" after reload, a day before the archive date can still be backfilled and its journal edited, a day after it offers no action, and no reopen action exists) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: independent Lead review of the AGY-authored MEDIUM slice B attempt 2 after the F-25B-1..2 rework; focused type-check, lint and four unit files PASS; full e2e 77 passed, 5 skipped
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: c298b434ec83013fb4ae3d24f51db4c9d0117600
+      risk_context_digest: sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
     attempt_history:
       - attempt_id: 1
         status: checkpointed
@@ -124,8 +147,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T06:12:24.447Z"
