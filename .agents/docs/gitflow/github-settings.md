@@ -4,15 +4,15 @@ This runbook documents the one-time GitHub repository configuration commands for
 
 ## 1. Repository Merge Settings
 
-The owner configures repository merge options so that only merge commits (`--no-ff`) are permitted, squash and rebase merges are disabled, and head branches are automatically deleted after merge. The default branch remains `main`.
+The owner configures repository merge options so that only merge commits (`--no-ff`) are permitted, squash and rebase merges are disabled, and head branches are **not** deleted automatically (owner decision 2026-11-29: a promotion PR `develop → main` must never delete `develop`; delete merged `feature/*` branches by hand). The default branch remains `main`.
 
 ```bash
-# Set repository merge methods and branch deletion on merge
+# Set repository merge methods; keep automatic head-branch deletion off
 gh api --method PATCH repos/{owner}/{repo} \
   -F allow_merge_commit=true \
   -F allow_squash_merge=false \
   -F allow_rebase_merge=false \
-  -F delete_branch_on_merge=true
+  -F delete_branch_on_merge=false
 
 # Verify default branch stays main
 gh api repos/{owner}/{repo} -q .default_branch
@@ -52,7 +52,7 @@ Each ruleset enforces:
 - Block force pushes (`non_fast_forward`)
 - Pull request merge method restricted to `merge` commit only (`pull_request`)
 - Required status checks (`backend`, `frontend`, `V4 control-plane regression`, `browser-smoke`, `deployment-config`, `pr-policy`)
-- Repository admin bypass (`RepositoryRole` actor ID 5, `bypass_mode: always`) per Decision D5
+- Repository admin bypass (`RepositoryRole` actor ID 5, `bypass_mode: pull_request`) per Decision D5: the owner can merge a pull request without the required checks in an emergency, but nobody (including agents using the owner's token) can push directly
 
 ## 3. G1 Bootstrap Sequence
 

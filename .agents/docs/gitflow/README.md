@@ -65,7 +65,7 @@ Invariants that must survive the migration:
 | `v4-overnight.mjs:134,243,322` | `--base-branch main`, `CANONICAL_NOT_ON_MAIN` | base `develop`, `--branch feature/story-x-y`, guard on integration branch |
 | fixtures (`v4-*-fixture.mjs`, `integration-test-fixture.mjs`) | hard-coded `main` | read config / create `develop` in fixture repos |
 | `.github/workflows/ci.yml` | every push + PR, no branch rules | PR into `develop`/`main`/`prod` + push to those three; new `pr-policy` job |
-| GitHub repo | default `main`, no protection, all merge methods | default stays `main`; rulesets on `develop`/`main`/`prod`, merge commit only, delete head branch on merge |
+| GitHub repo | default `main`, no protection, all merge methods | default stays `main`; rulesets on `develop`/`main`/`prod`, merge commit only, automatic head-branch deletion off |
 | Policy | "canonical main" in `AGENTS.md`, `autopilot.md`, `runner-payloads.md`, `ARCHITECTURE.md` | "canonical integration branch (`develop`)"; branching context module |
 | Permissions | `.claude/settings.json`, Codex rules | allow push of own work branch + `gh pr create/view/checks`; deny `gh pr merge`, push to `develop`/`main`/`prod`, force push |
 
@@ -179,7 +179,8 @@ Versions live in tags only; no file commit is needed for a release.
 | D2 | Required approvals | 0 + required checks: GitHub forbids self-approval and agent PRs are opened with the owner's account; revisit with a bot account later |
 | D3 | First version | `v0.1.0` at G1 step 6 (`v0.1.0-rc.1` on `main`, `v0.1.0` on `prod`) |
 | D4 | Local `integrate` command | Retire the fast-forward path; keep its scratch merge + checks only as `propose` preflight |
-| D5 | Ruleset bypass | Owner account may bypass the `develop`/`main`/`prod` rulesets for emergencies (owner accepted, 2026-11-28); agents never use it, and the normal path stays PR + checks, `hotfix/*` for urgent fixes |
+| D5 | Ruleset bypass | Owner account (repository admin) bypasses the `develop`/`main`/`prod` rulesets in `pull_request` mode only (owner, 2026-11-29): an emergency PR merge may skip required checks, but direct pushes are refused for everyone, including agents using the owner's token; normal path stays PR + checks, `hotfix/*` for urgent fixes |
+| D7 | Automatic head-branch deletion | Off (owner, 2026-11-29): merging `develop → main` or `main → prod` must never delete the head branch; merged work branches are deleted by hand |
 | D6 | Branch tiers (revision 2) | `prod` release, `main` release candidate (no staging environment), `develop` integration; all docs into `develop` |
 
 ## 6. Risks
@@ -189,8 +190,8 @@ Versions live in tags only; no file commit is needed for a release.
 - Three tiers mean drift if back-merges are skipped after a hotfix; `release.mjs` and the
   runbook check that `prod` is an ancestor of `main` and `main` of `develop` before promoting.
 - Agent Desk parses `ARCHITECTURE.md` and registry statuses; `PR_OPEN` is new.
-- Owner bypass (D5) also applies to agents using the owner's token: the deny rules in S6
-  must block direct pushes to `develop`/`main`/`prod` and `gh pr merge`, since GitHub would accept them.
+- Owner bypass (D5, `pull_request` mode) also applies to agents using the owner's token: GitHub refuses
+  their direct pushes, but would accept `gh pr merge` on a red PR, so the S6 deny rules must keep blocking it.
 - `gh` auth is the owner's token: agents act as the owner on GitHub. Mitigated by the
   deny rules and invariant 3, not by GitHub itself (see D2).
 - Python `_bmad/scripts/tests/test_agent_architecture.py` asserts policy text; run it
@@ -211,5 +212,4 @@ focused tests before merging.
 | S3 | task_24bec64cc31c | `arch/gitflow-s3-integrate` | F-S3-1 LOW (gh failure after push left registry `INTEGRATING`) → fixed in S6 |
 | S6 | task_b46bb1993956 | `arch/gitflow-s6-policy` | F-S6-1 VALID (push deny list missed refspec/`+`/`--all`/`--mirror`/`--delete`/`--tags`/trailing `-f`), F-S6-2 VALID (doc said `land` removes the marker) → correction attempt 2 |
 
-Open owner question: rulesets use `bypass_mode: always` (D5). `pull_request` would keep emergency
-merges but stop direct pushes to `develop`/`main`/`prod`, including by agents using the owner's token.
+Resolved 2026-11-29: D5 bypass mode `pull_request`, D7 automatic head-branch deletion off.

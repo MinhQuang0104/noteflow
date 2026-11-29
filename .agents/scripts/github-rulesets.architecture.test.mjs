@@ -43,8 +43,8 @@ test('github rulesets parse, target the right branches, enforce merge-only, have
     // Branch condition
     assert.ok(ruleset.conditions?.ref_name?.include?.includes(`refs/heads/${branch}`), `includes refs/heads/${branch}`)
 
-    // Owner bypass (actor_id: 5, RepositoryRole, bypass_mode: always)
-    const ownerBypass = ruleset.bypass_actors?.find(a => a.actor_id === 5 && a.actor_type === 'RepositoryRole' && a.bypass_mode === 'always')
+    // Owner bypass (actor_id: 5, RepositoryRole, bypass_mode: pull_request): emergency PR merges only, no direct pushes
+    const ownerBypass = ruleset.bypass_actors?.find(a => a.actor_id === 5 && a.actor_type === 'RepositoryRole' && a.bypass_mode === 'pull_request')
     assert.ok(ownerBypass, 'owner bypass actor is present per Decision D5')
 
     // Rules
