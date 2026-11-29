@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:157c886a2e5b5a150e655418b75ba31e101eee83bb0747d51aef47684dd8d292
 sprint_key: 2-5-lưu-trữ-challenge
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -146,8 +146,17 @@ slices:
           path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-2-5/finalization.json
+  receipt_digest: sha256:4b216338481a8660e8f7b092f624059261b9dc08a27c63c39b2cd67d54e74ee7
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:50401af7e9e8f00b665ea8e593fa3f492bf3e031b6358af6a4e00a1d2bbb817d
+  implementation_commit_set_digest: sha256:8c67233f2dbd8cc45a2bf23b6f3bbef74ea52c5318d9ae9b4bfc985fb5b9dd37
+  final_scoped_tree_digest: sha256:598eb911f545370bf555b037b5f85ab41e22da4b7cb74e7b9c34cfdb651d2179
+  prepared_from_head: f49eb003b97be43fbad1c2a872dbc432ce4d087c
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 autopilot:
   schema_version: 1

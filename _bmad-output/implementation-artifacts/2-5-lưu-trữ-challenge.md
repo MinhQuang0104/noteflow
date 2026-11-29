@@ -1,7 +1,7 @@
 ---
 story_id: "2.5"
 title: Lưu trữ challenge
-status: in-progress
+status: review
 ---
 
 # Story 2.5: Lưu trữ challenge
@@ -67,3 +67,69 @@ As a chủ tài khoản, I want archive challenge, So that danh sách active g�
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 - ux: docs/ux/ux-spec.md#9-empty-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-2-5/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-5/A-verification.json (sha256:dfa262bb21055b7e10b55a47c95eee8d131fae27c56b2bc18788f19813b5e3c6); _bmad-output/implementation-artifacts/receipts/story-2-5/B-verification-attempt-2.json (sha256:c80173c8c7f15fe56dac9346b51d1bf5d4310c8d1a682462a4626480740c4041)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-5/A-verification.json (sha256:dfa262bb21055b7e10b55a47c95eee8d131fae27c56b2bc18788f19813b5e3c6); _bmad-output/implementation-artifacts/receipts/story-2-5/B-verification-attempt-2.json (sha256:c80173c8c7f15fe56dac9346b51d1bf5d4310c8d1a682462a4626480740c4041)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-2-5/A-verification.json (sha256:dfa262bb21055b7e10b55a47c95eee8d131fae27c56b2bc18788f19813b5e3c6); _bmad-output/implementation-artifacts/receipts/story-2-5/B-verification-attempt-2.json (sha256:c80173c8c7f15fe56dac9346b51d1bf5d4310c8d1a682462a4626480740c4041)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** challenge active **When** xác nhận archive **Then** archive date là account-today và challenge rời active list ngay.
+- Evidenced behavior: **Given** challenge archived **When** xem/sửa ngày hợp lệ **Then** giữ history/journal/target/record và cho sửa trong start–archive range.
+- Evidenced behavior: **Given** ngày sau archive **When** ghi completion **Then** từ chối **And** không có Reopen trong MVP.
+
+### File List
+
+- backend/app/Http/Controllers/ChallengeController.php
+- backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php
+- backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php
+- backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php
+- backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php
+- backend/routes/api.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeApiTest.php
+- backend/tests/Feature/ChallengeArchiveApiTest.php
+- backend/tests/Feature/ChallengeArchiveTest.php
+- backend/tests/Feature/ChallengeCompletionTest.php
+- backend/tests/Feature/ChallengeJournalTest.php
+- backend/tests/Feature/ChallengePersistenceTest.php
+- backend/tests/Feature/ChallengeUseCasesTest.php
+- backend/tests/Feature/ChallengeWeekDaysTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeArchiveDialog.vue
+- frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-archive.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
