@@ -1,6 +1,6 @@
 # GitFlow Lite migration plan
 
-Status: S1–S6 IMPLEMENTED on `feature/gitflow-migration` (2026-11-28); G1 (owner bootstrap) and G2 (dogfood) pending.
+Status: S1–S6 IMPLEMENTED (2026-11-28); G1 DONE (2026-11-29, `v0.1.0` released); G2 (dogfood) pending.
 Base: `main` 3ef6618.
 Worktree: `C:/Users/ACER/orca/workspaces/New_Project_My_Note/gitflow-migration`, branch `feature/gitflow-migration`.
 Lane: V4 Lite migration (explicit owner request; pointer `IDLE` checked 2026-11-28).
@@ -25,7 +25,7 @@ Story inputs and must be on the branch Stories start from).
 ```
 prod     released code, tag vX.Y.Z           <- main (release PR), hotfix/*
   ^
-main     release candidate, tag vX.Y.Z-rc.N   <- develop (promotion PR), prod (hotfix back-merge)
+main     release candidate, tag vX.Y.Z-rc.N   <- develop (promotion PR), prod (back-merge)
   ^
 develop  integration, canonical checkout      <- feature/story-*, feature/*, docs/*, chore/*, arch/*, fix/*, main (back-merge)
 ```
@@ -192,7 +192,7 @@ Versions live in tags only; no file commit is needed for a release.
 
 - Post-merge breakage on `develop` without "up to date" requirement → push CI on
   `develop` + fix-forward `fix/*` PR; user-owned repos have no merge queue.
-- Three tiers mean drift if back-merges are skipped after a hotfix; `release.mjs` and the
+- Three tiers mean drift if back-merges are skipped after a release or hotfix; `release.mjs` and the
   runbook check that `prod` is an ancestor of `main` and `main` of `develop` before promoting.
 - Agent Desk parses `ARCHITECTURE.md` and registry statuses; `PR_OPEN` is new.
 - Owner bypass (D5, `pull_request` mode) also applies to agents using the owner's token: GitHub refuses
@@ -218,3 +218,11 @@ focused tests before merging.
 | S6 | task_b46bb1993956 | `arch/gitflow-s6-policy` | F-S6-1 VALID (push deny list missed refspec/`+`/`--all`/`--mirror`/`--delete`/`--tags`/trailing `-f`), F-S6-2 VALID (doc said `land` removes the marker) → correction attempt 2 |
 
 Resolved 2026-11-29: D5 bypass mode `pull_request`, D7 automatic head-branch deletion off.
+
+G1 record (2026-11-29): migration PR #2 and pint fix PR #3 merged into `develop` (7c60f77);
+rulesets active (develop 28320087, main 28320089, prod 28320090); canonical checkout on `develop`.
+Release v0.1.0: promotion PR #4 → `main` 5c8bb66, tag `v0.1.0-rc.1`; release PR #5 → `prod`
+5df7373, tag `v0.1.0` + GitHub Release. Finding: every release leaves `prod`/`main` merge commits
+outside the lower branch, so back-merge PRs `prod → main` (#6) and `main → develop` are required
+after each release, not only after hotfixes (runbook §2 step 4). The Lead's `gh pr merge` was
+refused by the deny rule as designed; the owner merged every PR.
