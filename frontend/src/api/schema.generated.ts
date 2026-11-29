@@ -68,6 +68,7 @@ export interface components {
       "name": string
       "description": string | null
       "start_date": string
+      "archived_on"?: string | null
       "target_days": number
       "row_version": number
       "created_at": string
@@ -78,6 +79,7 @@ export interface components {
       "name": string
       "description": string | null
       "start_date": string
+      "archived_on"?: string | null
       "target_days": number
       "row_version": number
     }
@@ -97,6 +99,7 @@ export interface components {
       "name": string
       "description": string | null
       "start_date": string
+      "archived_on"?: string | null
       "target_days": number
       "row_version": number
       "created_at": string
@@ -147,6 +150,21 @@ export interface components {
       "name": string
       "description"?: string | null
     }
+    "ArchiveChallengeRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+    }
+    "ChallengeArchivedProblemDetails": {
+      "message": string
+      "code": "challenge_archived"
+      "archived_on": string
+    }
+    "AfterArchiveProblemDetails": {
+      "message": string
+      "code": "after_archive"
+      "archived_on": string
+    }
     "StateProblemDetails": {
       "message": string
       "code": "stale_data_epoch" | "idempotency_key_reused" | "write_fence_active"
@@ -165,7 +183,7 @@ export interface components {
       "current_version": number
       "current_snapshot": components['schemas']["JournalSnapshot"]
     }
-    "ChallengeProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["ChallengeConflictProblemDetails"]
+    "ChallengeProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["ChallengeConflictProblemDetails"] | components['schemas']["ChallengeArchivedProblemDetails"]
     "CompletionConflictProblemDetails": {
       "message": string
       "code": "version_conflict"
@@ -173,7 +191,7 @@ export interface components {
       "current_version": number
       "current_snapshot": components['schemas']["CompletionSnapshot"]
     }
-    "CompletionProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["CompletionConflictProblemDetails"]
+    "CompletionProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["CompletionConflictProblemDetails"] | components['schemas']["AfterArchiveProblemDetails"]
     "ChallengeWeekDay": {
       "local_date": string
       "is_done": boolean
@@ -192,7 +210,7 @@ export interface components {
       "week": components['schemas']["ChallengeWeek"]
       "days": Array<components['schemas']["ChallengeWeekDay"]>
     }
-    "JournalProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["JournalConflictProblemDetails"]
+    "JournalProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["JournalConflictProblemDetails"] | components['schemas']["AfterArchiveProblemDetails"]
     "Notebook": {
       "id": string
       "name": string
@@ -408,7 +426,14 @@ export interface operations {
   "getChallenges": {
     path: "/api/v1/challenges"
     method: "GET"
-    parameters: Record<string, never>
+    parameters: {
+      "query:status": {
+        name: "status"
+        in: "query"
+        required: false
+        schema: "active" | "archived"
+      }
+    }
     responses: {
       "200": {
         content: {
@@ -423,6 +448,11 @@ export interface operations {
       "403": {
         content: {
           "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
         }
       }
     }
@@ -530,6 +560,65 @@ export interface operations {
       "base_version": number
       "name": string
       "description"?: string | null
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["ChallengeMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["ChallengeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "archiveChallenge": {
+    path: "/api/v1/challenges/{id}/archive"
+    method: "POST"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
     }
       }
     }

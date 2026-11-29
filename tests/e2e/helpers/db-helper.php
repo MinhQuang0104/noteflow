@@ -149,7 +149,7 @@ switch ($action) {
         }
         $stmt = $pdo->prepare("
             SELECT c.id AS challenge_id, CAST(:local_date AS date) AS local_date,
-                   c.start_date, r.journal, COALESCE(r.journal_version, 0) AS journal_version,
+                   c.start_date, c.archived_on, r.journal, COALESCE(r.journal_version, 0) AS journal_version,
                    COALESCE(r.completion_version, 0) AS completion_version,
                    COALESCE(r.is_done, false) AS is_done, a.account_revision,
                    (SELECT COUNT(*) FROM mutation_commands m
@@ -157,7 +157,10 @@ switch ($action) {
                       AND m.command_type = 'save_challenge_journal') AS journal_commands,
                    (SELECT COUNT(*) FROM mutation_commands m
                     WHERE m.owner_id = c.owner_id AND m.resource_id = c.id
-                      AND m.command_type = 'mark_challenge_completion') AS completion_commands
+                      AND m.command_type = 'mark_challenge_completion') AS completion_commands,
+                   (SELECT COUNT(*) FROM mutation_commands m
+                    WHERE m.owner_id = c.owner_id AND m.resource_id = c.id
+                      AND m.command_type = 'archive_challenge') AS archive_commands
             FROM challenges c
             JOIN users u ON u.id = c.owner_id AND u.email = 'owner@example.test'
             JOIN account_states a ON a.owner_id = c.owner_id
@@ -168,10 +171,38 @@ switch ($action) {
         $stmt->execute(['local_date' => $localDate, 'record_date' => $localDate, 'challenge_id' => $challengeId]);
         $state = $stmt->fetch();
         if ($state !== false) {
-            foreach (['journal_version', 'completion_version', 'account_revision', 'journal_commands', 'completion_commands'] as $field) {
+            foreach (['journal_version', 'completion_version', 'account_revision', 'journal_commands', 'completion_commands', 'archive_commands'] as $field) {
                 $state[$field] = (int) $state[$field];
             }
             $state['is_done'] = filter_var($state['is_done'], FILTER_VALIDATE_BOOLEAN);
+        }
+        echo json_encode($state === false ? null : $state, JSON_THROW_ON_ERROR);
+        break;
+
+    case 'get-challenge-state':
+        $challengeId = $argv[2] ?? '';
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            SELECT c.id, c.name, c.start_date, c.archived_on, c.target_days, c.row_version,
+                   a.account_revision,
+                   (SELECT COUNT(*) FROM mutation_commands m
+                    WHERE m.owner_id = c.owner_id AND m.resource_id = c.id
+                      AND m.command_type = 'archive_challenge') AS archive_commands
+            FROM challenges c
+            JOIN users u ON u.id = c.owner_id AND u.email = 'owner@example.test'
+            JOIN account_states a ON a.owner_id = c.owner_id
+            WHERE c.id = :challenge_id
+        ");
+        $stmt->execute(['challenge_id' => $challengeId]);
+        $state = $stmt->fetch();
+        if ($state !== false) {
+            $state['row_version'] = (int) $state['row_version'];
+            $state['target_days'] = (int) $state['target_days'];
+            $state['account_revision'] = (int) $state['account_revision'];
+            $state['archive_commands'] = (int) $state['archive_commands'];
         }
         echo json_encode($state === false ? null : $state, JSON_THROW_ON_ERROR);
         break;

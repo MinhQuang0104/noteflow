@@ -121,3 +121,32 @@ test('another owner challenge is not found and records of other challenges never
     expect(array_column($days, 'is_done'))->toBe([false, false, false, false, false, false, false])
         ->and(array_column($days, 'has_journal'))->toBe([false, false, false, false, false, false, false]);
 });
+
+test('an archived challenge marks days after the archive date not editable with after_archive', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner);
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-18']);
+    weekDaysRecord($owner, $id, '2026-09-18', true, 1, 'Last day');
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
+
+    expect($result['week'])->toBe(['start_date' => '2026-09-14', 'end_date' => '2026-09-20', 'has_previous' => false, 'has_next' => false])
+        ->and(array_column($result['days'], 'editable'))->toBe([false, false, true, true, true, false, false])
+        ->and(array_column($result['days'], 'not_editable_reason'))
+        ->toBe(['before_start', 'before_start', null, null, null, 'after_archive', 'after_archive'])
+        ->and($result['days'][4])->toMatchArray(['local_date' => '2026-09-18', 'is_done' => true, 'has_journal' => true]);
+});
+
+test('a week after the archive week is wholly after_archive and the archive week before account-today has no next week', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-09');
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-13']);
+
+    $archiveWeek = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-07');
+    $later = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+
+    expect($archiveWeek['week']['has_next'])->toBeFalse()
+        ->and($archiveWeek['week']['has_previous'])->toBeFalse()
+        ->and(array_column($archiveWeek['days'], 'editable'))->toBe([false, false, true, true, true, true, true])
+        ->and(array_column($later['days'], 'not_editable_reason'))->toBe(array_fill(0, 7, 'after_archive'));
+});

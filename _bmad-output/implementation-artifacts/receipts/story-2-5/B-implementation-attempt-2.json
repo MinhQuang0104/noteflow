@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "story_id": "2.5",
+  "slice_id": "B",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "c298b434ec83013fb4ae3d24f51db4c9d0117600",
+  "baseline_commit": "337ffecf0f5a69d1f7ec390c365df329aa38540d",
+  "subject_digest": "sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8",
+  "created_from_head": "c298b434ec83013fb4ae3d24f51db4c9d0117600",
+  "changed_paths_sha256": "sha256:dd744963372347a2550238eb13feecc21f13a04e967f85bef9a7103b8e784ccd",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-2-5, Windows 11, Node frontend; Lead rerun after AGY worker_done; clean"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-2-5, Windows 11, Node frontend; Lead rerun after AGY worker_done; clean"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeArchiveDialog.spec.ts src/views/__tests__/challenges.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/today.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-2-5, Windows 11, Node frontend; Lead rerun after AGY worker_done; 4 files, 64 tests passed"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-2-5, Windows 11, Docker Desktop per-worktree runtime; 77 passed, 5 skipped (base 73 passed, 5 skipped)"
+    }
+  ],
+  "worker": {
+    "executor": "agy",
+    "orca": {
+      "run_id": "run_801ff7e73533",
+      "task_id": "task_3db25212ed9f",
+      "dispatch_ids": [
+        "ctx_3377a1607bcc"
+      ]
+    },
+    "attempt": 2,
+    "contract_sha256": "13eb01c3d515e43b813ce17c5b8a7f718a4b5c77fd7cc4d3793643ed7b419078",
+    "worker_report_sha256": "e13cb986ff0c35153508808bd64950b6771ff74360c4ae4a1da5a0f030841ffd",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "337ffecf0f5a69d1f7ec390c365df329aa38540d",
+      "allowed": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    }
+  }
+}

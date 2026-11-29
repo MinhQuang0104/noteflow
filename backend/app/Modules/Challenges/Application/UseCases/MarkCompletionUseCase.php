@@ -4,6 +4,7 @@ namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\MarkCompletionCommand;
 use App\Modules\Challenges\Domain\ChallengeDayWindow;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidCompletionDayException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
@@ -85,8 +86,13 @@ final readonly class MarkCompletionUseCase
             }
 
             $timeContext = $this->timeContextFactory->capture((string) $accountState->timezone);
-            $window = new ChallengeDayWindow((string) $challenge->start_date, $timeContext->accountDate);
+            $archivedOn = $challenge->archived_on !== null ? (string) $challenge->archived_on : null;
+            $window = new ChallengeDayWindow((string) $challenge->start_date, $timeContext->accountDate, $archivedOn);
             if (! $window->contains($command->localDate)) {
+                if ($archivedOn !== null && ChallengeDayWindow::isCalendarDate($command->localDate)
+                    && $window->reasonFor($command->localDate) === ChallengeDayWindow::AFTER_ARCHIVE) {
+                    throw ChallengeArchivedException::afterArchive($archivedOn);
+                }
                 throw new InvalidCompletionDayException('local_date');
             }
 

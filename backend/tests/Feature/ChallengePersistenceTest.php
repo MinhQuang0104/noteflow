@@ -206,3 +206,33 @@ test('migrations roll back and remigrate cleanly', function () {
     $m4->up();
     expect(Schema::hasTable('challenge_daily_records'))->toBeTrue();
 });
+
+test('the archive migration keeps every existing challenge active and PostgreSQL bounds archived_on by the start date', function () {
+    $owner = User::factory()->owner()->create();
+    $challenge = fn (string $id): array => [
+        'id' => $id, 'owner_id' => $owner->id, 'name' => 'Existing', 'start_date' => '2026-09-19',
+        'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ];
+    $migration = require database_path('migrations/2026_11_28_040000_add_archive_to_challenges_table.php');
+
+    $migration->down();
+    expect(Schema::hasColumn('challenges', 'archived_on'))->toBeFalse();
+    $before = (string) Str::uuid();
+    DB::table('challenges')->insert($challenge($before));
+
+    $migration->up();
+    expect(Schema::hasColumn('challenges', 'archived_on'))->toBeTrue()
+        ->and(DB::table('challenges')->where('id', $before)->value('archived_on'))->toBeNull();
+
+    $id = (string) Str::uuid();
+    DB::table('challenges')->insert($challenge($id));
+    $sqlState = null;
+    try {
+        DB::transaction(fn () => DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-18']));
+    } catch (QueryException $exception) {
+        $sqlState = (string) $exception->getCode();
+    }
+    expect($sqlState)->toBe('23514');
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-19']);
+    expect(DB::table('challenges')->where('id', $id)->value('archived_on'))->toBe('2026-09-19');
+});

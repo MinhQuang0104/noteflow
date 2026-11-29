@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "story_id": "2.5",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "baseline_commit": "b85baa7ad18cc01accd6d778ca371246c5b04105",
+  "subject_digest": "sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8",
+  "created_from_head": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; full backend suite in the worktree backend-test container: 268 passed (1996 assertions), no warnings"
+    },
+    {
+      "command": "docker exec backend-test php artisan test tests/Feature/ChallengeArchiveTest.php tests/Feature/ChallengeArchiveApiTest.php tests/Feature/ChallengeCompletionTest.php tests/Feature/ChallengeJournalTest.php tests/Feature/ChallengeWeekDaysTest.php tests/Feature/ChallengeUseCasesTest.php tests/Feature/ChallengeApiTest.php tests/Feature/ChallengePersistenceTest.php tests/Contract/ChallengeContractTest.php",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; focused slice A files: 111 passed (812 assertions)"
+    },
+    {
+      "command": "vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; worktree backend-test container: PASS 140 files"
+    },
+    {
+      "command": "composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; worktree backend-test container, phpstan level 6: no errors"
+    },
+    {
+      "command": "npm run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; frontend: contracts/openapi.yaml valid"
+    },
+    {
+      "command": "npm run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; frontend: schema.generated.ts matches the contract"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; frontend: no errors"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; frontend: no findings"
+    },
+    {
+      "command": "npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Docker Desktop backend-test PHP container + Node frontend; frontend: 3 files, 58 tests passed"
+    }
+  ]
+}

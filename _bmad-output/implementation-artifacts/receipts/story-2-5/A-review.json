@@ -1,0 +1,544 @@
+{
+  "schema_version": 2,
+  "story_id": "2.5",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "baseline_commit": "b85baa7ad18cc01accd6d778ca371246c5b04105",
+  "subject_digest": "sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8",
+  "created_from_head": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+  "commands": [
+    {
+      "command": "git diff b85baa7 87e4c4f -- backend/database backend/app/Modules backend/routes backend/app/Http frontend/src/api/challenges.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Node, Git Bash; read-only review of the checkpoint diff"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base b85baa7ad18cc01accd6d778ca371246c5b04105 --head 87e4c4ffe6b78ddc7d53159bd9b3544f55eba438 --path <changed paths 1-13>",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Node, Git Bash; read-only review of the checkpoint diff"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base b85baa7ad18cc01accd6d778ca371246c5b04105 --head 87e4c4ffe6b78ddc7d53159bd9b3544f55eba438 --path <changed paths 14-25>",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "story-2-5 worktree (feature/story-2-5), Windows 11, Node, Git Bash; read-only review of the checkpoint diff"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Owner decision: APPROVE slice A, given in chat on 2026-11-29 after the Lead review summary. Canonical verification PASS: all nine focused checks and every canonical recipe check PASS (33 checks); bounded diff of the 25 changed paths reviewed in two evidence sets. Backend: archive locks the owner account_states row like every other challenge write, checks write fence, data epoch and replay before the challenge, rejects an already archived challenge as challenge_archived, a stale base_version as version_conflict with the current snapshot, sets archived_on to max(account-today of the AccountTimeContext, start_date), removes only target periods effective after it, and steps row_version and account_revision once. Completion and journal writes after archived_on are after_archive; days from start_date to archived_on stay writable; week days stop at min(archived_on, account-today); metadata edit of an archived challenge is challenge_archived; the default list is active only and status=archived is ordered by archived_on desc then id; an unknown, empty or repeated status is 422. Migration adds nullable archived_on with an owner index and a PostgreSQL CHECK archived_on >= start_date; existing rows stay active. Disclosed design choices: ChallengeArchivedException renders itself so the out-of-scope completion and journal controllers need no edit; archived_on is in every snapshot but not in OpenAPI required; create, update and legacy replays add archived_on null. Not separately proven: the full-suite check output excerpt is truncated, so \"no warnings\" rests on the backend-full-suite check exit 0."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 1,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 2,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 3,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 4,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+      "unit_index": 5,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+      "unit_index": 6,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+      "unit_index": 7,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+      "unit_index": 8,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 9,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 10,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 11,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 12,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 13,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 14,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "unit_index": 15,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "unit_index": 16,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "unit_index": 17,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 18,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 19,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 20,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 21,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 22,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 23,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "unit_index": 24,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+      "unit_index": 25,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+      "unit_index": 26,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 27,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 28,
+      "evidence_set_digest": "53f53c08d2001f3e3025d5e127991f2d03762f1b0f0af72d12d1c5251b727065"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeApiTest.php",
+      "unit_index": 0,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeApiTest.php",
+      "unit_index": 1,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeArchiveApiTest.php",
+      "unit_index": 2,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeArchiveTest.php",
+      "unit_index": 3,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeArchiveTest.php",
+      "unit_index": 4,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeJournalTest.php",
+      "unit_index": 7,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeJournalTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengePersistenceTest.php",
+      "unit_index": 9,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeUseCasesTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeUseCasesTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 13,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 14,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 15,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 16,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 17,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 18,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 19,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 20,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 21,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 22,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 23,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 24,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 25,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 26,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 27,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 28,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 29,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 30,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 31,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 32,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 33,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 34,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 35,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 36,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 37,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 38,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 39,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 40,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 41,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 42,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 43,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 44,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 45,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 46,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 47,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 48,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 49,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 50,
+      "evidence_set_digest": "8b6fddd521f4d3b38691a9cec63ee427c54f4e5c76b7f71be976a86897799908"
+    }
+  ],
+  "scope_digest": "sha256:d5e97222d00ca3f21685b9fae27bb7e55181e1f2ad7f7df7863ba07e5543443a",
+  "risk_context_digest": "sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88",
+  "reviewed_commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "reviewer": {
+    "type": "human",
+    "vendor": null,
+    "independent": false
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "check": "backend-full-suite"
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "backend-pint"
+        },
+        {
+          "check": "backend-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengePersistenceTest proves the migration keeps every existing challenge active with archived_on null and PostgreSQL rejects an archived_on before start_date",
+      "evidence": [
+        {
+          "check": "backend-archive-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeArchiveTest covers archive setting archived_on to the account-today of the AccountTimeContext and not the server or device date, archive on the start date, an already archived challenge rejected, target periods effective after archived_on removed while earlier ones, completions and journals stay, replay, reused command ID, stale base_version with the current snapshot, stale data epoch, closed write fence, another owner's challenge as not found, and one row_version and account_revision step per real archive",
+      "evidence": [
+        {
+          "check": "backend-archive-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeCompletionTest, ChallengeJournalTest and ChallengeWeekDaysTest prove a completion or journal write after archived_on is rejected as after_archive with no record, version or account_revision change, every day from start_date to archived_on stays writable including backfill and undo, and the week day history marks days after archived_on not editable with after_archive and has_next false for the archive week",
+      "evidence": [
+        {
+          "check": "backend-archive-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeUseCasesTest proves a metadata edit of an archived challenge is rejected without mutation, the default list returns only active challenges, status=archived returns only archived ones ordered by archived_on descending then id, the detail of an archived challenge carries archived_on, and Today's week progress never includes an archived challenge",
+      "evidence": [
+        {
+          "check": "backend-archive-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeArchiveApiTest, ChallengeApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields and an unknown status value 422, every problem code and archived_on in every challenge response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backend-archive-focused"
+        },
+        {
+          "check": "contract-validate"
+        }
+      ]
+    }
+  ]
+}

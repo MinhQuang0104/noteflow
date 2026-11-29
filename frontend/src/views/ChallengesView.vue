@@ -7,12 +7,15 @@ import {
   createChallenge,
   generateCommandId,
   getChallenges,
+  getArchivedChallenges,
   updateChallengeMetadata,
   ChallengeApiError,
   type Challenge,
   type ChallengeListItem,
   type ChallengeSnapshot,
+  type ChallengeMutationResult,
 } from '../api/challenges'
+import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
@@ -78,6 +81,11 @@ const mutationBlockedReason = computed(() => {
   return null
 })
 
+const listFilter = ref<'active' | 'archived'>('active')
+const isArchiveDialogOpen = ref(false)
+const archiveGeneralError = ref<string | null>(null)
+const lastArchivedChallenge = ref<ChallengeListItem | ChallengeSnapshot | Challenge | null>(null)
+
 // Queries
 const {
   data: challengesData,
@@ -89,6 +97,17 @@ const {
   queryFn: getChallenges,
 })
 
+const {
+  data: archivedData,
+  isLoading: isArchivedLoading,
+  isError: isArchivedError,
+  refetch: refetchArchived,
+} = useQuery({
+  queryKey: ['archived-challenges'],
+  queryFn: getArchivedChallenges,
+  enabled: computed(() => listFilter.value === 'archived' || (Boolean(selectedId.value) && !challenges.value.some((c) => c.id === selectedId.value))),
+})
+
 watch(
   challengesData,
   (data) => {
@@ -98,10 +117,18 @@ watch(
 )
 
 const challenges = computed<ChallengeListItem[]>(() => challengesData.value?.challenges ?? [])
+const archivedChallenges = computed<ChallengeListItem[]>(() => archivedData.value?.challenges ?? [])
 
-const selectedChallenge = computed<ChallengeListItem | null>(() => {
+const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Challenge | null>(() => {
   if (!selectedId.value) return null
-  return challenges.value.find((c) => c.id === selectedId.value) ?? null
+  const active = challenges.value.find((c) => c.id === selectedId.value)
+  if (active) return active
+  const archived = archivedChallenges.value.find((c) => c.id === selectedId.value)
+  if (archived) return archived
+  if (lastArchivedChallenge.value?.id === selectedId.value) {
+    return lastArchivedChallenge.value
+  }
+  return null
 })
 
 // Sync with route param
@@ -120,10 +147,13 @@ watch(
 
 // If challenges load and we have an id in route, ensure detail mode
 watch(
-  [challenges, selectedId],
-  ([list, id]) => {
-    if (id && list.some((c) => c.id === id) && mode.value === 'list') {
+  [challenges, archivedChallenges, selectedId],
+  ([list, archivedList, id]) => {
+    if (id && (list.some((c) => c.id === id) || archivedList.some((c) => c.id === id)) && mode.value === 'list') {
       mode.value = 'detail'
+      if (archivedList.some((c) => c.id === id) && !list.some((c) => c.id === id)) {
+        listFilter.value = 'archived'
+      }
     }
   },
 )
@@ -228,11 +258,12 @@ function cancelCreate() {
   mode.value = selectedChallenge.value ? 'detail' : 'list'
 }
 
-function selectChallenge(challenge: Challenge) {
+function selectChallenge(challenge: Challenge | ChallengeListItem | ChallengeSnapshot) {
   selectedId.value = challenge.id
   mode.value = 'detail'
   editConflictSnapshot.value = null
   epochChangeBlocked.value = false
+  archiveGeneralError.value = null
   router.replace({ path: `/challenges/${challenge.id}` }).catch(() => {})
 }
 
@@ -240,8 +271,86 @@ function challengePath(id: string): string {
   return `/challenges/${encodeURIComponent(id)}`
 }
 
+function openArchiveDialog() {
+  archiveGeneralError.value = null
+  isArchiveDialogOpen.value = true
+}
+
+function handleArchiveSuccess(result: ChallengeMutationResult) {
+  isArchiveDialogOpen.value = false
+  archiveGeneralError.value = null
+  const archived = result.challenge
+  lastArchivedChallenge.value = archived
+
+  // Remove from active list at once
+  queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['challenges'], (old) => {
+    if (!old) return old
+    return {
+      ...old,
+      challenges: old.challenges.filter((c) => c.id !== archived.id),
+    }
+  })
+
+  // Add to archived list
+  const oldActive = challenges.value.find((c) => c.id === archived.id)
+  const item: ChallengeListItem = {
+    ...archived,
+    week_progress: oldActive?.week_progress ?? {
+      start_date: account.context?.week?.start_date || '',
+      end_date: account.context?.week?.end_date || '',
+      done_days: 0,
+      target_days: archived.target_days,
+    },
+    today: oldActive?.today ?? {
+      local_date: account.context?.account_date || '',
+      is_done: false,
+      completion_version: 0,
+    },
+  }
+
+  queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['archived-challenges'], (old) => {
+    if (!old) return { challenges: [item] }
+    return {
+      ...old,
+      challenges: [item, ...old.challenges.filter((c) => c.id !== archived.id)],
+    }
+  })
+
+  selectedId.value = archived.id
+  mode.value = 'detail'
+
+  void queryClient.invalidateQueries({ queryKey: ['challenges'] })
+  void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
+}
+
+function handleArchiveError(msg: string, error?: unknown) {
+  archiveGeneralError.value = msg
+
+  const isConflictOrArchived =
+    (error instanceof ChallengeApiError && (error.status === 409 || error.problem?.code === 'version_conflict' || error.problem?.code === 'challenge_archived')) ||
+    (error && typeof error === 'object' && 'status' in error && (error as { status?: number }).status === 409) ||
+    (error && typeof error === 'object' && 'statusCode' in error && (error as { statusCode?: number }).statusCode === 409) ||
+    (error && typeof error === 'object' && 'problem' in error && (error as { problem?: { code?: string } }).problem?.code === 'version_conflict') ||
+    (error && typeof error === 'object' && 'problem' in error && (error as { problem?: { code?: string } }).problem?.code === 'challenge_archived') ||
+    (typeof msg === 'string' && (msg.includes('409') || msg.toLowerCase().includes('xung đột') || msg.includes('version_conflict') || msg.includes('challenge_archived')))
+
+  if (isConflictOrArchived) {
+    void queryClient.invalidateQueries({ queryKey: ['challenges'] })
+    void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
+  }
+}
+
+watch(
+  () => selectedChallenge.value?.archived_on,
+  (archivedOn) => {
+    if (archivedOn && isArchiveDialogOpen.value) {
+      isArchiveDialogOpen.value = false
+    }
+  },
+)
+
 function startEdit() {
-  if (!selectedChallenge.value) return
+  if (!selectedChallenge.value || selectedChallenge.value.archived_on) return
   editForm.value = {
     name: selectedChallenge.value.name,
     description: selectedChallenge.value.description ?? '',
@@ -511,92 +620,215 @@ async function submitEditInternal(): Promise<void> {
         class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1"
       >
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 class="font-semibold text-slate-900">Danh sách Challenge</h3>
-          <span class="text-xs font-medium text-slate-500">{{ challenges.length }} challenge</span>
-        </div>
-
-        <div v-if="isLoading" class="py-8 text-center text-sm text-slate-500" role="status">
-          Đang tải danh sách challenge…
-        </div>
-
-        <div v-else-if="(isError || sync.syncStatus === 'error') && challenges.length === 0" class="py-8 text-center text-sm text-rose-700" role="alert">
-          <p>Không thể tải danh sách challenge.</p>
-          <p v-if="sync.syncError" class="mt-1 text-xs text-rose-600">{{ sync.syncError }}</p>
-          <button
-            type="button"
-            class="mt-2 text-xs font-semibold text-indigo-700 underline hover:text-indigo-900"
-            @click="handleSyncRetry"
-          >
-            Thử lại
-          </button>
-        </div>
-
-        <div v-else-if="challenges.length === 0" class="py-8 text-center text-sm text-slate-500">
-          Chưa có challenge nào. Hãy tạo challenge đầu tiên!
-        </div>
-
-        <div v-else>
-          <!-- Actionable error banner when background refetch fails but existing data is preserved (AC4) -->
-          <div
-            v-if="isError || sync.syncStatus === 'error' || sync.syncError"
-            role="alert"
-            class="mt-2 mb-3 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800"
-          >
-            <div>
-              <span>Không thể đồng bộ danh sách mới nhất. Dữ liệu hiển thị có thể chưa cập nhật.</span>
-              <p v-if="sync.syncError" class="mt-0.5 text-[11px] text-rose-700">{{ sync.syncError }}</p>
-            </div>
+          <div class="flex items-center gap-3">
             <button
               type="button"
-              class="ml-2 shrink-0 font-semibold text-rose-900 underline hover:text-rose-950"
+              id="active-challenges-tab"
+              data-testid="active-challenges-tab"
+              role="tab"
+              :aria-selected="listFilter === 'active'"
+              class="text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-indigo-600"
+              :class="listFilter === 'active' ? 'text-indigo-700 font-bold border-b-2 border-indigo-700 pb-0.5' : 'text-slate-500 hover:text-slate-800'"
+              @click="listFilter = 'active'"
+            >
+              Đang theo dõi
+            </button>
+            <button
+              type="button"
+              id="archived-challenges-tab"
+              data-testid="archived-challenges-tab"
+              role="tab"
+              :aria-selected="listFilter === 'archived'"
+              class="text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-indigo-600"
+              :class="listFilter === 'archived' ? 'text-indigo-700 font-bold border-b-2 border-indigo-700 pb-0.5' : 'text-slate-500 hover:text-slate-800'"
+              @click="listFilter = 'archived'"
+            >
+              Đã lưu trữ
+            </button>
+          </div>
+          <span class="text-xs font-medium text-slate-500">
+            {{ listFilter === 'active' ? `${challenges.length} challenge` : `${archivedChallenges.length} challenge` }}
+          </span>
+        </div>
+
+        <!-- ACTIVE CHALLENGES VIEW -->
+        <div v-if="listFilter === 'active'">
+          <div v-if="isLoading" class="py-8 text-center text-sm text-slate-500" role="status">
+            Đang tải danh sách challenge…
+          </div>
+
+          <div v-else-if="(isError || sync.syncStatus === 'error') && challenges.length === 0" class="py-8 text-center text-sm text-rose-700" role="alert">
+            <p>Không thể tải danh sách challenge.</p>
+            <p v-if="sync.syncError" class="mt-1 text-xs text-rose-600">{{ sync.syncError }}</p>
+            <button
+              type="button"
+              class="mt-2 text-xs font-semibold text-indigo-700 underline hover:text-indigo-900"
               @click="handleSyncRetry"
             >
               Thử lại
             </button>
           </div>
 
-          <ul class="mt-3 divide-y divide-slate-100" role="list">
-          <li
-            v-for="challenge in challenges"
-            :key="challenge.id"
-            class="rounded-xl"
-          >
-            <a
-              :href="challengePath(challenge.id)"
-              :aria-label="`Mở challenge ${challenge.name}`"
-              :aria-current="selectedId === challenge.id && mode !== 'create' ? 'page' : undefined"
-              class="group block rounded-xl p-3 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
-              :class="{
-                'bg-indigo-50/80 ring-1 ring-indigo-200': selectedId === challenge.id && mode !== 'create',
-              }"
-              @click.prevent="selectChallenge(challenge)"
-              @keydown.enter.prevent="selectChallenge(challenge)"
+          <div v-else-if="challenges.length === 0" class="py-8 text-center text-sm text-slate-500">
+            Chưa có challenge nào. Hãy tạo challenge đầu tiên!
+          </div>
+
+          <div v-else>
+            <!-- Actionable error banner when background refetch fails but existing data is preserved (AC4) -->
+            <div
+              v-if="isError || sync.syncStatus === 'error' || sync.syncError"
+              role="alert"
+              class="mt-2 mb-3 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800"
             >
-              <div class="flex items-start justify-between gap-2">
-                <span class="font-medium text-slate-900 group-hover:text-indigo-700">
-                  {{ challenge.name }}
-                </span>
-                <span
-                  class="inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
-                >
-                  Đang theo dõi
-                </span>
+              <div>
+                <span>Không thể đồng bộ danh sách mới nhất. Dữ liệu hiển thị có thể chưa cập nhật.</span>
+                <p v-if="sync.syncError" class="mt-0.5 text-[11px] text-rose-700">{{ sync.syncError }}</p>
               </div>
-              <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
-                <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
-                <span>Từ {{ challenge.start_date }}</span>
-              </div>
-              <p
-                v-if="challenge.week_progress"
-                class="mt-1 text-xs font-medium text-slate-700"
-                data-testid="challenge-list-progress"
+              <button
+                type="button"
+                class="ml-2 shrink-0 font-semibold text-rose-900 underline hover:text-rose-950"
+                @click="handleSyncRetry"
               >
-                {{ challenge.week_progress.done_days }}/{{ challenge.week_progress.target_days }} ngày tuần này
-              </p>
-            </a>
-          </li>
-        </ul>
-      </div>
+                Thử lại
+              </button>
+            </div>
+
+            <ul class="mt-3 divide-y divide-slate-100" role="list">
+              <li
+                v-for="challenge in challenges"
+                :key="challenge.id"
+                class="rounded-xl"
+              >
+                <a
+                  :href="challengePath(challenge.id)"
+                  :aria-label="`Mở challenge ${challenge.name}`"
+                  :aria-current="selectedId === challenge.id && mode !== 'create' ? 'page' : undefined"
+                  class="group block rounded-xl p-3 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+                  :class="{
+                    'bg-indigo-50/80 ring-1 ring-indigo-200': selectedId === challenge.id && mode !== 'create',
+                  }"
+                  @click.prevent="selectChallenge(challenge)"
+                  @keydown.enter.prevent="selectChallenge(challenge)"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="font-medium text-slate-900 group-hover:text-indigo-700">
+                      {{ challenge.name }}
+                    </span>
+                    <span
+                      class="inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
+                    >
+                      Đang theo dõi
+                    </span>
+                  </div>
+                  <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                    <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
+                    <span>Từ {{ challenge.start_date }}</span>
+                  </div>
+                  <p
+                    v-if="challenge.week_progress"
+                    class="mt-1 text-xs font-medium text-slate-700"
+                    data-testid="challenge-list-progress"
+                  >
+                    {{ challenge.week_progress.done_days }}/{{ challenge.week_progress.target_days }} ngày tuần này
+                  </p>
+                </a>
+              </li>
+            </ul>
+
+            <div class="mt-4 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                id="archived-challenges-entry-btn"
+                data-testid="archived-challenges-entry"
+                class="flex w-full items-center justify-between rounded-lg p-2 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                @click="listFilter = 'archived'"
+              >
+                <span>📁 Đã lưu trữ</span>
+                <span class="text-slate-400">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ARCHIVED CHALLENGES VIEW -->
+        <div v-else-if="listFilter === 'archived'">
+          <div v-if="isArchivedLoading" class="py-8 text-center text-sm text-slate-500" role="status">
+            Đang tải danh sách challenge đã lưu trữ…
+          </div>
+
+          <div v-else-if="isArchivedError && archivedChallenges.length === 0" class="py-8 text-center text-sm text-rose-700" role="alert">
+            <p>Không thể tải danh sách challenge đã lưu trữ.</p>
+            <button
+              type="button"
+              class="mt-2 text-xs font-semibold text-indigo-700 underline hover:text-indigo-900"
+              @click="refetchArchived()"
+            >
+              Thử lại
+            </button>
+          </div>
+
+          <div v-else-if="archivedChallenges.length === 0" class="py-8 text-center text-sm text-slate-500" data-testid="archived-empty-state">
+            <p id="archived-empty-message">Chưa có challenge đã lưu trữ.</p>
+            <button
+              type="button"
+              id="back-to-active-btn"
+              class="mt-2 text-xs font-semibold text-indigo-700 underline hover:text-indigo-900"
+              @click="listFilter = 'active'"
+            >
+              Quay lại đang hoạt động
+            </button>
+          </div>
+
+          <div v-else>
+            <ul class="mt-3 divide-y divide-slate-100" role="list" data-testid="archived-challenge-list">
+              <li
+                v-for="challenge in archivedChallenges"
+                :key="challenge.id"
+                class="rounded-xl"
+              >
+                <a
+                  :href="challengePath(challenge.id)"
+                  :aria-label="`Mở challenge ${challenge.name}`"
+                  :aria-current="selectedId === challenge.id && mode !== 'create' ? 'page' : undefined"
+                  class="group block rounded-xl p-3 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+                  :class="{
+                    'bg-indigo-50/80 ring-1 ring-indigo-200': selectedId === challenge.id && mode !== 'create',
+                  }"
+                  @click.prevent="selectChallenge(challenge)"
+                  @keydown.enter.prevent="selectChallenge(challenge)"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="font-medium text-slate-900 group-hover:text-indigo-700">
+                      {{ challenge.name }}
+                    </span>
+                    <span
+                      class="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/20"
+                    >
+                      Đã lưu trữ
+                    </span>
+                  </div>
+                  <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                    <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
+                    <span>Từ {{ challenge.start_date }}</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-slate-400">
+                    Lưu trữ ngày {{ challenge.archived_on }}
+                  </div>
+                </a>
+              </li>
+            </ul>
+
+            <div class="mt-4 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                class="text-xs font-medium text-indigo-700 hover:text-indigo-900 underline"
+                @click="listFilter = 'active'"
+              >
+                ← Quay lại đang hoạt động
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Detail / Form Pane -->
@@ -903,6 +1135,15 @@ async function submitEditInternal(): Promise<void> {
                   {{ selectedChallenge.name }}
                 </h3>
                 <span
+                  v-if="selectedChallenge.archived_on"
+                  id="challenge-detail-archived-label"
+                  data-testid="challenge-archived-label"
+                  class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-600/20"
+                >
+                  Đã lưu trữ ngày {{ selectedChallenge.archived_on }}
+                </span>
+                <span
+                  v-else
                   class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
                 >
                   Đang theo dõi
@@ -910,14 +1151,36 @@ async function submitEditInternal(): Promise<void> {
               </div>
               <p class="mt-1 text-sm text-slate-500">Mã định danh: {{ selectedChallenge.id }}</p>
             </div>
-            <button
-              type="button"
-              id="edit-challenge-btn"
-              class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
-              @click="startEdit"
-            >
-              Chỉnh sửa
-            </button>
+            <div v-if="!selectedChallenge.archived_on" class="flex items-center gap-2">
+              <button
+                type="button"
+                id="edit-challenge-btn"
+                class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                @click="startEdit"
+              >
+                Chỉnh sửa
+              </button>
+              <button
+                type="button"
+                id="archive-challenge-btn"
+                data-testid="archive-challenge-btn"
+                class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600"
+                @click="openArchiveDialog"
+              >
+                Lưu trữ
+              </button>
+            </div>
+          </div>
+
+          <!-- Archive error alert if any -->
+          <div
+            v-if="archiveGeneralError"
+            role="alert"
+            id="archive-general-error"
+            data-testid="archive-general-error"
+            class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+          >
+            {{ archiveGeneralError }}
           </div>
 
           <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -976,5 +1239,18 @@ async function submitEditInternal(): Promise<void> {
         </div>
       </section>
     </div>
+
+    <!-- Archive Confirmation Dialog -->
+    <ChallengeArchiveDialog
+      v-if="selectedChallenge && isArchiveDialogOpen"
+      :open="isArchiveDialogOpen"
+      :challenge-id="selectedChallenge.id"
+      :challenge-name="selectedChallenge.name"
+      :account-date="account.context?.account_date || ''"
+      :base-version="selectedChallenge.row_version"
+      @close="isArchiveDialogOpen = false"
+      @success="handleArchiveSuccess"
+      @error="handleArchiveError"
+    />
   </div>
 </template>
