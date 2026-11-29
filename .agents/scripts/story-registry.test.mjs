@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRegistryFixture as createV4Fixture } from './registry-test-fixture.mjs'
@@ -282,6 +282,7 @@ test('policy-drift compares the pinned commit with main and only reports informa
     f.git(['add', '--', ...policies])
     f.git(['commit', '-m', 'seed policies'])
     const pin = f.git(['rev-parse', 'HEAD'])
+    f.git(['update-ref', 'refs/heads/develop', pin])
     f.git(['checkout', '-b', 'story-9-1'])
     assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
     const bytes = readFileSync(recordPath(f), 'utf8')
@@ -291,16 +292,58 @@ test('policy-drift compares the pinned commit with main and only reports informa
     f.git(['commit', '-m', 'advance policy'])
     const latest = f.git(['rev-parse', 'HEAD'])
     assert.equal(cli(f.root, ['policy-drift', '9.1']).status, 'NONE', 'current Story HEAD must not replace the pinned policy')
-    f.git(['update-ref', 'refs/heads/main', latest])
+    f.git(['update-ref', 'refs/heads/develop', latest])
     const result = cli(f.root, ['policy-drift', '9.1'])
     assert.equal(result.code, 0)
     assert.equal(result.status, 'INFO_DRIFT')
     assert.deepEqual(result.paths, policies.sort())
     assert.equal(result.controlPlaneCommit, pin)
     assert.equal(result.canonicalMain, latest)
+    assert.equal(result.canonicalBranch, 'develop')
     assert.equal(readFileSync(recordPath(f), 'utf8'), bytes)
     assert.equal(f.git(['rev-parse', 'HEAD']), latest)
     assert.deepEqual(f.gitStatus(), [])
+  } finally { f.cleanup() }
+})
+
+test('policy-drift measures drift against the integration branch and ignores changes on main', () => {
+  const f = createV4Fixture()
+  try {
+    const policies = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
+    for (const relative of policies) {
+      mkdirSync(path.dirname(path.join(f.root, relative)), { recursive: true })
+      writeFileSync(path.join(f.root, relative), 'pinned policy\n')
+    }
+    f.git(['add', '--', ...policies])
+    f.git(['commit', '-m', 'seed policies'])
+    const pin = f.git(['rev-parse', 'HEAD'])
+    f.git(['update-ref', 'refs/heads/develop', pin])
+    f.git(['checkout', '-b', 'story-9-1'])
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    for (const relative of policies) writeFileSync(path.join(f.root, relative), 'main-only policy\n')
+    f.git(['add', '--', ...policies])
+    f.git(['commit', '-m', 'advance main only'])
+    const mainHead = f.git(['rev-parse', 'HEAD'])
+    f.git(['update-ref', 'refs/heads/main', mainHead])
+    const noDrift = cli(f.root, ['policy-drift', '9.1'])
+    assert.equal(noDrift.code, 0)
+    assert.equal(noDrift.status, 'NONE')
+    assert.deepEqual(noDrift.paths, [])
+    assert.equal(noDrift.canonicalMain, pin)
+    assert.equal(noDrift.canonicalBranch, 'develop')
+
+    for (const relative of policies) writeFileSync(path.join(f.root, relative), 'develop policy\n')
+    f.git(['add', '--', ...policies])
+    f.git(['commit', '-m', 'advance develop'])
+    const developHead = f.git(['rev-parse', 'HEAD'])
+    f.git(['update-ref', 'refs/heads/develop', developHead])
+    const drift = cli(f.root, ['policy-drift', '9.1'])
+    assert.equal(drift.code, 0)
+    assert.equal(drift.status, 'INFO_DRIFT')
+    assert.deepEqual(drift.paths, policies.sort())
+    assert.equal(drift.controlPlaneCommit, pin)
+    assert.equal(drift.canonicalMain, developHead)
+    assert.equal(drift.canonicalBranch, 'develop')
   } finally { f.cleanup() }
 })
 
@@ -312,5 +355,29 @@ test('policy-drift treats paths absent from both policy commits as unchanged', (
     assert.equal(result.code, 0)
     assert.equal(result.status, 'NONE')
     assert.deepEqual(result.paths, [])
+  } finally { f.cleanup() }
+})
+
+test('policy-drift succeeds when inspected root lacks branching.json (legacy worktree)', () => {
+  const f = createV4Fixture()
+  try {
+    const branchingPath = path.join(f.root, '.agents/config/branching.json')
+    if (existsSync(branchingPath)) unlinkSync(branchingPath)
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const result = cli(f.root, ['policy-drift', '9.1'])
+    assert.equal(result.code, 0)
+    assert.equal(result.status, 'NONE')
+    assert.equal(result.canonicalBranch, 'develop')
+  } finally { f.cleanup() }
+})
+
+test('heartbeat accepts PR_OPEN state', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const hb = cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'PR_OPEN'])
+    assert.equal(hb.code, 0)
+    assert.equal(hb.status, 'APPLIED')
+    assert.equal(hb.record.state, 'PR_OPEN')
   } finally { f.cleanup() }
 })

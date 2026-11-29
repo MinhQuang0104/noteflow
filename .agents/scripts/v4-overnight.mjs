@@ -9,6 +9,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
+import { loadBranching } from './branching.mjs'
+
+function getBranching(ctx) {
+  if (ctx?.branching) return ctx.branching
+  return ctx?.root ? loadBranching(ctx.root) : loadBranching()
+}
 
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40}$/
@@ -131,7 +137,9 @@ export function prepareStory(ctx, entry, session) {
   if (uncovered.length) return { id: entry.id, status: 'REFUSED', reasons: ['RECIPE_COVERAGE_MISSING'], uncovered }
   if (findStoryWorktree(ctx, root, entry.id)) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_EXISTS'] }
 
-  const created = ctx.exec(ctx.orca, ['worktree', 'create', '--name', storyToken(entry.id), '--repo', `path:${root}`, '--base-branch', 'main', '--setup', 'skip', '--json'], { cwd: root, timeoutMs: 300000 })
+  const { integrationBranch, storyPrefix } = getBranching(ctx)
+  const storyBranch = `${storyPrefix}${entry.id.replace('.', '-')}`
+  const created = ctx.exec(ctx.orca, ['worktree', 'create', '--name', storyToken(entry.id), '--repo', `path:${root}`, '--base-branch', integrationBranch, '--branch', storyBranch, '--setup', 'skip', '--json'], { cwd: root, timeoutMs: 300000 })
   if (created.status !== 0) return { id: entry.id, status: 'REFUSED', reasons: ['ORCA_WORKTREE_CREATE_FAILED'], detail: created.stderr.trim().slice(0, 400) }
   const located = findStoryWorktree(ctx, root, entry.id)
   if (!located) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_NOT_FOUND'] }
@@ -220,12 +228,13 @@ export function humanEvidence(worktree, storyId) {
 }
 
 export function captureBaseline(ctx, stories) {
+  const { integrationBranch } = getBranching(ctx)
   const common = path.resolve(ctx.root, git(ctx, ctx.root, ['rev-parse', '--git-common-dir']))
   const registry = node(ctx, ctx.root, 'story-registry.mjs', ['status', '--json'])
   const holders = Object.fromEntries((registry.records ?? []).map(record => [record.storyId,
     { generation: record.generation, session: record.lead?.sessionId ?? null, worktree: record.worktree ?? null }]))
   return {
-    main: git(ctx, ctx.root, ['rev-parse', 'refs/heads/main']),
+    integration: git(ctx, ctx.root, ['rev-parse', `refs/heads/${integrationBranch}`]),
     canonicalStatus: git(ctx, ctx.root, ['status', '--porcelain']),
     settings: fileDigest(path.join(ctx.root, SETTINGS)),
     hooks: walkFiles(path.join(common, 'hooks')).map(file => [path.basename(file), fileDigest(file)]),
@@ -240,7 +249,8 @@ export function captureBaseline(ctx, stories) {
 
 export function baselineViolations(before, after) {
   const violations = []
-  for (const key of ['main', 'canonicalStatus', 'settings', 'gitConfig']) if (before[key] !== after[key]) violations.push(key.toUpperCase())
+  if (before.integration !== after.integration) violations.push('INTEGRATION_BRANCH')
+  for (const key of ['canonicalStatus', 'settings', 'gitConfig']) if (before[key] !== after[key]) violations.push(key.toUpperCase())
   if (JSON.stringify(before.hooks) !== JSON.stringify(after.hooks)) violations.push('GIT_HOOKS')
   for (const [id, story] of Object.entries(before.stories)) {
     const now = after.stories[id]
@@ -316,10 +326,11 @@ export function stoppedTestContainers(ctx, stories) {
 }
 
 export function preflight(ctx) {
+  const { integrationBranch } = getBranching(ctx)
   const reasons = []
   const pointer = path.join(ctx.root, '.agent-state/active-run.json')
   try { if (readJson(pointer).status !== 'IDLE') reasons.push('POINTER_NOT_IDLE') } catch { reasons.push('POINTER_UNREADABLE') }
-  if (git(ctx, ctx.root, ['branch', '--show-current']) !== 'main') reasons.push('CANONICAL_NOT_ON_MAIN')
+  if (git(ctx, ctx.root, ['branch', '--show-current']) !== integrationBranch) reasons.push('CANONICAL_NOT_ON_INTEGRATION')
   if (git(ctx, ctx.root, ['status', '--porcelain']) !== '') reasons.push('CANONICAL_NOT_CLEAN')
   if (!existsSync(path.join(ctx.root, SETTINGS))) reasons.push('SETTINGS_MISSING')
   if (ctx.exec('docker', ['info', '--format', '{{.ServerVersion}}'], { timeoutMs: 30000 }).status !== 0) reasons.push('DOCKER_UNAVAILABLE')
@@ -446,6 +457,7 @@ function context(root, options = {}) {
     npm: process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'npm'] : ['npm'],
     deadline: options.deadline ?? new Date(Date.now() + 8 * 3600 * 1000),
     maxActions: options.maxActions ?? 20, childTimeoutMs: options.childTimeoutMs ?? 2 * 3600 * 1000,
+    branching: options.branching ?? loadBranching(root),
   }
 }
 

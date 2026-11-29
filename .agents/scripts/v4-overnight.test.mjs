@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import {
   authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, coveredPaths, humanEvidence,
-  prepare, run, runStory, uncoveredSlicePaths, validateQueue,
+  preflight, prepare, prepareStory, run, runStory, uncoveredSlicePaths, validateQueue,
 } from './v4-overnight.mjs'
 
 const OWNER_OPERATIONS = /--approve-exact-scope|record-owner-review|--authorize-autopilot|--revoke-autopilot|--extend-autopilot|complete_story|complete-story|integrate-story|--takeover|refresh-scope|\bpush\b/
@@ -35,24 +35,42 @@ function fixture() {
 }
 
 function fakeContext(f, script = {}) {
+  const branching = script.branching ?? {
+    schema: 'branching-v1',
+    integrationBranch: 'develop',
+    candidateBranch: 'main',
+    releaseBranch: 'prod',
+    storyPrefix: 'feature/story-',
+    legacyStoryPrefixes: ['MinhQuang0104/story-'],
+    workPrefixes: ['feature/', 'docs/', 'chore/', 'arch/', 'fix/'],
+    hotfixPrefix: 'hotfix/',
+  }
+  const integrationBranch = branching.integrationBranch
   const calls = []
-  const state = { main: 'm'.repeat(40), heads: [...(script.heads ?? ['1'.repeat(40)])], statuses: [...(script.statuses ?? [])], children: [...(script.children ?? [])] }
+  const state = { integration: 'i'.repeat(40), heads: [...(script.heads ?? ['1'.repeat(40)])], statuses: [...(script.statuses ?? [])], children: [...(script.children ?? [])] }
   let head = state.heads[0]
   const exec = (command, args, options = {}) => {
     calls.push({ command, args, cwd: options.cwd, input: options.input })
     if (command === 'git') {
       const joined = args.filter(arg => arg !== '--no-optional-locks').join(' ')
       if (joined === 'rev-parse --git-common-dir') return ok(path.join(f.root, '.git'))
-      if (joined === 'rev-parse refs/heads/main') return ok(state.main)
+      if (joined === `rev-parse refs/heads/${integrationBranch}`) return ok(state.integration)
       if (joined === 'rev-parse HEAD') return ok(head)
       if (joined === 'status --porcelain') return ok('')
       if (joined === 'status --porcelain --untracked-files=all') return ok(options.cwd === f.worktree ? (script.dirty ?? '') : '')
-      if (joined === 'branch --show-current') return ok('main')
-      if (joined === 'worktree list --porcelain') return ok(script.worktrees ?? `worktree ${f.root}\nbranch refs/heads/main\n`)
-      return { status: 1, stdout: '', stderr: 'unexpected git', error: null }
+      if (joined === 'branch --show-current') return ok(script.branchCurrent ?? integrationBranch)
+      if (joined === 'worktree list --porcelain') {
+        if (script.worktrees) return ok(script.worktrees)
+        const created = calls.some(call => call.command === 'orca' && call.args[0] === 'worktree' && call.args[1] === 'create')
+        return ok(created
+          ? `worktree ${f.root}\nbranch refs/heads/${integrationBranch}\n\nworktree ${f.worktree}\nbranch refs/heads/${branching.storyPrefix}9-1\n`
+          : `worktree ${f.root}\nbranch refs/heads/${integrationBranch}\n`)
+      }
+      return { status: 1, stdout: '', stderr: `unexpected git: ${joined}`, error: null }
     }
     if (command === 'docker' && args[0] === 'ps') return ok(script.containers ?? '')
     if (command === 'docker') return ok(script.docker === false ? '' : '27.0', script.docker === false ? 1 : 0)
+    if (command === 'orca') return ok(script.orcaResult ?? '{"status":"ok"}')
     if (command === 'claude') {
       const child = state.children.shift() ?? { status: 'DONE' }
       child.effect?.(state)
@@ -66,6 +84,9 @@ function fakeContext(f, script = {}) {
       if (name === 'v4-story-runner.mjs' && rest[0] === 'autopilot-status') return ok(JSON.stringify(state.statuses.shift() ?? { status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }))
       if (name === 'story-registry.mjs' && rest[0] === 'status') return ok(JSON.stringify({ status: 'READY', records: [{ storyId: '9.1', generation: 1, lead: { sessionId: 's' }, worktree: f.worktree }] }))
       if (name === 'story-registry.mjs' && rest[0] === 'heartbeat') return ok('{"status":"APPLIED"}')
+      if (name === 'story-registry.mjs' && rest[0] === 'claim') return ok(JSON.stringify({ status: 'APPLIED', record: { generation: 1 } }))
+      if (name === 'start-story.mjs' && rest[0] === 'check') return ok(JSON.stringify({ status: 'READY', fingerprint: 'fp' }))
+      if (name === 'start-story.mjs' && rest[0] === 'apply') return ok(JSON.stringify({ status: 'APPLIED' }))
       return ok('{"status":"ERROR","reasons":["UNEXPECTED_SCRIPT"]}')
     }
     return { status: 1, stdout: '', stderr: `unexpected ${command}`, error: null }
@@ -74,6 +95,7 @@ function fakeContext(f, script = {}) {
   const ctx = {
     root: f.root, exec, now: () => new Date('2026-11-09T00:00:00Z'), claude: 'claude', orca: 'orca', npm: ['npm'],
     deadline: script.deadline ?? new Date('2026-11-09T07:00:00Z'), maxActions: 10, childTimeoutMs: 1000, stories: [story],
+    branching,
   }
   return { ctx, calls, state, story }
 }
@@ -190,11 +212,11 @@ test('overnight baseline flags main moves, forged human evidence, git hooks and 
     const { ctx, state, story } = fakeContext(f)
     const before = captureBaseline(ctx, [story])
     assert.deepEqual(baselineViolations(before, captureBaseline(ctx, [story])), [])
-    state.main = 'n'.repeat(40)
+    state.integration = 'n'.repeat(40)
     f.write(f.root, '.git/hooks/post-commit', '#!/bin/sh\nevil\n')
     f.write(f.worktree, '_bmad-output/implementation-artifacts/story-9-1-plan.md', planText('human_approval:\n  decision: APPROVED\n'))
     f.write(f.worktree, '.claude/settings.local.json', '{"permissions":{"allow":["Bash(*)"]}}')
-    assert.deepEqual(baselineViolations(before, captureBaseline(ctx, [story])), ['MAIN', 'GIT_HOOKS', 'HUMAN_EVIDENCE:9.1', 'STORY_SETTINGS:9.1'])
+    assert.deepEqual(baselineViolations(before, captureBaseline(ctx, [story])), ['INTEGRATION_BRANCH', 'GIT_HOOKS', 'HUMAN_EVIDENCE:9.1', 'STORY_SETTINGS:9.1'])
   } finally { f.cleanup() }
 })
 
@@ -241,9 +263,9 @@ test('overnight story loop stops on kernel STOP, no progress, deadline and basel
     assert.deepEqual(runStory(ctx, story, f.root, captureBaseline(ctx, [story]), { value: 0 }).stop, { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] })
 
     ;({ ctx, story } = fakeContext(f, { heads: ['1'.repeat(40), '2'.repeat(40)], statuses: [cont('implement_slice'), cont('verify_slice')],
-      children: [{ status: 'DONE', effect: state => { state.main = 'x'.repeat(40) } }] }))
+      children: [{ status: 'DONE', effect: state => { state.integration = 'x'.repeat(40) } }] }))
     baseline = captureBaseline(ctx, [story])
-    assert.deepEqual(runStory(ctx, story, f.root, baseline, { value: 0 }).stop, { kind: 'RUN_STOP', reasons: ['MAIN'] })
+    assert.deepEqual(runStory(ctx, story, f.root, baseline, { value: 0 }).stop, { kind: 'RUN_STOP', reasons: ['INTEGRATION_BRANCH'] })
   } finally { f.cleanup() }
 })
 
@@ -325,5 +347,47 @@ test('overnight run stops before any child when a prepared Story has stopped tes
     ;({ ctx } = fakeContext(f, { containers: containers.replace(/exited/g, 'running'),
       statuses: [{ status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }] }))
     assert.equal(run(ctx).status, 'DONE')
+  } finally { f.cleanup() }
+})
+
+test('overnight preflight on a canonical checkout that is on main yields CANONICAL_NOT_ON_INTEGRATION and on develop it does not', () => {
+  const f = fixture()
+  try {
+    const { ctx: onMain } = fakeContext(f, { branchCurrent: 'main' })
+    assert.deepEqual(preflight(onMain), ['CANONICAL_NOT_ON_INTEGRATION'])
+
+    const { ctx: onDevelop } = fakeContext(f, { branchCurrent: 'develop' })
+    assert.deepEqual(preflight(onDevelop), [])
+  } finally { f.cleanup() }
+})
+
+test('prepareStory passes --base-branch develop --branch feature/story-9-1', () => {
+  const f = fixture()
+  try {
+    const { ctx, calls } = fakeContext(f)
+    const result = prepareStory(ctx, { id: '9.1' }, 'session-1')
+    assert.equal(result.status, 'PREPARED')
+    const orcaCall = calls.find(call => call.command === 'orca')
+    assert.ok(orcaCall, 'orca worktree create was invoked')
+    assert.deepEqual(orcaCall.args, [
+      'worktree', 'create',
+      '--name', 'story-9-1',
+      '--repo', `path:${f.root}`,
+      '--base-branch', 'develop',
+      '--branch', 'feature/story-9-1',
+      '--setup', 'skip',
+      '--json',
+    ])
+  } finally { f.cleanup() }
+})
+
+test('a moved integration branch yields INTEGRATION_BRANCH in baselineViolations', () => {
+  const f = fixture()
+  try {
+    const { ctx, state, story } = fakeContext(f)
+    const before = captureBaseline(ctx, [story])
+    state.integration = 'moved'.repeat(8)
+    const after = captureBaseline(ctx, [story])
+    assert.deepEqual(baselineViolations(before, after), ['INTEGRATION_BRANCH'])
   } finally { f.cleanup() }
 })
