@@ -1,7 +1,7 @@
 ---
 story_id: "3.1"
 title: Xem tiến độ tuần và lịch sử theo target
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 3.1: Xem tiến độ tuần và lịch sử theo target

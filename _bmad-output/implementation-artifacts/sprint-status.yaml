@@ -54,8 +54,8 @@ development_status:
   2-6-hội-tụ-và-giải-quyết-xung-đột-done: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: ready-for-dev
+  epic-3: in-progress
+  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: in-progress
   3-2-áp-dụng-tuần-khởi-động: ready-for-dev
   3-3-tính-streak-theo-tuần-cho-target-1-6-7: ready-for-dev
   3-4-tính-streak-theo-ngày-cho-target-7-7: ready-for-dev
