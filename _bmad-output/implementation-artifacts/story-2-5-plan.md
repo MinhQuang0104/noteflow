@@ -76,15 +76,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
-    baseline_commit: 83a51caa68b6af5cdf2d7cc01ac3d14410ccc94d
-    checkpoint_commit: fd50abc321139a9788aa933eb3fb1722fcf36727
-    subject_digest: sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8
-    changed_paths_sha256: sha256:c425d6906e27212798e9a3be2ed78a31fd012c57cb44a0f753c5e7cec34c51ab
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-implementation.json
-        digest: sha256:0cdeda7977f7f75b36427a988bf8fd9440b41232f49f05c0b8c228efb526ffe8
+    status: pending
     task_refs: [T-5]
     depends_on: [A]
     executor: agy
@@ -101,10 +93,30 @@ slices:
       - challenges.spec.ts proves a confirmed archive removes the challenge from the active list at once and opens its archived detail, a failed or stale archive keeps it active with a message and no success state, the "Đã lưu trữ" entry lists archived challenges with "Chưa có challenge đã lưu trữ." when empty, the archived detail shows the archived label with its date and offers no edit, archive or reopen action, and the active list, create and edit flows still pass
       - ChallengeWeekHistory.spec.ts proves an archived challenge's history allows backfill, undo and journal edits from the start date to the archive date, shows days after the archive date as not editable with a readable reason, and has no next week after the archive week
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-archive.spec.ts (archive a challenge after confirmation, it leaves the active list and Today at once, it appears under "Đã lưu trữ" after reload, a day before the archive date can still be backfilled and its journal edited, a day after it offers no action, and no reopen action exists) and the existing challenge e2e
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 83a51caa68b6af5cdf2d7cc01ac3d14410ccc94d
+        checkpoint_commit: fd50abc321139a9788aa933eb3fb1722fcf36727
+        subject_digest: sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8
+        changed_paths_sha256: sha256:c425d6906e27212798e9a3be2ed78a31fd012c57cb44a0f753c5e7cec34c51ab
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-implementation.json
+            digest: sha256:0cdeda7977f7f75b36427a988bf8fd9440b41232f49f05c0b8c228efb526ffe8
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-2-5/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 autopilot:
   schema_version: 1
