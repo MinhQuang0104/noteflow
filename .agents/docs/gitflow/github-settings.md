@@ -18,7 +18,17 @@ gh api --method PATCH repos/{owner}/{repo} \
 gh api repos/{owner}/{repo} -q .default_branch
 ```
 
-## 2. Branch Protection Rulesets
+## 2. Opt-in browser smoke label
+
+Create the label once; add it to a pull request when that change needs the Playwright smoke in CI (the owner already runs it locally with `scripts/local.ps1 e2e`):
+
+```bash
+gh label create run-browser-smoke --color 0E8A16 --description "Run the Playwright browser smoke in CI for this PR"
+# Run it for one PR:      gh pr edit <number> --add-label run-browser-smoke
+# Run it on any branch:   gh workflow run browser-smoke.yml --ref <branch>
+```
+
+## 3. Branch Protection Rulesets
 
 Create the three branch protection rulesets from the committed ruleset configuration files (`.github/rulesets/develop.json`, `main.json`, `prod.json`).
 
@@ -51,10 +61,10 @@ Each ruleset enforces:
 - Block branch deletion (`deletion`)
 - Block force pushes (`non_fast_forward`)
 - Pull request merge method restricted to `merge` commit only (`pull_request`)
-- Required status checks (`backend`, `frontend`, `V4 control-plane regression`, `browser-smoke`, `deployment-config`, `pr-policy`)
+- Required status checks (`backend`, `frontend`, `V4 control-plane regression`, `browser-smoke`, `deployment-config`, `pr-policy`). `browser-smoke` comes from the opt-in workflow `.github/workflows/browser-smoke.yml`: it is skipped (reported as passing) unless the PR has the `run-browser-smoke` label or the workflow is started by hand.
 - Repository admin bypass (`RepositoryRole` actor ID 5, `bypass_mode: pull_request`) per Decision D5: the owner can merge a pull request without the required checks in an emergency, but nobody (including agents using the owner's token) can push directly
 
-## 3. G1 Bootstrap Sequence
+## 4. G1 Bootstrap Sequence
 
 Follow this exact order from the GitFlow migration plan (§4 G1):
 

@@ -16,6 +16,7 @@ GitFlow Lite branch model (`.agents/config/branching.json`):
 - **Who may push what:** Agents may only push their own `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` work branch. Agents never push `develop`, `main` or `prod`, and never force push.
 - **Who merges:** Repository owner only, merge commit only (`--no-ff`). Squash and rebase merges are strictly forbidden.
 - **Destination:** Every doc, plan and BMAD artifact goes to `develop`.
+- **Browser smoke:** CI skips it by default. Add the label `run-browser-smoke` to a PR (or run `gh workflow run browser-smoke.yml --ref <branch>`) when the change needs it.
 
 ## Recipes
 

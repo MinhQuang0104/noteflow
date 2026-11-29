@@ -122,6 +122,10 @@ the final tree before the migration PR.
   `check-story-completion.mjs check <id> --expected-head <head sha>`.
 - Required checks (rulesets): `backend`, `frontend`, `v4-control-plane`,
   `browser-smoke`, `deployment-config`, `pr-policy`.
+- Revision (owner, 2026-11-29, D8): `browser-smoke` moved to the opt-in workflow
+  `.github/workflows/browser-smoke.yml`. It runs only for a PR labelled `run-browser-smoke` or a
+  manual `workflow_dispatch`; otherwise the job is skipped, which GitHub reports as passing, so it
+  stays a required check and an opted-in red run still blocks the merge.
 
 ### S5 — Promotion, release and hotfix lanes (MEDIUM) — done, merge 18f989e
 Versions live in tags only; no file commit is needed for a release.
@@ -181,6 +185,7 @@ Versions live in tags only; no file commit is needed for a release.
 | D4 | Local `integrate` command | Retire the fast-forward path; keep its scratch merge + checks only as `propose` preflight |
 | D5 | Ruleset bypass | Owner account (repository admin) bypasses the `develop`/`main`/`prod` rulesets in `pull_request` mode only (owner, 2026-11-29): an emergency PR merge may skip required checks, but direct pushes are refused for everyone, including agents using the owner's token; normal path stays PR + checks, `hotfix/*` for urgent fixes |
 | D7 | Automatic head-branch deletion | Off (owner, 2026-11-29): merging `develop → main` or `main → prod` must never delete the head branch; merged work branches are deleted by hand |
+| D8 | Browser smoke in CI | Opt-in (owner, 2026-11-29): label `run-browser-smoke` or manual dispatch; the owner runs the smoke locally |
 | D6 | Branch tiers (revision 2) | `prod` release, `main` release candidate (no staging environment), `develop` integration; all docs into `develop` |
 
 ## 6. Risks

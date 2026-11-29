@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const CI_URL = path.join(ROOT, '.github/workflows/ci.yml')
+const SMOKE_URL = path.join(ROOT, '.github/workflows/browser-smoke.yml')
 const RULESETS_DIR = path.join(ROOT, '.github/rulesets')
 
 function extractJobDisplayNames(ciContent) {
@@ -26,8 +27,9 @@ function extractJobDisplayNames(ciContent) {
 test('github rulesets parse, target the right branches, enforce merge-only, have owner bypass, and match ci.yml required checks', () => {
   assert.ok(existsSync(CI_URL), 'ci.yml exists')
   const ciContent = readFileSync(CI_URL, 'utf8')
-  const expectedContexts = extractJobDisplayNames(ciContent).sort()
-  assert.equal(expectedContexts.length, 6, 'ci.yml defines 6 job display names')
+  // The opt-in browser smoke reports `browser-smoke` even when skipped, so it stays required.
+  const expectedContexts = [...extractJobDisplayNames(ciContent), ...extractJobDisplayNames(readFileSync(SMOKE_URL, 'utf8'))].sort()
+  assert.equal(expectedContexts.length, 6, 'ci.yml and browser-smoke.yml define 6 job display names')
 
   for (const branch of ['develop', 'main', 'prod']) {
     const filePath = path.join(RULESETS_DIR, `${branch}.json`)

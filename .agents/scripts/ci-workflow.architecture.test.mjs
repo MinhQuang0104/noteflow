@@ -49,11 +49,11 @@ test('ci workflow defines top-level concurrency cancelling in-progress runs on p
   assert.match(concurrencySection, /cancel-in-progress:\s*\$\{\{\s*github\.event_name\s*==\s*'pull_request'\s*\}\}/)
 })
 
-test('ci workflow defines all six required job ids', () => {
+test('ci workflow defines its five job ids and leaves browser-smoke to its opt-in workflow', () => {
   const content = workflowContent()
   const jobsSection = extractSection(content, 'jobs:')
   const jobIds = [...jobsSection.matchAll(/^ {2}([a-z0-9_-]+):/gm)].map(m => m[1])
-  const expectedJobs = ['backend', 'frontend', 'v4-control-plane', 'browser-smoke', 'deployment-config', 'pr-policy']
+  const expectedJobs = ['backend', 'frontend', 'v4-control-plane', 'deployment-config', 'pr-policy']
   assert.deepEqual(jobIds.sort(), expectedJobs.sort())
 })
 
@@ -111,4 +111,17 @@ test('pr-policy completion step references check-story-completion.mjs check', ()
   assert.match(prPolicy, /check-story-completion\.mjs check/)
   assert.match(prPolicy, /working-directory:\s*head/)
   assert.match(prPolicy, /HEAD_SHA:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}/)
+})
+
+test('browser smoke is an opt-in workflow: label or manual dispatch only', () => {
+  const smoke = readFileSync(new URL('../../.github/workflows/browser-smoke.yml', import.meta.url), 'utf8')
+  const onSection = extractSection(smoke, 'on:', 'concurrency:')
+  assert.match(onSection, /pull_request:\s*\n\s*branches:\s*\[develop, main, prod\]\s*\n\s*types:\s*\[opened, synchronize, reopened, labeled\]/)
+  assert.match(onSection, /workflow_dispatch:/)
+  assert.doesNotMatch(onSection, /^\s*push:/m)
+  const jobs = extractSection(smoke, 'jobs:')
+  assert.deepEqual([...jobs.matchAll(/^ {2}([a-z0-9_-]+):/gm)].map(m => m[1]), ['browser-smoke'])
+  assert.match(jobs, /^ {4}name: browser-smoke\r?$/m)
+  assert.match(jobs, /^ {4}if: github\.event_name == 'workflow_dispatch' \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'run-browser-smoke'\)\r?$/m)
+  assert.match(jobs, /npx playwright install --with-deps chromium/)
 })
