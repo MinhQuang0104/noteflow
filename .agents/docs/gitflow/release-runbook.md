@@ -68,14 +68,27 @@ Promotes a candidate from `main` to `prod` for production deployment.
    - Verifies merge commit equals `origin/prod` head.
    - Creates GitHub release `gh release create vX.Y.Z --target <merge-sha> --title vX.Y.Z` with release notes.
    - Fetches tags to synchronize local tags.
+   - Opens (or reuses any open) back-merge PR `prod → main` titled `release: back-merge vX.Y.Z into main`
+     and reports it as `backmerge` in the result. If that PR cannot be opened, the result is
+     `ERROR` / `BACKMERGE_PR_FAILED` with the tag already published; rerun `publish` (idempotent).
 
 4. **Back-merges (Mandatory after every release):**
    The promotion and release merge commits exist only on `main` and `prod`, so after a release
    `origin/prod` is no longer an ancestor of `origin/main`, nor `origin/main` of `origin/develop`
-   (the trees are identical; only ancestry differs).
-   - Open PR `prod → main` (`gh pr create --base main --head prod`); owner merges with a merge commit.
-   - Then open PR `main → develop` (`gh pr create --base develop --head main`); owner merges with a merge commit.
-   Until both are merged, the next `promote` and `release` are refused with `BACKMERGE_REQUIRED`.
+   (the trees are identical; only ancestry differs). Until both back-merges are merged, the next
+   `promote` and `release` are refused with `BACKMERGE_REQUIRED`.
+   - Owner merges the `prod → main` PR opened by `publish` with a merge commit.
+   - Then open the second PR:
+     ```bash
+     node .agents/scripts/release.mjs backmerge vX.Y.Z --canonical <absolute-path-to-canonical>
+     ```
+     It requires tag `vX.Y.Z` and walks the back-merges in order, `stage` in the result:
+     `release-into-candidate` while `prod → main` is still needed (opens or reuses it),
+     `candidate-into-integration` once it merged (opens or reuses PR `main → develop` titled
+     `release: back-merge vX.Y.Z into develop`), `complete` when
+     `origin/prod ⊑ origin/main ⊑ origin/develop` holds. `APPLIED` = a PR was opened,
+     `READY` = a PR is already open or nothing is left.
+   - Owner merges the `main → develop` PR with a merge commit; rerun `backmerge` to confirm `complete`.
 
 ---
 
@@ -99,7 +112,8 @@ Used for urgent production fixes. `release.mjs` does not automate hotfixes; they
    gh release create vX.Y.(Z+1) --target <prod-head-sha> --title vX.Y.(Z+1) --notes "Hotfix notes"
    ```
 6. **Back-merges (Mandatory):**
-   To prevent ancestry divergence and restore `origin/prod ⊑ origin/main ⊑ origin/develop`:
-   - Open PR `prod → main`; owner merges with a merge commit.
-   - Open PR `main → develop`; owner merges with a merge commit.
+   To prevent ancestry divergence and restore `origin/prod ⊑ origin/main ⊑ origin/develop`, run
+   `node .agents/scripts/release.mjs backmerge vX.Y.(Z+1) --canonical <path>` (§2 step 4):
+   - it opens PR `prod → main`; owner merges with a merge commit;
+   - rerun it to open PR `main → develop`; owner merges with a merge commit.
    Until back-merges are merged, subsequent promotions and releases will be refused with `BACKMERGE_REQUIRED`.
