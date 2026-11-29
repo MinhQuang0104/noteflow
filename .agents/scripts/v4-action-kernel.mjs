@@ -5,7 +5,7 @@ import { assertLeadGeneration } from './story-registry.mjs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
+import { canonicalRiskFlag, frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { attemptReceiptPath, readReceipt, receiptDigest, validateObligationEvidence, validateReviewPayload } from './check-artifact-contract.mjs'
 import { inspect as inspectSliceVerification } from './check-slice-verification.mjs'
 import { verifyChangedPaths } from './check-verification.mjs'
@@ -1061,15 +1061,6 @@ function buildRequestFromPreview(preview, request, operation) {
 const VERIFICATION_STATUSES = new Set(['PASS', 'FAIL', 'INCOMPLETE', 'ERROR'])
 const RISK_LEVELS = new Set(['LOW', 'MEDIUM', 'HIGH'])
 const RISK_ORDER = { LOW: 0, MEDIUM: 1, HIGH: 2 }
-const RISK_FLAG_ALIASES = new Map([
-  ['PUBLIC_CONTRACT', 'PUBLIC_CONTRACT'], ['PUBLIC', 'PUBLIC_CONTRACT'], ['CONTRACT', 'PUBLIC_CONTRACT'],
-  ['SECURITY_AUTH', 'SECURITY_AUTH'], ['SECURITY', 'SECURITY_AUTH'], ['AUTH', 'SECURITY_AUTH'],
-  ['MIGRATION_DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'], ['MIGRATION', 'MIGRATION_DESTRUCTIVE'], ['DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'],
-  ['CONCURRENCY_STATE', 'CONCURRENCY_STATE'], ['CONCURRENCY', 'CONCURRENCY_STATE'], ['STATE', 'CONCURRENCY_STATE'],
-  ['IDEMPOTENCY', 'CONCURRENCY_STATE'], ['UNEXPLAINED_SCOPE', 'UNEXPLAINED_SCOPE'], ['SCOPE', 'UNEXPLAINED_SCOPE'],
-  ['AMBIGUOUS_REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'], ['AMBIGUOUS', 'AMBIGUOUS_REQUIREMENTS'], ['REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'],
-  ['SHARED_BOUNDARY', 'PUBLIC_CONTRACT']
-])
 const REVIEW_JUDGMENTS = new Set(['APPROVE', 'CHANGES_REQUIRED', 'NEED_MORE_EVIDENCE'])
 const KNOWN_COVERAGE_REASONS = new Set([
   'NO_APPLICABLE_RECIPE', 'NO_MAPPED_CHANGE', 'UNMAPPED_CHANGED_PATH',
@@ -1125,8 +1116,7 @@ function mandatoryJudgmentFlags(plan) {
   if (!Array.isArray(source)) throw new Error('RISK_FLAGS_INVALID')
   return [...new Set(source.map(value => {
     if (typeof value !== 'string' || !value.trim()) throw new Error('RISK_FLAG_INVALID')
-    const key = value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-    const flag = RISK_FLAG_ALIASES.get(key)
+    const flag = canonicalRiskFlag(value)
     if (!flag) throw new Error(`RISK_FLAG_UNMAPPED:${value}`)
     return flag
   }))].sort()

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { inspectStory, normativeDigest, receiptDigest } from './check-artifact-contract.mjs'
 import { createV4Fixture } from './v4-architecture-fixture.mjs'
+import { RISK_FLAG_ALIASES, canonicalRiskFlag } from './check-story-plan.mjs'
 
 const script = path.resolve('.agents/scripts/check-story-plan.mjs')
 
@@ -434,3 +435,43 @@ test('malformed structured verification fields are rejected', () => withFixture(
   const file = path.join(f.root, '_bmad-output/implementation-artifacts/story-9-1-plan.md')
   writeFileSync(file, readFileSync(file, 'utf8').replace('    review:', '    verification:\n      changed_paths: invalid\n      progression_eligible: maybe\n    review:'))
 }, 'INVALID', 3, 'INVALID_VERIFICATION_SCHEMA'))
+
+for (const [storyFlags, sliceFlags, expectedReason] of [
+  ['[time_invariant, public_contract]', '[time_invariant]', null],
+  ['[security, concurrency, migration, public_contract, destructive, time_invariant]', '[destructive, time_invariant]', null],
+  ['[clock_drift]', '[]', 'RISK_FLAG_UNMAPPED'],
+  ['[clock_drift, security]', '[clock_drift]', 'RISK_FLAG_UNMAPPED'],
+]) test(`Plan risk flags must map to a judgment flag: story ${storyFlags}, slice ${sliceFlags}`, () => {
+  const f = createV4Fixture({ schemaVersion: 2, state: 'pending' })
+  try {
+    writeFileSync(f.paths.plan, readFileSync(f.paths.plan, 'utf8')
+      .replace('slices:', `risk:
+  level: HIGH
+  flags: ${storyFlags}
+slices:`)
+      .replace('    depends_on: []', `    depends_on: []
+    risk:
+      level: HIGH
+      flags: ${sliceFlags}`))
+    const result = check(f.root, '9.1')
+    if (expectedReason) {
+      assert.equal(result.json.status, 'INVALID', JSON.stringify(result.json))
+      assert.ok(result.json.reasons.includes(expectedReason), JSON.stringify(result.json))
+    } else assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+  } finally { f.cleanup() }
+})
+
+test('every judgment flag a Plan risk flag maps to is accepted by check-escalation', () => {
+  const escalation = path.resolve('.agents/scripts/check-escalation.mjs')
+  const verification = { status: 'PASS', complete: true, escalationReasons: [], checks: [{ status: 'PASS' }] }
+  for (const flag of new Set(RISK_FLAG_ALIASES.values())) {
+    const run = spawnSync(process.execPath, [escalation], { input: JSON.stringify({ risk: 'HIGH', verification, judgmentFlags: [flag] }), encoding: 'utf8' })
+    const decision = JSON.parse(run.stdout)
+    assert.equal(decision.decision, 'REVIEW_REQUIRED', run.stdout)
+    assert.ok(decision.reasons.includes(`JUDGMENT_${flag}`), `${flag}: ${run.stdout}`)
+    assert.ok(!decision.reasons.includes('UNKNOWN_JUDGMENT_FLAG'), `${flag}: ${run.stdout}`)
+  }
+  assert.equal(canonicalRiskFlag('time_invariant'), 'TIME_INVARIANT')
+  assert.equal(canonicalRiskFlag(' Time-Invariant '), 'TIME_INVARIANT')
+  assert.equal(canonicalRiskFlag('clock_drift'), null)
+})
