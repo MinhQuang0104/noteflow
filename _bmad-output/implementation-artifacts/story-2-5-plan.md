@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:f8664777f88d6ca2d4aa258a3e0087ad40b454735a7b8364d017308aee8d1080
   dependency_sprint_keys: [2-4-ghi-bù-và-sửa-lần-done-sai]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, concurrency, migration, public_contract, destructive, time_invariant]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: b85baa7ad18cc01accd6d778ca371246c5b04105
     checkpoint_commit: 87e4c4ffe6b78ddc7d53159bd9b3544f55eba438
     subject_digest: sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-2-5/A-implementation.json
         digest: sha256:74b680fa72a04ae69323f83c299b4af5ef7bdb234894069070c5746dfcfcfb9f
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-5/A-verification.json
+        digest: sha256:dfa262bb21055b7e10b55a47c95eee8d131fae27c56b2bc18788f19813b5e3c6
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-2-5/A-review.json
+        digest: sha256:e40624d4be2875e9263f44e08da26ce562c52fb441fb66b93b42d14db8f43939
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -52,6 +58,23 @@ slices:
       - ChallengeCompletionTest, ChallengeJournalTest and ChallengeWeekDaysTest prove a completion or journal write after archived_on is rejected as after_archive with no record, version or account_revision change, every day from start_date to archived_on stays writable including backfill and undo, and the week day history marks days after archived_on not editable with after_archive and has_next false for the archive week
       - ChallengeUseCasesTest proves a metadata edit of an archived challenge is rejected without mutation, the default list returns only active challenges, status=archived returns only archived ones ordered by archived_on descending then id, the detail of an archived challenge carries archived_on, and Today's week progress never includes an archived challenge
       - ChallengeArchiveApiTest, ChallengeApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, unknown fields and an unknown status value 422, every problem code and archived_on in every challenge response against the OpenAPI schemas
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored HIGH slice; all nine focused checks and the canonical recipes PASS (33 checks); bounded diff of the 25 changed paths reviewed
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 87e4c4ffe6b78ddc7d53159bd9b3544f55eba438
+      risk_context_digest: sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-5]
@@ -73,8 +96,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T06:12:24.447Z"
