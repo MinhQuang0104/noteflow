@@ -129,8 +129,23 @@ paths:
     get:
       operationId: getChallenges
       summary: List challenges for the authenticated owner
+      description: >-
+        Active challenges in creation order by default. status=archived lists archived
+        challenges, newest archive date first and then by id. Today and the active week
+        progress use the active list, so they never include an archived challenge.
       security:
         - sanctumCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Which challenges to list; any other value is a status field error.
+          schema:
+            type: string
+            enum:
+              - active
+              - archived
+            default: active
       responses:
         '200':
           description: List of challenges
@@ -152,6 +167,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     post:
       operationId: createChallenge
       summary: Create a new challenge
@@ -236,6 +253,9 @@ paths:
     patch:
       operationId: updateChallengeMetadata
       summary: Update challenge name and description
+      description: >-
+        The name and description of an archived challenge are read-only; an edit is a
+        challenge_archived problem and changes nothing.
       security:
         - sanctumCookie: []
       parameters:
@@ -287,6 +307,70 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenges/{id}/archive:
+    post:
+      operationId: archiveChallenge
+      summary: Archive a challenge on the server account-today
+      description: >-
+        Sets archived_on to the server account-today and removes the challenge from the
+        active list at once. Completions, journals and target periods effective by the
+        archive date are kept; target periods effective after it are removed. Days from the
+        start date to the archive date stay editable and later days are after_archive.
+        There is no reopen: archiving an archived challenge is a challenge_archived problem.
+        A stale base_version is a version_conflict carrying the current snapshot. An
+        identical command replays its stored acknowledgement; a reused command ID with a
+        different payload is rejected.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveChallengeRequest'
+      responses:
+        '200':
+          description: Challenge archived or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
   /api/v1/challenges/{id}/journals/{date}:
     parameters:
       - name: id
@@ -298,7 +382,10 @@ paths:
       - name: date
         in: path
         required: true
-        description: The date must be within the challenge start date through the server-authoritative account date.
+        description: >-
+          The date must be within the challenge start date through the server-authoritative
+          account date; a write after the archive date of an archived challenge is an
+          after_archive problem.
         schema:
           type: string
           format: date
@@ -399,7 +486,8 @@ paths:
         required: true
         description: >-
           An account-local day from the challenge start date to the server-authoritative
-          account date; other or malformed dates are rejected without changing history.
+          account date; other or malformed dates are rejected without changing history, and
+          a day after the archive date of an archived challenge is an after_archive problem.
         schema:
           type: string
           format: date
@@ -479,8 +567,8 @@ paths:
       description: >-
         Each day carries its stored Done state and completion version, whether it has a
         journal, and whether it can be changed now. Editability is decided by the server
-        from the challenge start date and account-today; clients render it and never
-        derive it.
+        from the challenge start date, account-today and the archive date; clients render
+        it and never derive it.
       security:
         - sanctumCookie: []
       responses:
@@ -1207,6 +1295,14 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
@@ -1242,6 +1338,14 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
@@ -1315,6 +1419,14 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
@@ -1481,6 +1593,60 @@ components:
         description:
           type: string
           nullable: true
+    ArchiveChallengeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+    ChallengeArchivedProblemDetails:
+      type: object
+      additionalProperties: false
+      description: The challenge is archived, so it cannot be archived again or have its name or description edited.
+      required:
+        - message
+        - code
+        - archived_on
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - challenge_archived
+        archived_on:
+          type: string
+          format: date
+    AfterArchiveProblemDetails:
+      type: object
+      additionalProperties: false
+      description: The day is after the archive date of an archived challenge; nothing was changed.
+      required:
+        - message
+        - code
+        - archived_on
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - after_archive
+        archived_on:
+          type: string
+          format: date
     StateProblemDetails:
       type: object
       additionalProperties: false
@@ -1548,6 +1714,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/ChallengeConflictProblemDetails'
+        - $ref: '#/components/schemas/ChallengeArchivedProblemDetails'
     CompletionConflictProblemDetails:
       type: object
       additionalProperties: false
@@ -1576,6 +1743,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/CompletionConflictProblemDetails'
+        - $ref: '#/components/schemas/AfterArchiveProblemDetails'
     ChallengeWeekDay:
       type: object
       additionalProperties: false
@@ -1628,7 +1796,9 @@ components:
           description: The previous week has a day on or after the challenge start date.
         has_next:
           type: boolean
-          description: The next week has a day on or before account-today.
+          description: >-
+            The next week has a day on or before account-today and, for an archived
+            challenge, on or before its archive date.
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false
@@ -1648,6 +1818,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/JournalConflictProblemDetails'
+        - $ref: '#/components/schemas/AfterArchiveProblemDetails'
     Notebook:
       type: object
       additionalProperties: false

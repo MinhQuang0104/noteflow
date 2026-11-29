@@ -516,3 +516,98 @@ test('completion contract rejects a result without the shared week projection', 
     expect(fn () => $validator->validate('PUT', '/api/v1/challenges/{id}/completions/{date}', new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
         ->toThrow(ValidationFailed::class);
 });
+
+function archiveContractChallenge(User $owner, ?string $archivedOn = null): string
+{
+    $id = (string) Str::uuid();
+    DB::table('challenges')->insert([
+        'id' => $id, 'owner_id' => $owner->id, 'name' => 'Archive contract', 'start_date' => '2026-09-19',
+        'archived_on' => $archivedOn, 'row_version' => $archivedOn === null ? 1 : 2,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    return $id;
+}
+
+test('archive success, replay, problem, validation, fence and access branches satisfy OpenAPI contract', function () {
+    completionContractClock();
+    $owner = createContractOwner();
+    $other = User::factory()->create(['is_owner' => false]);
+    $id = archiveContractChallenge($owner);
+    $validator = challengeContractValidator();
+    $path = '/api/v1/challenges/{id}/archive';
+    $url = "/api/v1/challenges/{$id}/archive";
+    $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1];
+
+    assertChallengeContractResponse($validator, 'POST', $path, $this->postJson($url, $command), 401);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($other)->postJson($url, $command), 403);
+    $this->actingAsGuest('web');
+    $this->actingAsGuest('sanctum');
+
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, $command + ['extra' => 1]), 422);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 3]), 409);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, $command), 200);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, $command), 200);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, ['base_version' => 2] + $command), 409);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 2]), 409);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 2, 'base_version' => 2]), 409);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson('/api/v1/challenges/'.Str::uuid().'/archive', ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1]), 404);
+    DB::table('account_states')->where('owner_id', $owner->id)->update(['write_state' => 'locked_for_import']);
+    assertChallengeContractResponse($validator, 'POST', $path, $this->actingAs($owner)->postJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 2]), 423);
+});
+
+test('archived list, archived detail, archived metadata edit and status validation satisfy OpenAPI contract', function () {
+    completionContractClock();
+    $owner = createContractOwner();
+    $id = archiveContractChallenge($owner, '2026-09-20');
+    archiveContractChallenge($owner);
+    $validator = challengeContractValidator();
+
+    $archived = $this->actingAs($owner)->getJson('/api/v1/challenges?status=archived');
+    $archived->assertJsonPath('challenges.0.archived_on', '2026-09-20')->assertJsonCount(1, 'challenges');
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges', $archived, 200);
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges', $this->actingAs($owner)->getJson('/api/v1/challenges?status=active'), 200);
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges', $this->actingAs($owner)->getJson('/api/v1/challenges?status=deleted'), 422);
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges/{id}', $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}"), 200);
+    assertChallengeContractResponse($validator, 'PATCH', '/api/v1/challenges/{id}', $this->actingAs($owner)->patchJson("/api/v1/challenges/{$id}", [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 2, 'name' => 'Renamed',
+    ]), 409);
+});
+
+test('completion and journal after_archive problems satisfy OpenAPI contract', function () {
+    completionContractClock();
+    $owner = createContractOwner();
+    $id = archiveContractChallenge($owner, '2026-09-20');
+    $validator = challengeContractValidator();
+
+    $completion = $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-21", [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => true, 'base_completion_version' => 0,
+    ]);
+    $completion->assertJsonPath('code', 'after_archive');
+    assertChallengeContractResponse($validator, 'PUT', '/api/v1/challenges/{id}/completions/{date}', $completion, 409);
+
+    $journal = $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/journals/2026-09-21", [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 0, 'journal' => 'Too late',
+    ]);
+    $journal->assertJsonPath('code', 'after_archive');
+    assertChallengeContractResponse($validator, 'PUT', '/api/v1/challenges/{id}/journals/{date}', $journal, 409);
+
+    $week = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-21/days");
+    $week->assertJsonPath('days.0.not_editable_reason', 'after_archive');
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges/{id}/weeks/{week_start}/days', $week, 200);
+});
+
+test('archive problem contracts reject a missing archive date or a code from the wrong family', function () {
+    $validator = challengeContractValidator();
+    $headers = ['Content-Type' => 'application/problem+json', 'Cache-Control' => 'no-store, private'];
+    $cases = [
+        ['POST', '/api/v1/challenges/{id}/archive', ['code' => 'challenge_archived', 'message' => 'Archived']],
+        ['POST', '/api/v1/challenges/{id}/archive', ['code' => 'after_archive', 'message' => 'After', 'archived_on' => '2026-09-20']],
+        ['PUT', '/api/v1/challenges/{id}/completions/{date}', ['code' => 'challenge_archived', 'message' => 'Archived', 'archived_on' => '2026-09-20']],
+        ['PUT', '/api/v1/challenges/{id}/journals/{date}', ['code' => 'after_archive', 'message' => 'After', 'archived_on' => null]],
+    ];
+    foreach ($cases as [$method, $path, $payload]) {
+        expect(fn () => $validator->validate($method, $path, new Response(409, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+});

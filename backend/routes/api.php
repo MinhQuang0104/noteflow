@@ -38,6 +38,10 @@ Route::patch('/v1/challenges/{id}', [ChallengeController::class, 'update'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.update');
 
+Route::post('/v1/challenges/{id}/archive', [ChallengeController::class, 'archive'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('challenges.archive');
+
 Route::get('/v1/challenges/{id}/journals/{date}', [ChallengeJournalController::class, 'show'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.journals.show');

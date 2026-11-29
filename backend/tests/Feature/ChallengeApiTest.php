@@ -30,6 +30,8 @@ test('guest cannot access challenge endpoints', function () {
     $this->postJson('/api/v1/challenges', [])->assertUnauthorized();
     $this->getJson('/api/v1/challenges/'.Str::uuid())->assertUnauthorized();
     $this->patchJson('/api/v1/challenges/'.Str::uuid(), [])->assertUnauthorized();
+    $this->postJson('/api/v1/challenges/'.Str::uuid().'/archive', [])->assertUnauthorized();
+    $this->getJson('/api/v1/challenges?status=archived')->assertUnauthorized();
 });
 
 test('non-owner cannot access challenge endpoints', function () {
@@ -444,4 +446,34 @@ test('accessing nonexistent challenge returns 404', function () {
         'base_version' => 1,
         'name' => 'Update nonexistent',
     ])->assertNotFound();
+});
+
+test('every challenge snapshot carries archived_on, null while active, including a replay stored before archive existed', function () {
+    $owner = setupChallengeOwner();
+    $create = $this->actingAs($owner)->postJson('/api/v1/challenges', [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'name' => 'Snapshot', 'target_days' => 2,
+    ])->assertCreated();
+    $id = $create->json('challenge.id');
+    expect($create->json('challenge'))->toHaveKey('archived_on')
+        ->and($create->json('challenge.archived_on'))->toBeNull();
+
+    $updateCommand = (string) Str::uuid();
+    $update = $this->actingAs($owner)->patchJson("/api/v1/challenges/{$id}", [
+        'command_id' => $updateCommand, 'data_epoch' => 1, 'base_version' => 1, 'name' => 'Snapshot 2',
+    ])->assertOk();
+    expect($update->json('challenge'))->toHaveKey('archived_on')
+        ->and($this->actingAs($owner)->getJson("/api/v1/challenges/{$id}")->json('challenge'))->toHaveKey('archived_on')
+        ->and($this->actingAs($owner)->getJson('/api/v1/challenges')->json('challenges.0'))->toHaveKey('archived_on');
+
+    // An acknowledgement stored before archived_on existed replays with archived_on null.
+    $stored = DB::table('mutation_commands')->where('command_id', $updateCommand)->value('response_payload');
+    $legacy = json_decode((string) $stored, true, 512, JSON_THROW_ON_ERROR);
+    unset($legacy['challenge']['archived_on']);
+    DB::table('mutation_commands')->where('command_id', $updateCommand)->update(['response_payload' => json_encode($legacy, JSON_THROW_ON_ERROR)]);
+    $replay = $this->actingAs($owner)->patchJson("/api/v1/challenges/{$id}", [
+        'command_id' => $updateCommand, 'data_epoch' => 1, 'base_version' => 1, 'name' => 'Snapshot 2',
+    ])->assertOk();
+    expect($replay->json('challenge'))->toHaveKey('archived_on')
+        ->and($replay->json('challenge.archived_on'))->toBeNull()
+        ->and($replay->json('challenge.row_version'))->toBe(2);
 });

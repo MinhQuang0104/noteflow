@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  archiveChallenge,
   createChallenge,
+  getArchivedChallenges,
   getChallenge,
   getChallenges,
   getChallengeJournal,
@@ -12,6 +14,7 @@ import {
   ChallengeApiError,
   type JournalSnapshot,
   type JournalProblemDetails,
+  type ChallengeProblemDetails,
   type CompletionProblemDetails,
 } from '../challenges'
 
@@ -601,4 +604,139 @@ test('getChallengeWeekDays does not trust a week that does not match the contrac
     expect(error).toBeInstanceOf(ChallengeApiError)
     expect(error.message).toBe('Week day history did not match the contract.')
   }
+})
+
+const archivedId = 'd9b9b5a8-2026-4444-9999-000000000005'
+const archivedChallenge = {
+  id: archivedId,
+  name: 'Bơi buổi sáng',
+  description: null,
+  start_date: '2026-09-16',
+  archived_on: '2026-09-23',
+  target_days: 3,
+  row_version: 2,
+  created_at: '2026-09-16T01:00:00+00:00',
+  updated_at: '2026-09-23T03:00:00+00:00',
+}
+const problemResponse = (body: unknown, status = 409) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/problem+json' } })
+
+test('getArchivedChallenges requests the archived list and getChallenges stays active-only', async () => {
+  const fetchSpy = vi.fn<typeof fetch>().mockImplementation(async () => new Response(
+    JSON.stringify({ challenges: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  await getArchivedChallenges()
+  await getChallenges()
+
+  expect(fetchSpy.mock.calls.map(([path]) => path)).toEqual(['/api/v1/challenges?status=archived', '/api/v1/challenges'])
+  expect(fetchSpy).toHaveBeenCalledWith('/api/v1/challenges?status=archived', expect.objectContaining({ credentials: 'same-origin' }))
+})
+
+test('archiveChallenge sends one POST with command, epoch and base version and returns the archived snapshot', async () => {
+  const payload = { command_id: 'cmd-archive', data_epoch: 2, base_version: 1 }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: archivedChallenge, account_revision: 7, data_epoch: 2 }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await archiveChallenge(archivedId, payload)
+
+  expect(result.challenge.archived_on).toBe('2026-09-23')
+  expect(result.challenge.row_version).toBe(2)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/archive`, expect.objectContaining({
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('archiveChallenge does not trust an acknowledgement without an archive date or for another challenge', async () => {
+  for (const challenge of [
+    { ...archivedChallenge, archived_on: null },
+    { ...archivedChallenge, archived_on: '23/09/2026' },
+    { ...archivedChallenge, id: 'd9b9b5a8-2026-4444-9999-000000000006' },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ challenge, account_revision: 7, data_epoch: 2 }), { status: 200 },
+    )))
+    const error = await archiveChallenge(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 }).catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.status).toBe(200)
+  }
+})
+
+test('archiveChallenge exposes challenge_archived, a version conflict with archived_on and state problems', async () => {
+  const archive = () => archiveChallenge(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+  expect((await archive())?.problem).toEqual(archived)
+
+  const conflict = {
+    message: 'The resource has been updated by another session or device.',
+    code: 'version_conflict',
+    resource_id: archivedId,
+    current_version: 3,
+    current_snapshot: { id: archivedId, name: 'Bơi', description: null, start_date: '2026-09-16', target_days: 3, row_version: 3, archived_on: null },
+  }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(conflict)))
+  expect((await archive())?.problem).toEqual(conflict)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ code: 'write_fence_active', message: 'Paused.' }, 423)))
+  const fenced = await archive()
+  expect(fenced?.status).toBe(423)
+  expect(fenced?.problem).toEqual({ code: 'write_fence_active', message: 'Paused.' })
+
+  for (const malformed of [
+    { ...archived, archived_on: undefined },
+    { ...archived, code: 'after_archive' },
+    { ...archived, extra: true },
+    { ...conflict, current_snapshot: { ...conflict.current_snapshot, archived_on: 'soon' } },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(malformed)))
+    const error = await archive()
+    expect(error?.status).toBe(409)
+    expect(error?.problem).toBeUndefined()
+  }
+})
+
+test('updateChallengeMetadata exposes challenge_archived for an archived challenge', async () => {
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+
+  const error = await updateChallengeMetadata(archivedId, { command_id: 'c', data_epoch: 1, base_version: 2, name: 'Đổi tên' })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  expect(error?.status).toBe(409)
+  expect(error?.problem).toEqual(archived)
+})
+
+test('completion and journal writes after the archive date expose after_archive and nothing else', async () => {
+  const afterArchive = { code: 'after_archive', message: 'The day is after the challenge archive date.', archived_on: '2026-09-21' }
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(afterArchive)))
+  const completion = await markChallengeCompletion(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(completion?.status).toBe(409)
+  expect(completion?.problem).toEqual(afterArchive)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(afterArchive)))
+  const journal = await saveChallengeJournal(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, base_version: 0, journal: 'Muộn',
+  }).then(() => null, (reason: ChallengeApiError<JournalProblemDetails>) => reason)
+  expect(journal?.status).toBe(409)
+  expect(journal?.problem).toEqual(afterArchive)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ ...afterArchive, code: 'challenge_archived' })))
+  const wrongFamily = await markChallengeCompletion(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(wrongFamily?.problem).toBeUndefined()
 })

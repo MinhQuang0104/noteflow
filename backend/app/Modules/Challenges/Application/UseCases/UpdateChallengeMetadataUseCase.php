@@ -3,6 +3,7 @@
 namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\UpdateChallengeMetadataCommand;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidChallengeNameException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
@@ -21,6 +22,7 @@ final readonly class UpdateChallengeMetadataUseCase
      *         name: string,
      *         description: ?string,
      *         start_date: string,
+     *         archived_on: null,
      *         target_days: int,
      *         row_version: int,
      *         created_at: string,
@@ -75,7 +77,7 @@ final readonly class UpdateChallengeMetadataUseCase
 
             if ($existingCommand !== null) {
                 if ($existingCommand->request_hash === $requestHash) {
-                    /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
+                    /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, archived_on?: null, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }
 
@@ -89,6 +91,10 @@ final readonly class UpdateChallengeMetadataUseCase
 
             if ($challenge === null) {
                 return null;
+            }
+            // An archived challenge's name and description are read-only.
+            if ($challenge->archived_on !== null) {
+                throw ChallengeArchivedException::alreadyArchived((string) $challenge->archived_on);
             }
 
             // Scope target period query by owner_id (Item 1)
@@ -110,6 +116,7 @@ final readonly class UpdateChallengeMetadataUseCase
                         'start_date' => (string) $challenge->start_date,
                         'target_days' => $targetDays,
                         'row_version' => (int) $challenge->row_version,
+                        'archived_on' => null,
                     ],
                 );
             }
@@ -131,6 +138,7 @@ final readonly class UpdateChallengeMetadataUseCase
                         'name' => (string) $challenge->name,
                         'description' => $challenge->description !== null ? (string) $challenge->description : null,
                         'start_date' => (string) $challenge->start_date,
+                        'archived_on' => null,
                         'target_days' => $targetDays,
                         'row_version' => (int) $challenge->row_version,
                         'created_at' => $createdAt,
@@ -178,6 +186,7 @@ final readonly class UpdateChallengeMetadataUseCase
                     'name' => $trimmedName,
                     'description' => $trimmedDescription,
                     'start_date' => (string) $challenge->start_date,
+                    'archived_on' => null,
                     'target_days' => $targetDays,
                     'row_version' => $newVersion,
                     'created_at' => $createdAt,

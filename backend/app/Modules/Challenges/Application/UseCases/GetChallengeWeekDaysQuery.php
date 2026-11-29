@@ -36,7 +36,10 @@ final readonly class GetChallengeWeekDaysQuery
 
         $timezone = DB::table('account_states')->where('owner_id', $ownerId)->value('timezone');
         $accountToday = $this->timeContextFactory->capture((string) $timezone)->accountDate;
-        $window = new ChallengeDayWindow((string) $challenge->start_date, $accountToday);
+        $archivedOn = $challenge->archived_on !== null ? (string) $challenge->archived_on : null;
+        $window = new ChallengeDayWindow((string) $challenge->start_date, $accountToday, $archivedOn);
+        // The last day that can be changed: account-today, or the archive date once archived.
+        $lastWritableDay = $archivedOn !== null ? min($archivedOn, $accountToday) : $accountToday;
 
         $monday = new DateTimeImmutable($weekStart);
         $weekEnd = $monday->modify('+6 days')->format('Y-m-d');
@@ -67,9 +70,10 @@ final readonly class GetChallengeWeekDaysQuery
             'week' => [
                 'start_date' => $weekStart,
                 'end_date' => $weekEnd,
-                // The previous week has a day on or after the start date; the next week has a day up to account-today.
+                // The previous week has a day on or after the start date; the next week has a day
+                // up to account-today and, for an archived challenge, up to its archive date.
                 'has_previous' => $weekStart > $window->startDate,
-                'has_next' => $weekEnd < $accountToday,
+                'has_next' => $weekEnd < $lastWritableDay,
             ],
             'days' => $days,
         ];

@@ -17,6 +17,9 @@ export type JournalMutationResult = components['schemas']['JournalMutationResult
 export type SaveJournalRequest = components['schemas']['SaveJournalRequest']
 export type CreateChallengeRequest = components['schemas']['CreateChallengeRequest']
 export type UpdateChallengeMetadataRequest = components['schemas']['UpdateChallengeMetadataRequest']
+export type ArchiveChallengeRequest = components['schemas']['ArchiveChallengeRequest']
+export type ChallengeArchivedProblemDetails = components['schemas']['ChallengeArchivedProblemDetails']
+export type AfterArchiveProblemDetails = components['schemas']['AfterArchiveProblemDetails']
 export type StateProblemDetails = components['schemas']['StateProblemDetails']
 export type ChallengeConflictProblemDetails = components['schemas']['ChallengeConflictProblemDetails']
 export type JournalConflictProblemDetails = components['schemas']['JournalConflictProblemDetails']
@@ -30,6 +33,8 @@ export type ProblemDetails =
   | ChallengeConflictProblemDetails
   | JournalConflictProblemDetails
   | CompletionConflictProblemDetails
+  | ChallengeArchivedProblemDetails
+  | AfterArchiveProblemDetails
 export type ValidationError = components['schemas']['ValidationError']
 export type ChallengeProblemDetails = components['schemas']['ChallengeProblemDetails']
 export type JournalProblemDetails = components['schemas']['JournalProblemDetails']
@@ -52,9 +57,20 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  const allowed = new Set(keys)
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
+  const allowed = new Set([...keys, ...optional])
   return Object.keys(value).every((key) => allowed.has(key)) && keys.every((key) => key in value)
+}
+
+const calendarDate = /^\d{4}-\d{2}-\d{2}$/
+
+function isCalendarDate(value: unknown): value is string {
+  return typeof value === 'string' && calendarDate.test(value)
+}
+
+/** archived_on is null while active and a calendar date once archived. */
+function isArchivedOn(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || isCalendarDate(value)
 }
 
 function parseStateProblemDetails(value: unknown): StateProblemDetails | undefined {
@@ -78,7 +94,7 @@ export function isChallengeSnapshot(value: unknown): value is ChallengeSnapshot 
     'start_date',
     'target_days',
     'row_version',
-  ])) return false
+  ], ['archived_on'])) return false
 
   return typeof value.id === 'string' && value.id.length > 0 &&
     typeof value.name === 'string' &&
@@ -86,7 +102,7 @@ export function isChallengeSnapshot(value: unknown): value is ChallengeSnapshot 
     typeof value.start_date === 'string' && value.start_date.length > 0 &&
     typeof value.target_days === 'number' && Number.isInteger(value.target_days) &&
     value.target_days >= 1 && value.target_days <= 7 &&
-    isPositiveInteger(value.row_version)
+    isPositiveInteger(value.row_version) && isArchivedOn(value.archived_on)
 }
 
 function parseChallengeConflictProblemDetails(value: unknown): ChallengeConflictProblemDetails | undefined {
@@ -111,8 +127,32 @@ function parseChallengeConflictProblemDetails(value: unknown): ChallengeConflict
   }
 }
 
+function parseArchiveProblemDetails<TCode extends 'challenge_archived' | 'after_archive'>(
+  value: unknown,
+  code: TCode,
+): { message: string, code: TCode, archived_on: string } | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, ['message', 'code', 'archived_on']) ||
+    value.code !== code || typeof value.message !== 'string' || !isCalendarDate(value.archived_on)) {
+    return undefined
+  }
+
+  return { message: value.message, code, archived_on: value.archived_on }
+}
+
+/** challenge_archived: the challenge is archived, so it cannot be archived again or renamed. */
+export function parseChallengeArchivedProblemDetails(value: unknown): ChallengeArchivedProblemDetails | undefined {
+  return parseArchiveProblemDetails(value, 'challenge_archived')
+}
+
+/** after_archive: the day is after the archive date of an archived challenge. */
+export function parseAfterArchiveProblemDetails(value: unknown): AfterArchiveProblemDetails | undefined {
+  return parseArchiveProblemDetails(value, 'after_archive')
+}
+
 export function parseChallengeProblemDetails(value: unknown): ChallengeProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseChallengeConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseChallengeConflictProblemDetails(value) ??
+    parseChallengeArchivedProblemDetails(value)
 }
 
 export function isJournalSnapshot(value: unknown): value is JournalSnapshot {
@@ -147,7 +187,9 @@ function parseJournalConflictProblemDetails(value: unknown): JournalConflictProb
 }
 
 function parseJournalProblemDetails(value: unknown): JournalProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseJournalConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseJournalConflictProblemDetails(value) ??
+    parseAfterArchiveProblemDetails(value)
 }
 
 export class ChallengeApiError<TProblem extends ProblemDetails = ChallengeProblemDetails> extends Error {
@@ -237,8 +279,14 @@ async function requestJson<T, TProblem extends ProblemDetails = ChallengeProblem
   throw new ChallengeApiError<TProblem>(message, response.status, problem, validation)
 }
 
+/** Active challenges only; Today and the active list never include an archived challenge. */
 export async function getChallenges(): Promise<ChallengeListResult> {
   return requestJson<ChallengeListResult>('/api/v1/challenges')
+}
+
+/** Archived challenges, newest archive date first. */
+export async function getArchivedChallenges(): Promise<ChallengeListResult> {
+  return requestJson<ChallengeListResult>('/api/v1/challenges?status=archived')
 }
 
 export async function getChallenge(id: string): Promise<ChallengeDetailResult> {
@@ -260,6 +308,27 @@ export async function updateChallengeMetadata(
     method: 'PATCH',
     body: JSON.stringify(payload),
   }, parseChallengeProblemDetails)
+}
+
+/**
+ * Archive a challenge on the server account-today. base_version is the row_version the caller
+ * last saw; there is no reopen. A stale base is a version_conflict with the current snapshot and
+ * an archived challenge is a challenge_archived problem.
+ */
+export async function archiveChallenge(
+  id: string,
+  payload: ArchiveChallengeRequest,
+): Promise<ChallengeMutationResult> {
+  const result = await requestJson<ChallengeMutationResult, ChallengeProblemDetails>(
+    `/api/v1/challenges/${encodeURIComponent(id)}/archive`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    parseChallengeProblemDetails,
+  )
+  if (!isRecord(result) || !isRecord(result.challenge) || result.challenge.id !== id ||
+    !isCalendarDate(result.challenge.archived_on)) {
+    throw new ChallengeApiError('Archive acknowledgement did not match the contract.', 200)
+  }
+  return result
 }
 
 export async function getChallengeJournal(id: string, date: string): Promise<JournalReadResult> {
@@ -329,7 +398,9 @@ function parseCompletionConflictProblemDetails(value: unknown): CompletionConfli
 }
 
 export function parseCompletionProblemDetails(value: unknown): CompletionProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseCompletionConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseCompletionConflictProblemDetails(value) ??
+    parseAfterArchiveProblemDetails(value)
 }
 
 /**
