@@ -28,6 +28,10 @@ test('Plan risk flags become canonical mandatory escalation flags', () => {
   assert.deepEqual(kernel.mandatoryJudgmentFlags({ risk: { level: 'HIGH', flags: ['security', 'idempotency', 'shared_boundary', 'public_contract'] } }), [
     'CONCURRENCY_STATE', 'PUBLIC_CONTRACT', 'SECURITY_AUTH'
   ])
+  assert.deepEqual(kernel.mandatoryJudgmentFlags({ risk: { level: 'HIGH', flags: ['time_invariant', 'public_contract', 'migration', 'destructive'] } }), [
+    'MIGRATION_DESTRUCTIVE', 'PUBLIC_CONTRACT', 'TIME_INVARIANT'
+  ])
+  assert.throws(() => kernel.mandatoryJudgmentFlags({ risk: { level: 'HIGH', flags: ['clock_drift'] } }), /RISK_FLAG_UNMAPPED:clock_drift/)
 })
 
 test('implementation metadata cannot remove or alter autopilot authority', () => {

@@ -169,6 +169,33 @@ function authorityScopePath(value) {
   })
 }
 
+// Plan risk flags and their judgment flag. The verify kernel and check-escalation.mjs
+// use this table, so a Plan can only name flags that verification can review.
+export const RISK_FLAG_ALIASES = new Map([
+  ['PUBLIC_CONTRACT', 'PUBLIC_CONTRACT'], ['PUBLIC', 'PUBLIC_CONTRACT'], ['CONTRACT', 'PUBLIC_CONTRACT'],
+  ['SECURITY_AUTH', 'SECURITY_AUTH'], ['SECURITY', 'SECURITY_AUTH'], ['AUTH', 'SECURITY_AUTH'],
+  ['MIGRATION_DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'], ['MIGRATION', 'MIGRATION_DESTRUCTIVE'], ['DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'],
+  ['CONCURRENCY_STATE', 'CONCURRENCY_STATE'], ['CONCURRENCY', 'CONCURRENCY_STATE'], ['STATE', 'CONCURRENCY_STATE'],
+  ['IDEMPOTENCY', 'CONCURRENCY_STATE'], ['UNEXPLAINED_SCOPE', 'UNEXPLAINED_SCOPE'], ['SCOPE', 'UNEXPLAINED_SCOPE'],
+  ['AMBIGUOUS_REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'], ['AMBIGUOUS', 'AMBIGUOUS_REQUIREMENTS'], ['REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'],
+  ['SHARED_BOUNDARY', 'PUBLIC_CONTRACT'],
+  ['TIME_INVARIANT', 'TIME_INVARIANT'], ['TIME', 'TIME_INVARIANT'],
+])
+
+/** The judgment flag a Plan risk flag names, or null when verification cannot map it. */
+export function canonicalRiskFlag(value) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  const key = value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  return RISK_FLAG_ALIASES.get(key) ?? null
+}
+
+/** RISK_FLAG_UNMAPPED when a Story-level risk names a flag verification cannot map. */
+export function validateRiskFlags(risk) {
+  const flags = risk?.flags
+  if (!Array.isArray(flags)) return []
+  return flags.some(flag => typeof flag === 'string' && flag.trim() && canonicalRiskFlag(flag) === null) ? ['RISK_FLAG_UNMAPPED'] : []
+}
+
 export function validateSliceRisk(slice, storyRisk) {
   if (slice?.risk === undefined) return []
   const risk = slice.risk
@@ -181,6 +208,7 @@ export function validateSliceRisk(slice, storyRisk) {
   const storyLevel = storyRisk?.level ?? storyRisk
   const storyFlags = storyRisk?.flags ?? []
   if (!levels.includes(storyLevel) || !Array.isArray(storyFlags)) return ['SLICE_RISK_INVALID']
+  if ((risk.flags ?? []).some(flag => canonicalRiskFlag(flag) === null)) return ['RISK_FLAG_UNMAPPED']
   return levels.indexOf(risk.level) > levels.indexOf(storyLevel) ||
     (risk.flags ?? []).some(flag => !storyFlags.includes(flag)) ? ['SLICE_RISK_EXCEEDS_STORY'] : []
 }
@@ -254,10 +282,11 @@ export function validate(root, id) {
   }
   if (plan.schema_version === 2) {
     const separated = validateSeparatedPlan(root, id, plan, result)
+    separated.reasons.push(...validateRiskFlags(plan.risk))
     for (const slice of plan.slices ?? []) separated.reasons.push(...validateSliceExecutionContract(slice), ...validateSliceRisk(slice, plan.risk))
     separated.reasons = [...new Set(separated.reasons)]
     if (separated.reasons.some(reason => [
-      'SLICE_RISK_INVALID', 'SLICE_RISK_EXCEEDS_STORY', 'SLICE_EXECUTOR_INVALID', 'AGY_SCOPE_REQUIRED', 'AGY_SCOPE_INVALID',
+      'RISK_FLAG_UNMAPPED', 'SLICE_RISK_INVALID', 'SLICE_RISK_EXCEEDS_STORY', 'SLICE_EXECUTOR_INVALID', 'AGY_SCOPE_REQUIRED', 'AGY_SCOPE_INVALID',
       'AGY_SCOPE_AUTHORITY_PATH', 'AGY_CHECKS_REQUIRED',
     ].includes(reason))) {
       separated.status = 'INVALID'
@@ -266,6 +295,7 @@ export function validate(root, id) {
     return separated
   }
   if (plan.schema_version !== 1) invalid('UNSUPPORTED_SCHEMA')
+  for (const reason of validateRiskFlags(plan.risk)) invalid(reason)
   if (plan.story_id !== id) invalid('STORY_ID_MISMATCH')
   if (hasForbidden(plan)) invalid('FORBIDDEN_V3_STATE')
   if (!['backlog','ready-for-dev','in-progress','review','done'].includes(plan.lifecycle_snapshot)) invalid('INVALID_LIFECYCLE_SNAPSHOT')

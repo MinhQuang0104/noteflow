@@ -8,6 +8,9 @@ const FLAGS = new Set([
   'CONCURRENCY_STATE',
   'UNEXPLAINED_SCOPE',
   'AMBIGUOUS_REQUIREMENTS',
+  // Account-day, archive-date and other time bounds (AGENTS.md HIGH "time/search invariants").
+  // Keep in sync with RISK_FLAG_ALIASES in check-story-plan.mjs; this script runs standalone.
+  'TIME_INVARIANT',
 ])
 const MAX_INPUT = 1024 * 1024
 
