@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:157c886a2e5b5a150e655418b75ba31e101eee83bb0747d51aef47684dd8d292
 sprint_key: 2-5-lưu-trữ-challenge
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -171,9 +171,7 @@ human_approval:
   approved_commit: "f4f1745364e02e0d4ad306aca86e17e8f40f06e5"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T06:12:24.447Z"

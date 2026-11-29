@@ -1,7 +1,7 @@
 ---
 story_id: "2.5"
 title: Lưu trữ challenge
-status: review
+status: done
 ---
 
 # Story 2.5: Lưu trữ challenge
@@ -132,4 +132,5 @@ As a chủ tài khoản, I want archive challenge, So that danh sách active g�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
