@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import {
+  archiveChallenge,
+  generateCommandId,
+  type ChallengeMutationResult,
+} from '../api/challenges'
+import { useAccountStore } from '../stores/account'
+import { useAuthStore } from '../stores/auth'
+import { useSyncStore } from '../stores/sync'
+
+const props = defineProps<{
+  open: boolean
+  challengeId: string
+  challengeName: string
+  accountDate: string
+  baseVersion: number
+}>()
+
+const emit = defineEmits<{
+  close: []
+  success: [result: ChallengeMutationResult]
+  error: [message: string]
+}>()
+
+const account = useAccountStore()
+const auth = useAuthStore()
+const sync = useSyncStore()
+
+const dialogElement = ref<HTMLDialogElement | null>(null)
+const cancelButton = ref<HTMLButtonElement | null>(null)
+const confirmButton = ref<HTMLButtonElement | null>(null)
+const isSubmitting = ref(false)
+const errorMessage = ref<string | null>(null)
+let returnFocusElement: HTMLElement | null = null
+
+function restoreFocus(): void {
+  if (returnFocusElement?.isConnected) {
+    returnFocusElement.focus()
+  }
+  returnFocusElement = null
+}
+
+function syncDialog(open: boolean): void {
+  const dialog = dialogElement.value
+  if (!dialog) return
+
+  if (open) {
+    if (dialog.open) return
+    errorMessage.value = null
+    const activeElement = document.activeElement
+    returnFocusElement = activeElement instanceof HTMLElement ? activeElement : null
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal()
+    } else {
+      dialog.setAttribute('open', '')
+    }
+    void nextTick(() => cancelButton.value?.focus())
+    return
+  }
+
+  errorMessage.value = null
+  if (dialog.open) {
+    if (typeof dialog.close === 'function') {
+      dialog.close()
+    } else {
+      dialog.removeAttribute('open')
+    }
+  }
+  restoreFocus()
+}
+
+function close(): void {
+  emit('close')
+  restoreFocus()
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    if (event.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    close()
+    return
+  }
+
+  if (event.key !== 'Tab' || event.isComposing || event.keyCode === 229) return
+  const dialog = dialogElement.value
+  if (!dialog) return
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+    'button:not([disabled])',
+  )).filter((element) => !element.matches(':disabled') && !element.hidden && element.getAttribute('aria-hidden') !== 'true')
+  if (!focusable.length) {
+    event.preventDefault()
+    dialog.focus()
+    return
+  }
+
+  const first = focusable[0]!
+  const last = focusable[focusable.length - 1]!
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || !dialog.contains(active))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function preventNativeCancel(event: Event): void {
+  event.preventDefault()
+}
+
+async function confirmArchive(): Promise<void> {
+  if (isSubmitting.value) return
+  isSubmitting.value = true
+  errorMessage.value = null
+
+  try {
+    const dataEpoch = account.context?.data_epoch ?? 1
+    const commandId = generateCommandId()
+    const result = await archiveChallenge(props.challengeId, {
+      command_id: commandId,
+      data_epoch: dataEpoch,
+      base_version: props.baseVersion,
+    })
+    if (auth.status === 'authenticated') {
+      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    }
+    emit('success', result)
+    close()
+  } catch (error: unknown) {
+    const message = error instanceof Error && error.message ? error.message : 'Lưu trữ challenge thất bại.'
+    errorMessage.value = message
+    emit('error', message)
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+watch(() => props.open, syncDialog, { flush: 'post' })
+
+onMounted(() => {
+  if (props.open) syncDialog(true)
+})
+
+onBeforeUnmount(() => {
+  const dialog = dialogElement.value
+  if (dialog?.open) {
+    if (typeof dialog.close === 'function') {
+      dialog.close()
+    } else {
+      dialog.removeAttribute('open')
+    }
+  }
+})
+</script>
+
+<template>
+  <dialog
+    id="challenge-archive-dialog"
+    ref="dialogElement"
+    aria-modal="true"
+    aria-labelledby="challenge-archive-title"
+    aria-describedby="challenge-archive-description"
+    class="max-h-[min(90dvh,40rem)] w-[min(38rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+    @keydown="handleKeydown"
+    @cancel="preventNativeCancel"
+  >
+    <div class="space-y-4 p-5 sm:p-6">
+      <header class="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+        <div>
+          <h2 id="challenge-archive-title" class="text-lg font-semibold text-slate-900">
+            Lưu trữ challenge
+          </h2>
+          <p id="challenge-archive-description" class="mt-1 text-sm text-slate-600">
+            Bạn có chắc chắn muốn lưu trữ challenge “<strong data-testid="archive-dialog-challenge-name">{{ challengeName }}</strong>”?
+          </p>
+        </div>
+      </header>
+
+      <div class="space-y-3 text-sm text-slate-700">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p data-testid="archive-dialog-date" class="font-medium text-slate-900">
+            Ngày lưu trữ: <span>{{ accountDate }}</span> (hôm nay theo tài khoản).
+          </p>
+        </div>
+
+        <ul class="space-y-2 text-xs leading-relaxed text-slate-600">
+          <li data-testid="archive-dialog-no-reopen" class="flex items-start gap-2">
+            <span class="text-amber-600">⚠️</span>
+            <span>Challenge sau khi lưu trữ sẽ không thể mở lại (không có tính năng Reopen trong MVP).</span>
+          </li>
+          <li data-testid="archive-dialog-cancel-target" class="flex items-start gap-2">
+            <span class="text-slate-400">•</span>
+            <span>Mục tiêu đang chờ có hiệu lực sau ngày lưu trữ (nếu có) sẽ bị hủy.</span>
+          </li>
+          <li data-testid="archive-dialog-keep-history" class="flex items-start gap-2">
+            <span class="text-emerald-600">✓</span>
+            <span>Lịch sử hoàn thành và nhật ký đến ngày lưu trữ vẫn được giữ nguyên đầy đủ.</span>
+          </li>
+        </ul>
+
+        <p
+          v-if="errorMessage"
+          id="archive-dialog-error"
+          data-testid="archive-dialog-error"
+          role="alert"
+          class="rounded-md bg-rose-50 p-2.5 text-xs text-rose-800"
+        >
+          {{ errorMessage }}
+        </p>
+      </div>
+
+      <footer class="flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-3">
+        <button
+          id="archive-dialog-cancel"
+          ref="cancelButton"
+          type="button"
+          data-testid="archive-dialog-cancel"
+          class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          @click="close"
+        >
+          Hủy
+        </button>
+        <button
+          id="archive-dialog-confirm"
+          ref="confirmButton"
+          type="button"
+          :disabled="isSubmitting"
+          :aria-busy="isSubmitting ? 'true' : 'false'"
+          data-testid="archive-dialog-confirm"
+          class="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-rose-600"
+          @click="confirmArchive"
+        >
+          {{ isSubmitting ? 'Đang lưu trữ…' : 'Lưu trữ' }}
+        </button>
+      </footer>
+    </div>
+  </dialog>
+</template>

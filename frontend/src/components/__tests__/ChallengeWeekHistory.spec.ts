@@ -658,3 +658,81 @@ test('a failed week load offers a retry and keeps today\'s journal', async () =>
   await flushPromises()
   expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
 })
+
+test('proves an archived challenge\'s history allows backfill, undo and journal edits from the start date to the archive date, shows days after the archive date as not editable with a readable reason, and has no next week after the archive week', async () => {
+  // Start date: 2026-09-15, archived_on: 2026-09-17, accountDate: 2026-09-19
+  const archivedWeekData: challengesApi.ChallengeWeekDaysResult = {
+    week: {
+      start_date: '2026-09-14',
+      end_date: '2026-09-20',
+      has_previous: true,
+      has_next: false, // No next week after archive week
+    },
+    days: [
+      day('2026-09-14', { editable: false, not_editable_reason: 'before_start' }),
+      day('2026-09-15', { editable: true, is_done: false, completion_version: 0 }),
+      day('2026-09-16', { editable: true, is_done: true, completion_version: 1, has_journal: true }),
+      day('2026-09-17', { editable: true, is_done: false, completion_version: 0 }), // archive date
+      day('2026-09-18', { editable: false, not_editable_reason: 'after_archive' }),
+      day('2026-09-19', { editable: false, not_editable_reason: 'after_archive' }),
+      day('2026-09-20', { editable: false, not_editable_reason: 'after_archive' }),
+    ],
+  }
+
+  vi.spyOn(challengesApi, 'getChallengeWeekDays').mockResolvedValue(archivedWeekData)
+  const markSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockImplementation(async (_id, date, req) => stored(ack(date, req.is_done, 2)))
+
+  const w = await mountHistory()
+
+  // 1. Has no next week after the archive week: next button is disabled
+  const nextBtn = w.get('#week-history-next').element as HTMLButtonElement
+  expect(nextBtn.disabled).toBe(true)
+
+  // 2. Shows days after the archive date as not editable with a readable reason
+  await select(w, '2026-09-18')
+  expect(dayButton(w, '2026-09-18').attributes('aria-label'))
+    .toContain('không thể chỉnh sửa: Sau ngày lưu trữ challenge nên không thể ghi Done.')
+  expect(w.get('#history-not-editable-reason').text()).toBe('Sau ngày lưu trữ challenge nên không thể ghi Done.')
+  expect(w.find('#history-action-btn').exists()).toBe(false)
+  expect(w.find('#slot-journal').exists()).toBe(false)
+
+  await select(w, '2026-09-19')
+  expect(w.get('#history-not-editable-reason').text()).toBe('Sau ngày lưu trữ challenge nên không thể ghi Done.')
+  expect(w.find('#history-action-btn').exists()).toBe(false)
+
+  // 3. Allows backfill from start date to archive date
+  await select(w, '2026-09-15')
+  expect(w.find('#history-action-btn').exists()).toBe(true)
+  expect(w.get('#history-action-btn').text()).toBe('Đánh dấu Done')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-15')
+
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(markSpy).toHaveBeenCalledWith(challengeId, '2026-09-15', expect.objectContaining({
+    is_done: true,
+  }))
+
+  // 4. Allows undo for completed day between start date and archive date
+  await select(w, '2026-09-16')
+  expect(w.get('#history-action-btn').text()).toBe('Bỏ Done')
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-16')
+
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  // Undo confirmation dialog opens
+  expect(w.find('#history-undo-dialog').exists()).toBe(true)
+  await w.get('#history-undo-confirm').trigger('click')
+  await flushPromises()
+
+  expect(markSpy).toHaveBeenCalledWith(challengeId, '2026-09-16', expect.objectContaining({
+    is_done: false,
+  }))
+
+  // 5. On the archive date itself (2026-09-17): still editable and journal can be edited
+  await select(w, '2026-09-17')
+  expect(w.find('#history-action-btn').exists()).toBe(true)
+  expect(w.get('#slot-journal').text()).toBe('journal 2026-09-17')
+})
