@@ -136,7 +136,9 @@ Versions live in tags only; no file commit is needed for a release.
   (next free N) and push the tag.
 - `release.mjs release <vX.Y.Z>`: `main` CI green and tagged `vX.Y.Z-rc.N` at its head
   → opens PR `main → prod`. `publish <vX.Y.Z>`: after the owner merged, verify and
-  `gh release create vX.Y.Z --target <merge sha>` with the notes.
+  `gh release create vX.Y.Z --target <merge sha>` with the notes, then opens the back-merge PR
+  `prod → main`. `backmerge <vX.Y.Z>`: opens `main → develop` once `prod → main` merged
+  (added after G1, see §7).
 - Hotfix runbook: `hotfix/<slug>` from `prod` → PR `prod` → patch release `vX.Y.Z+1`
   → back-merge PRs `prod → main`, then `main → develop`. Hotfixes are normal bug work,
   not V4 Stories.
@@ -224,5 +226,6 @@ rulesets active (develop 28320087, main 28320089, prod 28320090); canonical chec
 Release v0.1.0: promotion PR #4 → `main` 5c8bb66, tag `v0.1.0-rc.1`; release PR #5 → `prod`
 5df7373, tag `v0.1.0` + GitHub Release. Finding: every release leaves `prod`/`main` merge commits
 outside the lower branch, so back-merge PRs `prod → main` (#6) and `main → develop` are required
-after each release, not only after hotfixes (runbook §2 step 4). The Lead's `gh pr merge` was
+after each release, not only after hotfixes (runbook §2 step 4). Follow-up `chore/release-auto-backmerge`:
+`publish` opens `prod → main` itself and `release.mjs backmerge` opens `main → develop`. The Lead's `gh pr merge` was
 refused by the deny rule as designed; the owner merged every PR.

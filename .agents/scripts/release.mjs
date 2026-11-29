@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { loadBranching } from './branching.mjs'
 
 export const SEMVER_CORE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-const VALID_COMMANDS = new Set(['promote', 'tag-rc', 'release', 'publish'])
+const VALID_COMMANDS = new Set(['promote', 'tag-rc', 'release', 'publish', 'backmerge'])
 const ALLOWED_CONCLUSIONS = new Set(['success', 'skipped', 'neutral'])
 
 export function parseSemver(v) {
@@ -89,6 +89,47 @@ function checkVersionGreater(git, version) {
     }
   }
   return { ok: true }
+}
+
+export function backmergeTitle(version, base) {
+  return `release: back-merge ${version} into ${base}`
+}
+
+// Every promotion and release leaves a merge commit on the upper branch only, so
+// `origin/<head>` stops being an ancestor of `origin/<base>`. Opens (or reuses) the
+// PR head -> base that restores the ancestry; NOT_NEEDED when it already holds.
+function ensureBackmergePr(git, gh, version, head, base) {
+  const pair = [`origin/${head}`, `origin/${base}`]
+  if (runGit(git, ['merge-base', '--is-ancestor', ...pair]).status === 0) {
+    return { status: 'NOT_NEEDED', pair }
+  }
+
+  const listRes = runGh(gh, ['pr', 'list', '--base', base, '--head', head, '--state', 'open', '--json', 'number,url,title'])
+  let openPrs = null
+  try { openPrs = JSON.parse(listRes.stdout) } catch {}
+  if (listRes.status !== 0 || !Array.isArray(openPrs)) {
+    return { status: 'ERROR', pair, reason: listRes.stderr || 'PR_LIST_FAILED' }
+  }
+  if (openPrs.length > 0) {
+    // Any open head -> base PR restores the same ancestry, whatever its title.
+    return { status: 'OPEN', pair, url: openPrs[0].url, prNumber: openPrs[0].number, title: openPrs[0].title }
+  }
+
+  const title = backmergeTitle(version, base)
+  const body = `Back-merge after ${version}: \`${head}\` carries merge commits that \`${base}\` lacks, ` +
+    'so the next promotion or release is refused with `BACKMERGE_REQUIRED` until this PR merges. ' +
+    'No content change is expected. Merge with a merge commit.\n'
+  const tempFile = path.join(tmpdir(), `release-backmerge-${randomUUID()}.txt`)
+  try {
+    writeFileSync(tempFile, body)
+    const createRes = runGh(gh, ['pr', 'create', '--base', base, '--head', head, '--title', title, '--body-file', tempFile])
+    if (createRes.status !== 0) {
+      return { status: 'ERROR', pair, reason: createRes.stderr || 'PR_CREATE_FAILED' }
+    }
+    return { status: 'CREATED', pair, url: createRes.stdout.trim(), title }
+  } finally {
+    if (existsSync(tempFile)) unlinkSync(tempFile)
+  }
 }
 
 function handlePromote(canonical, version, branching, git, gh) {
@@ -269,7 +310,48 @@ function handleRelease(canonical, version, branching, git, gh) {
   }
 }
 
+// After the GitHub Release exists (new or already published), open the first
+// back-merge PR release -> candidate. A failure here keeps the tag and is retried
+// by rerunning `publish`, which is idempotent.
 function handlePublish(canonical, version, branching, git, gh) {
+  const result = publishRelease(version, branching, git, gh)
+  if (result.status !== 'APPLIED' && result.status !== 'READY') return result
+  const backmerge = ensureBackmergePr(git, gh, version, branching.releaseBranch, branching.candidateBranch)
+  if (backmerge.status === 'ERROR') {
+    return { ...result, status: 'ERROR', reasons: ['BACKMERGE_PR_FAILED'], backmerge }
+  }
+  return { ...result, backmerge }
+}
+
+// Walks the back-merges in order: release -> candidate first, then candidate ->
+// integration once the first one has merged. Also used after a hotfix release.
+function handleBackmerge(canonical, version, branching, git, gh) {
+  const { integrationBranch, candidateBranch, releaseBranch } = branching
+  const fetchRes = runGit(git, ['fetch', 'origin', '--tags'])
+  if (fetchRes.status !== 0) {
+    return { status: 'ERROR', reasons: [fetchRes.stderr || 'FETCH_FAILED'], command: 'backmerge', version }
+  }
+  if (runGit(git, ['rev-parse', '-q', '--verify', `refs/tags/${version}`]).status !== 0) {
+    return { status: 'REFUSED', reasons: ['VERSION_NOT_RELEASED'], command: 'backmerge', version }
+  }
+
+  const stages = [
+    ['release-into-candidate', releaseBranch, candidateBranch],
+    ['candidate-into-integration', candidateBranch, integrationBranch]
+  ]
+  for (const [stage, head, base] of stages) {
+    const backmerge = ensureBackmergePr(git, gh, version, head, base)
+    if (backmerge.status === 'NOT_NEEDED') continue
+    if (backmerge.status === 'ERROR') {
+      return { status: 'ERROR', reasons: ['BACKMERGE_PR_FAILED'], command: 'backmerge', version, stage, backmerge }
+    }
+    const status = backmerge.status === 'CREATED' ? 'APPLIED' : 'READY'
+    return { status, reasons: [], command: 'backmerge', version, stage, backmerge }
+  }
+  return { status: 'READY', reasons: [], command: 'backmerge', version, stage: 'complete' }
+}
+
+function publishRelease(version, branching, git, gh) {
   const { candidateBranch, releaseBranch } = branching
   const fetchRes = runGit(git, ['fetch', 'origin', '--tags'])
   if (fetchRes.status !== 0) {
@@ -364,6 +446,8 @@ export function runRelease(command, version, options = {}, ctx = {}) {
         return handleRelease(canonical, version, branching, git, gh)
       case 'publish':
         return handlePublish(canonical, version, branching, git, gh)
+      case 'backmerge':
+        return handleBackmerge(canonical, version, branching, git, gh)
     }
   } catch (error) {
     return { status: 'ERROR', reasons: [error.message], command, version }
