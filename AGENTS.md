@@ -32,5 +32,5 @@ A Story is complete only with every AC evidenced, recent deterministic checks, i
 
 ## Checkout safety
 
-Before Story work inspect status, branch, and worktrees. In a linked worktree compare `AGENTS.md`, `task-router.md`, and `v4-story-runner` with canonical main; report stale policy. Never reset, clean, stash, or update ignored policy copies as a proxy for canonical policy.
-For a claimed V4 Auto Story, compare against its pinned `controlPlaneCommit` instead, and report drift from canonical main as information until integration.
+Before Story work inspect status, branch, and worktrees. In a linked worktree compare `AGENTS.md`, `task-router.md`, and `v4-story-runner` with the canonical integration branch (`develop`, see `.agents/config/branching.json`); report stale policy. Never reset, clean, stash, or update ignored policy copies as a proxy for canonical policy.
+For a claimed V4 Auto Story, compare against its pinned `controlPlaneCommit` instead, and report drift from the canonical integration branch (`develop`, see `.agents/config/branching.json`) as information until integration. Agents never merge pull requests and never push `develop`, `main` or `prod`; branch and PR rules are in `.agents/context/branching.md`.

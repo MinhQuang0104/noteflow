@@ -10,8 +10,8 @@ Story action should. Root `AGENTS.md`, `.agents/routing/task-router.md` and
 the Runner contracts stay authoritative; if this file disagrees with them, they
 win and this file is stale.
 
-**Last verified:** 2026-11-28 against `main` at `fad4039` (`npm run test:v4`
-inventory: 848 test names).
+**Last verified:** 2026-11-28 against branch `feature/gitflow-migration` (`npm run test:v4`
+inventory: 902 test names).
 
 **Maintenance rule.** Any V4 Lite migration-lane change that adds, removes or
 re-scopes a component, gate, state store or decision updates this file in the
@@ -68,8 +68,8 @@ owner opens Story worktree (story-<epic>-<story>) in Orca
                            HIGH / ambiguity / failed checks → stop for owner
   → finalize_story         stops at review / Human Gate
   → owner approve_exact_scope + complete_story (manual, never autopilot)
-  → integrate-story        lock → scratch --no-ff merge → integration checks
-                           → fast-forward main → release claim (never pushes)
+  → integrate-story        propose (scratch preflight merge + push + PR develop, PR_OPEN)
+                           → owner merge on GitHub → land (sync develop, release claim)
 ```
 
 Without autopilot, each invocation runs one action and persists at most one
@@ -83,12 +83,14 @@ refresh it.
 
 Overnight variant (`v4-overnight.mjs`, design in
 `v4-overnight-runner-design.md`): the owner runs `prepare` in the evening
-(validate Plan and recipe coverage → Orca worktree from `main` → claim →
+(validate Plan and recipe coverage → Orca worktree from `develop` → claim →
 `start_story` → print the `--authorize-autopilot` command for the owner to
 run). `run` then loops `autopilot-status` per Story unattended, spawning one
 restricted `claude -p` child per `CONTINUE` action, and checks the night
-baseline after each child. Every human stop, the Human Gate, `complete_story`
-and `integrate-story` stay with the owner in the morning.
+baseline after each child (including overnight tripwires on the integration
+branch: `INTEGRATION_BRANCH` and `CANONICAL_NOT_ON_INTEGRATION`). Every human
+stop, the Human Gate, `complete_story` and `integrate-story` stay with the owner
+in the morning.
 
 ## 3. Components
 
@@ -145,9 +147,11 @@ and `integrate-story` stay with the owner in the morning.
 
 | File | Role |
 |---|---|
-| `story-registry.mjs` | claim / takeover / heartbeat / status / release / policy-drift / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`) |
+| `branching.mjs` + `.agents/config/branching.json` | Branch model configuration, validation, branch kinds, and allowed PR target validation |
+| `story-registry.mjs` | claim / takeover / heartbeat / status / release / policy-drift / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`); heartbeat states include `PR_OPEN` |
 | `story-scope.mjs` + `.agents/config/hot-paths.json` | Scope overlap and hot-path refusal, test-resource locks (`scripts/local.ps1 test` no longer infers `backend-test-db`; raw backend runners and `e2e-db` still do) |
-| `integrate-story.mjs` + `.agents/config/integration-checks.json` | Merge queue (full `test:v4` + completion check on the merge) |
+| `integrate-story.mjs` + `.agents/config/integration-checks.json` | PR-based `propose` (preflight scratch merge, push, PR into develop) and `land` (verify merged PR, fast-forward develop, release claim) |
+| `release.mjs` | Release lifecycle: `promote` (develop → main PR), `tag-rc`, `release` (main → prod PR), `publish` (GitHub release) |
 
 ### Overnight queue runner (`.agents/scripts/`)
 
@@ -303,6 +307,7 @@ Boundaries:
 | 2026-11-14 | Claims widen only through the owner-only, additive `refresh-scope`; the Lead never runs it | `references/autopilot.md` |
 | 2026-11-21 | Approval needs evidence for every Plan verification obligation (kernel, not prompt), closing the M3 run 6 gap | `v4-overnight-runner-design.md` §10.5; `references/runner-payloads.md` |
 | 2026-11-21 | A rework is a recorded decision: `apply-rework` commits a rework receipt with the findings | same §11.4; `references/agy-executor.md` |
+| 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
 
 ## 7. Current state and known gaps
 

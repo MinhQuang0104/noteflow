@@ -14,12 +14,13 @@ test('authority keeps the one-successor rule outside autopilot', () => {
   assert.match(router, /must stop before executing it unless `autopilot-status` returns `CONTINUE`/)
 })
 
-test('autopilot allowlist keeps git read-only', () => {
+test('autopilot allowlist keeps git read-only except for work branch pushes', () => {
   const reference = read('.agents/skills/v4-story-runner/references/autopilot.md')
   assert.doesNotMatch(reference, /"Bash\(git \*\)"/)
-  for (const command of ['push', 'reset', 'clean', 'stash', 'commit']) {
+  for (const command of ['reset', 'clean', 'stash', 'commit']) {
     assert.doesNotMatch(reference, new RegExp(`"Bash\\(git ${command}`), command)
   }
+  assert.match(reference, /"Bash\(git push origin feature\/\*\)"/)
   assert.match(reference, /"Bash\(orca terminal \*\)"/)
   const codexGit = [...reference.matchAll(/prefix_rule\(pattern=\["git", ([^\]]*)\]/g)].map(match => match[1])
   assert.ok(codexGit.length > 0)
@@ -56,8 +57,28 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
   const settings = JSON.parse(raw('.claude/settings.json'))
   assert.deepEqual(settings, documented)
   for (const entry of settings.permissions.allow) {
-    if (entry.startsWith('Bash(git ')) {
+    if (entry.startsWith('Bash(git push origin ')) {
+      assert.match(entry, /^Bash\(git push origin (feature|docs|chore|arch|fix)\/\*\)$/, entry)
+    } else if (entry.startsWith('Bash(git ')) {
       assert.match(entry, /^Bash\(git (status|diff|log|show|rev-parse|ls-files|merge-base|worktree list) \*\)$/, entry)
     }
   }
+  const expectedDeny = [
+    'Bash(gh pr merge*)',
+    'Bash(git push * develop*)',
+    'Bash(git push * main*)',
+    'Bash(git push * prod*)',
+    'Bash(git push --force*)',
+    'Bash(git push -f*)',
+    'Bash(git push * --force*)',
+    'Bash(git push *:*)',
+    'Bash(git push *+*)',
+    'Bash(git push *--all*)',
+    'Bash(git push *--mirror*)',
+    'Bash(git push *--delete*)',
+    'Bash(git push * -d *)',
+    'Bash(git push *--tags*)',
+    'Bash(git push * -f*)'
+  ]
+  assert.deepEqual(settings.permissions.deny, expectedDeny)
 })

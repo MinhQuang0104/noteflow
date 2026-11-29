@@ -1,0 +1,10 @@
+{
+  "schema": "branching-v1",
+  "integrationBranch": "develop",
+  "candidateBranch": "main",
+  "releaseBranch": "prod",
+  "storyPrefix": "feature/story-",
+  "legacyStoryPrefixes": ["MinhQuang0104/story-"],
+  "workPrefixes": ["feature/", "docs/", "chore/", "arch/", "fix/"],
+  "hotfixPrefix": "hotfix/"
+}
