@@ -33,7 +33,7 @@ Roles:
 |---|---|---|
 | Owner | the human | Product intent (BMAD), autopilot authorization, Human Gate, `complete_story`, takeover, conflicts |
 | Lead | Codex or Claude, mixable per Story, switchable mid-Story | Routing, context compile, scope gate, checkpoints, verification, review, integration command |
-| Worker | Antigravity (AGY, Gemini 3.8 Flash) via Orca terminal | Implementing one `executor: agy` slice inside its contract; never commits, never accepts |
+| Worker | Antigravity (AGY, Gemini 4 Hydrogen, Medium) via Orca terminal | Implementing one `executor: agy` slice inside its contract; never commits, never accepts |
 | Orca | desktop orchestrator | Worktrees, terminals, task/dispatch messaging to AGY |
 | Overnight driver | `v4-overnight.mjs` plus one headless `claude -p` child per action | Replaces the owner typing "continue" between autopilot steps; heartbeat, night tripwire, morning report; never runs owner operations, never integrates, never pushes |
 
@@ -308,6 +308,7 @@ Boundaries:
 | 2026-11-21 | Approval needs evidence for every Plan verification obligation (kernel, not prompt), closing the M3 run 6 gap | `v4-overnight-runner-design.md` §10.5; `references/runner-payloads.md` |
 | 2026-11-21 | A rework is a recorded decision: `apply-rework` commits a rework receipt with the findings | same §11.4; `references/agy-executor.md` |
 | 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
+| 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
 
 ## 7. Current state and known gaps
 
