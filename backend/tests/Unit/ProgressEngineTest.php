@@ -1,0 +1,106 @@
+<?php
+
+use App\Modules\Challenges\Domain\Progress\ProgressEngine;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
+use App\Modules\Challenges\Domain\Progress\WeekEvaluation;
+
+/** @param  list<string>  $doneDates */
+function evaluateProgressWeek(
+    string $weekStart,
+    array $doneDates,
+    string $accountToday = '2026-09-30',
+    string $startDate = '2026-09-01',
+    ?string $archivedOn = null,
+    array $periods = ['2026-09-01' => 3],
+): WeekEvaluation {
+    return (new ProgressEngine)->evaluateWeek(
+        weekStart: $weekStart,
+        startDate: $startDate,
+        accountToday: $accountToday,
+        archivedOn: $archivedOn,
+        timeline: new TargetTimeline($periods),
+        doneDates: $doneDates,
+    );
+}
+
+test('a 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3', function () {
+    $week = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20'];
+
+    foreach (range(2, 7) as $count) {
+        $evaluation = evaluateProgressWeek('2026-09-14', array_slice($week, 0, $count));
+
+        expect($evaluation->doneDays)->toBe($count)
+            ->and($evaluation->targetDays)->toBe(3)
+            ->and($evaluation->weekStart)->toBe('2026-09-14')
+            ->and($evaluation->weekEnd)->toBe('2026-09-20');
+    }
+});
+
+test('days before the start date, after account-today and after archived_on do not count', function () {
+    $week = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20'];
+
+    // Start date Wednesday: Monday and Tuesday are before it.
+    expect(evaluateProgressWeek('2026-09-14', $week, startDate: '2026-09-16', periods: ['2026-09-16' => 3])->doneDays)->toBe(5)
+        // Account-today Thursday: Friday to Sunday are after it.
+        ->and(evaluateProgressWeek('2026-09-14', $week, accountToday: '2026-09-17')->doneDays)->toBe(4)
+        // Archived on Tuesday: Wednesday to Sunday are after it.
+        ->and(evaluateProgressWeek('2026-09-14', $week, archivedOn: '2026-09-15')->doneDays)->toBe(2)
+        // The earliest bound wins when they combine.
+        ->and(evaluateProgressWeek('2026-09-14', $week, accountToday: '2026-09-19', startDate: '2026-09-15', archivedOn: '2026-09-18', periods: ['2026-09-15' => 3])->doneDays)->toBe(4);
+});
+
+test('only distinct Done days inside the evaluated week count', function () {
+    $evaluation = evaluateProgressWeek('2026-09-14', ['2026-09-13', '2026-09-14', '2026-09-14', '2026-09-16', '2026-09-21']);
+
+    expect($evaluation->doneDays)->toBe(2);
+});
+
+test('a week not ended and below target is in_progress', function () {
+    $evaluation = evaluateProgressWeek('2026-09-21', ['2026-09-21', '2026-09-22'], accountToday: '2026-09-24');
+
+    expect($evaluation->status)->toBe(WeekEvaluation::IN_PROGRESS)
+        ->and($evaluation->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'in_progress']);
+});
+
+test('the Sunday of the current week is not ended yet', function () {
+    expect(evaluateProgressWeek('2026-09-21', ['2026-09-21'], accountToday: '2026-09-27')->status)->toBe(WeekEvaluation::IN_PROGRESS)
+        ->and(evaluateProgressWeek('2026-09-21', ['2026-09-21'], accountToday: '2026-09-28')->status)->toBe(WeekEvaluation::NOT_MET);
+});
+
+test('a week reaching its target is met even before it ends', function () {
+    $evaluation = evaluateProgressWeek('2026-09-21', ['2026-09-21', '2026-09-22', '2026-09-23'], accountToday: '2026-09-23');
+
+    expect($evaluation->status)->toBe(WeekEvaluation::MET)
+        ->and($evaluation->toArray())->toBe(['done_days' => 3, 'target_days' => 3, 'status' => 'met']);
+});
+
+test('an ended week below target is not_met and an ended week above target stays met with every Done day', function () {
+    $below = evaluateProgressWeek('2026-09-14', ['2026-09-14', '2026-09-20']);
+    $above = evaluateProgressWeek('2026-09-14', ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17']);
+
+    expect($below->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met'])
+        ->and($above->toArray())->toBe(['done_days' => 4, 'target_days' => 3, 'status' => 'met']);
+});
+
+test('each week uses its own target when periods change', function () {
+    $periods = ['2026-09-01' => 2, '2026-09-21' => 4];
+    $done = ['2026-09-14', '2026-09-15', '2026-09-21', '2026-09-22', '2026-09-23'];
+
+    $older = evaluateProgressWeek('2026-09-14', $done, periods: $periods);
+    $newer = evaluateProgressWeek('2026-09-21', $done, periods: $periods);
+
+    expect($older->toArray())->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met'])
+        ->and($newer->toArray())->toBe(['done_days' => 3, 'target_days' => 4, 'status' => 'not_met']);
+});
+
+test('a week wholly after account-today counts nothing and is in_progress', function () {
+    expect(evaluateProgressWeek('2026-10-05', ['2026-10-05'], accountToday: '2026-09-30')->toArray())
+        ->toBe(['done_days' => 0, 'target_days' => 3, 'status' => 'in_progress']);
+});
+
+test('the engine rejects a week start that is not a Monday and malformed bounds', function () {
+    expect(fn () => evaluateProgressWeek('2026-09-15', []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => evaluateProgressWeek('2026-09-14', [], accountToday: '2026-9-30'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => evaluateProgressWeek('2026-09-14', [], startDate: 'start'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => evaluateProgressWeek('2026-09-14', [], archivedOn: '2026-13-01'))->toThrow(InvalidArgumentException::class);
+});

@@ -572,7 +572,43 @@ const weekDays = (overrides: Record<string, unknown> = {}) => ({
     editable: index >= 1,
     not_editable_reason: index >= 1 ? null : 'before_start',
   })),
+  evaluation: { done_days: 1, target_days: 3, status: 'not_met' },
   ...overrides,
+})
+
+test('getChallengeWeekDays returns the week evaluation, including more Done days than the target', async () => {
+  for (const evaluation of [
+    { done_days: 0, target_days: 3, status: 'in_progress' },
+    { done_days: 3, target_days: 3, status: 'met' },
+    { done_days: 4, target_days: 3, status: 'met' },
+    { done_days: 7, target_days: 7, status: 'met' },
+    { done_days: 2, target_days: 3, status: 'not_met' },
+  ]) {
+    const body = weekDays({ evaluation })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+
+    await expect(getChallengeWeekDays('challenge-1', '2026-09-14')).resolves.toEqual(body)
+  }
+})
+
+test('getChallengeWeekDays does not trust a malformed week evaluation', async () => {
+  const valid = weekDays()
+  const bodies = [
+    { ...valid, evaluation: null },
+    { ...valid, evaluation: { ...valid.evaluation, status: 'failed' } },
+    { ...valid, evaluation: { ...valid.evaluation, done_days: 8 } },
+    { ...valid, evaluation: { ...valid.evaluation, done_days: -1 } },
+    { ...valid, evaluation: { ...valid.evaluation, target_days: 0 } },
+    { ...valid, evaluation: { ...valid.evaluation, target_days: 2.5 } },
+    { ...valid, evaluation: { done_days: 1, target_days: 3 } },
+    { ...valid, evaluation: { ...valid.evaluation, streak: 2 } },
+  ]
+  for (const body of bodies) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeWeekDays('challenge-1', '2026-09-14').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Week day history did not match the contract.')
+  }
 })
 
 test('getChallengeWeekDays requests one Monday week and returns the seven days', async () => {

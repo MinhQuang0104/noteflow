@@ -568,7 +568,8 @@ paths:
         Each day carries its stored Done state and completion version, whether it has a
         journal, and whether it can be changed now. Editability is decided by the server
         from the challenge start date, account-today and the archive date; clients render
-        it and never derive it.
+        it and never derive it. The week evaluation comes from the same progress engine as
+        the current-week progress of Today and the challenge list.
       security:
         - sanctumCookie: []
       responses:
@@ -1799,6 +1800,39 @@ components:
           description: >-
             The next week has a day on or before account-today and, for an archived
             challenge, on or before its archive date.
+    WeekEvaluation:
+      type: object
+      additionalProperties: false
+      description: >-
+        The result of one Monday to Sunday week from the shared progress engine. Done days
+        count from the start date up to the earliest of the week end, account-today and the
+        archive date, and may exceed the target. The target is the one in effect for that
+        week, so a later target never reinterprets an older week. Clients render it and
+        never derive it. Every week day history response carries it (Story 3.1); it is not
+        listed as required there so typed fixtures written before Story 3.1 still compile.
+      required:
+        - done_days
+        - target_days
+        - status
+      properties:
+        done_days:
+          type: integer
+          minimum: 0
+          maximum: 7
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+        status:
+          type: string
+          enum:
+            - in_progress
+            - met
+            - not_met
+          description: >-
+            met once done_days reaches target_days, even before the week ends; not_met for a
+            week whose Sunday is before account-today and below its target; in_progress
+            otherwise.
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false
@@ -1814,6 +1848,8 @@ components:
           maxItems: 7
           items:
             $ref: '#/components/schemas/ChallengeWeekDay'
+        evaluation:
+          $ref: '#/components/schemas/WeekEvaluation'
     JournalProblemDetails:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'

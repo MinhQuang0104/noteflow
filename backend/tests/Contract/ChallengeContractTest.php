@@ -478,10 +478,13 @@ test('week day history success, validation and access branches satisfy OpenAPI c
     $week = $this->actingAs($owner)->getJson($url);
     assertChallengeContractResponse($validator, 'GET', $path, $week, 200);
     expect($week->json('days.5.not_editable_reason'))->toBeNull()
-        ->and($week->json('days.0.not_editable_reason'))->toBe('before_start');
+        ->and($week->json('days.0.not_editable_reason'))->toBe('before_start')
+        // This contract challenge has no stored target period, so its target is the default of one.
+        ->and($week->json('evaluation'))->toBe(['done_days' => 1, 'target_days' => 1, 'status' => 'met']);
     $current = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-21/days");
     assertChallengeContractResponse($validator, 'GET', $path, $current, 200);
-    expect($current->json('days.1.not_editable_reason'))->toBe('future');
+    expect($current->json('days.1.not_editable_reason'))->toBe('future')
+        ->and($current->json('evaluation'))->toBe(['done_days' => 0, 'target_days' => 1, 'status' => 'in_progress']);
 
     assertChallengeContractResponse($validator, 'GET', $path,
         $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-16/days"), 422);
@@ -489,19 +492,48 @@ test('week day history success, validation and access branches satisfy OpenAPI c
         $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/weeks/2026-09-14/days'), 404);
 });
 
-test('week day history contract rejects an unknown reason and a short week', function () {
+test('week day history contract rejects an unknown reason, a short week and a null or malformed evaluation', function () {
     $validator = challengeContractValidator();
     $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
     $day = ['local_date' => '2026-09-14', 'is_done' => false, 'completion_version' => 0, 'has_journal' => false, 'editable' => false, 'not_editable_reason' => 'before_start'];
     $week = ['start_date' => '2026-09-14', 'end_date' => '2026-09-20', 'has_previous' => false, 'has_next' => true];
+    $evaluation = ['done_days' => 4, 'target_days' => 3, 'status' => 'met'];
+    $path = '/api/v1/challenges/{id}/weeks/{week_start}/days';
+
+    // The valid shape, including more Done days than the target, passes.
+    $validator->validate('GET', $path, new Response(200, $headers, json_encode(
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => $evaluation], JSON_THROW_ON_ERROR)));
 
     foreach ([
-        ['week' => $week, 'days' => array_fill(0, 6, $day)],
-        ['week' => $week, 'days' => array_fill(0, 7, [...$day, 'not_editable_reason' => 'closed'])],
+        ['week' => $week, 'days' => array_fill(0, 6, $day), 'evaluation' => $evaluation],
+        ['week' => $week, 'days' => array_fill(0, 7, [...$day, 'not_editable_reason' => 'closed']), 'evaluation' => $evaluation],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => null],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'status' => 'failed']],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'done_days' => 8]],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'target_days' => 0]],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => ['done_days' => 4, 'target_days' => 3]],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'streak' => 1]],
     ] as $payload) {
-        expect(fn () => $validator->validate('GET', '/api/v1/challenges/{id}/weeks/{week_start}/days', new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+        expect(fn () => $validator->validate('GET', $path, new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
             ->toThrow(ValidationFailed::class);
     }
+});
+
+test('the challenge list week_progress keeps its shape and does not carry the evaluation status', function () {
+    $validator = challengeContractValidator();
+    $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
+    $challenge = [
+        'id' => (string) Str::uuid(), 'name' => 'Walk', 'description' => null, 'start_date' => '2026-09-14',
+        'archived_on' => null, 'target_days' => 3, 'row_version' => 1,
+        'created_at' => '2026-09-14T00:00:00+00:00', 'updated_at' => '2026-09-14T00:00:00+00:00',
+        'week_progress' => ['start_date' => '2026-09-21', 'end_date' => '2026-09-27', 'done_days' => 2, 'target_days' => 3],
+        'today' => ['local_date' => '2026-09-23', 'is_done' => false, 'completion_version' => 0],
+    ];
+
+    $validator->validate('GET', '/api/v1/challenges', new Response(200, $headers, json_encode(['challenges' => [$challenge]], JSON_THROW_ON_ERROR)));
+    $withStatus = [...$challenge, 'week_progress' => [...$challenge['week_progress'], 'status' => 'in_progress']];
+    expect(fn () => $validator->validate('GET', '/api/v1/challenges', new Response(200, $headers, json_encode(['challenges' => [$withStatus]], JSON_THROW_ON_ERROR))))
+        ->toThrow(ValidationFailed::class);
 });
 
 test('completion contract rejects a result without the shared week projection', function () {
