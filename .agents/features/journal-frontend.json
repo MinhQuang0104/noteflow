@@ -19,7 +19,7 @@
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeJournalEditor.vue": "d3d1f1a8f71368d597fc6c6c5610715a40626854",
-    "frontend/src/views/ChallengesView.vue": "a3adcd767066cea06b0d85b8d7cb587b0419bac5",
+    "frontend/src/views/ChallengesView.vue": "9681ca9708452317b6efa99702271aa2e014d1be",
     "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a",
     "frontend/src/views/__tests__/journal.spec.ts": "6d8548cc5f7dc2d0c897103a9b2f6be8dd782715",
     "frontend/src/api/__tests__/challenges.spec.ts": "02ea42f34ad86c8d5b7eadab25c8bebc3c301e26",

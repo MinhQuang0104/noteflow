@@ -11,8 +11,8 @@
     "frontend/src/api/challenges.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/stores/completionConflicts.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/stores/__tests__/completionConflicts.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/stores/completionConflicts.ts": "6f25441c95b7a93c4f4e61c54079719ce2a4848e",
+    "frontend/src/stores/__tests__/completionConflicts.spec.ts": "41ee4944bcaec834f789e8b9a3c7b936601759cf",
     "frontend/src/api/challenges.ts": "66ec9744b573e4409b02e70ee824195bf477191a"
   }
 }
