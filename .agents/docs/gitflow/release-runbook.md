@@ -69,6 +69,14 @@ Promotes a candidate from `main` to `prod` for production deployment.
    - Creates GitHub release `gh release create vX.Y.Z --target <merge-sha> --title vX.Y.Z` with release notes.
    - Fetches tags to synchronize local tags.
 
+4. **Back-merges (Mandatory after every release):**
+   The promotion and release merge commits exist only on `main` and `prod`, so after a release
+   `origin/prod` is no longer an ancestor of `origin/main`, nor `origin/main` of `origin/develop`
+   (the trees are identical; only ancestry differs).
+   - Open PR `prod → main` (`gh pr create --base main --head prod`); owner merges with a merge commit.
+   - Then open PR `main → develop` (`gh pr create --base develop --head main`); owner merges with a merge commit.
+   Until both are merged, the next `promote` and `release` are refused with `BACKMERGE_REQUIRED`.
+
 ---
 
 ## 3. Hotfix Lane (`hotfix/*`)
