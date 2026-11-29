@@ -86,6 +86,10 @@ autopilot:
     max_minutes_per_slice: 120
   lead_vendor: claude
   revoked: false
+  time_extensions:
+    - slice_id: "A"
+      minutes: 90
+      granted_at: "2026-11-29T09:00:19.197Z"
 ---
 
 # Story 2.5 execution plan
