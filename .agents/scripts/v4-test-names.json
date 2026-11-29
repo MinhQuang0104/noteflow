@@ -312,6 +312,7 @@
   "every emitted receipt schema has a reader, including legacy receipts",
   "every judgment flag a Plan risk flag maps to is accepted by check-escalation",
   "every lifecycle script that parses newline git path output disables path quoting",
+  "every registered recipe check that names test files names at least one existing file",
   "every status the action kernel or transactions emit has a Runner exit code",
   "evidence sets enforce a bounded path count",
   "exact explicitly accepted unrelated noise is excluded",
