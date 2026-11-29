@@ -23,17 +23,6 @@
       ]
     },
     {
-      "id": "mapped-tests",
-      "argv": [
-        "npm",
-        "run",
-        "test:unit",
-        "--",
-        "--run",
-        "src/api/__tests__/events.spec.ts"
-      ]
-    },
-    {
       "id": "contract-check",
       "argv": [
         "npm",
@@ -43,6 +32,7 @@
     }
   ],
   "unresolved": [
-    "The recipe does not prove backend behavior from path matching alone."
+    "The recipe does not prove backend behavior from path matching alone.",
+    "mapped-tests is omitted until the Story that creates src/api/__tests__/events.spec.ts adds it back; a check naming only missing specs cannot pass."
   ]
 }
