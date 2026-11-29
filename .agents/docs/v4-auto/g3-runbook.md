@@ -42,7 +42,8 @@ chuẩn `PASS`).
 ## Bước 0: Owner chuẩn bị (một lần)
 
 1. Pointer canonical `D:/Workspace/Tu_Hoc/New_Project_My_Note/.agent-state/active-run.json` là `IDLE`.
-2. AGY sẵn sàng như G1: đã đăng nhập, model Gemini 3.8 Flash (Medium).
+2. AGY sẵn sàng: đã đăng nhập, model Gemini 4 Hydrogen (Medium), Orchestrator tắt.
+   (G1/G3 gốc chạy với Gemini 3.8 Flash Medium; xem D2 amendment trong `v4-auto-design.md`.)
 3. Allowlist (`.agents/skills/v4-story-runner/references/autopilot.md`):
    - Claude: không cần làm gì. `.claude/settings.json` đã được commit trên nhánh
      kiến trúc, nên worktree smoke tạo từ nhánh đó tự có allowlist.

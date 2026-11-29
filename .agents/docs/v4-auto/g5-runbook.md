@@ -58,7 +58,8 @@ Chạy thử ngày 2026-10-10 trên clone tạm:
 
 ## Bước 0: Owner chuẩn bị (một lần)
 
-1. AGY sẵn sàng như G3: đã đăng nhập, model Gemini 3.8 Flash (Medium).
+1. AGY sẵn sàng như G3: đã đăng nhập, model Gemini 4 Hydrogen (Medium), Orchestrator tắt.
+   (G5 gốc chạy với Gemini 3.8 Flash Medium.)
 2. Codex: trong `~/.codex/rules/default.rules`, thêm các dòng `prefix_rule` mới
    của P6 (`story-registry.mjs`, `story-scope.mjs`, `integrate-story.mjs`) từ
    `.agents/skills/v4-story-runner/references/autopilot.md`. Nếu vẫn chạy

@@ -30,12 +30,18 @@ for parallel Stories. V3 contributes transport, not authority.
 | # | Decision |
 |---|---|
 | D1 | Upgrade of V4 ("V4 Auto"), not V5. |
-| D2 | AGY implements; Codex/Claude Lead reviews. AGY model stays Gemini 3.8 Flash. |
+| D2 | AGY implements; Codex/Claude Lead reviews. AGY model: Gemini 4 Hydrogen (Medium) since 2026-11-29; was Gemini 3.8 Flash (Medium). |
 | D3 | One Lead session per Story, kept for context; Plan/Git remain authority. |
 | D4 | Lead vendor may be mixed: Codex or Claude per Story, switchable mid-Story. |
 | D5 | Parallel Stories are opened manually by the owner in Orca; no master Lead. |
 | D6 | Scope overlap between active Stories is a hard refusal (explicit override only). |
 | D7 | Architecture work runs in parallel in its own worktree; it never waits for Stories to finish. Merge compatibility rules apply instead (§7). |
+
+D2 amendment (owner, 2026-11-29): AGY moves to Gemini 4 Hydrogen at thinking
+level Medium (its default is high), with Antigravity Orchestrator off so the
+model stays fixed. A Story keeps the model it started with: Story 2.5 finishes
+on Gemini 3.8 Flash, and the next Story starts on Hydrogen. The model is chosen
+in the Antigravity app; no script or receipt pins it.
 
 ## 1. Target flow (one Story)
 
