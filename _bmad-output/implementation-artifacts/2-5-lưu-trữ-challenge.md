@@ -1,7 +1,7 @@
 ---
 story_id: "2.5"
 title: Lưu trữ challenge
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 2.5: Lưu trữ challenge
