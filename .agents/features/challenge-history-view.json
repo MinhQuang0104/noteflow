@@ -14,19 +14,25 @@
     "tests/e2e/challenge-history.spec.ts",
     "frontend/src/components/CompletionConflictDialog.vue",
     "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
-    "tests/e2e/done-conflict.spec.ts"
+    "tests/e2e/done-conflict.spec.ts",
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "tests/e2e/challenge-archive.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/ChallengeWeekHistory.vue": "594312a149a5a5d5f527f0f29c172a68b9a60986",
-    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "59b6bf3d9f5a1d3aa32233e8774356ec9c5b49f3",
-    "frontend/src/views/ChallengesView.vue": "a3adcd767066cea06b0d85b8d7cb587b0419bac5",
+    "frontend/src/components/ChallengeWeekHistory.vue": "e8fcdf36785f4a9ee1631c8f7b9780c9941620a0",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "ab88972ffbe8b7686ff0cfa177f6706ffbc96eb0",
+    "frontend/src/views/ChallengesView.vue": "9681ca9708452317b6efa99702271aa2e014d1be",
     "frontend/src/components/ChallengeJournalEditor.vue": "d3d1f1a8f71368d597fc6c6c5610715a40626854",
-    "frontend/src/views/__tests__/challenges.spec.ts": "a2eaeccf37cab7faf83bc833b1b98db4bbaebbe6",
+    "frontend/src/views/__tests__/challenges.spec.ts": "c39ed8d4bdd1cabb774c32b275e3007044e3a2ac",
     "frontend/src/views/__tests__/journal.spec.ts": "6d8548cc5f7dc2d0c897103a9b2f6be8dd782715",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "1a9ff36fb7278cb8698106af54fc4d14d8c2468c",
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
-    "frontend/src/components/CompletionConflictDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/done-conflict.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "frontend/src/components/CompletionConflictDialog.vue": "f8e2aca7464ef8a1c64b73609d6ae8e422b460e0",
+    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts": "aaf8f2e2c77dc0471a8d60131646cb96a4e350d8",
+    "tests/e2e/done-conflict.spec.ts": "6d9812475160525861857c51576e93bf441ddce4",
+    "frontend/src/components/ChallengeArchiveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-archive.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }

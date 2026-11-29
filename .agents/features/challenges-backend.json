@@ -30,7 +30,13 @@
     "backend/tests/Feature/ChallengeApiTest.php",
     "backend/tests/Feature/ChallengePersistenceTest.php",
     "backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php",
-    "backend/tests/Feature/ChallengeWeekProgressTest.php"
+    "backend/tests/Feature/ChallengeWeekProgressTest.php",
+    "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+    "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+    "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+    "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+    "backend/tests/Feature/ChallengeArchiveTest.php",
+    "backend/tests/Feature/ChallengeArchiveApiTest.php"
   ],
   "anchor_blobs": {
     "backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php": "ad741105b78dd18fd97325fb5256ead736cd5d15",
@@ -44,9 +50,9 @@
     "contracts/openapi.yaml": "606842d282e8c5292e549055729cd91846cb36af",
     "docs/architecture/daily-record-field-ownership.md": "219c5fd3f0037e94ac9e0e54fff7a605e4e77631",
     "backend/tests/Unit/ChallengeDayWindowTest.php": "4c2a185ff6bbd7b913cca5adbb1f38fcfd59e9d1",
-    "backend/tests/Feature/ChallengeCompletionTest.php": "d1b10cac6e72cb237e56248f55a8fccbb4ad893f",
+    "backend/tests/Feature/ChallengeCompletionTest.php": "4ef0e07c6f9020b2301349bc7961af265e830536",
     "backend/tests/Feature/ChallengeCompletionApiTest.php": "8368dfcab6f2f7605ae2f2450b0db4dfa5b1ee00",
-    "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php": "b317e1aa16ddd028b0a7d1618552d1619180c003",
+    "backend/tests/Feature/ChallengeCompletionConcurrencyTest.php": "9c6c7d78317cb81029aebb399baa00a6f2f72d5b",
     "backend/tests/Feature/ChallengeWeekDaysTest.php": "dde335c36bb3695d1c7b1fd35239ecee4389386a",
     "backend/tests/Feature/ChallengeWeekDaysApiTest.php": "a79c6dae4b0439ca62b75a40227321fa46f981ef",
     "backend/tests/Contract/ChallengeContractTest.php": "e0c30f494af0aed169cc700c9efd84efb8794160",
@@ -59,6 +65,12 @@
     "backend/tests/Feature/ChallengeApiTest.php": "250023f0e04c34b8013295f9e53a662bfa0adedc",
     "backend/tests/Feature/ChallengePersistenceTest.php": "9c6959a2ebbc78ffdb1f272896efa9145d1cf375",
     "backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php": "58d5a842d11c9a2955fa607632ada02bb833b651",
-    "backend/tests/Feature/ChallengeWeekProgressTest.php": "f62072e9f3507ddb41fa37d96a168310e0e56d4e"
+    "backend/tests/Feature/ChallengeWeekProgressTest.php": "f62072e9f3507ddb41fa37d96a168310e0e56d4e",
+    "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/tests/Feature/ChallengeArchiveTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/tests/Feature/ChallengeArchiveApiTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }
