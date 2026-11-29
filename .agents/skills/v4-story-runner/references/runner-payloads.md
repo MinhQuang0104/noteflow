@@ -156,5 +156,5 @@ successful result is advisory only.
   E2E). The first `local.ps1 test` also builds and starts the per-worktree test
   runtime, so warm it before a 120 s check.
 - A started Story keeps its pinned policy: use the scripts in its own checkout,
-  even when `main` has newer ones. Integration is the point where the Story adopts
-  `main`, so `integrate-story.mjs` may come from the canonical checkout.
+  even when the integration branch (`develop`) has newer ones. Integration is the point where the Story adopts
+  the integration branch (`develop`), so `integrate-story.mjs` may come from the canonical checkout.

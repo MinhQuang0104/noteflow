@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createRegistryFixture } from './registry-test-fixture.mjs'
-import { createIntegrationFixture, assertTemporary } from './integration-test-fixture.mjs'
+import { createIntegrationFixture, assertTemporary, fakeGh } from './integration-test-fixture.mjs'
 import { claimStory, heartbeatStory, registryStatus } from './story-registry.mjs'
-import { integrateStory } from './integrate-story.mjs'
+import { proposeStory } from './integrate-story.mjs'
 
 test('status shows held hot paths and an integrating Story without changing its record', () => {
   const f = createRegistryFixture()
@@ -39,9 +39,10 @@ test('merge-conflict status survives scratch cleanup and ignores another generat
   const fixture = createIntegrationFixture()
   try {
     assertTemporary(fixture.f.root); assertTemporary(fixture.canonical)
-    fixture.write('src/implementation.txt', 'conflicting main change\n')
+    fixture.write('src/implementation.txt', 'conflicting develop change\n')
     fixture.git('add', 'src/implementation.txt'); fixture.git('commit', '-qm', 'fixture conflict')
-    assert.deepEqual(integrateStory(fixture.f.root, '9.1', 1, fixture.canonical).reasons, ['MERGE_CONFLICT'])
+    fixture.git('push', 'origin', 'develop')
+    assert.deepEqual(proposeStory(fixture.f.root, '9.1', 1, fixture.canonical, { gh: fakeGh() }).reasons, ['MERGE_CONFLICT'])
     const status = registryStatus(fixture.f.root)
     assert.equal(status.records[0].integrationStatus, 'MERGE_CONFLICT')
     assert.deepEqual(status.records[0].integrationPaths, ['src/implementation.txt'])
@@ -49,5 +50,24 @@ test('merge-conflict status survives scratch cleanup and ignores another generat
     const value = JSON.parse(readFileSync(marker, 'utf8'))
     writeFileSync(marker, JSON.stringify({ ...value, generation: 2 }))
     assert.equal(registryStatus(fixture.f.root).records[0].integrationStatus, 'READY_TO_INTEGRATE')
+  } finally { fixture.cleanup() }
+})
+
+test('status reports integrationStatus PR_OPEN with prNumber and prUrl from marker', () => {
+  const fixture = createIntegrationFixture()
+  try {
+    assertTemporary(fixture.f.root); assertTemporary(fixture.canonical)
+    const gh = fakeGh({
+      'pr list': '[]',
+      'pr create': '',
+      'pr view': JSON.stringify({ number: 42, url: 'https://github.com/example/repo/pull/42' })
+    })
+    const res = proposeStory(fixture.f.root, '9.1', 1, fixture.canonical, { gh })
+    assert.equal(res.status, 'APPLIED')
+    const status = registryStatus(fixture.f.root)
+    assert.equal(status.status, 'READY')
+    assert.equal(status.records[0].integrationStatus, 'PR_OPEN')
+    assert.equal(status.records[0].prNumber, 42)
+    assert.equal(status.records[0].prUrl, 'https://github.com/example/repo/pull/42')
   } finally { fixture.cleanup() }
 })

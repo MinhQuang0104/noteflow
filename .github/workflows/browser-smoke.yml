@@ -1,0 +1,79 @@
+name: Browser smoke
+
+# Opt-in Playwright smoke (owner decision 2026-11-29): it is skipped unless a pull
+# request carries the `run-browser-smoke` label or the workflow is started by hand
+# (`gh workflow run browser-smoke.yml --ref <branch>`). A skipped job still reports
+# the `browser-smoke` check as passing, so the rulesets keep it required: an opted-in
+# red run blocks the merge. Adding the label runs only this workflow, not ci.yml.
+
+on:
+  pull_request:
+    branches: [develop, main, prod]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: browser-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    name: browser-smoke
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-browser-smoke')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: noteflow_test
+          POSTGRES_USER: noteflow
+          POSTGRES_PASSWORD: noteflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U noteflow -d noteflow_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      CACHE_STORE: array
+      CACHE_DRIVER: array
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: noteflow_test
+      DB_USERNAME: noteflow
+      DB_PASSWORD: noteflow
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.12.0
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            tests/e2e/package-lock.json
+      - run: composer --working-dir=backend install --no-interaction --prefer-dist --no-progress
+      - run: php artisan migrate:fresh --force
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: tests/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - run: npm test
+        working-directory: tests/e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report
+          if-no-files-found: ignore
