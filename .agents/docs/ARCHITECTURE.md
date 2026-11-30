@@ -180,7 +180,8 @@ are test support, not components. `v4-verification-fixture.mjs` is one of them
 (`agent-desk`, Node ≥ 20, Vue without a build step). It gives the owner a local
 web UI on `http://127.0.0.1:4777` for Human Gate and owner-review work. The
 control plane does not load, call or depend on it, and nothing in this repo
-references it except this section. This entry was added on 2026-11-15 and
+references it except this section and the Story Canvas proposal
+(`v4-story-canvas-design.md`). This entry was added on 2026-11-15 and
 refreshed on 2026-11-28 from the tool's `main` at `ba4db8a`; per-feature tasks
 and result reports are in its `docs/tasks/`.
 
@@ -358,6 +359,7 @@ Boundaries:
 | Why V4 Auto looks like this | `.agents/docs/v4-auto-design.md` |
 | Overnight queue runner MVP (built; M3 pilot in §10, M4 Story 4.2 data in §11) | `.agents/docs/v4-overnight-runner-design.md`; driver `.agents/scripts/v4-overnight.mjs`, child settings `.agents/config/overnight-settings.json` |
 | How to build Runner payloads (Lead and overnight children) | `.agents/skills/v4-story-runner/references/runner-payloads.md` (not authority) |
+| Story Canvas: the Story process on a web board (proposal, not built) | `.agents/docs/v4-story-canvas-design.md` |
 | Deferred fully-automatic `auto` branch lane (stage 2) | `.agents/docs/v4-auto-lane-stage2-deferred.md` |
 | How a phase was built and gated | `.agents/docs/v4-auto/README.md`, `p*.md`, `g*-runbook.md` |
 | Kernel interface | `.agents/docs/v4-action-kernel.md` |
