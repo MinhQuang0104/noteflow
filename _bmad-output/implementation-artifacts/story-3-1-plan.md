@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:7718c877f2aa84305de0b125cf909556cda34fcd244a68dffacbd0a7e6df4287
   dependency_sprint_keys: [2-4-ghi-bù-và-sửa-lần-done-sai, 2-5-lưu-trữ-challenge]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [time_invariant, public_contract, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: 9c09aca3d1216497c71ec8ed87e20d6b907eb41a
     checkpoint_commit: f524422e72db5671f5e6ecf5883efef1ea3fb5de
     subject_digest: sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-1/A-implementation.json
         digest: sha256:1ef0ffdb800bd6bb1df022ae5cc6edceac81254547951322498717d27580f177
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-1/A-verification.json
+        digest: sha256:c6c7bac9cfad099ee830602344a7e0a32a1f2da21a3e8659d5d31c3f34bc3f11
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-1/A-review.json
+        digest: sha256:a81b2bd56a2478af63fb56b94c3e5a1e6931b63df759895fc4862d72c8d37470
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -51,6 +57,23 @@ slices:
       - ProgressEngineTest proves a 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3, days before the start date, after account-today and after archived_on do not count, a week not ended and below target is in_progress, a week reaching its target is met even before it ends, an ended week below target is not_met, and each week uses its own target when periods change
       - ChallengeWeekProgressTest and ChallengeWeekDaysTest prove Today, the challenge list and the week day history return the same done_days and target_days for the same week through the engine, an older week with an earlier target is evaluated with it, and the week day history carries the evaluation
       - ChallengeWeekDaysApiTest and ChallengeContractTest cover the evaluation in every week day history response against the OpenAPI schemas and the unchanged week_progress shape of the list
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: owner exact-scope review of a Lead-authored HIGH slice; all nine focused checks and the canonical recipes PASS; bounded diff of the 15 changed paths reviewed
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: f524422e72db5671f5e6ecf5883efef1ea3fb5de
+      risk_context_digest: sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-4]
@@ -70,8 +93,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T13:46:32.185Z"
