@@ -34,6 +34,7 @@ function historyWeek(): challengesApi.ChallengeWeekDaysResult {
       editable: local_date >= '2026-09-16' && local_date <= '2026-09-19',
       not_editable_reason: local_date < '2026-09-16' ? 'before_start' : local_date > '2026-09-19' ? 'future' : null,
     })),
+    evaluation: { done_days: 1, target_days: 3, status: 'in_progress' },
   }
 }
 
@@ -172,6 +173,8 @@ test('detail shows the week history and the list shows the stored week progress'
 
   expect(wrapper.get('[data-testid="challenge-list-progress"]').text()).toBe('1/3 ngày tuần này')
   expect(challengesApi.getChallengeWeekDays).toHaveBeenCalledWith(challenge.id, '2026-09-14')
+  expect(wrapper.get('#week-history-progress').text()).toBe('1/3 ngày')
+  expect(wrapper.get('#week-history-status').text()).toBe('Đang diễn ra')
   expect(wrapper.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
   expect(wrapper.get('[data-testid="history-day-2026-09-19"]').attributes('aria-pressed')).toBe('true')
   expect(wrapper.get('#challenge-journal-date').text()).toBe('Ngày ghi nhật ký: 2026-09-19')

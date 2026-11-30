@@ -11,6 +11,7 @@ import {
   type ChallengeWeekDay,
   type ChallengeWeekDaysResult,
   type CompletionSnapshot,
+  type WeekEvaluation,
 } from '../api/challenges'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
@@ -107,6 +108,32 @@ watch(
 )
 
 const days = computed<ChallengeWeekDay[]>(() => weekData.value?.days ?? [])
+const evaluation = computed<WeekEvaluation | undefined>(() => weekData.value?.evaluation)
+
+const statusLabels: Record<WeekEvaluation['status'], string> = {
+  met: 'Đạt mục tiêu',
+  not_met: 'Chưa đạt',
+  in_progress: 'Đang diễn ra',
+}
+
+const statusLabel = computed<string>(() => {
+  if (!evaluation.value) return ''
+  return statusLabels[evaluation.value.status] ?? ''
+})
+
+const statusBadgeClass = computed<string>(() => {
+  switch (evaluation.value?.status) {
+    case 'met':
+      return 'border border-emerald-300 bg-emerald-50 text-emerald-800'
+    case 'not_met':
+      return 'border border-rose-300 bg-rose-50 text-rose-800'
+    case 'in_progress':
+      return 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+    default:
+      return 'border border-slate-200 bg-slate-50 text-slate-700'
+  }
+})
+
 const selectedDay = computed<ChallengeWeekDay | null>(
   () => days.value.find((day) => day.local_date === selectedDate.value) ?? null,
 )
@@ -188,16 +215,51 @@ function selectDay(day: ChallengeWeekDay): void {
   selectedDate.value = day.local_date
 }
 
-function writeWeekDay(challengeId: string, start: string, snapshot: CompletionSnapshot): void {
+function writeWeekDay(
+  challengeId: string,
+  start: string,
+  snapshot: CompletionSnapshot,
+  weekProgress?: { done_days: number; target_days: number },
+): void {
   queryClient.setQueryData<ChallengeWeekDaysResult>(weekQueryKey(challengeId, start), (old) => {
     if (!old) return old
+    const prevDay = old.days.find((d) => d.local_date === snapshot.local_date)
+    const wasDone = prevDay?.is_done ?? false
+    const isDone = snapshot.is_done
+    const updatedDays = old.days.map((day) =>
+      day.local_date === snapshot.local_date
+        ? { ...day, is_done: snapshot.is_done, completion_version: snapshot.completion_version }
+        : day,
+    )
+
+    let updatedEvaluation = old.evaluation
+    if (old.evaluation) {
+      if (weekProgress && start === old.week.start_date) {
+        const doneDays = weekProgress.done_days
+        const targetDays = weekProgress.target_days
+        const status = doneDays >= targetDays ? 'met' : (old.week.end_date < props.accountDate ? 'not_met' : 'in_progress')
+        updatedEvaluation = {
+          done_days: doneDays,
+          target_days: targetDays,
+          status,
+        }
+      } else if (wasDone !== isDone) {
+        const delta = isDone ? 1 : -1
+        const doneDays = Math.max(0, old.evaluation.done_days + delta)
+        const targetDays = old.evaluation.target_days
+        const status = doneDays >= targetDays ? 'met' : (old.week.end_date < props.accountDate ? 'not_met' : 'in_progress')
+        updatedEvaluation = {
+          done_days: doneDays,
+          target_days: targetDays,
+          status,
+        }
+      }
+    }
+
     return {
       ...old,
-      days: old.days.map((day) =>
-        day.local_date === snapshot.local_date
-          ? { ...day, is_done: snapshot.is_done, completion_version: snapshot.completion_version }
-          : day,
-      ),
+      days: updatedDays,
+      ...(updatedEvaluation ? { evaluation: updatedEvaluation } : {}),
     }
   })
 }
@@ -239,7 +301,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     })
     if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
 
-    writeWeekDay(challengeId, start, result.completion)
+    writeWeekDay(challengeId, start, result.completion, result.week_progress)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
@@ -316,7 +378,7 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
 
   if (outcome.status === 'applied') {
     const result = outcome.result
-    writeWeekDay(props.challengeId, weekStart.value, result.completion)
+    writeWeekDay(props.challengeId, weekStart.value, result.completion, result.week_progress)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
@@ -468,7 +530,9 @@ async function retryLoad(): Promise<void> {
       </div>
     </div>
 
-    <p v-if="isLoading && !weekData" class="mt-4 text-sm text-slate-500" role="status">Đang tải lịch sử tuần…</p>
+    <p v-if="isLoading && !weekData" id="week-history-loading" class="mt-4 text-sm text-slate-500" role="status">
+      Đang tải lịch sử tuần…
+    </p>
 
     <div v-else-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
       <p>Không thể tải lịch sử tuần.</p>
@@ -482,89 +546,104 @@ async function retryLoad(): Promise<void> {
       </button>
     </div>
 
-    <ol v-else-if="weekData" class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
-      <li v-for="(day, index) in days" :key="day.local_date">
-        <button
-          type="button"
-          :data-testid="`history-day-${day.local_date}`"
-          :aria-label="dayLabel(day, index)"
-          :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
-          class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          :class="[
-            selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
-            day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
-            day.editable ? '' : 'bg-slate-50 text-slate-400',
-          ]"
-          @click="selectDay(day)"
-        >
-          <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
-          <span>{{ day.local_date.slice(8) }}</span>
-          <span aria-hidden="true" class="mt-0.5 h-4">
-            {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
-          </span>
-          <span v-if="day.local_date === accountDate" aria-hidden="true" class="text-[10px] font-semibold text-indigo-700">
-            Hôm nay
-          </span>
-        </button>
-      </li>
-    </ol>
+    <p v-else-if="!weekData || days.length === 0" id="week-history-empty" class="mt-4 text-sm text-slate-500" role="status">
+      Chưa có dữ liệu lịch sử cho tuần này.
+    </p>
 
-    <div v-if="selectedDay" id="history-selected-day" class="mt-4 space-y-3 rounded-lg bg-slate-50 p-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-sm font-semibold text-slate-900">
-          Ngày {{ selectedDay.local_date }}<span v-if="selectedDay.local_date === accountDate"> (hôm nay)</span>:
-          <span id="history-selected-state">{{ selectedDay.is_done ? 'Đã Done' : 'Chưa Done' }}</span>
+    <template v-else>
+      <div v-if="evaluation" id="week-history-result" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <span id="week-history-progress" class="font-semibold text-slate-700">{{ evaluation.done_days }}/{{ evaluation.target_days }} ngày</span>
+        <span
+          id="week-history-status"
+          class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
+          :class="statusBadgeClass"
+        >{{ statusLabel }}</span>
+      </div>
+
+      <ol class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
+        <li v-for="(day, index) in days" :key="day.local_date">
+          <button
+            type="button"
+            :data-testid="`history-day-${day.local_date}`"
+            :aria-label="dayLabel(day, index)"
+            :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
+            class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            :class="[
+              selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
+              day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
+              day.editable ? '' : 'bg-slate-50 text-slate-400',
+            ]"
+            @click="selectDay(day)"
+          >
+            <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
+            <span>{{ day.local_date.slice(8) }}</span>
+            <span aria-hidden="true" class="mt-0.5 h-4">
+              {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
+            </span>
+            <span v-if="day.local_date === accountDate" aria-hidden="true" class="text-[10px] font-semibold text-indigo-700">
+              Hôm nay
+            </span>
+          </button>
+        </li>
+      </ol>
+
+      <div v-if="selectedDay" id="history-selected-day" class="mt-4 space-y-3 rounded-lg bg-slate-50 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-900">
+            Ngày {{ selectedDay.local_date }}<span v-if="selectedDay.local_date === accountDate"> (hôm nay)</span>:
+            <span id="history-selected-state">{{ selectedDay.is_done ? 'Đã Done' : 'Chưa Done' }}</span>
+          </p>
+          <button
+            v-if="selectedDay.editable"
+            id="history-action-btn"
+            ref="actionButton"
+            type="button"
+            :aria-disabled="isSelectedSaving || !!mutationBlockedReason ? 'true' : 'false'"
+            :aria-busy="isSelectedSaving ? 'true' : 'false'"
+            data-testid="history-action-btn"
+            class="rounded-lg px-3 py-1.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+            :class="hasSelectedConflict
+              ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus-visible:outline-amber-600'
+              : selectedDay.is_done
+                ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
+                : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
+            @click="mutationBlockedReason ? undefined : handleAction()"
+          >
+            {{ isSelectedSaving ? 'Đang lưu…' : hasSelectedConflict ? 'Chọn trạng thái' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}
+          </button>
+        </div>
+
+        <p v-if="!selectedDay.editable" id="history-not-editable-reason" class="text-xs text-slate-600">
+          {{ reasonText(selectedDay) }}
         </p>
-        <button
-          v-if="selectedDay.editable"
-          id="history-action-btn"
-          ref="actionButton"
-          type="button"
-          :aria-disabled="isSelectedSaving || !!mutationBlockedReason ? 'true' : 'false'"
-          :aria-busy="isSelectedSaving ? 'true' : 'false'"
-          data-testid="history-action-btn"
-          class="rounded-lg px-3 py-1.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-          :class="hasSelectedConflict
-            ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus-visible:outline-amber-600'
-            : selectedDay.is_done
-              ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
-              : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
-          @click="mutationBlockedReason ? undefined : handleAction()"
-        >
-          {{ isSelectedSaving ? 'Đang lưu…' : hasSelectedConflict ? 'Chọn trạng thái' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}
-        </button>
-      </div>
+        <p v-else-if="mutationBlockedReason" class="text-xs text-amber-800" role="status">{{ mutationBlockedReason }}</p>
 
-      <p v-if="!selectedDay.editable" id="history-not-editable-reason" class="text-xs text-slate-600">
-        {{ reasonText(selectedDay) }}
-      </p>
-      <p v-else-if="mutationBlockedReason" class="text-xs text-amber-800" role="status">{{ mutationBlockedReason }}</p>
-
-      <p
-        v-if="selectedState?.status === 'saved' && selectedState.isDone === selectedDay.is_done && !hasSelectedConflict"
-        id="history-save-status"
-        role="status"
-        class="text-xs font-medium text-emerald-700"
-      >
-        {{ selectedState.isDone ? 'Đã lưu Done cho ngày này.' : 'Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.' }}
-      </p>
-      <p v-if="hasSelectedConflict || selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
-        {{ conflictMessage }}
-      </p>
-      <div v-if="selectedState?.status === 'failed' && !hasSelectedConflict" class="flex flex-wrap items-center gap-2">
-        <p id="history-error-status" role="alert" class="text-xs text-rose-700">{{ selectedState.message }}</p>
-        <button
-          v-if="selectedDay.editable"
-          id="history-retry-btn"
-          type="button"
-          class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-600"
-          @click="retryAction"
+        <p
+          v-if="selectedState?.status === 'saved' && selectedState.isDone === selectedDay.is_done && !hasSelectedConflict"
+          id="history-save-status"
+          role="status"
+          class="text-xs font-medium text-emerald-700"
         >
-          Thử lại
-        </button>
+          {{ selectedState.isDone ? 'Đã lưu Done cho ngày này.' : 'Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.' }}
+        </p>
+        <p v-if="hasSelectedConflict || selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
+          {{ conflictMessage }}
+        </p>
+        <div v-if="selectedState?.status === 'failed' && !hasSelectedConflict" class="flex flex-wrap items-center gap-2">
+          <p id="history-error-status" role="alert" class="text-xs text-rose-700">{{ selectedState.message }}</p>
+          <button
+            v-if="selectedDay.editable"
+            id="history-retry-btn"
+            type="button"
+            class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-600"
+            @click="retryAction"
+          >
+            Thử lại
+          </button>
+        </div>
       </div>
-    </div>
-    <p v-else-if="weekData" class="mt-4 text-xs text-slate-500">Chọn một ngày trong tuần để xem chi tiết.</p>
+      <p v-else-if="days.length > 0" class="mt-4 text-xs text-slate-500">Chọn một ngày trong tuần để xem chi tiết.</p>
+    </template>
 
     <div v-if="journalDate" class="mt-4">
       <slot name="journal" :date="journalDate" />
