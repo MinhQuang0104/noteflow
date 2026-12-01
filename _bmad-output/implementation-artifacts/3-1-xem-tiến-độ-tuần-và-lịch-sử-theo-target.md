@@ -1,7 +1,7 @@
 ---
 story_id: "3.1"
 title: Xem tiến độ tuần và lịch sử theo target
-status: review
+status: done
 ---
 
 # Story 3.1: Xem tiến độ tuần và lịch sử theo target
@@ -117,4 +117,5 @@ As a chủ tài khoản, I want xem Done/target và kết quả lịch sử, So 
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->

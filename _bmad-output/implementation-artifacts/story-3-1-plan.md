@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:fae1cc15a2508e6820a6d736da1776103bc8036f43092ceb51de5426d538dd61
 sprint_key: 3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -168,9 +168,7 @@ human_approval:
   approved_commit: "e64fc1d66595211d59a6fc2897ecaf78f69d4e7d"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T13:46:32.185Z"
