@@ -75,15 +75,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
-    baseline_commit: eb0d5166bb0e5465058d194c357f2762e98c2dce
-    checkpoint_commit: 53d0488c619648188e5a53f7b3efe29bb05a3120
-    subject_digest: sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4
-    changed_paths_sha256: sha256:8fd7bdabf8752b91e5413e3f310b2da6ec5ad799551c6bf7d2d64874b623c538
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-implementation.json
-        digest: sha256:2db9f9db8210c56bf072b257e3153fe40ab5a6593bed97eb8269774e4665a8d5
+    status: pending
     task_refs: [T-4]
     depends_on: [A]
     executor: agy
@@ -98,10 +90,30 @@ slices:
       - npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts in frontend
       - ChallengeWeekHistory.spec.ts proves the week shows "x/y ngày" with the week's target and "Đạt mục tiêu", "Chưa đạt" or "Đang diễn ra" from the evaluation, more Done days than the target such as 4/3 are shown, loading shows a status, an error shows retry and never the empty state, a week without data shows the no-data state, and the Story 2.4 and 2.6 history behaviour still passes
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-progress.spec.ts (a 3/7 challenge shows 2/3 then 4/3 after more Done days in Today and the history alike; an older week seeded with another target shows that target; a failed history load shows retry) and the existing challenge e2e
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: eb0d5166bb0e5465058d194c357f2762e98c2dce
+        checkpoint_commit: 53d0488c619648188e5a53f7b3efe29bb05a3120
+        subject_digest: sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4
+        changed_paths_sha256: sha256:8fd7bdabf8752b91e5413e3f310b2da6ec5ad799551c6bf7d2d64874b623c538
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-implementation.json
+            digest: sha256:2db9f9db8210c56bf072b257e3153fe40ab5a6593bed97eb8269774e4665a8d5
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 autopilot:
   schema_version: 1
