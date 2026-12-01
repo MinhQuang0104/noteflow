@@ -5,6 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { CONTAINER_EXIT, removeLeftover, runInContainer, snapshotTree, validContainer } from './heavy-container.mjs'
 
 // Machine-wide queue for heavy test suites: one suite at a time across every worktree and
 // repository, in FIFO order, below normal priority and on a share of the CPU threads.
@@ -16,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const POLL_MS = 1000
 const TOKEN = 'NOTEFLOW_HEAVY_TOKEN'
 const EXEC_TIMEOUT = 'NOTEFLOW_HEAVY_EXEC_TIMEOUT_MS'
-export const EXIT = { QUEUE_TIMEOUT: 75, CANCELLED: 76, EXEC_TIMEOUT: 124 }
+export const EXIT = { QUEUE_TIMEOUT: 75, CANCELLED: 76, CONTAINER_UNAVAILABLE: CONTAINER_EXIT, EXEC_TIMEOUT: 124 }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 export function loadConfig(root = ROOT) {
@@ -24,7 +25,8 @@ export function loadConfig(root = ROOT) {
   const profiles = Object.values(config.profiles ?? {})
   if (config.schema !== 'heavy-tests-v1' || !(config.cpuShare > 0 && config.cpuShare <= 1) ||
       !(config.queueTimeoutMinutes > 0) || !profiles.length || profiles.some(profile => typeof profile?.cwd !== 'string' ||
-        !Array.isArray(profile.argv) || !profile.argv.length || profile.argv.some(arg => typeof arg !== 'string' || !arg))) {
+        !Array.isArray(profile.argv) || !profile.argv.length || profile.argv.some(arg => typeof arg !== 'string' || !arg) ||
+        (profile.container !== undefined && !validContainer(profile.container)))) {
     throw new Error('HEAVY_CONFIG_INVALID')
   }
   return config
@@ -264,30 +266,44 @@ export function profileCommand(config, name, extra = []) {
   const profile = Object.hasOwn(config.profiles, name) ? config.profiles[name] : null
   if (!profile) throw new Error('HEAVY_PROFILE_UNKNOWN')
   if (extra.length && !profile.argv.includes('{args}')) throw new Error('HEAVY_PROFILE_TAKES_NO_ARGUMENTS')
-  return { cwd: profile.cwd, argv: profile.argv.flatMap(arg => arg === '{args}' ? extra : [arg]) }
+  return { cwd: profile.cwd, argv: profile.argv.flatMap(arg => arg === '{args}' ? extra : [arg]), ...(profile.container ? { container: profile.container } : {}) }
 }
 
 // `command` is injectable so a test can run a probe instead of a real suite.
-export async function runQueued({ profile, command, config = loadConfig(), env: outer = process.env, scan = scanUnmanaged }) {
-  const where = locations(outer), cwd = path.resolve(ROOT, command.cwd), log = text => process.stderr.write(`heavy-run: ${text}\n`)
+export async function runQueued({ profile, command, config = loadConfig(), env: outer = process.env, scan = scanUnmanaged, root = ROOT, docker = ['docker'] }) {
+  const where = locations(outer), cwd = path.resolve(root, command.cwd), log = text => process.stderr.write(`heavy-run: ${text}\n`)
   const { [EXEC_TIMEOUT]: execTimeout, ...env } = outer
   const timeoutMs = /^[1-9]\d*$/.test(execTimeout ?? '') ? Number(execTimeout) : null
   const finish = outcome => {
-    if (!outcome.timedOut) return outcome.exitCode
-    process.stderr.write(`HEAVY_RUN ${JSON.stringify({ status: 'EXEC_TIMEOUT' })}\n`)
-    return EXIT.EXEC_TIMEOUT
+    const stopped = outcome.timedOut ? 'EXEC_TIMEOUT' : outcome.unavailable ? 'CONTAINER_UNAVAILABLE' : null
+    if (!stopped) return outcome.exitCode
+    process.stderr.write(`HEAVY_RUN ${JSON.stringify({ status: stopped })}\n`)
+    return EXIT[stopped]
   }
-  if (bypassed(outer) || await holdsLock(env[TOKEN], where)) return finish(await execute(command.argv, cwd, env, timeoutMs))
-  const lock = await acquire({ profile, cwd: ROOT, timeoutMs: config.queueTimeoutMinutes * 60_000, where, log, scan })
+  if (bypassed(outer)) return finish(await execute(command.argv, cwd, env, timeoutMs))
+  // Taken before waiting: edits made while the run is queued must not change what it tests.
+  let tree = null
+  try { if (command.container) tree = snapshotTree(root) } catch (error) {
+    log(error.message)
+    return finish({ unavailable: true })
+  }
+  const name = `${where.scope}-suite`
+  const start = runEnv => command.container
+    ? runInContainer({ root, tree, container: command.container, name, argv: command.argv, timeoutMs, docker })
+    : execute(command.argv, cwd, runEnv, timeoutMs)
+  if (await holdsLock(env[TOKEN], where)) return finish(await start(env))
+  const lock = await acquire({ profile, cwd: root, timeoutMs: config.queueTimeoutMinutes * 60_000, where, log, scan })
   if (lock.status !== 'ACQUIRED') {
     process.stderr.write(`HEAVY_RUN ${JSON.stringify({ status: lock.status })}\n`)
     return EXIT[lock.status]
   }
   try {
-    const degraded = capCpu(config.cpuShare, log)
-    log(`running ${profile} in ${cwd}`)
-    const outcome = await execute(command.argv, cwd, { ...env, [TOKEN]: lock.id }, timeoutMs)
-    lock.release({ exitCode: outcome.exitCode, timedOut: outcome.timedOut, degraded })
+    if (removeLeftover(name, docker)) log(`removed the container of a killed run: ${name}`)
+    // A container has its own CPU limit.
+    const degraded = command.container ? [] : capCpu(config.cpuShare, log)
+    log(tree ? `running ${profile} on tree ${tree} in a ${command.container.cpus}-CPU Linux container` : `running ${profile} in ${cwd}`)
+    const outcome = await start({ ...env, [TOKEN]: lock.id })
+    lock.release({ exitCode: outcome.exitCode, timedOut: outcome.timedOut, degraded, ...(tree ? { tree } : {}) })
     return finish(outcome)
   } catch (error) {
     lock.release({ error: error.message })

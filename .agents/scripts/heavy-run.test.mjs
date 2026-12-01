@@ -37,7 +37,7 @@ function queue(t) {
     start(argv, { minutes = 1, extraEnv = {} } = {}) {
       const script = `const m = await import(${JSON.stringify(MODULE)})
 const config = { ...m.loadConfig(), queueTimeoutMinutes: ${minutes}, cpuShare: 0.5 }
-process.exit(await m.runQueued({ profile: 'probe', command: { cwd: '.', argv: ${JSON.stringify(argv)} }, config, scan: () => [] }))`
+process.exit(await m.runQueued({ profile: 'probe', command: { cwd: '.', argv: ${JSON.stringify(argv)} }, config, scan: () => [], docker: ['heavy-run-test-no-docker'] }))`
       const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...env, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
       children.push(child)
       let stdout = '', stderr = ''
@@ -237,6 +237,8 @@ test('profiles reject unknown names and arguments they cannot take', () => {
   const config = loadConfig()
   assert.deepEqual(profileCommand(config, 'v4', ['--test-reporter=tap']).argv,
     ['node', '--test', '--test-concurrency=6', '--test-reporter=tap', '.agents/scripts/*.test.mjs'])
+  assert.ok(profileCommand(config, 'v4').container)
+  assert.equal(profileCommand(config, 'e2e').container, undefined)
   assert.throws(() => profileCommand(config, 'e2e', ['--grep', 'x']), /HEAVY_PROFILE_TAKES_NO_ARGUMENTS/)
   for (const name of ['missing', 'toString']) assert.throws(() => profileCommand(config, name), /HEAVY_PROFILE_UNKNOWN/)
 })
