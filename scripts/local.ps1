@@ -280,6 +280,24 @@ function Enter-RuntimeLock {
     }
 }
 
+# One heavy suite at a time on this machine. Outside the queue this re-runs the same action through
+# it and exits with that result; inside, it returns and the action continues.
+function Enter-HeavyTestQueue {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Fail 'Node.js is required for the heavy test queue.'
+    }
+
+    $heavyRun = Join-Path $script:RepoRoot '.agents/scripts/heavy-run.mjs'
+    & node $heavyRun inside
+    if ($LASTEXITCODE -eq 0) {
+        return
+    }
+
+    $profileName = if ($Action -eq 'test') { 'backend' } else { 'e2e' }
+    & node $heavyRun run $profileName
+    exit $LASTEXITCODE
+}
+
 function Assert-DevIdentity {
     $names = @('APP_ENV', 'DB_HOST', 'DB_DATABASE', 'DB_URL')
     $values = @{}
@@ -437,6 +455,7 @@ Dev actions:
 Test actions:
   test       Start the isolated test profile, migrate test DB, and run backend tests.
   e2e        Start the isolated test profile and run Playwright in Compose mode.
+             Both wait for their turn in the machine-wide heavy test queue.
   test-stop  Stop only the isolated test services while retaining their volumes.
   test-down  Remove only the calling linked worktree test project and volumes.
 '@ | Write-Host
@@ -451,6 +470,9 @@ try {
         exit 0
     }
 
+    if ($Action -in @('test', 'e2e')) {
+        Enter-HeavyTestQueue
+    }
     Assert-Docker
     $mutatingActions = @('init', 'up', 'stop', 'migrate', 'owner', 'rebuild', 'test', 'e2e', 'test-stop', 'test-down')
     if ($mutatingActions -contains $Action) {

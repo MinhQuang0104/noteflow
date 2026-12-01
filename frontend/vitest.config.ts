@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Local runs share the machine with other worktrees; hosted CI keeps the default.
+    maxWorkers: process.env.GITHUB_ACTIONS === 'true' ? undefined : 3,
     exclude: [...configDefaults.exclude, 'e2e/**'],
     root: fileURLToPath(new URL('./', import.meta.url)),
   },

@@ -8,6 +8,7 @@ import {
   statSync,
 } from 'node:fs'
 import path from 'node:path'
+import { queuedSpawnOptions, queueStop } from './heavy-run.mjs'
 import { recordCheckFinished } from './v4-observations.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/i
@@ -307,14 +308,14 @@ export function executeCheck(root, spec, subject) {
   }
   let processResult
   try {
-    processResult = spawnSync(processSpec.file, processSpec.args, {
+    processResult = spawnSync(processSpec.file, processSpec.args, queuedSpawnOptions(spec.argv, {
       cwd: validated.cwd,
       encoding: 'utf8',
       windowsHide: true,
       shell: false,
       timeout: validated.timeout,
       maxBuffer: validated.outputCap,
-    })
+    }))
   } catch (error) {
     evidence.duration_ms = Date.now() - started
     evidence.reasons = [error.message || 'PROCESS_LAUNCH_FAILED']
@@ -331,6 +332,11 @@ export function executeCheck(root, spec, subject) {
       ? 'TIMEOUT'
       : processResult.error.code === 'ENOENT' ? 'PROCESS_LAUNCH_FAILED' : 'PROCESS_EXECUTION_ERROR'
     evidence.reasons = [reason]
+    return evidence
+  }
+  const stopped = queueStop(processResult.status, processResult.stderr)
+  if (stopped) {
+    evidence.reasons = [stopped === 'EXEC_TIMEOUT' ? 'TIMEOUT' : `HEAVY_${stopped}`]
     return evidence
   }
   if (processResult.status === 0) {

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { queuedSpawnOptions, queueStop } from './heavy-run.mjs'
 
 const STATUS_CODE = { PASS: 0, FAIL: 1, INCOMPLETE: 2, ERROR: 3 }
 const REGISTRY = '.agents/verification/registry.json'
@@ -71,15 +72,17 @@ function run(argv, cwd, environment = null) {
     executable = process.execPath
     args = [npmCli, ...args]
   }
-  const result = spawnSync(executable, args, {
+  const result = spawnSync(executable, args, queuedSpawnOptions(argv, {
     cwd,
     encoding: 'utf8',
     windowsHide: true,
     maxBuffer: MAX_OUTPUT,
     timeout: 120000,
     ...(environment ? { env: { ...process.env, ...environment } } : {}),
-  })
+  }))
   if (result.error || result.status === null) throw new Error('PROCESS_EXECUTION_ERROR')
+  const stopped = queueStop(result.status, result.stderr)
+  if (stopped) throw new Error(`HEAVY_${stopped}`)
   return { exitCode: result.status, output: `${result.stdout || ''}\n${result.stderr || ''}` }
 }
 
@@ -275,7 +278,7 @@ function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPat
     if (checkRun.error) {
       evidence.checks[index] = {
         id: check.id, status: 'ERROR', exitCode: null,
-        summary: checkRun.error === 'PROCESS_EXECUTION_ERROR' ? checkRun.error : 'PROCESS_EXECUTION_ERROR',
+        summary: checkRun.error.startsWith('HEAVY_') ? checkRun.error : 'PROCESS_EXECUTION_ERROR',
         evidence_ref: checkRun.evidence_ref,
       }
       pushReason(evidence, 'CHECK_EXECUTION_ERROR')

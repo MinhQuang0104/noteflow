@@ -1,0 +1,11 @@
+{
+  "schema": "heavy-tests-v1",
+  "cpuShare": 0.5,
+  "queueTimeoutMinutes": 60,
+  "profiles": {
+    "v4": { "cwd": ".", "argv": ["node", "--test", "--test-concurrency=6", "{args}", ".agents/scripts/*.test.mjs"] },
+    "backend": { "cwd": ".", "argv": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/local.ps1", "test"] },
+    "e2e": { "cwd": ".", "argv": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/local.ps1", "e2e"] },
+    "playwright": { "cwd": "tests/e2e", "argv": ["node", "node_modules/@playwright/test/cli.js", "test", "{args}"] }
+  }
+}

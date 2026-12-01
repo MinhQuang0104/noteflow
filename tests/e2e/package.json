@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-playwright-windows-cleanup.mjs",
-    "test": "playwright test"
+    "test": "node ../../.agents/scripts/heavy-run.mjs run playwright --"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

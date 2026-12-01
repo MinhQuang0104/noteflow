@@ -1,4 +1,14 @@
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+
+// One heavy suite at a time on this machine: the runner must hold the shared lock. Workers inherit it.
+if (process.env.TEST_WORKER_INDEX === undefined && !process.argv.includes('--list')) {
+  const heavyRun = fileURLToPath(new URL('../../.agents/scripts/heavy-run.mjs', import.meta.url))
+  if (spawnSync(process.execPath, [heavyRun, 'inside'], { windowsHide: true }).status !== 0) {
+    throw new Error('Playwright must run through the heavy test queue: use `npm --prefix tests/e2e test -- <args>` or `scripts/local.ps1 e2e`.')
+  }
+}
 
 const composeMode = process.env.NOTEFLOW_E2E_MODE === 'compose'
 const backendOrigin = process.env.NOTEFLOW_E2E_BACKEND_ORIGIN || (composeMode ? 'http://127.0.0.1:8001' : 'http://127.0.0.1:8000')
