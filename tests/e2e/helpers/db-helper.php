@@ -300,11 +300,11 @@ switch ($action) {
             fwrite(STDERR, "Invalid start_date\n");
             exit(1);
         }
-        $stmt = $pdo->prepare("
+        $stmt = $pdo->prepare('
             UPDATE challenges
             SET start_date = :start_date, updated_at = NOW()
             WHERE id = :challenge_id
-        ");
+        ');
         $stmt->execute([
             'challenge_id' => $challengeId,
             'start_date' => $startDate,
