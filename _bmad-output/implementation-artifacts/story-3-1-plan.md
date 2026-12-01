@@ -75,7 +75,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: c2e4592932264ff4c7f147687ee12e614f8e5550
     checkpoint_commit: bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc
     subject_digest: sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4
@@ -84,6 +84,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-implementation-attempt-2.json
         digest: sha256:c03e51b335afb9af803ce4e89b23439b4685f93aa05fbfd92618ebe9d5ce813a
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-verification-attempt-2.json
+        digest: sha256:c19112679ec9eea336a29fb9570c55526a2ed0af046c3d6992e72925804f7a52
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-review-attempt-2.json
+        digest: sha256:fbf72a33e7ce23d804d3fc253ddfd0bc88f8e9b35e70714350d3267536afeb02
     task_refs: [T-4]
     depends_on: [A]
     executor: agy
@@ -98,6 +104,23 @@ slices:
       - npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts in frontend
       - ChallengeWeekHistory.spec.ts proves the week shows "x/y ngày" with the week's target and "Đạt mục tiêu", "Chưa đạt" or "Đang diễn ra" from the evaluation, more Done days than the target such as 4/3 are shown, loading shows a status, an error shows retry and never the empty state, a week without data shows the no-data state, and the Story 2.4 and 2.6 history behaviour still passes
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-progress.spec.ts (a 3/7 challenge shows 2/3 then 4/3 after more Done days in Today and the history alike; an older week seeded with another target shows that target; a failed history load shows retry) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: independent Lead review of the AGY-authored MEDIUM slice B attempt 2 after the F-31B-1..3 rework; type-check, lint and 49 focused unit tests PASS; full e2e 83 passed, 5 skipped on an idle machine after two red runs under heavy load; the F-31B-1 unit test does not discriminate against attempt 1 (nit)
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc
+      risk_context_digest: sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
     attempt_history:
       - attempt_id: 1
         status: checkpointed
@@ -121,8 +144,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-11-29T13:46:32.185Z"

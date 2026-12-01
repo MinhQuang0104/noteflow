@@ -1,0 +1,153 @@
+{
+  "schema_version": 2,
+  "story_id": "3.1",
+  "slice_id": "B",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc",
+  "baseline_commit": "c2e4592932264ff4c7f147687ee12e614f8e5550",
+  "subject_digest": "sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4",
+  "created_from_head": "bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc",
+  "changed_paths_sha256": "sha256:4a6945fe4b8d852d5cc26114172d0be7868ea701a987eb81179fb1ab0638499c",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-1 worktree, Windows 11, Docker Desktop per-worktree runtime noteflow-test-8294a8fc5f10, on the attempt 2 tree; 83 passed, 5 skipped (4.3m); machine idle after a reboot, no other suite running; challenge-progress.spec.ts (AC-1, AC-2 real backend, AC-3) and done-conflict.spec.ts passed on laptop and phone"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e (earlier Lead run under load)",
+      "exit_code": 1,
+      "tool": "playwright",
+      "environment": "story-3-1 worktree, Windows 11, Docker Desktop per-worktree runtime noteflow-test-8294a8fc5f10, on the attempt 2 tree; same tree; 73 passed, 5 failed, 5 skipped, 5 did not run (11.5m); CPU measured 92-100 percent with another session running test:v4; failures challenge-archive:32 laptop, challenge-archive:18 phone (sign-in), content-conflict:92 phone, done-conflict:196 laptop and phone; superseded by the idle run"
+    },
+    {
+      "command": "npx vitest --run ChallengeWeekHistory.spec.ts challenges.spec.ts (attempt 2 spec against the attempt 1 component in a temporary export)",
+      "exit_code": 1,
+      "tool": "vitest",
+      "environment": "temporary git archive of c2e4592 with the attempt 2 spec; RED evidence: 1 failed (F-31B-2 no-Done-day test), 48 passed; the F-31B-1 test passes on attempt 1"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Independent Lead review of the AGY slice B correction attempt 2 (3 paths changed from c2e4592, scope gate PASS, no commits, contract and report digests match). AGY ran as Gemini 4 Hydrogen medium (attempt 1 used Gemini 3.8 Flash high, no longer offered); the owner chose it. Canonical verification PASS with type-check, lint and the two focused unit files (49 tests). F-31B-1 resolved: writeWeekDay only updates the written day; success and conflict paths invalidate the week query and conflict resolution refetches it; done_days, target_days and status appear in the component only in the template, read from the server evaluation. F-31B-2 resolved: a loaded week with no Done day shows \"Chưa có ngày hoàn thành.\" (role status) with the seven days; loading and error never show it; the unreachable branch is gone. F-31B-3 resolved: the AC-2 case runs on the real backend with dates computed from account-today, and all three db-helper seeding actions are used; the stubbed AC-1 and AC-3 cases are kept. E2E history on this exact tree, disclosed: the AGY run exited 1 (72 passed, 4 failed, 5 skipped, 7 did not run; the AGY e2e.log is a written summary, so the raw output is not retained), a Lead run exited 1 under 92-100 percent CPU (73 passed, 5 failed, 5 skipped, 5 did not run, 11.5m), and the final Lead run on an idle machine exited 0 (83 passed, 5 skipped, 4.3m, like attempt 1). The failing sets differed and included sign-in and content-conflict, which this slice does not touch; machine load is the likely cause but is not proven for the AGY run. Nit, not blocking: the new F-31B-1 unit test also passes against attempt 1, because the sync ACK already refetches the challenges queries, so it does not guard against client derivation before the refetch; it matches the fix text the Lead wrote, and the Plan obligations do not require more."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "tests/e2e/challenge-progress.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "tests/e2e/challenge-progress.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    },
+    {
+      "path": "tests/e2e/challenge-progress.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "7510fab66537ee9c436650cbc38695713c1eac333e64e1aa47570bc1e628d833"
+    }
+  ],
+  "scope_digest": "sha256:b7785491ff9c96c0f0c3ff314d474337c628e7efa0280c1fd45f79cff687bb3a",
+  "risk_context_digest": "sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711",
+  "reviewed_commit": "bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekHistory.spec.ts proves the week shows \"x/y ngày\" with the week's target and \"Đạt mục tiêu\", \"Chưa đạt\" or \"Đang diễn ra\" from the evaluation, more Done days than the target such as 4/3 are shown, loading shows a status, an error shows retry and never the empty state, a week without data shows the no-data state, and the Story 2.4 and 2.6 history behaviour still passes",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-progress.spec.ts (a 3/7 challenge shows 2/3 then 4/3 after more Done days in Today and the history alike; an older week seeded with another target shows that target; a failed history load shows retry) and the existing challenge e2e",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
