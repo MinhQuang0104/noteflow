@@ -28,6 +28,7 @@ export type CompletionProblemDetails = components['schemas']['CompletionProblemD
 export type ChallengeWeek = components['schemas']['ChallengeWeek']
 export type ChallengeWeekDay = components['schemas']['ChallengeWeekDay']
 export type ChallengeWeekDaysResult = components['schemas']['ChallengeWeekDaysResult']
+export type WeekEvaluation = components['schemas']['WeekEvaluation']
 export type ProblemDetails =
   | StateProblemDetails
   | ChallengeConflictProblemDetails
@@ -443,9 +444,26 @@ function isChallengeWeekDay(value: unknown): value is ChallengeWeekDay {
     typeof value.has_journal === 'boolean' && typeof value.editable === 'boolean' && reasonMatches
 }
 
-/** A week is trusted only with exactly seven well-formed days in date order. */
+const weekEvaluationStatuses: ReadonlySet<string> = new Set(['in_progress', 'met', 'not_met'])
+
+function isDayCount(value: unknown, minimum: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= minimum && value <= 7
+}
+
+/** The server's weekly result; Done days may exceed the target, up to seven. */
+export function isWeekEvaluation(value: unknown): value is WeekEvaluation {
+  return isRecord(value) && hasExactKeys(value, ['done_days', 'target_days', 'status']) &&
+    isDayCount(value.done_days, 0) && isDayCount(value.target_days, 1) &&
+    typeof value.status === 'string' && weekEvaluationStatuses.has(value.status)
+}
+
+/**
+ * A week is trusted only with exactly seven well-formed days in date order. The server
+ * sends the evaluation with every week; when present it must be well-formed.
+ */
 export function isChallengeWeekDaysResult(value: unknown): value is ChallengeWeekDaysResult {
-  if (!isRecord(value) || !hasExactKeys(value, ['week', 'days'])) return false
+  if (!isRecord(value) || !hasExactKeys(value, ['week', 'days'], ['evaluation'])) return false
+  if ('evaluation' in value && !isWeekEvaluation(value.evaluation)) return false
   const week = value.week
   if (!isRecord(week) || !hasExactKeys(week, ['start_date', 'end_date', 'has_previous', 'has_next']) ||
     typeof week.start_date !== 'string' || typeof week.end_date !== 'string' ||

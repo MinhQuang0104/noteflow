@@ -2,17 +2,23 @@
 
 namespace App\Modules\Challenges\Application\UseCases;
 
+use App\Modules\Challenges\Domain\Progress\ProgressEngine;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
 use App\Modules\Identity\Application\AccountTimeContextFactory;
 use App\Modules\Identity\Domain\AccountTimeContext;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The single source of current-week progress: clients render these fields and
- * never derive counts themselves.
+ * never derive counts themselves. The counts come from the shared ProgressEngine,
+ * so Today, the challenge list and the week day history agree for the same week.
  */
 final readonly class GetCurrentWeekProgressQuery
 {
-    public function __construct(private AccountTimeContextFactory $timeContextFactory) {}
+    public function __construct(
+        private AccountTimeContextFactory $timeContextFactory,
+        private ProgressEngine $engine,
+    ) {}
 
     /**
      * Challenges the owner does not own are omitted. Pass the context captured by a
@@ -33,7 +39,7 @@ final readonly class GetCurrentWeekProgressQuery
         $challenges = DB::table('challenges')
             ->where('owner_id', $ownerId)
             ->whereIn('id', $challengeIds)
-            ->pluck('start_date', 'id');
+            ->get(['id', 'start_date', 'archived_on']);
         if ($challenges->isEmpty()) {
             return [];
         }
@@ -42,42 +48,44 @@ final readonly class GetCurrentWeekProgressQuery
             $timezone = DB::table('account_states')->where('owner_id', $ownerId)->value('timezone');
             $context = $this->timeContextFactory->capture((string) $timezone);
         }
-        $ownedIds = $challenges->keys()->map(fn ($id): string => (string) $id)->all();
-        $lastCountedDay = min($context->weekEnd, $context->accountDate);
+        $ownedIds = $challenges->map(fn ($challenge): string => (string) $challenge->id)->all();
 
+        // The whole week is loaded once; the engine bounds what counts.
         $weekRecords = DB::table('challenge_daily_records')
             ->where('owner_id', $ownerId)
             ->whereIn('challenge_id', $ownedIds)
-            ->whereBetween('local_date', [$context->weekStart, $lastCountedDay])
+            ->whereBetween('local_date', [$context->weekStart, $context->weekEnd])
             ->get(['challenge_id', 'local_date', 'is_done', 'completion_version'])
             ->groupBy('challenge_id');
 
-        // Ascending order: the last period that started by account-today is in effect.
         $targetPeriods = DB::table('challenge_target_periods')
             ->where('owner_id', $ownerId)
             ->whereIn('challenge_id', $ownedIds)
-            ->orderBy('effective_from')
             ->get(['challenge_id', 'effective_from', 'target_days'])
             ->groupBy('challenge_id');
 
         $result = [];
-        foreach ($challenges as $id => $startDate) {
-            $records = $weekRecords->get((string) $id, collect());
-            $doneDays = $records
-                ->filter(fn ($record): bool => (bool) $record->is_done && (string) $record->local_date >= (string) $startDate)
-                ->count();
+        foreach ($challenges as $challenge) {
+            $id = (string) $challenge->id;
+            $records = $weekRecords->get($id, collect());
+            $evaluation = $this->engine->evaluateWeek(
+                weekStart: $context->weekStart,
+                startDate: (string) $challenge->start_date,
+                accountToday: $context->accountDate,
+                archivedOn: $challenge->archived_on !== null ? (string) $challenge->archived_on : null,
+                timeline: TargetTimeline::fromRows($targetPeriods->get($id, collect())),
+                doneDates: $records
+                    ->filter(fn ($record): bool => (bool) $record->is_done)
+                    ->map(fn ($record): string => (string) $record->local_date),
+            );
             $today = $records->first(fn ($record): bool => (string) $record->local_date === $context->accountDate);
 
-            $periods = $targetPeriods->get((string) $id, collect());
-            $inEffect = $periods->last(fn ($period): bool => (string) $period->effective_from <= $context->accountDate)
-                ?? $periods->first();
-
-            $result[(string) $id] = [
+            $result[$id] = [
                 'week_progress' => [
-                    'start_date' => $context->weekStart,
-                    'end_date' => $context->weekEnd,
-                    'done_days' => $doneDays,
-                    'target_days' => $inEffect !== null ? (int) $inEffect->target_days : 1,
+                    'start_date' => $evaluation->weekStart,
+                    'end_date' => $evaluation->weekEnd,
+                    'done_days' => $evaluation->doneDays,
+                    'target_days' => $evaluation->targetDays,
                 ],
                 'today' => [
                     'local_date' => $context->accountDate,

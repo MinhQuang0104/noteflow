@@ -206,9 +206,15 @@ export interface components {
       "has_previous": boolean
       "has_next": boolean
     }
+    "WeekEvaluation": {
+      "done_days": number
+      "target_days": number
+      "status": "in_progress" | "met" | "not_met"
+    }
     "ChallengeWeekDaysResult": {
       "week": components['schemas']["ChallengeWeek"]
       "days": Array<components['schemas']["ChallengeWeekDay"]>
+      "evaluation"?: components['schemas']["WeekEvaluation"]
     }
     "JournalProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["JournalConflictProblemDetails"] | components['schemas']["AfterArchiveProblemDetails"]
     "Notebook": {

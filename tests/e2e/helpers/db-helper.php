@@ -256,6 +256,92 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'count' => $count]);
         break;
 
+    case 'seed-target-period':
+        $challengeId = $argv[2] ?? '';
+        $effectiveFrom = $argv[3] ?? '';
+        $targetDays = (int) ($argv[4] ?? 0);
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $effectiveFrom);
+        if ($date === false || $date->format('Y-m-d') !== $effectiveFrom) {
+            fwrite(STDERR, "Invalid effective_from date\n");
+            exit(1);
+        }
+        if ($targetDays < 1 || $targetDays > 7) {
+            fwrite(STDERR, "Invalid target_days (must be 1-7)\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            INSERT INTO challenge_target_periods (owner_id, challenge_id, target_days, effective_from, created_at, updated_at)
+            SELECT u.id, :challenge_id, :target_days, :effective_from, NOW(), NOW()
+            FROM users u WHERE u.email = 'owner@example.test'
+            ON CONFLICT (challenge_id, effective_from) DO UPDATE
+            SET target_days = :target_days, updated_at = NOW()
+        ");
+        $stmt->execute([
+            'challenge_id' => $challengeId,
+            'target_days' => $targetDays,
+            'effective_from' => $effectiveFrom,
+        ]);
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'effective_from' => $effectiveFrom, 'target_days' => $targetDays], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'set-challenge-start-date':
+        $challengeId = $argv[2] ?? '';
+        $startDate = $argv[3] ?? '';
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate);
+        if ($date === false || $date->format('Y-m-d') !== $startDate) {
+            fwrite(STDERR, "Invalid start_date\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare('
+            UPDATE challenges
+            SET start_date = :start_date, updated_at = NOW()
+            WHERE id = :challenge_id
+        ');
+        $stmt->execute([
+            'challenge_id' => $challengeId,
+            'start_date' => $startDate,
+        ]);
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'start_date' => $startDate], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'seed-daily-record':
+        $challengeId = $argv[2] ?? '';
+        $localDate = $argv[3] ?? '';
+        $isDone = filter_var($argv[4] ?? 'true', FILTER_VALIDATE_BOOLEAN);
+        $completionVersion = (int) ($argv[5] ?? 1);
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $localDate);
+        if ($date === false || $date->format('Y-m-d') !== $localDate) {
+            fwrite(STDERR, "Invalid local_date\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            INSERT INTO challenge_daily_records (owner_id, challenge_id, local_date, is_done, completion_version, created_at, updated_at)
+            SELECT u.id, :challenge_id, :local_date, :is_done, :completion_version, NOW(), NOW()
+            FROM users u WHERE u.email = 'owner@example.test'
+            ON CONFLICT (challenge_id, local_date) DO UPDATE
+            SET is_done = :is_done, completion_version = :completion_version, updated_at = NOW()
+        ");
+        $stmt->execute([
+            'challenge_id' => $challengeId,
+            'local_date' => $localDate,
+            'is_done' => $isDone ? 1 : 0,
+            'completion_version' => $completionVersion,
+        ]);
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'local_date' => $localDate, 'is_done' => $isDone], JSON_THROW_ON_ERROR);
+        break;
+
     default:
         fwrite(STDERR, "Unknown action: {$action}\n");
         exit(1);

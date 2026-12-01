@@ -3,18 +3,23 @@
 namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Domain\ChallengeDayWindow;
+use App\Modules\Challenges\Domain\Progress\ProgressEngine;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
 use App\Modules\Identity\Application\AccountTimeContextFactory;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The seven days of one Monday to Sunday week of a challenge. Editability comes from
- * ChallengeDayWindow, so clients render it and never decide it themselves. Story 3.1
- * extends this read model with target periods and weekly evaluation.
+ * ChallengeDayWindow and the weekly evaluation from the shared ProgressEngine with the
+ * target in effect for that week, so clients render both and never decide them.
  */
 final readonly class GetChallengeWeekDaysQuery
 {
-    public function __construct(private AccountTimeContextFactory $timeContextFactory) {}
+    public function __construct(
+        private AccountTimeContextFactory $timeContextFactory,
+        private ProgressEngine $engine,
+    ) {}
 
     /**
      * $weekStart must already be a validated Monday (Y-m-d). Another owner's challenge is null.
@@ -22,6 +27,7 @@ final readonly class GetChallengeWeekDaysQuery
      * @return array{
      *     week: array{start_date: string, end_date: string, has_previous: bool, has_next: bool},
      *     days: list<array{local_date: string, is_done: bool, completion_version: int, has_journal: bool, editable: bool, not_editable_reason: string|null}>,
+     *     evaluation: array{done_days: int, target_days: int, status: string},
      * }|null
      */
     public function execute(int $ownerId, string $challengeId, string $weekStart): ?array
@@ -76,6 +82,20 @@ final readonly class GetChallengeWeekDaysQuery
                 'has_next' => $weekEnd < $lastWritableDay,
             ],
             'days' => $days,
+            'evaluation' => $this->engine->evaluateWeek(
+                weekStart: $weekStart,
+                startDate: (string) $challenge->start_date,
+                accountToday: $accountToday,
+                archivedOn: $archivedOn,
+                timeline: TargetTimeline::fromRows(DB::table('challenge_target_periods')
+                    ->where('owner_id', $ownerId)
+                    ->where('challenge_id', $challengeId)
+                    ->get(['effective_from', 'target_days'])),
+                doneDates: $records
+                    ->filter(fn ($record): bool => (bool) $record->is_done)
+                    ->keys()
+                    ->map(fn ($date): string => (string) $date),
+            )->toArray(),
         ];
     }
 }
