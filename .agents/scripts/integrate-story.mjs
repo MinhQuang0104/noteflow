@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontmatter } from './check-story-plan.mjs'
+import { queuedSpawnOptions, queueStop } from './heavy-run.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
 import { checkLeadGeneration, comparableWorktree, heartbeatStory, registryPaths, releaseStory } from './story-registry.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
@@ -111,11 +112,13 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
     for (const check of checks) {
       const argv = check.argv.map(arg => arg.replaceAll('<story-id>', storyId).replaceAll('<merge-head>', preflightMerge))
       const executable = argv[0] === 'node' ? process.execPath : argv[0]
-      const result = spawnSync(executable, argv.slice(1), { cwd: scratch, encoding: 'utf8', windowsHide: true,
-        shell: process.platform === 'win32' && executable === 'npm', timeout: 1800000, maxBuffer: 64 * 1024 * 1024 })
+      const result = spawnSync(executable, argv.slice(1), queuedSpawnOptions(argv, { cwd: scratch, encoding: 'utf8', windowsHide: true,
+        shell: process.platform === 'win32' && executable === 'npm', timeout: 1800000, maxBuffer: 64 * 1024 * 1024 }))
       const logPath = path.join(logDirectory, `${check.id}.log`)
       writeFileSync(logPath, (result.stdout ?? '') + (result.stderr ?? '') + (result.error ? `\n${result.error.message}` : ''))
       logs.push({ id: check.id, argv, exitCode: result.status, path: logPath })
+      const stopped = queueStop(result.status, result.stderr)
+      if (stopped) return blocked(failure('BLOCKED', `INTEGRATION_CHECK_${stopped}`, { logs }))
       if (result.error || result.status !== 0) return blocked(failure('BLOCKED', 'INTEGRATION_CHECK_FAILED', { logs }))
     }
     if (output(scratch, ['rev-parse', 'HEAD']) !== preflightMerge || output(scratch, ['status', '--porcelain']) !== '') {

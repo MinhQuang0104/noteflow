@@ -44,6 +44,10 @@ in separate projects, 102/102 passing in each) retired the inferred
 concurrent E2E is unproven. Raw runners keep the lock, and a Plan may still
 declare either resource explicitly.
 
+## Heavy test queue
+
+The worker's full suites wait in the machine-wide queue (root `AGENTS.md`, Heavy tests). Before treating a silent worker as stalled, run `node .agents/scripts/heavy-run.mjs status`: a worker whose ticket is queued or running is alive. The same applies to the Lead's reruns in step 7; run them in the background.
+
 ## Corrections and stops
 
 The correction loop starts from a `REWORK` policy decision with only open `VALID` findings. P2 policy is advisory: it grants no automatic correction, successor execution, or removal of a human stop, and `CHANGES_REQUIRED` alone never authorizes a fix.

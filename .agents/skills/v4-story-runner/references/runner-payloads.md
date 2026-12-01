@@ -150,6 +150,9 @@ successful result is advisory only.
   `cmd.exe /d /s /c …` in argv. `orca.exe` runs directly.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` before
   `docker exec -w /workspace/backend …`, or the path is rewritten.
+- `scripts/local.ps1 test` and `e2e`, Playwright and `npm run test:v4` wait for
+  their turn in the machine-wide heavy test queue; run them in the background.
+  A focused Playwright run is `npm --prefix tests/e2e test -- <args>`.
 - `scripts/local.ps1 test` takes no filter. For a focused backend run, use
   `docker exec -w /workspace/backend <worktree backend-test container> php artisan test --filter=<Name>`.
 - A fresh Story worktree needs `npm ci` in `frontend/` (and `tests/e2e/` for

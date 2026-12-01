@@ -158,6 +158,22 @@ test('subject drift and unsupported Node range make evidence non-reusable', () =
   }
 })
 
+test('a queued check that never ran is an error, not a failed check', () => {
+  const f = fixture()
+  try {
+    const subject = captureWorktreeSubject(f.root, ['fixtures/é space.txt'])
+    for (const [code, status, reason] of [[75, 'QUEUE_TIMEOUT', 'HEAVY_QUEUE_TIMEOUT'], [76, 'CANCELLED', 'HEAVY_CANCELLED'], [124, 'EXEC_TIMEOUT', 'TIMEOUT']]) {
+      const stopped = executeCheck(f.root, spec(['node', '-e',
+        `console.error('HEAVY_RUN ' + JSON.stringify({ status: '${status}' })); process.exitCode = ${code}`]), subject)
+      assert.equal(stopped.status, 'ERROR', JSON.stringify(stopped))
+      assert.deepEqual(stopped.reasons, [reason])
+    }
+    assert.equal(executeCheck(f.root, spec(['node', '-e', 'process.exit(75)']), subject).status, 'FAIL')
+  } finally {
+    f.cleanup()
+  }
+})
+
 test('option flags such as --format are not destructive commands, but format/rm/del still are', () => {
   const f = fixture()
   try {
