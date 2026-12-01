@@ -1,5 +1,42 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
+import { resetTestDatabase } from './helpers/db-state'
+import { getRuntimeMode, runTestPhp } from './helpers/php-runtime'
+
+const composeMode = getRuntimeMode() === 'compose'
+
+const testEnv = {
+  ...process.env,
+  APP_ENV: 'testing',
+  CACHE_STORE: 'array',
+  CACHE_DRIVER: 'array',
+  DB_CONNECTION: 'pgsql',
+  DB_HOST: composeMode ? 'postgres-test' : (process.env.DB_HOST || '127.0.0.1'),
+  DB_PORT: composeMode ? '5432' : (process.env.DB_PORT || '55414'),
+  DB_DATABASE: 'noteflow_test',
+  DB_USERNAME: process.env.DB_USERNAME || 'noteflow',
+  DB_PASSWORD: process.env.DB_PASSWORD || 'noteflow',
+  DB_URL: composeMode ? '' : (process.env.DB_URL || ''),
+}
+
+function runDbHelper(args: string[]): void {
+  runTestPhp(['db-helper.php', ...args], 'helpers', testEnv)
+}
+
+function shiftDate(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+async function login(page: Page): Promise<void> {
+  await page.goto('/sign-in')
+  await page.locator('input[name="email"]').fill('owner@example.test')
+  await page.locator('input[name="password"]').fill('secret123')
+  await page.locator('button[type="submit"]').click()
+  await expect(page).toHaveURL(/\/today$/)
+}
+
 // Story 3.1 — Xem tiến độ tuần và lịch sử theo target
 // Verifies weekly progress and evaluation in Today and History, target timeline for older weeks,
 // and distinct error with retry and no-data states.
@@ -233,41 +270,6 @@ test.describe('Story 3.1 — Xem tiến độ tuần và lịch sử theo target
     await expect(todayRow.getByTestId('challenge-progress')).toContainText('4/3 ngày tuần này')
   })
 
-  test('an older week seeded with another target shows that target (AC-2)', async ({ page }) => {
-    // Current week has target 3 (0 Done), older week has target 2 (2 Done)
-    await installFakeServer(page, [
-      ['2026-09-08', { is_done: true, completion_version: 1, journal: null, journal_version: 0 }],
-      ['2026-09-09', { is_done: true, completion_version: 1, journal: null, journal_version: 0 }],
-    ])
-
-    await page.goto(`/challenges/${challengeId}`)
-    await expect(page.locator('#challenge-week-history')).toBeVisible()
-
-    // Current week shows target 3 (0/3 ngày)
-    await expect(page.locator('#week-history-range')).toHaveText('2026-09-14 – 2026-09-20')
-    await expect(page.locator('#week-history-progress')).toHaveText('0/3 ngày')
-    await expect(page.locator('#week-history-status')).toHaveText('Đang diễn ra')
-
-    // Navigate to older week with "Tuần trước"
-    const prevBtn = page.locator('#week-history-previous')
-    await expect(prevBtn).toBeEnabled()
-    await prevBtn.click()
-
-    // Older week evaluates with its effective target (target 2: "2/2 ngày", "Đạt mục tiêu")
-    await expect(page.locator('#week-history-range')).toHaveText('2026-09-07 – 2026-09-13')
-    await expect(page.locator('#week-history-progress')).toHaveText('2/2 ngày')
-    await expect(page.locator('#week-history-status')).toHaveText('Đạt mục tiêu')
-
-    // Navigate back to current week with "Tuần sau"
-    const nextBtn = page.locator('#week-history-next')
-    await expect(nextBtn).toBeEnabled()
-    await nextBtn.click()
-
-    // Current week retains its own target (target 3: "0/3 ngày")
-    await expect(page.locator('#week-history-range')).toHaveText('2026-09-14 – 2026-09-20')
-    await expect(page.locator('#week-history-progress')).toHaveText('0/3 ngày')
-  })
-
   test('a failed history load shows retry and never the empty state (AC-3)', async ({ page }) => {
     const server = await installFakeServer(page, [
       ['2026-09-16', { is_done: true, completion_version: 1, journal: null, journal_version: 0 }],
@@ -297,6 +299,77 @@ test.describe('Story 3.1 — Xem tiến độ tuần và lịch sử theo target
     await expect(errorBlock).toHaveCount(0)
     await expect(page.locator('#week-history-result')).toBeVisible()
     await expect(page.locator('#week-history-progress')).toHaveText('2/3 ngày')
+    await expect(page.locator('#week-history-status')).toHaveText('Đang diễn ra')
+  })
+})
+
+test.describe('Story 3.1 — Tiến độ tuần theo target timeline (real backend AC-2)', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('an older week seeded with another target shows that target and status from the real backend (AC-2)', async ({ page }) => {
+    const accountResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/account') && res.request().method() === 'GET' && res.status() === 200,
+    )
+    await login(page)
+
+    const accountRes = await accountResponsePromise
+    const accountData = (await accountRes.json()) as {
+      account_date: string
+      week: { start_date: string; end_date: string }
+    }
+    const currentWeekStart = accountData.week.start_date
+    const currentWeekEnd = accountData.week.end_date
+    const olderWeekStart = shiftDate(currentWeekStart, -7)
+    const olderWeekEnd = shiftDate(currentWeekStart, -1)
+    const twoWeeksAgoMonday = shiftDate(currentWeekStart, -14)
+
+    // Create the challenge through the app
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Đọc sách theo giai đoạn')
+    await page.locator('#create-target').fill('3')
+    await page.locator('#create-submit-btn').click()
+
+    await expect(page.locator('#challenge-detail-name')).toHaveText('Đọc sách theo giai đoạn')
+    const createdChallengeId = page.url().split('/').pop()!
+
+    // Move start_date at least two weeks back, seed target periods for the older week (2) and current week (5),
+    // and seed 2 Done days in the fully past week.
+    runDbHelper(['set-challenge-start-date', createdChallengeId, twoWeeksAgoMonday])
+    runDbHelper(['seed-target-period', createdChallengeId, twoWeeksAgoMonday, '2'])
+    runDbHelper(['seed-target-period', createdChallengeId, currentWeekStart, '5'])
+    runDbHelper(['seed-daily-record', createdChallengeId, olderWeekStart, 'true', '1'])
+    runDbHelper(['seed-daily-record', createdChallengeId, shiftDate(olderWeekStart, 1), 'true', '1'])
+
+    // Reload detail page so the history fetches fresh data from the backend
+    await page.reload()
+    await expect(page.locator('#challenge-week-history')).toBeVisible()
+
+    // Current week evaluates with its effective target (target 5: "0/5 ngày", "Đang diễn ra")
+    await expect(page.locator('#week-history-range')).toHaveText(`${currentWeekStart} – ${currentWeekEnd}`)
+    await expect(page.locator('#week-history-progress')).toHaveText('0/5 ngày')
+    await expect(page.locator('#week-history-status')).toHaveText('Đang diễn ra')
+
+    // Navigate to the fully past week with "Tuần trước"
+    const prevBtn = page.locator('#week-history-previous')
+    await expect(prevBtn).toBeEnabled()
+    await prevBtn.click()
+
+    // Older week evaluates with its effective target (target 2: "2/2 ngày", "Đạt mục tiêu")
+    await expect(page.locator('#week-history-range')).toHaveText(`${olderWeekStart} – ${olderWeekEnd}`)
+    await expect(page.locator('#week-history-progress')).toHaveText('2/2 ngày')
+    await expect(page.locator('#week-history-status')).toHaveText('Đạt mục tiêu')
+
+    // Navigate back to current week with "Tuần sau"
+    const nextBtn = page.locator('#week-history-next')
+    await expect(nextBtn).toBeEnabled()
+    await nextBtn.click()
+
+    // Current week retains its own later target (target 5: "0/5 ngày", "Đang diễn ra")
+    await expect(page.locator('#week-history-range')).toHaveText(`${currentWeekStart} – ${currentWeekEnd}`)
+    await expect(page.locator('#week-history-progress')).toHaveText('0/5 ngày')
     await expect(page.locator('#week-history-status')).toHaveText('Đang diễn ra')
   })
 })

@@ -816,19 +816,45 @@ test('proves an error shows retry and never renders the empty state', async () =
   expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(0)
 })
 
-test('proves a week without data shows the no-data state and does not show the days grid or error state', async () => {
-  const emptyWeekData: challengesApi.ChallengeWeekDaysResult = {
-    week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: false },
-    days: [],
-  }
-  vi.mocked(challengesApi.getChallengeWeekDays).mockResolvedValue(emptyWeekData)
+test('proves a loaded seven-day week with no Done day shows the no-data state while keeping the seven days and no error', async () => {
+  const noDoneWeek = weekStarting('2026-09-14', false, false, { done_days: 0, target_days: 3, status: 'in_progress' })
+  vi.mocked(challengesApi.getChallengeWeekDays).mockResolvedValue(noDoneWeek)
   const w = await mountHistory()
 
-  expect(w.get('#week-history-empty').text()).toBe('Chưa có dữ liệu lịch sử cho tuần này.')
+  expect(w.get('#week-history-empty').text()).toBe('Chưa có ngày hoàn thành.')
   expect(w.get('#week-history-empty').attributes('role')).toBe('status')
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
   expect(w.find('#week-history-error').exists()).toBe(false)
-  expect(w.find('#week-history-result').exists()).toBe(false)
-  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(0)
+})
+
+test('marking Done invalidates the week query and renders the server evaluation rather than computing +1 on the client', async () => {
+  const initialWeek = currentWeek({ done_days: 1, target_days: 3, status: 'in_progress' })
+  const refetchedWeek = currentWeek({ done_days: 3, target_days: 4, status: 'in_progress' })
+  refetchedWeek.days = refetchedWeek.days.map((d) =>
+    d.local_date === '2026-09-17' ? { ...d, is_done: true, completion_version: 1 } : d,
+  )
+
+  vi.mocked(challengesApi.getChallengeWeekDays)
+    .mockResolvedValueOnce(initialWeek)
+    .mockResolvedValue(refetchedWeek)
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValueOnce({
+    completion: { challenge_id: challengeId, local_date: '2026-09-17', is_done: true, completion_version: 1 },
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 2, target_days: 3 },
+    account_revision: 5,
+    data_epoch: 1,
+  })
+
+  const w = await mountHistory()
+  expect(w.get('#week-history-progress').text()).toBe('1/3 ngày')
+  expect(w.get('#week-history-status').text()).toBe('Đang diễn ra')
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(vi.mocked(challengesApi.getChallengeWeekDays).mock.calls.length).toBeGreaterThanOrEqual(2)
+  expect(w.get('#week-history-progress').text()).toBe('3/4 ngày')
+  expect(w.get('#week-history-status').text()).toBe('Đang diễn ra')
 })
 
 test('marking Done updates the week evaluation in the history immediately', async () => {

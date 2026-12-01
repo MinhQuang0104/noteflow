@@ -109,6 +109,7 @@ watch(
 
 const days = computed<ChallengeWeekDay[]>(() => weekData.value?.days ?? [])
 const evaluation = computed<WeekEvaluation | undefined>(() => weekData.value?.evaluation)
+const hasDoneDay = computed<boolean>(() => days.value.some((day) => day.is_done))
 
 const statusLabels: Record<WeekEvaluation['status'], string> = {
   met: 'Đạt mục tiêu',
@@ -215,51 +216,16 @@ function selectDay(day: ChallengeWeekDay): void {
   selectedDate.value = day.local_date
 }
 
-function writeWeekDay(
-  challengeId: string,
-  start: string,
-  snapshot: CompletionSnapshot,
-  weekProgress?: { done_days: number; target_days: number },
-): void {
+function writeWeekDay(challengeId: string, start: string, snapshot: CompletionSnapshot): void {
   queryClient.setQueryData<ChallengeWeekDaysResult>(weekQueryKey(challengeId, start), (old) => {
     if (!old) return old
-    const prevDay = old.days.find((d) => d.local_date === snapshot.local_date)
-    const wasDone = prevDay?.is_done ?? false
-    const isDone = snapshot.is_done
-    const updatedDays = old.days.map((day) =>
-      day.local_date === snapshot.local_date
-        ? { ...day, is_done: snapshot.is_done, completion_version: snapshot.completion_version }
-        : day,
-    )
-
-    let updatedEvaluation = old.evaluation
-    if (old.evaluation) {
-      if (weekProgress && start === old.week.start_date) {
-        const doneDays = weekProgress.done_days
-        const targetDays = weekProgress.target_days
-        const status = doneDays >= targetDays ? 'met' : (old.week.end_date < props.accountDate ? 'not_met' : 'in_progress')
-        updatedEvaluation = {
-          done_days: doneDays,
-          target_days: targetDays,
-          status,
-        }
-      } else if (wasDone !== isDone) {
-        const delta = isDone ? 1 : -1
-        const doneDays = Math.max(0, old.evaluation.done_days + delta)
-        const targetDays = old.evaluation.target_days
-        const status = doneDays >= targetDays ? 'met' : (old.week.end_date < props.accountDate ? 'not_met' : 'in_progress')
-        updatedEvaluation = {
-          done_days: doneDays,
-          target_days: targetDays,
-          status,
-        }
-      }
-    }
-
     return {
       ...old,
-      days: updatedDays,
-      ...(updatedEvaluation ? { evaluation: updatedEvaluation } : {}),
+      days: old.days.map((day) =>
+        day.local_date === snapshot.local_date
+          ? { ...day, is_done: snapshot.is_done, completion_version: snapshot.completion_version }
+          : day,
+      ),
     }
   })
 }
@@ -301,7 +267,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     })
     if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
 
-    writeWeekDay(challengeId, start, result.completion, result.week_progress)
+    writeWeekDay(challengeId, start, result.completion)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
@@ -325,6 +291,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     })
     await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
     actionStates.value[key] = { status: 'saved', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
+    void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
   } catch (error: unknown) {
     if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
     const snapshot = completionConflictSnapshot(error, challengeId, date)
@@ -378,7 +345,7 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
 
   if (outcome.status === 'applied') {
     const result = outcome.result
-    writeWeekDay(props.challengeId, weekStart.value, result.completion, result.week_progress)
+    writeWeekDay(props.challengeId, weekStart.value, result.completion)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
@@ -546,11 +513,7 @@ async function retryLoad(): Promise<void> {
       </button>
     </div>
 
-    <p v-else-if="!weekData || days.length === 0" id="week-history-empty" class="mt-4 text-sm text-slate-500" role="status">
-      Chưa có dữ liệu lịch sử cho tuần này.
-    </p>
-
-    <template v-else>
+    <template v-else-if="weekData">
       <div v-if="evaluation" id="week-history-result" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span id="week-history-progress" class="font-semibold text-slate-700">{{ evaluation.done_days }}/{{ evaluation.target_days }} ngày</span>
         <span
@@ -559,6 +522,10 @@ async function retryLoad(): Promise<void> {
           :class="statusBadgeClass"
         >{{ statusLabel }}</span>
       </div>
+
+      <p v-if="!hasDoneDay" id="week-history-empty" class="mt-3 text-sm text-slate-500" role="status">
+        Chưa có ngày hoàn thành.
+      </p>
 
       <ol class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
         <li v-for="(day, index) in days" :key="day.local_date">
