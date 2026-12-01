@@ -33,7 +33,9 @@
       "Bash(git push *--delete*)",
       "Bash(git push * -d *)",
       "Bash(git push *--tags*)",
-      "Bash(git push * -f*)"
+      "Bash(git push * -f*)",
+      "Bash(node *owner-payload.mjs*)",
+      "PowerShell(node *owner-payload.mjs*)"
     ]
   }
 }

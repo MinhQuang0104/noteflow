@@ -2,9 +2,10 @@
 
 ## Status
 
-**PROPOSAL, not built.** Owner decisions of 2026-11-29 and 2026-11-30 are
-recorded below. This record is a design rationale: the router and the Runner
-do not load it, and it grants no authority. The parts in this repository
+**P0 approved (PR #16), P1 built on 2026-12-01** (`arch/story-canvas-p1`); the
+board itself (P2–P5) is in the companion tool repository. Owner decisions of
+2026-11-29 and 2026-11-30 are recorded below. This record is a design rationale:
+the router and the Runner do not load it, and it grants no authority. The parts in this repository
 (§8 policy text, §6 payload builder) go through the V4 Lite migration lane and
 need the full `npm run test:v4` suite on their exact commit. The board itself
 is built in the companion tool repository (Agent Desk, see `ARCHITECTURE.md`
@@ -37,7 +38,7 @@ stays as it is and is not part of this design.
 | SC-2 | The owner presses Run per Story and decides how many run at once; the tool sets no concurrency cap |
 | SC-3 | A Story whose dependency is not yet in `develop` only shows Run disabled; nothing starts on its own |
 | SC-4 | The tool runs owner operations on the owner's click (§6). The owner accepts the same-OS-account risk (§10) |
-| SC-5 | Run uses the default autopilot budgets; no budget dialog |
+| SC-5 | Run uses the default autopilot budgets; no budget dialog. "Default" means the budgets granted to Stories 2.5, 2.6 and 3.1: all slices, 3 reworks, 120 minutes per slice (owner confirmed 2026-12-01), because the kernel default allows no rework and an authorization cannot be raised later |
 | SC-6 | The tool replaces a Lead session itself (takeover) when its context is too full (§5.4) |
 | SC-7 | Lead sessions opened by the tool run with `idleCompaction` off |
 | SC-8 | The owner-operation payload builder lives in this repository (`.agents/scripts/`), pinned to the kernel by tests; the tool calls it |
@@ -230,22 +231,64 @@ or resend.
 
 ### 6.1 Payload builder (SC-8)
 
-New script in this repository, working name
-`.agents/scripts/owner-payload.mjs`: given a Story, an operation and the
-owner's structured choice, it prints the exact payload (expected head,
+`.agents/scripts/owner-payload.mjs` (built in P1): given a Story, an operation
+and the owner's structured choice, it prints the exact payload (expected head,
 scope paths and `scope_digest`, evidence sets, `plan_template`,
-`reviewer.type: human`, obligation ledger) or refuses with a code. Tests pin
-it to the kernel like `runner-payloads.test.mjs` does for the reference. It
-never writes evidence itself; the Runner operation does.
+`reviewer.type: human`, obligation ledger) or refuses with a code. Its tests run
+the built payloads through the real kernel. It never writes evidence itself; the
+Runner operation does.
+
+```text
+node .agents/scripts/owner-payload.mjs <operation> <story-id> [--input <choice.json>]
+```
+
+| Operation | Choice (JSON; every one accepts `expectedHead`) | Result |
+|---|---|---|
+| `pin` | none | Pin check only (§6.2) |
+| `claim` | `worktree`, `session`, optional `leadVendor`, `orcaRun`, `leadTerminal` | One registry step |
+| `start` | none | Runs the read-only `start-story check`; one Runner step with its fingerprint |
+| `authorize` | optional `budgets` (default: SC-5) | One Runner step |
+| `extend` | `minutes` (5–240) | One Runner step |
+| `takeover` | `session`, optional `leadVendor` | One registry step |
+| `refresh-scope` | none | One registry step, run in the canonical checkout |
+| `review-form` | optional `verifyPayload`, `verifyResult` | Read-only: questions, obligations, checks and policy for the review view |
+| `owner-review` | `judgment`, `decision` (the owner's text), optional `answers` by question id, `findings`, `commands`, `obligationEvidence` (one list of `{check}` / `{command: <index into commands>}` per obligation), `disclosure`, handoff paths | One Runner step with payload |
+| `rework` | `findings`, `findingsBy` (`owner` or `lead`), handoff paths | `prepare-rework`, then `apply-rework` with the returned `preview` merged in (`payloadFrom`) |
+| `scope-form` | none | Read-only completion preview for the Human Gate view |
+| `approve-scope` | `disclosuresAcknowledged: true`, `expectedHead` (required: the head that was shown) | One Runner step |
+| `complete` | none | One Runner step |
+
+A `READY` result has `worktree`, `head`, `pin`, `summary` (for the confirm
+dialog) and `steps`: `{ id, cwd, script, args, payload? }`. The tool runs
+`node <script> <args…>` in `cwd` without a shell; when a step has `payload`, it
+writes it to a file outside the checkout and replaces `{{PAYLOAD_FILE}}` in the
+arguments. Exit codes are the Runner's.
+
+**Verify handoff.** The kernel returns `pending` only to the caller of `verify`,
+so the Lead leaves the verify payload and result in
+`<worktree>/.agent-state/v4-scratch/<e>-<s>-<slice>-verify.json` and
+`…-verify-result.json` (`references/autopilot.md`). The builder rebuilds the
+preview with the pinned Runner and refuses any difference, but the check results
+inside `pending` are the Lead's statement, as in every `record-review` call
+(stage 2 §14 gap, accepted). A Story pinned before P1 has no such rule; its Lead
+must be asked for the two files.
 
 ### 6.2 Which copy runs
 
 The tool today runs only the main worktree's `story-registry.mjs status`,
 never a Story branch's copy, because an agent can edit scripts on its branch.
-Owner operations must run the Story's own pinned Runner. Before each owner
-operation the tool checks that the Story worktree's `.agents/` equals the
-registry's `controlPlaneCommit` (`git diff --quiet <controlPlaneCommit> -- .agents`)
-and refuses otherwise. The builder runs from the canonical checkout.
+Owner operations must run the Story's own pinned Runner. The builder runs from
+the canonical checkout and checks, before every operation, that the Story
+worktree's `.agents/scripts` and `.agents/config` (nothing untracked) equal
+either the registry's `controlPlaneCommit` or the integration-branch commit the
+Story last merged (`git merge-base HEAD develop` / `origin/develop`); otherwise
+it refuses with `CONTROL_PLANE_DRIFT`.
+
+Two findings while building P1 changed the first proposal (equality of the whole
+`.agents/` with `controlPlaneCommit`): every detour PR that the Story merges
+changes `.agents` legitimately (Story 2.5: PR #11 and #12) while the claim pin
+stays, and Stories commit feature-map anchors of their own (Story 2.6,
+`82f04031`). Both would have blocked every owner button.
 
 ## 7. Board: functional spec (input for AGY)
 
@@ -271,7 +314,7 @@ and refuses otherwise. The builder runs from the canonical checkout.
 
 ## 8. Changes in this repository
 
-Via the migration lane, after this proposal is approved:
+Via the migration lane (P1, built):
 
 1. `owner-payload.mjs` and its tests (§6.1).
 2. Story registry detour links (SC-15): a new append-only
@@ -284,11 +327,13 @@ Via the migration lane, after this proposal is approved:
    `gh pr view`. `status --json` includes `detours`.
 3. `references/autopilot.md`: the tool may perform takeover on the owner's
    standing decision (SC-6); a Lead session that compacted is replaced, not
-   continued (finding 4).
+   continued (finding 4); the verify handoff (§6.1); `.claude/settings.json`
+   denies a Lead's direct run of the builder (owner, 2026-12-01).
 4. `ARCHITECTURE.md` §3 Agent Desk: the boundary "read-only on this repo"
    becomes "runs owner operations on the owner's click through the pinned
    Runner"; §6 decision row.
-5. No change to gates, review policy, Human Gate or integration.
+5. No change to gates, review policy, Human Gate or integration. The kernel and
+   the Runner only export five existing helpers that the builder reuses.
 
 ## 9. Build phases
 

@@ -381,3 +381,52 @@ test('heartbeat accepts PR_OPEN state', () => {
     assert.equal(hb.record.state, 'PR_OPEN')
   } finally { f.cleanup() }
 })
+
+const detourArgs = (pr, branch, generation = '1') => ['link-detour', '9.1', '--generation', generation, '--branch', branch, '--pr', pr]
+
+test('link-detour appends fenced, idempotent detour links that survive every later registry write', () => {
+  const f = createV4Fixture()
+  try {
+    assert.deepEqual(cli(f.root, detourArgs('11', 'chore/fix')).reasons, ['REGISTRY_CLAIM_REQUIRED'])
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const before = f.gitStatus()
+    const first = cli(f.root, detourArgs('11', 'chore/risk-flag'))
+    assert.deepEqual([first.code, first.status], [0, 'APPLIED'])
+    assert.deepEqual(first.record.detours.map(({ branch, pr }) => ({ branch, pr })), [{ branch: 'chore/risk-flag', pr: 11 }])
+    assert.deepEqual(Object.keys(first.record.detours[0]), ['branch', 'pr', 'linkedAt'])
+    const bytes = readFileSync(recordPath(f), 'utf8')
+    const again = cli(f.root, detourArgs('11', 'chore/risk-flag'))
+    assert.deepEqual([again.code, again.status, again.reasons], [0, 'NONE', ['DETOUR_ALREADY_LINKED']])
+    assert.deepEqual(cli(f.root, detourArgs('11', 'arch/other')).reasons, ['DETOUR_PR_LINKED_TO_OTHER_BRANCH'])
+    const stale = cli(f.root, detourArgs('12', 'arch/other', '2'))
+    assert.deepEqual([stale.status, stale.reasons], ['STALE', ['GENERATION_FENCED']])
+    assert.equal(readFileSync(recordPath(f), 'utf8'), bytes)
+    assert.equal(cli(f.root, detourArgs('12', 'fix/second')).record.detours.length, 2)
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'BLOCKED']).record.detours.length, 2)
+    assert.equal(cli(f.root, ['claim', '9.1', '--takeover', '--lead-vendor', 'claude', '--session', 'next']).record.detours.length, 2)
+    assert.deepEqual(cli(f.root, ['status', '--json']).records[0].detours.map(item => item.pr), [11, 12])
+    assert.deepEqual(f.gitStatus(), before)
+  } finally { f.cleanup() }
+})
+
+test('link-detour refuses Story, integration and unknown branches, malformed input and a malformed record', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
+    const bytes = readFileSync(recordPath(f), 'utf8')
+    for (const branch of ['feature/story-9-1', 'feature/story-bad', 'MinhQuang0104/story-2-2', 'develop', 'main', 'prod', 'hotfix/x', 'random', 'chore/']) {
+      const result = cli(f.root, detourArgs('11', branch))
+      assert.ok(['DETOUR_BRANCH_NOT_ALLOWED', 'DETOUR_INPUT_INVALID'].includes(result.reasons[0]), branch)
+      assert.notEqual(result.code, 0)
+    }
+    assert.deepEqual(cli(f.root, detourArgs('11', 'chore/../x')).reasons, ['DETOUR_INPUT_INVALID'])
+    for (const args of [detourArgs('0', 'chore/x'), detourArgs('x', 'chore/x'), detourArgs('11', 'chore/x').slice(0, 6), [...detourArgs('11', 'chore/x'), '--state', 'BLOCKED']]) {
+      assert.deepEqual(cli(f.root, args).reasons, ['REGISTRY_USAGE'])
+    }
+    assert.equal(readFileSync(recordPath(f), 'utf8'), bytes)
+    for (const detours of [{}, [{ branch: 'chore/x', pr: 0, linkedAt: '2026-12-01T00:00:00Z' }], [{ branch: 'chore/x', pr: 1 }]]) {
+      writeFileSync(recordPath(f), JSON.stringify({ ...JSON.parse(bytes), detours }))
+      assert.deepEqual(cli(f.root, ['status']).reasons, ['REGISTRY_RECORD_INVALID'])
+    }
+  } finally { f.cleanup() }
+})

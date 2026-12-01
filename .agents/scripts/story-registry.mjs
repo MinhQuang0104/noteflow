@@ -8,7 +8,7 @@ import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { autopilotStatus, exitCodeForStatus } from './v4-story-runner.mjs'
 import { declaredScope, declaredResources, heldHotPaths, resourceConflicts, scopeConflicts } from './story-scope.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
-import { loadBranching } from './branching.mjs'
+import { branchKind, loadBranching } from './branching.mjs'
 
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
@@ -19,6 +19,8 @@ const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${s
 const failure = (status, reason, extra = {}) => ({ status, reasons: [reason], ...extra })
 const applied = record => ({ status: 'APPLIED', reasons: [], record })
 const text = value => typeof value === 'string' && value.trim().length > 0
+const validDetours = value => value === undefined || (Array.isArray(value) && value.every(item => text(item?.branch) &&
+  Number.isSafeInteger(item.pr) && item.pr > 0 && timestamp(item.linkedAt)))
 const timestamp = value => text(value) && Number.isFinite(Date.parse(value))
 
 function git(root, args) {
@@ -62,7 +64,8 @@ export const REGISTRY_READERS = Object.freeze({
   1: (record, storyId) => validRecordV1(record, storyId) ? record : null,
   2: (record, storyId) => validRecordV1({ ...record, schemaVersion: 1, overlapOverride: null }, storyId) &&
     record?.schemaVersion === 2 && (record.resources === undefined || (Array.isArray(record.resources) &&
-      record.resources.every(text) && new Set(record.resources).size === record.resources.length)) && (record.overlapOverride === null ||
+      record.resources.every(text) && new Set(record.resources).size === record.resources.length)) &&
+    validDetours(record.detours) && (record.overlapOverride === null ||
       (text(record.overlapOverride?.reason) && timestamp(record.overlapOverride?.at) &&
         Array.isArray(record.overlapOverride?.conflicts) && record.overlapOverride.conflicts.every(item =>
           STORY_ID.test(item.storyId ?? '') && Array.isArray(item.paths) && item.paths.every(text) &&
@@ -269,6 +272,26 @@ export function refreshStoryScope(root, storyId, generation) {
   } catch (error) { return failure(error.message === 'SCOPE_UNDECLARED' ? 'BLOCKED' : error.message === 'RESOURCES_INVALID' ? 'INVALID' : 'ERROR', error.message) }
 }
 
+/**
+ * Append-only link from a claimed Story to the work-branch PR that unblocks it
+ * (Story Canvas SC-15). It stores no open or merged state: readers ask GitHub.
+ */
+export function linkDetour(root, storyId, generation, branch, pr) {
+  try {
+    if (!STORY_ID.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 ||
+        !Number.isSafeInteger(pr) || pr < 1) return failure('INVALID', 'DETOUR_INPUT_INVALID')
+    const kind = branchKind(loadBranching(), branch).kind
+    if (kind === 'invalid') return failure('INVALID', 'DETOUR_INPUT_INVALID')
+    if (kind !== 'work') return failure('BLOCKED', 'DETOUR_BRANCH_NOT_ALLOWED')
+    return compareAndSwap(root, storyId, generation, record => {
+      const detours = record.detours ?? []
+      if (detours.some(item => item.branch === branch && item.pr === pr)) return failure('NONE', 'DETOUR_ALREADY_LINKED', { record })
+      if (detours.some(item => item.pr === pr)) return failure('CONFLICT', 'DETOUR_PR_LINKED_TO_OTHER_BRANCH')
+      return applied({ ...record, detours: [...detours, { branch, pr, linkedAt: new Date().toISOString() }] })
+    })
+  } catch (error) { return failure('ERROR', error.message) }
+}
+
 export function heartbeatStory(root, storyId, generation, state) {
   try {
     if (!Number.isSafeInteger(generation) || generation < 1 || !RUN_STATES.has(state)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
@@ -381,10 +404,10 @@ function parseArguments(argv) {
   const [command, ...tail] = argv
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
   if (command === 'policy-drift') return tail.length === 1 && STORY_ID.test(tail[0]) ? { command, storyId: tail[0] } : null
-  if (!['claim', 'heartbeat', 'release', 'refresh-scope'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
+  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
-  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap' }
-  const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(command === 'heartbeat' ? ['generation', 'state'] : ['generation'])
+  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr' }
+  const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(command === 'heartbeat' ? ['generation', 'state'] : command === 'link-detour' ? ['generation', 'branch', 'pr'] : ['generation'])
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], name = names[flag]
     if (command === 'claim' && flag === '--takeover' && !result.takeover) result.takeover = true
@@ -392,9 +415,10 @@ function parseArguments(argv) {
     else if (name && allowed.has(name) && result[name] === undefined && text(tail[index + 1]) && !tail[index + 1].startsWith('--')) result[name] = tail[++index]
     else return null
   }
-  if (result.generation !== undefined) {
-    if (!/^[1-9]\d*$/.test(result.generation) || !Number.isSafeInteger(Number(result.generation))) return null
-    result.generation = Number(result.generation)
+  for (const name of ['generation', 'pr']) {
+    if (result[name] === undefined) continue
+    if (!/^[1-9]\d*$/.test(result[name]) || !Number.isSafeInteger(Number(result[name]))) return null
+    result[name] = Number(result[name])
   }
   if (result.takeover && ['worktree', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap'].some(key => result[key] !== undefined)) return null
   return result
@@ -407,6 +431,10 @@ function main() {
   if (args.command === 'claim') return claimStory(root, args.storyId, args)
   if (args.command === 'refresh-scope') {
     return args.generation === undefined ? failure('INVALID', 'REGISTRY_USAGE') : refreshStoryScope(root, args.storyId, args.generation)
+  }
+  if (args.command === 'link-detour') {
+    return [args.generation, args.branch, args.pr].includes(undefined) ? failure('INVALID', 'REGISTRY_USAGE')
+      : linkDetour(root, args.storyId, args.generation, args.branch, args.pr)
   }
   if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state)
   if (args.command === 'release') return releaseStory(root, args.storyId, args.generation, args.disposition)

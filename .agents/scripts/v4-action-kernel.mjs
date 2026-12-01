@@ -758,7 +758,7 @@ export function reworkDependents(plan, sliceId) {
   return (plan.slices ?? []).filter(item => dependents.has(item?.id))
 }
 
-function reworkAttemptSnapshot(slice) {
+export function reworkAttemptSnapshot(slice) {
   return {
     attempt_id: currentAttemptId(slice),
     status: slice.status,
@@ -772,7 +772,7 @@ function reworkAttemptSnapshot(slice) {
   }
 }
 
-function expectedReworkAttempt(storyId, sliceId, attemptId) {
+export function expectedReworkAttempt(storyId, sliceId, attemptId) {
   return {
     attempt_id: attemptId,
     receipt_refs: Object.fromEntries(['implementation', 'verification', 'review'].map(kind => [kind, {
@@ -1153,7 +1153,7 @@ function validateReviewQuestions(value, fallbackReasons = []) {
   return result
 }
 
-function inspectChangeEvidence(evidence, expectedPaths) {
+export function inspectChangeEvidence(evidence, expectedPaths) {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     return { valid: false, reasons: ['CHANGE_EVIDENCE_REQUIRED'], refs: [], scope_digest: null }
   }

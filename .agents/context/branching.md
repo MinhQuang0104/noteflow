@@ -25,7 +25,7 @@ GitFlow Lite branch model (`.agents/config/branching.json`):
   2. Owner reviews and merges the PR on GitHub with a merge commit.
   3. Finalize: `node .agents/scripts/integrate-story.mjs land <story-id> --generation <n> --canonical <canonical-path>`
 - **Docs / Plans / Control-plane:**
-  Branch from `develop`, commit scoped changes, push the branch (`git push origin <branch>`), then open PR with `gh pr create --base develop`. Owner reviews and merges.
+  Branch from `develop`, commit scoped changes, push the branch (`git push origin <branch>`), then open PR with `gh pr create --base develop`. Owner reviews and merges. When the PR unblocks a claimed Story, link it with `story-registry.mjs link-detour` (`references/autopilot.md`).
 - **Release promotion:**
   Follow `.agents/docs/gitflow/release-runbook.md`. Run `node .agents/scripts/release.mjs promote vX.Y.Z --canonical <path>`, owner merges on GitHub, tag RC with `node .agents/scripts/release.mjs tag-rc vX.Y.Z --canonical <path>`, release to prod with `node .agents/scripts/release.mjs release vX.Y.Z --canonical <path>`, owner merges, publish with `node .agents/scripts/release.mjs publish vX.Y.Z --canonical <path>`, which also opens the back-merge PR `prod → main`; after the owner merges it, `node .agents/scripts/release.mjs backmerge vX.Y.Z --canonical <path>` opens `main → develop` (runbook §2 step 4).
 - **Hotfix:**
