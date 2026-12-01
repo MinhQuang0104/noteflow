@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:fae1cc15a2508e6820a6d736da1776103bc8036f43092ceb51de5426d538dd61
 sprint_key: 3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -143,8 +143,17 @@ slices:
           path: _bmad-output/implementation-artifacts/receipts/story-3-1/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-3-1/finalization.json
+  receipt_digest: sha256:3819fb5db6fead757dd855227799a280533811bc3e1600a26c180ffee06e3caf
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:8ec59c1e98c8dfae31067e96fbbcc1eedd6b87285867626e474a9633d98e6a39
+  implementation_commit_set_digest: sha256:e4f32a025d3eef6d5beacbb06fe98648772be3b6a8501ceaefc57254683681de
+  final_scoped_tree_digest: sha256:5be828642af3cd135dd9269b71474a55c55782735a695254f42675069b4eb66b
+  prepared_from_head: 3db8777b752a7df246fcb1beb0cfac1ae0f38c5f
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 autopilot:
   schema_version: 1

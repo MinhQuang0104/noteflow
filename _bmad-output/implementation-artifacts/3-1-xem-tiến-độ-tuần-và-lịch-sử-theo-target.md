@@ -1,7 +1,7 @@
 ---
 story_id: "3.1"
 title: Xem tiến độ tuần và lịch sử theo target
-status: in-progress
+status: review
 ---
 
 # Story 3.1: Xem tiến độ tuần và lịch sử theo target
@@ -64,3 +64,57 @@ As a chủ tài khoản, I want xem Done/target và kết quả lịch sử, So 
 - ux: docs/ux/ux-spec.md#10-loading-states
 - ux: docs/ux/ux-spec.md#11-error-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-3-1/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-1/A-verification.json (sha256:c6c7bac9cfad099ee830602344a7e0a32a1f2da21a3e8659d5d31c3f34bc3f11); _bmad-output/implementation-artifacts/receipts/story-3-1/B-verification-attempt-2.json (sha256:c19112679ec9eea336a29fb9570c55526a2ed0af046c3d6992e72925804f7a52)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-1/A-verification.json (sha256:c6c7bac9cfad099ee830602344a7e0a32a1f2da21a3e8659d5d31c3f34bc3f11); _bmad-output/implementation-artifacts/receipts/story-3-1/B-verification-attempt-2.json (sha256:c19112679ec9eea336a29fb9570c55526a2ed0af046c3d6992e72925804f7a52)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-1/B-verification-attempt-2.json (sha256:c19112679ec9eea336a29fb9570c55526a2ed0af046c3d6992e72925804f7a52)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** challenge 3/7 có 2–7 ngày Done **When** xem tuần **Then** cùng projection engine dùng cho Hôm nay lần lượt trả 2/3 đến 7/3 **And** phần mở rộng history hiển thị đúng từng ngày.
+- Evidenced behavior: **Given** target thay đổi theo giai đoạn **When** xem tuần cũ **Then** tuần được đánh giá bằng target có hiệu lực của tuần đó.
+- Evidenced behavior: **Given** đang tải/lỗi/không dữ liệu **When** mở history **Then** các state phân biệt rõ và không dùng empty thay lỗi.
+
+### File List
+
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php
+- backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeWeekDaysApiTest.php
+- backend/tests/Feature/ChallengeWeekDaysTest.php
+- backend/tests/Feature/ChallengeWeekProgressTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- backend/tests/Unit/TargetTimelineTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-progress.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
