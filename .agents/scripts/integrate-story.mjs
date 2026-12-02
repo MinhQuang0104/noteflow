@@ -45,11 +45,30 @@ export function integrateStory() {
   return failure('INVALID', 'INTEGRATE_RETIRED')
 }
 
-export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}) {
+const SHA = /^[0-9a-f]{40}$/
+
+function validAcceptedCommits(value) {
+  return Array.isArray(value) && value.every(sha => typeof sha === 'string' && SHA.test(sha)) && new Set(value).size === value.length
+}
+
+// The completion check accepts product changes after the completion commit
+// (later work on develop). On the Story branch, before integration, such a
+// commit is outside the Human-approved scope: every commit the Story branch
+// adds after its completion commit, and that the integration base does not
+// already contain, needs the owner's explicit acceptance by exact SHA.
+function postCompletionCommits(root, storyId, storyHead, base) {
+  const planPath = `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
+  const completion = output(root, ['log', '-1', '--format=%H', storyHead, '--', planPath])
+  if (!SHA.test(completion)) throw new Error('COMPLETION_COMMIT_UNAVAILABLE')
+  return output(root, ['rev-list', '--reverse', storyHead, `^${completion}`, `^${base}`]).split(/\s+/).filter(Boolean)
+}
+
+export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}, options = {}) {
   let locations, lock, token, scratchParent, scratch, logs = [], owned = false, blocked = null
   try {
+    const accepted = options.acceptPostCompletion ?? []
     if (!/^\d+\.\d+$/.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 ||
-        typeof canonicalInput !== 'string' || !canonicalInput) return failure('INVALID', 'INTEGRATION_USAGE')
+        typeof canonicalInput !== 'string' || !canonicalInput || !validAcceptedCommits(accepted)) return failure('INVALID', 'INTEGRATION_USAGE')
     root = path.resolve(root)
     const canonical = path.resolve(canonicalInput)
     const loaded = checkLeadGeneration(root, storyId, generation)
@@ -98,6 +117,11 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
     const fetchRes = git(canonical, ['fetch', 'origin', integration], false)
     if (fetchRes.error || fetchRes.status !== 0) return blocked(failure('ERROR', 'FETCH_FAILED'))
     base = output(canonical, ['rev-parse', `refs/remotes/origin/${integration}`])
+    const postCompletion = postCompletionCommits(root, storyId, storyHead, base)
+    const unaccepted = postCompletion.filter(sha => !accepted.includes(sha))
+    if (unaccepted.length) return blocked(failure('BLOCKED', 'POST_COMPLETION_COMMITS_UNACCEPTED', { commits: unaccepted }))
+    const foreign = accepted.filter(sha => !postCompletion.includes(sha))
+    if (foreign.length) return blocked(failure('BLOCKED', 'ACCEPTED_COMMIT_NOT_POST_COMPLETION', { commits: foreign }))
     scratchParent = mkdtempSync(path.join(tmpdir(), 'integrate-story-'))
     scratch = path.join(scratchParent, 'scratch')
     git(root, ['worktree', 'add', '--detach', scratch, base])
@@ -152,6 +176,8 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
         `Approved Story Head: ${storyHead}`,
         `Preflight Base: ${base}`,
         `Preflight Merge: ${preflightMerge}`,
+        ...(postCompletion.length ? ['', 'Owner-accepted commits after completion (outside the Human-approved scope):',
+          ...postCompletion.map(sha => `- ${sha} ${output(root, ['log', '-1', '--format=%s', sha])}`)] : []),
         '',
         'Checks:',
         ...logs.map(log => `- ${log.id}: exit ${log.exitCode}`)
@@ -169,7 +195,7 @@ export function proposeStory(root, storyId, generation, canonicalInput, ctx = {}
     const hb = heartbeatStory(root, storyId, generation, 'PR_OPEN')
     if (hb.status !== 'APPLIED') return blocked(hb)
     mark('PR_OPEN', { prNumber, prUrl, storyHead, preflightMerge, logs })
-    return { status: isReused ? 'READY' : 'APPLIED', reasons: [], storyId, generation, prNumber, prUrl, storyHead, base, preflightMerge, logs }
+    return { status: isReused ? 'READY' : 'APPLIED', reasons: [], storyId, generation, prNumber, prUrl, storyHead, base, preflightMerge, postCompletion, logs }
   } catch (error) { return blocked ? blocked(failure('ERROR', error.message, { logs })) : failure('ERROR', error.message, { logs }) }
   finally {
     try {
@@ -238,17 +264,18 @@ export function landStory(root, storyId, generation, canonicalInput, ctx = {}) {
 }
 
 function main(argv) {
-  const [command, storyId, ...tail] = argv, options = {}
+  const [command, storyId, ...tail] = argv, options = {}, accepted = []
   if (command === 'integrate') return failure('INVALID', 'INTEGRATE_RETIRED')
-  if (!['propose', 'land'].includes(command) || tail.length !== 4) return failure('INVALID', 'INTEGRATION_USAGE')
+  if (!['propose', 'land'].includes(command) || tail.length % 2 !== 0) return failure('INVALID', 'INTEGRATION_USAGE')
   for (let i = 0; i < tail.length; i += 2) {
+    if (command === 'propose' && tail[i] === '--accept-post-completion' && tail[i + 1]) { accepted.push(tail[i + 1]); continue }
     if (!['--generation', '--canonical'].includes(tail[i]) || options[tail[i]] !== undefined || !tail[i + 1]) return failure('INVALID', 'INTEGRATION_USAGE')
     options[tail[i]] = tail[i + 1]
   }
-  if (!/^[1-9]\d*$/.test(options['--generation'] ?? '')) return failure('INVALID', 'INTEGRATION_USAGE')
+  if (!/^[1-9]\d*$/.test(options['--generation'] ?? '') || options['--canonical'] === undefined) return failure('INVALID', 'INTEGRATION_USAGE')
   const root = path.resolve(output(process.cwd(), ['rev-parse', '--show-toplevel']))
   if (command === 'propose') {
-    return proposeStory(root, storyId, Number(options['--generation']), options['--canonical'])
+    return proposeStory(root, storyId, Number(options['--generation']), options['--canonical'], {}, { acceptPostCompletion: accepted })
   }
   return landStory(root, storyId, Number(options['--generation']), options['--canonical'])
 }
