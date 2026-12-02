@@ -18,14 +18,17 @@
     "frontend/src/components/ChallengeArchiveDialog.vue",
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
     "tests/e2e/challenge-archive.spec.ts",
-    "tests/e2e/challenge-progress.spec.ts"
+    "tests/e2e/challenge-progress.spec.ts",
+    "frontend/src/components/ChallengeProgressSummary.vue",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+    "tests/e2e/challenge-streak.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/ChallengeWeekHistory.vue": "e8fcdf36785f4a9ee1631c8f7b9780c9941620a0",
-    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "9d7358105a8768ed4c96485d74aecb951d9e7c94",
+    "frontend/src/components/ChallengeWeekHistory.vue": "3f2cd690520f16c9956e92caa2127abbce1f0c6f",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "350dbe5c839d42870806add8e8e8f8286238dbbe",
     "frontend/src/views/ChallengesView.vue": "fd9b2a4c5119a5eff12b49cd09d2b2311d7c4f4a",
     "frontend/src/components/ChallengeJournalEditor.vue": "d3d1f1a8f71368d597fc6c6c5610715a40626854",
-    "frontend/src/views/__tests__/challenges.spec.ts": "3205fd5d804223d1e063e11d32a688c16b7974fd",
+    "frontend/src/views/__tests__/challenges.spec.ts": "6d50f6cd9069ead5127d41dd0ebaaafe40a2b1d5",
     "frontend/src/views/__tests__/journal.spec.ts": "6d8548cc5f7dc2d0c897103a9b2f6be8dd782715",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "1a9ff36fb7278cb8698106af54fc4d14d8c2468c",
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
@@ -35,6 +38,9 @@
     "frontend/src/components/ChallengeArchiveDialog.vue": "3ad250a88abd1479e3a27c71fb16cc908a795afe",
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "c866681702d166237bd58938b38611ab8907fe49",
     "tests/e2e/challenge-archive.spec.ts": "dcb4967a53c7177543138882b05c5d9e0b885954",
-    "tests/e2e/challenge-progress.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "tests/e2e/challenge-progress.spec.ts": "5f6243572bf4301eeaede437289fed09af8c747f",
+    "frontend/src/components/ChallengeProgressSummary.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/challenge-streak.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }
