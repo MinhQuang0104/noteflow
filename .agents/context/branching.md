@@ -21,7 +21,7 @@ GitFlow Lite branch model (`.agents/config/branching.json`):
 ## Recipes
 
 - **Story integration:**
-  1. Preflight + PR: `node .agents/scripts/integrate-story.mjs propose <story-id> --generation <n> --canonical <canonical-path>`
+  1. Preflight + PR: `node .agents/scripts/integrate-story.mjs propose <story-id> --generation <n> --canonical <canonical-path>`. A Story branch commit after the completion commit stops it (`POST_COMPLETION_COMMITS_UNACCEPTED`) until the owner accepts each one with `--accept-post-completion <sha>`.
   2. Owner reviews and merges the PR on GitHub with a merge commit.
   3. Finalize: `node .agents/scripts/integrate-story.mjs land <story-id> --generation <n> --canonical <canonical-path>`
 - **Docs / Plans / Control-plane:**

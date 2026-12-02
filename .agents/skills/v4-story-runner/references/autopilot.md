@@ -129,6 +129,13 @@ node .agents/scripts/integrate-story.mjs propose <story-id> --generation <n> --c
 ```
 
 The canonical checkout must be clean and on the integration branch (`develop`).
+Every commit the Story branch adds after its completion commit (the last commit of
+its Plan) and that `origin/develop` lacks is outside the Human-approved scope:
+propose stops with `POST_COMPLETION_COMMITS_UNACCEPTED` and lists them. Only the
+owner may accept them, one exact SHA each:
+`--accept-post-completion <sha>` (repeat per commit). An accepted SHA that is not such a
+commit stops with `ACCEPTED_COMMIT_NOT_POST_COMPLETION`. The PR body lists the
+accepted commits. The Lead never passes this flag on its own.
 The command takes `<git-common-dir>/noteflow-v4-runs/integration.lock`, fetches
 `origin/develop`, creates a scratch worktree at the current integration base,
 and runs a preflight merge with `--no-ff` and message `merge(story-<id>): integrate`.
