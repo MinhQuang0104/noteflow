@@ -168,7 +168,7 @@ in the morning.
 |---|---|
 | `benchmark-v4*.mjs`, `measure-v4-instruction-context.mjs`, `run-v4-architecture-corpus.mjs` | Instruction-byte and corpus measurement |
 | `v4-experience.mjs`, `v4-evolution.mjs`, `v4-observations.mjs` | Built and tested, **dormant** (see §7) |
-| `heavy-run.mjs`, `.agents/config/heavy-tests.json` | Machine-wide heavy test queue: one full suite at a time across all worktrees (named-pipe lock, FIFO tickets in `%LOCALAPPDATA%/noteflow-heavy`), below-normal priority, half of the CPU threads; bypassed in GitHub Actions. Used by `test:v4`, `local.ps1 test`/`e2e` and Playwright; suites of worktrees older than it are only detected, not queued |
+| `heavy-run.mjs`, `heavy-container.mjs`, `.agents/config/heavy-tests.json` | Machine-wide heavy test queue: one full suite at a time across all worktrees (named-pipe lock, FIFO tickets in `%LOCALAPPDATA%/noteflow-heavy`), below-normal priority, half of the CPU threads; bypassed in GitHub Actions. Used by `test:v4`, `local.ps1 test`/`e2e` and Playwright; `test:v4` runs through `heavy-container.mjs`: a tree snapshot taken before queueing, piped into a digest-pinned Node container (4 CPUs, no mount, no network, in-memory disk), no Windows fallback; suites of worktrees older than it are only detected, not queued |
 | `v4-test-inventory.mjs`, `.agents/scripts/v4-test-names.json` | `test:v4` name-inventory guard (committed list of top-level test names) |
 
 Test fixtures (`*-fixture.mjs`, `v4-test-helpers.mjs`, `v4-test-seed-cache.mjs`)
@@ -314,7 +314,7 @@ Boundaries:
 | 2026-11-21 | Approval needs evidence for every Plan verification obligation (kernel, not prompt), closing the M3 run 6 gap | `v4-overnight-runner-design.md` §10.5; `references/runner-payloads.md` |
 | 2026-11-21 | A rework is a recorded decision: `apply-rework` commits a rework receipt with the findings | same §11.4; `references/agy-executor.md` |
 | 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
-| 2026-12-01 | Heavy test queue after the CPU overload incident: one full suite at a time, 6 of 12 threads; a Linux run on the exact commit is the `test:v4` gate, no full Windows rerun. A capped local Linux container and green-tree receipts are approved next phases, not built | owner decision; `AGENTS.md` Heavy tests |
+| 2026-12-01 | Heavy test queue after the CPU overload incident: one full suite at a time, 6 of 12 threads; a Linux run on the exact commit is the `test:v4` gate, no full Windows rerun. Local `test:v4` runs in a capped Linux container (measured 932/932 in 105 s, host CPU 42% average, against 664-912 s on Windows); green-tree receipts are the approved next phase, not built | owner decision; `AGENTS.md` Heavy tests |
 | 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
 | 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
 

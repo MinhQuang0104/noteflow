@@ -10,7 +10,7 @@ A prompt carrying an Orca worker preamble or a V3 worker contract makes the agen
 
 ## V4 Lite migration lane
 
-Only an explicit human request may use this lane for agent instructions, routing, feature maps, verification/worker contracts, or orchestration architecture; it excludes product, normal bugs/features, Story execution, and V3.1 workers. Before migration read only `.agent-state/active-run.json`, without mutation; continue only on clear `IDLE` with no contradiction, then read the router. Otherwise stop/report. Do not resume, reconcile, take over, mutate V3 runtime, or invoke Orca, AGY, V3 workers, or recovery. This lane does not change V3.1 leases, generations, recovery, reconciliation, Human Gate, or Story rules. A control-plane change may drive a Story only after the full `npm run test:v4` suite passes on its exact commit; focused subsets are not enough. A Linux run on that exact commit (CI, `gh workflow run ci.yml --ref <branch>`, matching head SHA) is that evidence; no full Windows rerun is required.
+Only an explicit human request may use this lane for agent instructions, routing, feature maps, verification/worker contracts, or orchestration architecture; it excludes product, normal bugs/features, Story execution, and V3.1 workers. Before migration read only `.agent-state/active-run.json`, without mutation; continue only on clear `IDLE` with no contradiction, then read the router. Otherwise stop/report. Do not resume, reconcile, take over, mutate V3 runtime, or invoke Orca, AGY, V3 workers, or recovery. This lane does not change V3.1 leases, generations, recovery, reconciliation, Human Gate, or Story rules. A control-plane change may drive a Story only after the full `npm run test:v4` suite passes on its exact commit; focused subsets are not enough. `npm run test:v4` runs the suite in a capped Linux container on a snapshot of the checkout; a clean checkout at that commit, or CI on that head SHA (`gh workflow run ci.yml --ref <branch>`), is that evidence. No full Windows rerun is required.
 
 ## Story and provider routing
 
@@ -32,7 +32,7 @@ A Story is complete only with every AC evidenced, recent deterministic checks, i
 
 ## Heavy tests
 
-Full suites (`npm run test:v4`, `scripts/local.ps1 test` or `e2e`, Playwright) enter one machine-wide FIFO queue by themselves and may wait up to 60 minutes: run them in the background. Never start one around the queue, raise its CPU share or redirect `NOTEFLOW_HEAVY_HOME`. `HEAVY_RUN` with `QUEUE_TIMEOUT` or `CANCELLED` means the suite did not run; it is never a test result. `node .agents/scripts/heavy-run.mjs status` shows the queue.
+Full suites (`npm run test:v4`, `scripts/local.ps1 test` or `e2e`, Playwright) enter one machine-wide FIFO queue by themselves and may wait up to 60 minutes: run them in the background. Never start one around the queue, raise its CPU share or redirect `NOTEFLOW_HEAVY_HOME`. `HEAVY_RUN` with `QUEUE_TIMEOUT`, `CANCELLED` or `CONTAINER_UNAVAILABLE` means the suite did not run; it is never a test result, and there is no Windows fallback: start Docker and retry. `node .agents/scripts/heavy-run.mjs status` shows the queue.
 
 ## Checkout safety
 
