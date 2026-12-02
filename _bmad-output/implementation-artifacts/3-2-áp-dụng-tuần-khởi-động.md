@@ -1,7 +1,7 @@
 ---
 story_id: "3.2"
 title: Áp dụng tuần khởi động
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 3.2: Áp dụng tuần khởi động
