@@ -106,7 +106,7 @@ function gitOutput(root, args, failure) {
   return result.stdout.trim()
 }
 
-function autopilotInput(value, storyId, plan) {
+export function autopilotInput(value, storyId, plan) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).some(key => !['action', 'story_id', 'budgets', 'lead_vendor'].includes(key)) ||
       value.action !== 'authorize_autopilot' || value.story_id !== storyId ||
@@ -124,7 +124,7 @@ function autopilotInput(value, storyId, plan) {
   return { budgets, lead_vendor: value.lead_vendor }
 }
 
-function extensionInput(value, storyId, plan) {
+export function extensionInput(value, storyId, plan) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).length !== 4 || Object.keys(value).some(key => !['action', 'story_id', 'slice_id', 'minutes'].includes(key)) ||
       value.action !== 'extend_autopilot' || value.story_id !== storyId ||

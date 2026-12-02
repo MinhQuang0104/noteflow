@@ -78,7 +78,9 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
     'Bash(git push *--delete*)',
     'Bash(git push * -d *)',
     'Bash(git push *--tags*)',
-    'Bash(git push * -f*)'
+    'Bash(git push * -f*)',
+    'Bash(node *owner-payload.mjs*)',
+    'PowerShell(node *owner-payload.mjs*)'
   ]
   assert.deepEqual(settings.permissions.deny, expectedDeny)
 })

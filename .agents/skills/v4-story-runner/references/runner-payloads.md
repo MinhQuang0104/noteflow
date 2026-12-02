@@ -141,7 +141,8 @@ review `plan_template`:
 
 A Lead uses `record-review` and may not claim `reviewer.type: human`. A HIGH
 slice, or a MEDIUM slice the Lead implemented, waits for the owner's
-`record-owner-review`. With autopilot off, a `policy: BLOCKED` field in a
+`record-owner-review`, whose payload `owner-payload.mjs` builds from the verify
+handoff (`autopilot.md`, "The verify step"). With autopilot off, a `policy: BLOCKED` field in a
 successful result is advisory only.
 
 ## Environment pitfalls (Windows)

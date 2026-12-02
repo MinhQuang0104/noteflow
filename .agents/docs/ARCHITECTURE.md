@@ -148,7 +148,8 @@ in the morning.
 | File | Role |
 |---|---|
 | `branching.mjs` + `.agents/config/branching.json` | Branch model configuration, validation, branch kinds, and allowed PR target validation |
-| `story-registry.mjs` | claim / takeover / heartbeat / status / release / policy-drift / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`); heartbeat states include `PR_OPEN` |
+| `story-registry.mjs` | claim / takeover / heartbeat / status / release / policy-drift / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`) / `link-detour` (append-only, fenced: the work-branch PR that unblocks a Story, in `detours`); heartbeat states include `PR_OPEN` |
+| `owner-payload.mjs` | Builds the exact payload and command of an owner operation (claim, start, authorize, extend, takeover, refresh-scope, owner review, rework, exact-scope approval, complete) from the owner's structured choice; refuses a Story checkout whose `.agents/scripts` or `.agents/config` is not owner-accepted code; never runs the operation or writes evidence |
 | `story-scope.mjs` + `.agents/config/hot-paths.json` | Scope overlap and hot-path refusal, test-resource locks (`scripts/local.ps1 test` no longer infers `backend-test-db`; raw backend runners and `e2e-db` still do) |
 | `integrate-story.mjs` + `.agents/config/integration-checks.json` | PR-based `propose` (preflight scratch merge, push, PR into develop) and `land` (verify merged PR, fast-forward develop, release claim) |
 | `release.mjs` | Release lifecycle: `promote` (develop → main PR), `tag-rc`, `release` (main → prod PR), `publish` (GitHub release) |
@@ -181,8 +182,8 @@ are test support, not components. `v4-verification-fixture.mjs` is one of them
 (`agent-desk`, Node ≥ 20, Vue without a build step). It gives the owner a local
 web UI on `http://127.0.0.1:4777` for Human Gate and owner-review work. The
 control plane does not load, call or depend on it, and nothing in this repo
-references it except this section and the Story Canvas proposal
-(`v4-story-canvas-design.md`). This entry was added on 2026-11-15 and
+references it except this section, the Story Canvas design
+(`v4-story-canvas-design.md`) and the takeover rule in `references/autopilot.md`. This entry was added on 2026-11-15 and
 refreshed on 2026-11-28 from the tool's `main` at `ba4db8a`; per-feature tasks
 and result reports are in its `docs/tasks/`.
 
@@ -203,8 +204,11 @@ and result reports are in its `docs/tasks/`.
 
 Boundaries:
 
-- **Read-only on this repo.** Its only write path into the agent world is
-  typing into an Orca terminal. Requests that send input need `Host` set to
+- **Read-only on this repo until Story Canvas P4.** Today its only write path
+  into the agent world is typing into an Orca terminal. The owner decided
+  (SC-4) that it will run owner operations on the owner's click, only with a
+  payload from `owner-payload.mjs` and only through the Story's own pinned
+  Runner. Requests that send input need `Host` set to
   `127.0.0.1`/`localhost`, an `X-Agent-Desk: 1` header and a matching `Origin`.
 - **Advisory, never evidence.** Its hints, AGY points and comments do not
   replace Plan, receipts, `check-*` gates or the Human Gate. A finding becomes
@@ -312,6 +316,7 @@ Boundaries:
 | 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
 | 2026-12-01 | Heavy test queue after the CPU overload incident: one full suite at a time, 6 of 12 threads; a Linux run on the exact commit is the `test:v4` gate, no full Windows rerun. Local `test:v4` runs in a capped Linux container (measured 932/932 in 105 s, host CPU 42% average, against 664-912 s on Windows); green-tree receipts are the approved next phase, not built | owner decision; `AGENTS.md` Heavy tests |
 | 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
+| 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
 
 ## 7. Current state and known gaps
 
@@ -361,7 +366,7 @@ Boundaries:
 | Why V4 Auto looks like this | `.agents/docs/v4-auto-design.md` |
 | Overnight queue runner MVP (built; M3 pilot in §10, M4 Story 4.2 data in §11) | `.agents/docs/v4-overnight-runner-design.md`; driver `.agents/scripts/v4-overnight.mjs`, child settings `.agents/config/overnight-settings.json` |
 | How to build Runner payloads (Lead and overnight children) | `.agents/skills/v4-story-runner/references/runner-payloads.md` (not authority) |
-| Story Canvas: the Story process on a web board (proposal, not built) | `.agents/docs/v4-story-canvas-design.md` |
+| Story Canvas: the Story process on a web board (this repo's part P1 built; the board is in the tool repo) | `.agents/docs/v4-story-canvas-design.md` |
 | Deferred fully-automatic `auto` branch lane (stage 2) | `.agents/docs/v4-auto-lane-stage2-deferred.md` |
 | How a phase was built and gated | `.agents/docs/v4-auto/README.md`, `p*.md`, `g*-runbook.md` |
 | Kernel interface | `.agents/docs/v4-action-kernel.md` |

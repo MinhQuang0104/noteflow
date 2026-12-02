@@ -84,6 +84,23 @@ and generation. It preserves the Story's worktree and pinned policy. The new
 session uses the returned generation, reloads the Plan and current Git state,
 and resumes from `autopilot-status`; the previous session's writes are refused.
 
+By the owner's standing decision (Story Canvas SC-6, 2026-11-29) the companion
+tool may run that takeover for a Lead session it opened itself, only when the
+session's context passed the owner's threshold or the session was compacted.
+A Lead never runs it, and the tool never does it for another reason.
+
+When a control-plane detour blocks the Story, the Lead that opens the detour PR
+links it, from the canonical integration branch checkout when the Story's pinned
+registry lacks the command:
+
+```text
+node .agents/scripts/story-registry.mjs link-detour <story-id> --generation <n> --branch <work-branch> --pr <number>
+```
+
+The link is append-only and idempotent, refuses Story and integration branches
+(`DETOUR_BRANCH_NOT_ALLOWED`), keeps the generation, and stores no PR state.
+`status --json` returns it in `detours`.
+
 The claim's `declaredScope` is fixed at claim time. After an owner-approved Plan
 maintenance commit adds scope paths, AGY dispatch reports `SCOPE_UNDECLARED`
 until only the owner runs, from the canonical integration branch checkout (a Story pinned
@@ -174,7 +191,18 @@ reasons.
 
 After compaction, the context threshold, a crash, or a vendor switch, the
 owner opens a fresh session and explicitly performs the takeover above. The
-fresh session resumes from `autopilot-status` with its new generation.
+fresh session resumes from `autopilot-status` with its new generation. A
+compacted session is replaced, never continued, also when the compaction
+happened while it was idle: it reports and stops.
+
+When the outcome is an owner decision (owner review or owner-authorized
+rework), the Lead leaves the exact verify payload (with its `preview`) and the
+unchanged verify result in the Story worktree's ignored scratch directory as
+`.agent-state/v4-scratch/<e>-<s>-<slice>-verify.json` and `…-verify-result.json`,
+and reports its proposed obligation evidence and any extra review commands. The
+owner's operation payload is built by `owner-payload.mjs` for the owner; a Lead
+never builds or runs it. The deny rules below stop the direct command; they are a
+guard against mistakes, not a security boundary.
 
 Claude reaches the runner by its file path. Both vendors need the allowlists
 below: Orca orchestration and terminal commands, the repository scripts, the
@@ -225,7 +253,9 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(git push *--delete*)",
       "Bash(git push * -d *)",
       "Bash(git push *--tags*)",
-      "Bash(git push * -f*)"
+      "Bash(git push * -f*)",
+      "Bash(node *owner-payload.mjs*)",
+      "PowerShell(node *owner-payload.mjs*)"
     ]
   }
 }
