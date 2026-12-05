@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:91c22d4a51aa88355cac35a64866e72e051b4fe842eb4bbdcbf1feb1573b0b11
 sprint_key: 3-2-áp-dụng-tuần-khởi-động
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -149,9 +149,7 @@ human_approval:
   approved_commit: "8de5195a68be0e2061e9472b8a83763aa83d8d3f"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-02T05:54:57.749Z"

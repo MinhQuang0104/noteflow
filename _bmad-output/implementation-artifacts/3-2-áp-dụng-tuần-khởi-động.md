@@ -1,7 +1,7 @@
 ---
 story_id: "3.2"
 title: Áp dụng tuần khởi động
-status: review
+status: done
 ---
 
 # Story 3.2: Áp dụng tuần khởi động
@@ -117,4 +117,5 @@ As a chủ tài khoản, I want biết khi nào streak bắt đầu tính, So th
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
