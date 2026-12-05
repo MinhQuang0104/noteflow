@@ -75,7 +75,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 95af5d1c25dfdd2c0bddbb40b305b9225cfc1145
     checkpoint_commit: 3aa1043be847cca63b69b077e10e361bc1f965ed
     subject_digest: sha256:8f8de570ff518dc3da88c101a6256f80cf2bf77fe2a5e6c9cfe99efdc58e4b41
@@ -84,6 +84,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-2/B-implementation.json
         digest: sha256:3953ba47cbf495683ff3c4b135b6abf312118d8b85cd3ac4907a700674510157
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-2/B-verification.json
+        digest: sha256:5e099430a990b65bc0b4831d6a64d2f7d8ee065f62e6b93b2b43fb322321c825
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-2/B-review.json
+        digest: sha256:ae0893fafb9301b6a01c1c671f02f6be53a929951f49d3183f5fb35ac1927e13
     task_refs: [T-3]
     depends_on: [A]
     executor: agy
@@ -99,11 +105,28 @@ slices:
       - ChallengeProgressSummary.spec.ts proves the detail shows during the warm-up week that its Done days are kept and that the streak starts counting from the stated Monday, shows nothing about warm-up from counting_from on, and shows loading and error states
       - ChallengeWeekHistory.spec.ts proves the warm-up week is labelled "Tuần khởi động" with its done days still shown
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (a challenge started mid-week shows the warm-up notice with the next Monday and its history week labelled "Tuần khởi động"; a Monday start shows no warm-up) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the AGY-authored MEDIUM slice, 7 changed paths; full e2e after the checkpoint 89 passed, 5 skipped"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 3aa1043be847cca63b69b077e10e361bc1f965ed
+      risk_context_digest: sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-02T05:54:57.749Z"
