@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "3.2",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "d48844c5fbd085ae8ca879f68ae75d84e26d5306",
+  "baseline_commit": "9b1f2186b35d61ec43602ea5b6798496f43ac19a",
+  "subject_digest": "sha256:8f8de570ff518dc3da88c101a6256f80cf2bf77fe2a5e6c9cfe99efdc58e4b41",
+  "created_from_head": "d48844c5fbd085ae8ca879f68ae75d84e26d5306",
+  "changed_paths_sha256": "sha256:481e6f363a3aa2b91b876a316272c9735ff7b7fe585c4469624918f8a75900b9",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; full backend suite; 313 passed (2229 assertions), no warnings or deprecations in the output"
+    },
+    {
+      "command": "docker exec noteflow-test-249a86dcac86-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; backend-test container; PASS"
+    },
+    {
+      "command": "docker exec noteflow-test-249a86dcac86-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; backend-test container; PHPStan [OK] No errors"
+    },
+    {
+      "command": "npm run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; redocly: API description is valid"
+    },
+    {
+      "command": "npm run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; generate-openapi-types --check exited 0 with no drift output"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; vue-tsc --build exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; oxlint and eslint exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run test:unit -- --run src/api/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; 1 file, 33 tests passed (full frontend unit suite also 23 files, 337 tests passed)"
+    }
+  ]
+}
