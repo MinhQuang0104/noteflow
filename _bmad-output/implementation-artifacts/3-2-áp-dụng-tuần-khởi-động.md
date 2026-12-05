@@ -1,7 +1,7 @@
 ---
 story_id: "3.2"
 title: Áp dụng tuần khởi động
-status: in-progress
+status: review
 ---
 
 # Story 3.2: Áp dụng tuần khởi động
@@ -59,3 +59,62 @@ As a chủ tài khoản, I want biết khi nào streak bắt đầu tính, So th
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-15--phptypescript-api-contract-ownership-adopted
 - ux: docs/ux/ux-spec.md#52-challenge-và-hôm-nay
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-3-2/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-2/A-verification.json (sha256:88f1c3c76c444ff6cee4c1ddc8c97a71a2b7cd0b7c9fe28c08ffc1d48f084cad); _bmad-output/implementation-artifacts/receipts/story-3-2/B-verification.json (sha256:5e099430a990b65bc0b4831d6a64d2f7d8ee065f62e6b93b2b43fb322321c825)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-2/A-verification.json (sha256:88f1c3c76c444ff6cee4c1ddc8c97a71a2b7cd0b7c9fe28c08ffc1d48f084cad); _bmad-output/implementation-artifacts/receipts/story-3-2/B-verification.json (sha256:5e099430a990b65bc0b4831d6a64d2f7d8ee065f62e6b93b2b43fb322321c825)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-2/A-verification.json (sha256:88f1c3c76c444ff6cee4c1ddc8c97a71a2b7cd0b7c9fe28c08ffc1d48f084cad)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** start date giữa tuần **When** có hoặc thiếu Done trong tuần đầu **Then** facts được lưu nhưng không cộng/ngắt streak và UI nêu ngày bắt đầu tính kế tiếp.
+- Evidenced behavior: **Given** start date Thứ Hai **When** đánh giá streak **Then** tính ngay từ ngày đó.
+- Evidenced behavior: **Given** target 1–6/7 hoặc 7/7 **When** áp dụng warm-up **Then** cùng một mốc được dùng cho cả hai nhóm.
+
+### File List
+
+- backend/app/Http/Controllers/ChallengeProgressController.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/app/Modules/Challenges/Domain/Progress/StreakAnchor.php
+- backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php
+- backend/routes/api.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeProgressSummaryApiTest.php
+- backend/tests/Feature/ChallengeProgressSummaryTest.php
+- backend/tests/Feature/ChallengeWeekDaysApiTest.php
+- backend/tests/Feature/ChallengeWeekDaysTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- backend/tests/Unit/StreakAnchorTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-streak.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
