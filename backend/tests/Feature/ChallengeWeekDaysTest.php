@@ -83,7 +83,7 @@ test('the week containing the start date lists seven days with stored state and 
             $day('2026-09-20', false, 0, false, true, null),
         ],
         // The week ended before account-today with one Done day of three.
-        'evaluation' => ['done_days' => 1, 'target_days' => 3, 'status' => 'not_met'],
+        'evaluation' => ['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => true],
     ]);
 });
 
@@ -174,8 +174,8 @@ test('an older week with an earlier target is evaluated with that target, not th
     $older = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
     $current = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
 
-    expect($older['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met'])
-        ->and($current['evaluation'])->toBe(['done_days' => 2, 'target_days' => 4, 'status' => 'in_progress']);
+    expect($older['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false])
+        ->and($current['evaluation'])->toBe(['done_days' => 2, 'target_days' => 4, 'status' => 'in_progress', 'warm_up' => false]);
 });
 
 test('the week day history evaluation matches the current-week projection used by Today and the list', function () {
@@ -189,7 +189,7 @@ test('the week day history evaluation matches the current-week projection used b
     $history = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
     $projection = app(GetCurrentWeekProgressQuery::class)->execute($owner->id, [$id])[$id]['week_progress'];
 
-    expect($history['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met'])
+    expect($history['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false])
         ->and([$projection['done_days'], $projection['target_days']])
         ->toBe([$history['evaluation']['done_days'], $history['evaluation']['target_days']])
         ->and([$projection['start_date'], $projection['end_date']])
@@ -207,5 +207,5 @@ test('the evaluation of an archived challenge counts only Done days up to the ar
 
     $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
 
-    expect($result['evaluation'])->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met']);
+    expect($result['evaluation'])->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
 });

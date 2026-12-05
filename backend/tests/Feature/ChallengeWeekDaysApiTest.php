@@ -56,7 +56,7 @@ test('week days over HTTP return the private seven-day history and reflect a bac
             'local_date' => '2026-09-14', 'is_done' => false, 'completion_version' => 0,
             'has_journal' => false, 'editable' => false, 'not_editable_reason' => 'before_start',
         ])
-        ->assertJsonPath('evaluation', ['done_days' => 0, 'target_days' => 3, 'status' => 'not_met']);
+        ->assertJsonPath('evaluation', ['done_days' => 0, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => true]);
     expect($response->headers->get('cache-control'))->toContain('no-store');
 
     $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-17", [
@@ -67,7 +67,7 @@ test('week days over HTTP return the private seven-day history and reflect a bac
             'local_date' => '2026-09-17', 'is_done' => true, 'completion_version' => 1,
             'has_journal' => false, 'editable' => true, 'not_editable_reason' => null,
         ])
-        ->assertJsonPath('evaluation', ['done_days' => 1, 'target_days' => 3, 'status' => 'not_met']);
+        ->assertJsonPath('evaluation', ['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => true]);
 });
 
 test('week days over HTTP evaluate the current week as in_progress until it reaches its target', function () {
@@ -76,7 +76,7 @@ test('week days over HTTP evaluate the current week as in_progress until it reac
     $url = "/api/v1/challenges/{$id}/weeks/2026-09-21/days";
 
     $this->actingAs($owner)->getJson($url)->assertOk()
-        ->assertJsonPath('evaluation', ['done_days' => 0, 'target_days' => 3, 'status' => 'in_progress']);
+        ->assertJsonPath('evaluation', ['done_days' => 0, 'target_days' => 3, 'status' => 'in_progress', 'warm_up' => false]);
 
     foreach (['2026-09-21', '2026-09-22', '2026-09-23'] as $date) {
         $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/{$date}", [
@@ -84,7 +84,7 @@ test('week days over HTTP evaluate the current week as in_progress until it reac
         ])->assertOk();
     }
     $this->actingAs($owner)->getJson($url)->assertOk()
-        ->assertJsonPath('evaluation', ['done_days' => 3, 'target_days' => 3, 'status' => 'met']);
+        ->assertJsonPath('evaluation', ['done_days' => 3, 'target_days' => 3, 'status' => 'met', 'warm_up' => false]);
 });
 
 test('week days over HTTP require a Monday week_start', function () {

@@ -604,6 +604,53 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/challenges/{id}/progress:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getChallengeProgressSummary
+      summary: Get the progress summary of a challenge
+      description: >-
+        Read-only progress summary for the challenge detail: the day streaks start counting
+        and whether the warm-up week is running on the server account-today. Another owner's
+        challenge is not found.
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: Challenge progress summary
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeProgressSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/notebooks:
     get:
       operationId: getNotebooks
@@ -1833,6 +1880,34 @@ components:
             met once done_days reaches target_days, even before the week ends; not_met for a
             week whose Sunday is before account-today and below its target; in_progress
             otherwise.
+        warm_up:
+          type: boolean
+          description: >-
+            True only for the warm-up week: the week containing a start date from Tuesday to
+            Sunday, before counting_from (Story 3.2). Its Done days and status are kept and
+            shown but never count toward or break a streak. The server always sends it; it is
+            not listed as required so typed fixtures written before Story 3.2 still compile.
+    ChallengeProgressSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        The owner's progress summary of one challenge, decided by the server; clients render
+        it and never derive it. Stories 3.3 to 3.6 extend it.
+      required:
+        - counting_from
+        - warm_up_active
+      properties:
+        counting_from:
+          type: string
+          format: date
+          description: >-
+            The day streaks start counting: the start date when it is a Monday, otherwise the
+            next Monday. It is the same for every target and never moves when a target changes.
+        warm_up_active:
+          type: boolean
+          description: >-
+            True while the server account-today, never the device date, is before
+            counting_from in a challenge whose start date is not a Monday.
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false

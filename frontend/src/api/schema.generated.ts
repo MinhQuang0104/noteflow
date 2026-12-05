@@ -210,6 +210,11 @@ export interface components {
       "done_days": number
       "target_days": number
       "status": "in_progress" | "met" | "not_met"
+      "warm_up"?: boolean
+    }
+    "ChallengeProgressSummary": {
+      "counting_from": string
+      "warm_up_active": boolean
     }
     "ChallengeWeekDaysResult": {
       "week": components['schemas']["ChallengeWeek"]
@@ -884,6 +889,40 @@ export interface operations {
       "422": {
         content: {
           "application/json": components['schemas']["ValidationError"]
+        }
+      }
+    }
+  }
+  "getChallengeProgressSummary": {
+    path: "/api/v1/challenges/{id}/progress"
+    method: "GET"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["ChallengeProgressSummary"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
         }
       }
     }

@@ -29,6 +29,7 @@ export type ChallengeWeek = components['schemas']['ChallengeWeek']
 export type ChallengeWeekDay = components['schemas']['ChallengeWeekDay']
 export type ChallengeWeekDaysResult = components['schemas']['ChallengeWeekDaysResult']
 export type WeekEvaluation = components['schemas']['WeekEvaluation']
+export type ChallengeProgressSummary = components['schemas']['ChallengeProgressSummary']
 export type ProblemDetails =
   | StateProblemDetails
   | ChallengeConflictProblemDetails
@@ -450,11 +451,15 @@ function isDayCount(value: unknown, minimum: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= minimum && value <= 7
 }
 
-/** The server's weekly result; Done days may exceed the target, up to seven. */
+/**
+ * The server's weekly result; Done days may exceed the target, up to seven. warm_up marks
+ * the warm-up week, whose Done days and status are kept but never count toward a streak.
+ */
 export function isWeekEvaluation(value: unknown): value is WeekEvaluation {
-  return isRecord(value) && hasExactKeys(value, ['done_days', 'target_days', 'status']) &&
+  return isRecord(value) && hasExactKeys(value, ['done_days', 'target_days', 'status'], ['warm_up']) &&
     isDayCount(value.done_days, 0) && isDayCount(value.target_days, 1) &&
-    typeof value.status === 'string' && weekEvaluationStatuses.has(value.status)
+    typeof value.status === 'string' && weekEvaluationStatuses.has(value.status) &&
+    (!('warm_up' in value) || typeof value.warm_up === 'boolean')
 }
 
 /**
@@ -481,6 +486,20 @@ export async function getChallengeWeekDays(id: string, weekStart: string): Promi
   )
   if (!isChallengeWeekDaysResult(result)) {
     throw new ChallengeApiError('Week day history did not match the contract.', 200)
+  }
+  return result
+}
+
+/** The server decides when streaks start counting and whether the warm-up week is running. */
+export function isChallengeProgressSummary(value: unknown): value is ChallengeProgressSummary {
+  return isRecord(value) && hasExactKeys(value, ['counting_from', 'warm_up_active']) &&
+    isCalendarDate(value.counting_from) && typeof value.warm_up_active === 'boolean'
+}
+
+export async function getChallengeProgressSummary(id: string): Promise<ChallengeProgressSummary> {
+  const result = await requestJson<unknown>(`/api/v1/challenges/${encodeURIComponent(id)}/progress`)
+  if (!isChallengeProgressSummary(result)) {
+    throw new ChallengeApiError('Progress summary did not match the contract.', 200)
   }
   return result
 }

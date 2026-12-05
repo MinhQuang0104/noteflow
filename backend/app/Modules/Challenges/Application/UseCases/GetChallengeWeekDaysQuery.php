@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The seven days of one Monday to Sunday week of a challenge. Editability comes from
  * ChallengeDayWindow and the weekly evaluation from the shared ProgressEngine with the
- * target in effect for that week, so clients render both and never decide them.
+ * target in effect for that week, including whether it is the warm-up week, so clients
+ * render both and never decide them.
  */
 final readonly class GetChallengeWeekDaysQuery
 {
@@ -27,7 +28,7 @@ final readonly class GetChallengeWeekDaysQuery
      * @return array{
      *     week: array{start_date: string, end_date: string, has_previous: bool, has_next: bool},
      *     days: list<array{local_date: string, is_done: bool, completion_version: int, has_journal: bool, editable: bool, not_editable_reason: string|null}>,
-     *     evaluation: array{done_days: int, target_days: int, status: string},
+     *     evaluation: array{done_days: int, target_days: int, status: string, warm_up: bool},
      * }|null
      */
     public function execute(int $ownerId, string $challengeId, string $weekStart): ?array

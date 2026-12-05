@@ -480,11 +480,11 @@ test('week day history success, validation and access branches satisfy OpenAPI c
     expect($week->json('days.5.not_editable_reason'))->toBeNull()
         ->and($week->json('days.0.not_editable_reason'))->toBe('before_start')
         // This contract challenge has no stored target period, so its target is the default of one.
-        ->and($week->json('evaluation'))->toBe(['done_days' => 1, 'target_days' => 1, 'status' => 'met']);
+        ->and($week->json('evaluation'))->toBe(['done_days' => 1, 'target_days' => 1, 'status' => 'met', 'warm_up' => true]);
     $current = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-21/days");
     assertChallengeContractResponse($validator, 'GET', $path, $current, 200);
     expect($current->json('days.1.not_editable_reason'))->toBe('future')
-        ->and($current->json('evaluation'))->toBe(['done_days' => 0, 'target_days' => 1, 'status' => 'in_progress']);
+        ->and($current->json('evaluation'))->toBe(['done_days' => 0, 'target_days' => 1, 'status' => 'in_progress', 'warm_up' => false]);
 
     assertChallengeContractResponse($validator, 'GET', $path,
         $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-16/days"), 422);
@@ -503,8 +503,13 @@ test('week day history contract rejects an unknown reason, a short week and a nu
     // The valid shape, including more Done days than the target, passes.
     $validator->validate('GET', $path, new Response(200, $headers, json_encode(
         ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => $evaluation], JSON_THROW_ON_ERROR)));
+    // A warm-up week keeps its Done days and result.
+    $validator->validate('GET', $path, new Response(200, $headers, json_encode(
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'warm_up' => true]], JSON_THROW_ON_ERROR)));
 
     foreach ([
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'warm_up' => null]],
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'warm_up' => 'yes']],
         ['week' => $week, 'days' => array_fill(0, 6, $day), 'evaluation' => $evaluation],
         ['week' => $week, 'days' => array_fill(0, 7, [...$day, 'not_editable_reason' => 'closed']), 'evaluation' => $evaluation],
         ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => null],
@@ -640,6 +645,54 @@ test('archive problem contracts reject a missing archive date or a code from the
     ];
     foreach ($cases as [$method, $path, $payload]) {
         expect(fn () => $validator->validate($method, $path, new Response(409, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+});
+
+test('progress summary success and access branches satisfy OpenAPI contract', function () {
+    // Account-today 2026-09-21 is the Monday counting starts for the Saturday 2026-09-19 start.
+    completionContractClock();
+    $owner = createContractOwner();
+    $other = User::factory()->create(['is_owner' => false]);
+    $id = completionContractChallenge($owner);
+    $validator = challengeContractValidator();
+    $path = '/api/v1/challenges/{id}/progress';
+    $url = "/api/v1/challenges/{$id}/progress";
+
+    assertChallengeContractResponse($validator, 'GET', $path, $this->getJson($url), 401);
+    assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($other)->getJson($url), 403);
+    $this->actingAsGuest('web');
+    $this->actingAsGuest('sanctum');
+
+    $summary = $this->actingAs($owner)->getJson($url);
+    assertChallengeContractResponse($validator, 'GET', $path, $summary, 200);
+    expect($summary->json())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+
+    $foreign = (string) Str::uuid();
+    DB::table('challenges')->insert([
+        'id' => $foreign, 'owner_id' => $other->id, 'name' => 'Not mine', 'start_date' => '2026-09-19',
+        'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($owner)->getJson("/api/v1/challenges/{$foreign}/progress"), 404);
+    assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/progress'), 404);
+});
+
+test('progress summary contract rejects a missing anchor, a non-boolean warm-up flag and unknown fields', function () {
+    $validator = challengeContractValidator();
+    $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
+    $path = '/api/v1/challenges/{id}/progress';
+    $summary = ['counting_from' => '2026-09-21', 'warm_up_active' => true];
+
+    $validator->validate('GET', $path, new Response(200, $headers, json_encode($summary, JSON_THROW_ON_ERROR)));
+    foreach ([
+        ['warm_up_active' => true],
+        ['counting_from' => '2026-09-21'],
+        [...$summary, 'counting_from' => null],
+        [...$summary, 'counting_from' => '21/09/2026'],
+        [...$summary, 'warm_up_active' => 'true'],
+        [...$summary, 'streak' => 0],
+    ] as $payload) {
+        expect(fn () => $validator->validate('GET', $path, new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
             ->toThrow(ValidationFailed::class);
     }
 });
