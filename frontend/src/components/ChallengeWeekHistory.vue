@@ -521,6 +521,12 @@ async function retryLoad(): Promise<void> {
           class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
           :class="statusBadgeClass"
         >{{ statusLabel }}</span>
+        <span
+          v-if="evaluation.warm_up"
+          id="week-history-warm-up"
+          data-testid="week-history-warm-up"
+          class="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
+        >Tuần khởi động</span>
       </div>
 
       <p v-if="!hasDoneDay" id="week-history-empty" class="mt-3 text-sm text-slate-500" role="status">

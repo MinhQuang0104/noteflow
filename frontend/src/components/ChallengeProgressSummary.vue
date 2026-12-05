@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
+
+import { getChallengeProgressSummary } from '../api/challenges'
+import { useAuthStore } from '../stores/auth'
+
+const props = defineProps<{
+  challengeId: string
+}>()
+
+const auth = useAuthStore()
+
+/** Lives under ['challenges'] so every acknowledged write, poll and epoch reset refreshes it. */
+const {
+  data: summary,
+  isLoading,
+  isError,
+  refetch,
+} = useQuery({
+  queryKey: computed(() => ['challenges', props.challengeId, 'progress'] as const),
+  queryFn: () => getChallengeProgressSummary(props.challengeId),
+  enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId)),
+  retry: false,
+})
+
+async function retryLoad(): Promise<void> {
+  await refetch()
+}
+</script>
+
+<template>
+  <section
+    id="challenge-progress-summary"
+    data-testid="challenge-progress-summary"
+    aria-labelledby="challenge-progress-summary-heading"
+    class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 id="challenge-progress-summary-heading" class="text-base font-semibold text-slate-900">
+        Tóm tắt tiến độ
+      </h4>
+      <span
+        v-if="summary?.warm_up_active"
+        id="challenge-warm-up-badge"
+        data-testid="challenge-warm-up-badge"
+        class="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+      >
+        Tuần khởi động
+      </span>
+    </div>
+
+    <p
+      v-if="isLoading && !summary"
+      id="challenge-progress-loading"
+      data-testid="challenge-progress-loading"
+      class="mt-3 text-sm text-slate-500"
+      role="status"
+    >
+      Đang tải tóm tắt tiến độ…
+    </p>
+
+    <div
+      v-else-if="isError && !summary"
+      id="challenge-progress-error"
+      data-testid="challenge-progress-error"
+      class="mt-3 space-y-2 text-sm text-rose-800"
+      role="alert"
+    >
+      <p>Không thể tải tóm tắt tiến độ.</p>
+      <button
+        id="challenge-progress-retry"
+        data-testid="challenge-progress-retry"
+        type="button"
+        class="font-semibold text-indigo-700 underline hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+        @click="retryLoad"
+      >
+        Thử lại
+      </button>
+    </div>
+
+    <div v-else-if="summary" class="mt-3">
+      <div
+        v-if="summary.warm_up_active"
+        id="challenge-warm-up-notice"
+        data-testid="challenge-warm-up-notice"
+        class="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-950"
+      >
+        <p>
+          Đây là tuần khởi động: các ngày Done vẫn được lưu lại nhưng chưa tính vào hay làm ngắt streak.
+          Streak sẽ bắt đầu tính từ thứ Hai ngày
+          <strong id="challenge-counting-from" data-testid="challenge-counting-from">{{ summary.counting_from }}</strong>.
+        </p>
+      </div>
+      <p
+        v-else
+        id="challenge-streak-anchor"
+        data-testid="challenge-streak-anchor"
+        class="text-sm text-slate-700"
+      >
+        Bắt đầu tính streak từ ngày
+        <strong id="challenge-counting-from" data-testid="challenge-counting-from">{{ summary.counting_from }}</strong>.
+      </p>
+    </div>
+  </section>
+</template>
