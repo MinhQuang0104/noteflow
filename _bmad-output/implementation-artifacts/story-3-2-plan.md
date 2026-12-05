@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:b7b032cdd8a663fea0dfc761d090fdd507f6e105e7db38b6d015bb1658a5063c
   dependency_sprint_keys: [3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [time_invariant, public_contract, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: 9b1f2186b35d61ec43602ea5b6798496f43ac19a
     checkpoint_commit: d48844c5fbd085ae8ca879f68ae75d84e26d5306
     subject_digest: sha256:8f8de570ff518dc3da88c101a6256f80cf2bf77fe2a5e6c9cfe99efdc58e4b41
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-2/A-implementation.json
         digest: sha256:d771e3d546481551ec711bb7c880481f0e34d39ff03882722db6756e219def78
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-2/A-verification.json
+        digest: sha256:88f1c3c76c444ff6cee4c1ddc8c97a71a2b7cd0b7c9fe28c08ffc1d48f084cad
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-2/A-review.json
+        digest: sha256:f8d695844f82a252407eee15bcbe72c7ef02d334e45447039e5f2e203761cea5
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -51,6 +57,23 @@ slices:
       - ProgressEngineTest proves the week before counting_from is evaluated as warm_up with its done days and result kept, and a Monday start has no warm-up week
       - ChallengeProgressSummaryTest proves counting_from and warm_up_active from the server account-today and not the device date, warm_up_active true during the warm-up week and false from counting_from, and another owner's challenge as not found
       - ChallengeProgressSummaryApiTest and ChallengeContractTest cover guest 401, another owner's challenge 404, the progress summary and the warm_up week evaluation against the OpenAPI schemas
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "owner exact-scope review of the Lead-authored HIGH slice, 18 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: d48844c5fbd085ae8ca879f68ae75d84e26d5306
+      risk_context_digest: sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-3]
@@ -71,8 +94,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-02T05:54:57.749Z"
