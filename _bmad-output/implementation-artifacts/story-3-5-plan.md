@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:fd6f32ce7f35031e80319c044da25d422cc5369ccb33a64dbdade62e265d1de7
   dependency_sprint_keys: [2-5-lưu-trữ-challenge, 3-3-tính-streak-theo-tuần-cho-target-1-6-7, 3-4-tính-streak-theo-ngày-cho-target-7-7]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, concurrency, public_contract, time_invariant, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: c7e56ecd3dfdef9b927bffeb743ff94733941d9b
     checkpoint_commit: 197df639dc53f95b5dd9469faf3a894cfa57e02d
     subject_digest: sha256:746b28bbb586e54014b2845923a22873bb886c95be470c730c687b75fdcb3624
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-5/A-implementation.json
         digest: sha256:aa5a432987dced702d05ea42f639be49c21783049fe3d566ef9e8c3810debc7e
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json
+        digest: sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-5/A-review.json
+        digest: sha256:fd09b2e208ffa743a7fd20ac644a0ac2acfe11177b85c5a114118a4d7d415f7b
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -51,6 +57,23 @@ slices:
       - ChallengeArchiveTest proves archive removes the pending period in the same transaction and a failed archive leaves it in place
       - TargetTimelineTest and ProgressEngineTest prove a change within 1–6/7 continues the weekly streak with each week judged by its own target, a switch to 7/7 or back starts the current streak at 0 from the effective Monday with no warm-up and without joining an earlier run of that unit, and the longest streak is kept per unit and never added across units
       - ChallengeProgressSummaryTest, ChallengePendingTargetApiTest and ChallengeContractTest cover current_target, pending_target with effective_from, per-unit longest_streak, guest 401, another owner's challenge 404, unknown fields 422 and every problem code against the OpenAPI schemas
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "owner exact-scope review of the Lead-authored HIGH slice, 27 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 197df639dc53f95b5dd9469faf3a894cfa57e02d
+      risk_context_digest: sha256:8d92520ea33f8db6b0b89b166264b2847970b65e45618879e525efb4fbc9d4bc
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-5]
@@ -71,8 +94,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T08:42:55.583Z"
