@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [security, concurrency, public_contract, time_invariant, shared_boundary]
     scope:
-      paths: [backend/app/Modules/Challenges/Application/Commands/SetPendingTargetCommand.php, backend/app/Modules/Challenges/Application/Commands/CancelPendingTargetCommand.php, backend/app/Modules/Challenges/Application/UseCases/SetPendingTargetUseCase.php, backend/app/Modules/Challenges/Application/UseCases/CancelPendingTargetUseCase.php, backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Http/Controllers/ChallengeTargetController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/ChallengePendingTargetTest.php, backend/tests/Feature/ChallengePendingTargetApiTest.php, backend/tests/Feature/ChallengeArchiveTest.php, backend/tests/Unit/TargetTimelineTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+      paths: [backend/app/Modules/Challenges/Application/Commands/SetPendingTargetCommand.php, backend/app/Modules/Challenges/Application/Commands/CancelPendingTargetCommand.php, backend/app/Modules/Challenges/Application/UseCases/SetPendingTargetUseCase.php, backend/app/Modules/Challenges/Application/UseCases/CancelPendingTargetUseCase.php, backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php, backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Http/Controllers/ChallengeTargetController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/ChallengePendingTargetTest.php, backend/tests/Feature/ChallengePendingTargetApiTest.php, backend/tests/Feature/ChallengeArchiveTest.php, backend/tests/Unit/TargetTimelineTest.php, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/__tests__/challenges.spec.ts]
     verification_obligations:
       - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
       - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
@@ -47,12 +47,12 @@ slices:
     status: pending
     task_refs: [T-5]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
     scope:
-      paths: [frontend/src/components/ChallengeTargetEditor.vue, frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts, frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-target.spec.ts, tests/e2e/helpers/db-helper.php]
+      paths: [frontend/src/components/ChallengeTargetEditor.vue, frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts, frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-target.spec.ts, tests/e2e/challenge-streak.spec.ts, tests/e2e/helpers/db-helper.php]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -76,9 +76,10 @@ into unit segments in the progress engine with per-unit records, and exposes
 the endpoints and summary fields through the OpenAPI contract and typed
 client. Slice A is HIGH, so its review stops for the owner.
 
-Slice B (AGY) adds the target editor to the challenge detail and shows
-per-unit records. Slice B is MEDIUM with an AGY executor, so it takes the
-independent Lead review path.
+Slice B (Claude worker) adds the target editor to the challenge detail and
+shows per-unit records. Slice B is MEDIUM with a Claude worker executor
+(claude-sonnet-5-5, effort medium), so it takes the independent Lead review
+path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: the challenge
 row_version is the base version of a pending target change; a pending target
@@ -94,4 +95,16 @@ Every path in each slice scope is anchored by the challenges-backend,
 challenges-client or challenge-history-view recipe; anchors of files that do
 not exist yet use the empty-blob placeholder, so the slice must create every
 listed path. A path that turns out to be unnecessary is a Plan maintenance,
-not an omission. Slice A paths are never anchored in the slice B map.
+not an omission. Slice A paths are never anchored in the slice B map, except
+the two frontend specs below.
+
+Plan maintenance 2026-12-12 (owner-approved): slice B moves from `agy` to
+`claude` because the Antigravity subscription ended (PR #26). Slice A also
+lists ChallengeProgressSummary.spec.ts and views/__tests__/challenges.spec.ts:
+they mock the progress summary with the Story 3.4 shape, frontend type-check
+includes test files and the client guard checks exact keys, so the new summary
+fields would fail slice A type-check. Slice A only completes those mocks; slice
+B still owns the UI assertions in them. Slice B also lists
+tests/e2e/challenge-streak.spec.ts, whose route mock of the progress summary
+uses the Story 3.4 shape and would fail the exact-key guard in the full e2e
+suite.
