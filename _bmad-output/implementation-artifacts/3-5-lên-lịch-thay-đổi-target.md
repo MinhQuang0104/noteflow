@@ -1,7 +1,7 @@
 ---
 story_id: "3.5"
 title: Lên lịch thay đổi target
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 3.5: Lên lịch thay đổi target
