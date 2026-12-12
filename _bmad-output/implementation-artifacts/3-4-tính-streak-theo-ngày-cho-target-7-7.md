@@ -1,7 +1,7 @@
 ---
 story_id: "3.4"
 title: Tính streak theo ngày cho target 7/7
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 3.4: Tính streak theo ngày cho target 7/7
