@@ -14,6 +14,7 @@ import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
 import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
+import { loadChainCoverage } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
@@ -1586,7 +1587,7 @@ function validatedSliceReview(review, preview) {
   if (payloadErrors.length) throw new Error(payloadErrors[0])
   return review?.reviewer && typeof review.reviewer === 'object'
     ? { ...review, reviewer: { ...review.reviewer,
-        independent: review.reviewer.type === 'lead' && isWorkerExecutor(preview.original_slice.executor) } }
+        independent: review.reviewer.type === 'ai_reviewer' || (review.reviewer.type === 'lead' && isWorkerExecutor(preview.original_slice.executor)) } }
     : review
 }
 
@@ -1854,7 +1855,7 @@ function assertObligationEvidence(ledger, preview, sources) {
 function verificationError(error) {
   if (['REVIEWER_INVALID', 'REVIEW_FINDINGS_INVALID', 'REVIEWER_INDEPENDENCE_MISMATCH',
     'REVIEW_DECISION_CONFLICT', 'REVIEW_DECISION_INVALID', 'REVIEW_DECISION_MISSING', 'PLAN_OBLIGATION_EVIDENCE_INVALID'].includes(error.message)) return invalid(error.message)
-  if (['REVIEW_FINDINGS_OPEN', 'PLAN_OBLIGATION_UNEVIDENCED'].includes(error.message)) return blocked(error.message)
+  if (['REVIEW_FINDINGS_OPEN', 'PLAN_OBLIGATION_UNEVIDENCED', 'AI_REVIEW_NOT_AUTHORIZED'].includes(error.message)) return blocked(error.message)
   if (error.message.includes('STALE') || error.message.includes('MISMATCH') || error.message === 'EXPECTED_HEAD_MISMATCH') return stale(error.message)
   if (error.message.includes('PLAN_NOT_READY') || error.message.includes('MANIFEST_') || error.message.includes('SLICE_') ||
       error.message.includes('DIRTY_') || error.message.includes('SUCCESSOR_') || error.message.includes('AMBIGUOUS_') ||
@@ -1866,8 +1867,16 @@ function verificationError(error) {
   return errorResult(error)
 }
 
-function reviewPolicy(preview, bundle, review = null) {
+// The kernel itself reads the chain authorization committed at the Story checkout's HEAD; a caller's claim of
+// coverage is never accepted. Needed only for an ai_reviewer or a SPEC_AMBIGUITY finding.
+function chainCoverageFor(root, preview, review) {
+  if (review?.reviewer?.type !== 'ai_reviewer' && !(review?.findings ?? []).some(item => item?.class === 'SPEC_AMBIGUITY')) return null
+  return loadChainCoverage(root, preview.story_id, preview.original_plan?.story?.normative_digest)
+}
+
+function reviewPolicy(preview, bundle, review = null, chain = null) {
   return decideReviewOutcome({
+    chain,
     risk: { level: preview?.risk, flags: bundle?.judgmentFlags ?? preview?.mandatory_judgment_flags ?? [] },
     executor: preview?.original_slice?.executor ?? 'lead', reviewer: review?.reviewer ?? null,
     findings: review?.findings ?? [], verification: bundle?.verification,
@@ -1935,10 +1944,12 @@ function recordSliceReviewCore(root, request = {}, reportPolicy = () => {}) {
     if (pending.preview_fingerprint !== descriptorPreview.fingerprint || pending.story_id !== descriptorPreview.story_id || pending.slice_id !== descriptorPreview.slice_id) throw new Error('PENDING_EVIDENCE_STALE')
     if (!exactList(pending.changed_paths, descriptorPreview.changed_paths) || pending.changed_paths_sha256 !== descriptorPreview.changed_paths_sha256) throw new Error('PENDING_SCOPE_MISMATCH')
     const validatedReview = validatedSliceReview(request.review, descriptorPreview)
+    const chain = chainCoverageFor(root, descriptorPreview, validatedReview)
+    if (validatedReview?.reviewer?.type === 'ai_reviewer' && chain?.covered !== true) throw new Error('AI_REVIEW_NOT_AUTHORIZED')
     const policy = reviewPolicy(descriptorPreview, {
       verification: pending.verification, focusedEvidence: pending.focused_evidence,
       judgmentFlags: pending.judgment_flags
-    }, validatedReview)
+    }, validatedReview, chain)
     reportPolicy(policy)
     if (autopilotActive(descriptorPreview.original_plan) && validatedReview?.judgment === 'APPROVE' &&
         !autopilotDecisionAllowed(policy, 'APPROVE_ALLOWED')) throw new Error('AUTOPILOT_POLICY_DENIED')

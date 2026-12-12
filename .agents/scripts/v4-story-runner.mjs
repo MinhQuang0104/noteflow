@@ -15,6 +15,8 @@ import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
+import { loadChainCoverage } from './v4-chain-authorization.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 export { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 
@@ -470,6 +472,7 @@ export function runV4Story(root, storyId, options = {}) {
         }
         if (explicitKernelOperation === 'record-owner-review') {
           const reviewer = input.review?.reviewer
+          if (reviewer?.type === 'ai_reviewer') return invalidResult('OWNER_REVIEW_REJECTS_AI_REVIEWER')
           return recordSliceReview(root, { ...input, operation: 'record-review', review: {
             ...input.review,
             reviewer: { ...(reviewer && typeof reviewer === 'object' ? reviewer : { vendor: null, independent: false }), type: 'human' }
@@ -707,6 +710,14 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     }
     if (budgetsRemaining.time.elapsed_minutes >= budgetsRemaining.time.max_minutes) {
       return autopilotStatusStop(nextAction, ['BUDGET_TIME'], budgetsRemaining)
+    }
+    // Under a chain authorization a HIGH slice, or a MEDIUM slice its own Lead implemented, is reviewed by the
+    // driver-launched AI reviewer instead of waiting for the owner (night chain, C1). The driver handles the stop.
+    const level = String(current?.risk?.level ?? current?.risk ?? plan.risk?.level ?? plan.risk ?? '').toUpperCase()
+    if (nextAction.kind === 'verify_slice' && current?.status === 'checkpointed' &&
+        (level === 'HIGH' || (level === 'MEDIUM' && !isWorkerExecutor(current.executor))) &&
+        loadChainCoverage(root, storyId, plan.story?.normative_digest).covered) {
+      return autopilotStatusStop(nextAction, ['AI_REVIEW_REQUIRED'], budgetsRemaining)
     }
     return { status: 'CONTINUE', next_action: nextAction, reasons: [], budgets_remaining: budgetsRemaining }
   } catch (error) {

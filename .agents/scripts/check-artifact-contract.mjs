@@ -146,14 +146,23 @@ function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
   }
 }
 
+const AI_REVIEWER_DIGEST = /^(sha256:)?[0-9a-f]{64}$/
+const nonEmpty = value => typeof value === 'string' && value.trim() !== ''
+
+// An ai_reviewer is a fresh, driver-launched Claude session (night chain, v4-night-chain-design.md §4).
+function validAiReviewer(reviewer) {
+  return reviewer.vendor === 'claude' && reviewer.independent === true && nonEmpty(reviewer.model) &&
+    nonEmpty(reviewer.session_id) && AI_REVIEWER_DIGEST.test(reviewer.prompt_digest ?? '')
+}
+
 export function validateReviewPayload(review, executor = 'lead') {
   const errors = []
   const reviewer = review?.reviewer
   if (reviewer !== undefined && typeof reviewer !== 'string') {
     if (!reviewer || typeof reviewer !== 'object' || Array.isArray(reviewer) ||
-        !['lead', 'human'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
-        typeof reviewer.independent !== 'boolean') errors.push('REVIEWER_INVALID')
-    else if (reviewer.independent !== (reviewer.type === 'lead' && isWorkerExecutor(executor))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
+        !['lead', 'human', 'ai_reviewer'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
+        typeof reviewer.independent !== 'boolean' || (reviewer.type === 'ai_reviewer' && !validAiReviewer(reviewer))) errors.push('REVIEWER_INVALID')
+    else if (reviewer.independent !== (reviewer.type === 'ai_reviewer' || (reviewer.type === 'lead' && isWorkerExecutor(executor)))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
   }
   if (Object.hasOwn(review ?? {}, 'findings')) {
     const findings = review.findings
@@ -167,7 +176,7 @@ export function validateReviewPayload(review, executor = 'lead') {
     else {
       const decision = reviewDecision(review)
       if (decision.error) errors.push(decision.error)
-      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE')) errors.push('REVIEW_FINDINGS_OPEN')
+      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE' && !(reviewer?.type === 'ai_reviewer' && item.class === 'SPEC_AMBIGUITY'))) errors.push('REVIEW_FINDINGS_OPEN')
     }
   }
   return errors

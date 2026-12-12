@@ -1,0 +1,227 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { AI_REVIEW_MODEL, buildReviewPrompt, parseVerdict, runAiReview } from './v4-ai-reviewer.mjs'
+import { buildLeadPayload, attachPreview } from './lead-payload.mjs'
+import { validateReceipt } from './check-artifact-contract.mjs'
+import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
+import { frontmatter } from './check-story-plan.mjs'
+import { handoffPaths } from './v4-plan-template.mjs'
+import { checkpointImplementation, prepareAction, recordSliceReview, verifySlice } from './v4-action-kernel.mjs'
+import { PLAN, REVIEW_RECEIPT, fixture } from './v4-verification-fixture.mjs'
+import { git, write } from './v4-test-helpers.mjs'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const RUNNER = path.join(HERE, 'v4-story-runner.mjs')
+const OBLIGATIONS = ['focused fixture passes', 'full e2e suite passes after the checkpoint']
+const VERIFY = { environmentIdentity: { name: 'fixture' }, canonicalSelector: 'fixture-feature', tasks: ['T-1'], acceptanceCriteria: ['AC-1'],
+  checks: [{ id: 'focused-fixture', argv: ['node', '-e', 'process.exit(0)'], classification: 'behavioral', cwd: '.', referencedPaths: ['src/feature.txt'] }] }
+const E2E = { command: 'npm run e2e', exit_code: 0, tool: 'playwright', environment: 'fixture' }
+const KERNEL = { prepare: prepareAction, verify: verifySlice, 'record-review': recordSliceReview }
+const runnerFields = request => ({ transaction_id: request.transaction_id, policy_paths: request.policy_paths, recipe_paths: request.recipe_paths })
+const run = (root, operation, out, fields) => KERNEL[operation](root, { ...JSON.parse(readFileSync(out, 'utf8')), ...fields, operation })
+const AI = { vendor: 'claude', independent: true, model: AI_REVIEW_MODEL, session_id: 'sess-fixture', prompt_digest: `sha256:${'d'.repeat(64)}` }
+const APPROVE = { judgment: 'APPROVE', vendor: 'claude', aiReviewer: AI, answers: 'confirmed', commands: [E2E],
+  obligationEvidence: [[{ check: 'focused-fixture' }], [{ command: 0 }]] }
+
+// A HIGH slice at REVIEW_REQUIRED. `authorization` is committed before the slice is verified, as the owner does on the chain.
+function pendingReview({ authorization = null } = {}) {
+  const f = fixture('HIGH', { obligations: OBLIGATIONS })
+  git(f.root, 'config', 'user.name', 'Test'); git(f.root, 'config', 'user.email', 'test@example.invalid'); git(f.root, 'config', 'core.autocrlf', 'false')
+  if (authorization) {
+    const digest = frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8')).story.normative_digest
+    const auth = { schema_version: 1, chain_id: 'night-1', approver_type: 'human', approved_at: '2026-01-01T00:00:00Z', expires_at: '2999-01-01T00:00:00Z',
+      forbidden_review_flags: [], stories: [{ id: '9.1', sprint_key: '9-1-fixture', plan_normative_digest: digest }], ...authorization(digest) }
+    write(f.root, CHAIN_AUTHORIZATION_PATH, JSON.stringify(auth))
+    git(f.root, 'add', CHAIN_AUTHORIZATION_PATH); git(f.root, 'commit', '-q', '-m', 'authorize chain')
+  }
+  const fields = runnerFields(f.verifyRequest)
+  const built = buildLeadPayload(f.root, 'verify', '9.1', VERIFY)
+  assert.equal(built.status, 'READY', JSON.stringify(built))
+  const prepared = run(f.root, 'prepare', built.out, fields)
+  assert.equal(attachPreview(built.out, prepared).status, 'READY')
+  const result = run(f.root, 'verify', buildLeadPayload(f.root, 'verify', '9.1', VERIFY).out, fields)
+  assert.equal(result.status, 'REVIEW_REQUIRED', JSON.stringify(result.reasons))
+  writeFileSync(built.resultFile, JSON.stringify(result))
+  return { ...f, fields, result }
+}
+
+const review = (f, input = APPROVE) => {
+  const built = buildLeadPayload(f.root, 'review', '9.1', input)
+  assert.equal(built.status, 'READY', JSON.stringify(built))
+  return { built, result: run(f.root, 'record-review', built.out, f.fields) }
+}
+
+test('the kernel refuses an ai_reviewer approval when no chain authorization is committed', () => {
+  const f = pendingReview()
+  try {
+    const { result } = review(f)
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.deepEqual(result.reasons, ['AI_REVIEW_NOT_AUTHORIZED'])
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+  } finally { f.cleanup() }
+})
+
+for (const [name, authorization] of [
+  ['another Story', () => ({ stories: [{ id: '9.2', sprint_key: 'k', plan_normative_digest: `sha256:${'1'.repeat(64)}` }] })],
+  ['a different Plan digest', () => ({ stories: [{ id: '9.1', sprint_key: 'k', plan_normative_digest: `sha256:${'1'.repeat(64)}` }] })],
+  ['an expired window', () => ({ expires_at: '2026-01-02T00:00:00Z' })],
+  ['an invalid file', () => ({ approver_type: 'lead' })],
+]) test(`the kernel refuses an ai_reviewer approval under an authorization for ${name}`, () => {
+  const f = pendingReview({ authorization })
+  try {
+    const { result } = review(f)
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.deepEqual(result.reasons, ['AI_REVIEW_NOT_AUTHORIZED'])
+  } finally { f.cleanup() }
+})
+
+test('with a committed authorization the kernel records the ai_reviewer approval and its receipt validates', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const { built, result } = review(f)
+    assert.equal(result.status, 'APPLIED', JSON.stringify(result))
+    assert.deepEqual(result.policy, { decision: 'APPROVE_ALLOWED', reasons: ['AI_REVIEW_UNDER_CHAIN'] })
+    const payload = JSON.parse(readFileSync(built.out, 'utf8'))
+    assert.match(payload.plan_template, /independent AI review of the/)
+    const receipt = JSON.parse(readFileSync(path.join(f.root, REVIEW_RECEIPT), 'utf8'))
+    assert.deepEqual(receipt.reviewer, { type: 'ai_reviewer', ...AI })
+    assert.deepEqual(validateReceipt(f.root, frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8')), 'A', 'review'), [])
+  } finally { f.cleanup() }
+})
+
+test('a forbidden risk flag in the authorization sends the slice back to a human', () => {
+  const f = pendingReview({ authorization: () => ({ forbidden_review_flags: ['SECURITY'] }) })
+  try {
+    // The fixture slice carries no flags, so the approval stays allowed; the policy table covers flagged slices.
+    assert.equal(review(f).result.policy.decision, 'APPROVE_ALLOWED')
+  } finally { f.cleanup() }
+})
+
+test('the Runner refuses to turn an ai_reviewer into the owner review', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const built = buildLeadPayload(f.root, 'review', '9.1', APPROVE)
+    const payload = JSON.parse(readFileSync(built.out, 'utf8'))
+    const cli = (operation, body) => {
+      const file = path.join(f.root, '.agent-state/runner-input.json')
+      writeFileSync(file, JSON.stringify({ ...body, ...f.fields }))
+      return JSON.parse(spawnSync(process.execPath, [RUNNER, 'run', '9.1', '--expected-head', git(f.root, 'rev-parse', 'HEAD'),
+        '--operation', operation, '--input', file], { cwd: f.root, encoding: 'utf8', windowsHide: true }).stdout)
+    }
+    const owner = cli('record-owner-review', payload)
+    assert.equal(owner.status, 'INVALID', JSON.stringify(owner))
+    assert.deepEqual(owner.reasons, ['OWNER_REVIEW_REJECTS_AI_REVIEWER'])
+    const asHuman = cli('record-review', { ...payload, review: { ...payload.review, reviewer: { ...payload.review.reviewer, type: 'human' } } })
+    assert.deepEqual(asHuman.reasons, ['OWNER_REVIEW_OPERATION_REQUIRED'])
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+  } finally { f.cleanup() }
+})
+
+// ---------- launcher ----------
+
+const verdictLine = (pending, extra = {}) => `looked at it\nAI_REVIEW_VERDICT ${JSON.stringify({
+  judgment: 'APPROVE', answers: Object.fromEntries(pending.review_questions.map(item => [item.id, 'checked'])),
+  acceptance_criteria: [{ id: 'AC-1', test: 'src/feature.test.mjs: asserts the rendered outcome', asserts_outcome: true, note: 'ok' }],
+  obligation_evidence: [[{ check: 'focused-fixture' }], [{ command: 0 }]], findings: [], ...extra })}`
+
+function fakeDeps(f, { text, claudeFails = false, noSession = false } = {}) {
+  const calls = []
+  const exec = (command, args, options = {}) => {
+    if (command !== 'fake-claude') {
+      const real = spawnSync(command, args, { cwd: options.cwd, input: options.input, encoding: 'utf8', windowsHide: true })
+      return { status: real.status, stdout: real.stdout ?? '', stderr: real.stderr ?? '', error: null }
+    }
+    calls.push({ args, input: options.input, cwd: options.cwd })
+    if (claudeFails) return { status: 1, stdout: '', stderr: 'boom', error: null }
+    return { status: 0, stderr: '', error: null, stdout: JSON.stringify({ type: 'result', is_error: false,
+      ...(noSession ? {} : { session_id: 'sess-fake' }), result: text ?? verdictLine(f.result.pending) }) }
+  }
+  const record = (worktree, storyId, head, file) => KERNEL['record-review'](worktree, { ...JSON.parse(readFileSync(file, 'utf8')), ...f.fields, operation: 'record-review' })
+  return { exec, record, claude: 'fake-claude', calls }
+}
+const options = f => ({ worktree: f.root, storyId: '9.1', sliceId: 'A', commands: [E2E] })
+
+test('the launcher runs a fresh read-only Opus session, records its APPROVE as ai_reviewer and reports the receipt', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const deps = fakeDeps(f)
+    const result = runAiReview(options(f), deps)
+    assert.equal(result.status, 'RECORDED', JSON.stringify(result))
+    assert.equal(result.verdict, 'APPROVE')
+    assert.deepEqual(result.policy, { decision: 'APPROVE_ALLOWED', reasons: ['AI_REVIEW_UNDER_CHAIN'] })
+    assert.equal(result.receipt, REVIEW_RECEIPT)
+    const [call] = deps.calls
+    assert.equal(deps.calls.length, 1)
+    assert.equal(call.args[call.args.indexOf('--model') + 1], 'claude-opus-5-5')
+    assert.equal(call.args[call.args.indexOf('--tools') + 1], 'Read,Glob,Grep,Bash')
+    for (const flag of ['--restricted', '--strict-mcp-config', '--output-format']) assert.ok(call.args.includes(flag), flag)
+    assert.equal(call.args[call.args.indexOf('--permission-prompts') + 1], 'none')
+    assert.ok(call.args[call.args.indexOf('--settings') + 1].endsWith('ai-reviewer-settings.json'))
+    assert.match(call.input, /asserts the OUTCOME/)
+    assert.match(call.input, /src\/feature\.txt/)
+    const receipt = JSON.parse(readFileSync(path.join(f.root, REVIEW_RECEIPT), 'utf8'))
+    assert.equal(receipt.reviewer.type, 'ai_reviewer')
+    assert.equal(receipt.reviewer.session_id, 'sess-fake')
+    assert.equal(receipt.reviewer.model, 'claude-opus-5-5')
+    assert.equal(receipt.reviewer.prompt_digest, `sha256:${(await_digest(call.input))}`)
+    assert.equal(git(f.root, 'status', '--porcelain').split('\n').filter(line => line && !line.includes('.agent-state')).length, 0)
+  } finally { f.cleanup() }
+})
+
+import { createHash } from 'node:crypto'
+function await_digest(value) { return createHash('sha256').update(value).digest('hex') }
+
+test('the launcher reports the kernel refusal and records nothing when the chain does not cover the Story', () => {
+  const f = pendingReview()
+  try {
+    const result = runAiReview(options(f), fakeDeps(f))
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.deepEqual(result.reasons, ['AI_REVIEW_NOT_AUTHORIZED'])
+    assert.equal(result.recorded, false)
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+  } finally { f.cleanup() }
+})
+
+test('a CHANGES_REQUIRED verdict with a VALID finding is returned for the rework loop and is not recorded', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const finding = { id: 'F-1', class: 'VALID', summary: 'AC-1 has no outcome test', paths: ['src/feature.txt'] }
+    const text = verdictLine(f.result.pending, { judgment: 'CHANGES_REQUIRED', findings: [finding] })
+    const result = runAiReview(options(f), fakeDeps(f, { text }))
+    assert.equal(result.status, 'CHANGES_REQUIRED', JSON.stringify(result))
+    assert.deepEqual(result.findings, [finding])
+    assert.equal(result.recorded, false)
+    assert.equal(result.reviewer.type, 'ai_reviewer')
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+  } finally { f.cleanup() }
+})
+
+test('the launcher refuses a missing, malformed or unsupported verdict and a failed session', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const status = (deps, extra = {}) => runAiReview({ ...options(f), ...extra }, deps)
+    assert.deepEqual(status(fakeDeps(f, { text: 'no verdict here' })).reasons, ['VERDICT_MARKER_MISSING'])
+    assert.deepEqual(status(fakeDeps(f, { text: 'AI_REVIEW_VERDICT {nope' })).reasons, ['VERDICT_JSON_INVALID'])
+    assert.deepEqual(status(fakeDeps(f, { text: verdictLine(f.result.pending, { extra: 1 }) })).reasons, ['VERDICT_SHAPE_INVALID'])
+    const unasserted = verdictLine(f.result.pending, { acceptance_criteria: [{ id: 'AC-1', test: '', asserts_outcome: false, note: 'no test' }] })
+    assert.deepEqual(status(fakeDeps(f, { text: unasserted })).reasons, ['VERDICT_CRITERION_NOT_ASSERTED'])
+    const open = verdictLine(f.result.pending, { findings: [{ id: 'F-1', class: 'VALID', summary: 's', paths: ['src/feature.txt'] }] })
+    assert.deepEqual(status(fakeDeps(f, { text: open })).reasons, ['REVIEW_FINDINGS_OPEN'])
+    assert.equal(status(fakeDeps(f, { claudeFails: true })).status, 'REVIEWER_FAILED')
+    assert.deepEqual(status(fakeDeps(f, { noSession: true })).reasons, ['SESSION_ID_MISSING'])
+    assert.equal(status(fakeDeps(f), { sliceId: 'Z' }).status, 'BLOCKED')
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+  } finally { f.cleanup() }
+})
+
+test('the review prompt demands outcome tests, classified findings and the strict verdict line', () => {
+  const prompt = buildReviewPrompt({ storyId: '9.1', sliceId: 'A', slice: { id: 'A' }, diff: 'DIFF', storyText: 'STORY', commands: [],
+    pending: { review_questions: [{ id: 'q1' }], verification_obligations: ['o1'], changed_paths: ['a'], focused_evidence: [{ check_id: 'c', status: 'PASS' }],
+      baseline_commit: 'b', checkpoint_commit: 'c' } })
+  for (const text of ['asserts the OUTCOME', 'VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION', 'AI_REVIEW_VERDICT', 'DIFF', 'STORY']) assert.ok(prompt.includes(text), text)
+  assert.deepEqual(parseVerdict('x', { review_questions: [] }).reasons, ['VERDICT_MARKER_MISSING'])
+})

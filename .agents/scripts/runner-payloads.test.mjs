@@ -40,8 +40,8 @@ test('runner payload recipes match the kernel tokens, limits and refusal codes t
   assert.match(read('.agents/scripts/v4-finalization-contract.mjs'), /export function digestValue/)
   const artifactContract = read('.agents/scripts/check-artifact-contract.mjs')
   assert.match(reference, /`review\.reviewer: \{ type: 'lead', vendor, independent \}`/)
-  assert.match(artifactContract, /\['lead', 'human'\]\.includes\(reviewer\.type\)/)
-  assert.match(artifactContract, /reviewer\.independent !== \(reviewer\.type === 'lead' && isWorkerExecutor\(executor\)\)/)
+  assert.match(artifactContract, /\['lead', 'human', 'ai_reviewer'\]\.includes\(reviewer\.type\)/)
+  assert.match(artifactContract, /reviewer\.independent !== \(reviewer\.type === 'ai_reviewer' \|\| \(reviewer\.type === 'lead' && isWorkerExecutor\(executor\)\)\)/)
   for (const code of ['REVIEWER_INVALID', 'REVIEWER_INDEPENDENCE_MISMATCH', 'PLAN_OBLIGATION_UNEVIDENCED', 'PLAN_OBLIGATION_EVIDENCE_INVALID']) {
     assert.ok(reference.includes(code), code)
     assert.ok(artifactContract.includes(`'${code}'`), code)
