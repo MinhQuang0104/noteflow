@@ -115,6 +115,7 @@ const statusLabels: Record<WeekEvaluation['status'], string> = {
   met: 'Đạt mục tiêu',
   not_met: 'Chưa đạt',
   in_progress: 'Đang diễn ra',
+  tracking_ended: 'Kết thúc theo dõi',
 }
 
 const statusLabel = computed<string>(() => {
@@ -130,6 +131,7 @@ const statusBadgeClass = computed<string>(() => {
       return 'border border-rose-300 bg-rose-50 text-rose-800'
     case 'in_progress':
       return 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+    case 'tracking_ended':
     default:
       return 'border border-slate-200 bg-slate-50 text-slate-700'
   }

@@ -586,6 +586,8 @@ test('getChallengeWeekDays returns the week evaluation, including more Done days
     { done_days: 4, target_days: 3, status: 'met' },
     { done_days: 7, target_days: 7, status: 'met' },
     { done_days: 2, target_days: 3, status: 'not_met' },
+    // The unmet archive week of an archived challenge (Story 3.6).
+    { done_days: 1, target_days: 3, status: 'tracking_ended' },
   ]) {
     const body = weekDays({ evaluation })
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
@@ -805,7 +807,7 @@ test('getChallengeWeekDays does not trust a non-boolean warm_up', async () => {
   }
 })
 
-/** A summary with the Story 3.5 targets: nothing pending and only the current unit has a record. */
+/** A summary of an active challenge with the Story 3.5 targets: nothing pending and only the current unit has a record. */
 function progressBody(
   base: { counting_from: string, warm_up_active: boolean, streak_unit: 'week' | 'day' | null, current_streak: number | null, longest_streak: number | null },
   extra: Record<string, unknown> = {},
@@ -818,6 +820,8 @@ function progressBody(
       week: base.streak_unit === 'week' ? base.longest_streak : null,
       day: base.streak_unit === 'day' ? base.longest_streak : null,
     },
+    final: false,
+    final_week_status: null,
     ...extra,
   }
 }
@@ -833,6 +837,10 @@ test('getChallengeProgressSummary requests the challenge progress and returns th
       { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 2, longest_streak: 4 },
       { pending_target: { target_days: 3, effective_from: '2026-09-28' }, longest_streak_by_unit: { week: 6, day: 4 } },
     ),
+    // Archived (Story 3.6): the frozen streak with the archive week status in the week unit only.
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 3, longest_streak: 3 }, { final: true, final_week_status: 'met' }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 4 }, { final: true, final_week_status: 'tracking_ended' }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 6, longest_streak: 6 }, { final: true, final_week_status: null }),
   ]) {
     const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
@@ -853,6 +861,8 @@ test('getChallengeProgressSummary does not trust a summary that does not match t
   const { current_target: _target, ...withoutTarget } = valid
   const { pending_target: _pending, ...withoutPending } = valid
   const { longest_streak_by_unit: _byUnit, ...withoutByUnit } = valid
+  const { final: _final, ...withoutFinal } = valid
+  const { final_week_status: _finalWeek, ...withoutFinalWeek } = valid
   for (const body of [
     null,
     { warm_up_active: true },
@@ -892,6 +902,19 @@ test('getChallengeProgressSummary does not trust a summary that does not match t
     { ...valid, longest_streak_by_unit: { week: 3, day: -1 } },
     { ...valid, longest_streak_by_unit: { week: 3, day: null, month: 1 } },
     { ...valid, longest_streak_by_unit: 3 },
+    withoutFinal,
+    withoutFinalWeek,
+    { ...valid, final: 'false' },
+    { ...valid, final: null },
+    // An active challenge has no final week status.
+    { ...valid, final_week_status: 'met' },
+    { ...valid, final_week_status: 'tracking_ended' },
+    // An archived challenge in the week unit always has one: met or tracking_ended.
+    { ...valid, final: true },
+    { ...valid, final: true, final_week_status: 'not_met' },
+    { ...valid, final: true, final_week_status: 'in_progress' },
+    // The day unit has none.
+    { ...valid, streak_unit: 'day', current_streak: 2, longest_streak: 3, longest_streak_by_unit: { week: null, day: 3 }, final: true, final_week_status: 'met' },
   ]) {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
     const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)

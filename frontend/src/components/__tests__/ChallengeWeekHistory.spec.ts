@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -876,6 +876,78 @@ test('marking Done updates the week evaluation in the history immediately', asyn
 
   expect(w.get('#week-history-progress').text()).toBe('3/3 ngày')
   expect(w.get('#week-history-status').text()).toBe('Đạt mục tiêu')
+})
+
+test('labels an unmet archive week "Kết thúc theo dõi"', async () => {
+  serverWeek = currentWeek({ done_days: 2, target_days: 3, status: 'tracking_ended' })
+
+  const w = await mountHistory()
+
+  expect(w.get('#week-history-progress').text()).toBe('2/3 ngày')
+  expect(w.get('#week-history-status').text()).toBe('Kết thúc theo dõi')
+})
+
+test('refetches the summary, Today and history after each successful Done, backfill, undo and conflict resolution', async () => {
+  // Stand-ins for the mounted progress summary and for the Today list, under their own query keys.
+  const summaryFetch = vi.fn<() => Promise<object>>(async () => ({}))
+  const todayFetch = vi.fn<() => Promise<object>>(async () => ({ challenges: [] }))
+  const stopWatching = [
+    new QueryObserver(queryClient, { queryKey: ['challenges', challengeId, 'progress'], queryFn: summaryFetch }),
+    new QueryObserver(queryClient, { queryKey: ['challenges'], queryFn: todayFetch }),
+  ].map(observer => observer.subscribe(() => {}))
+  const conflict = (local_date: string, completion_version: number, is_done = false) => new challengesApi.ChallengeApiError('conflict', 409, {
+    message: 'conflict',
+    code: 'version_conflict',
+    resource_id: challengeId,
+    current_version: completion_version,
+    current_snapshot: { challenge_id: challengeId, local_date, is_done, completion_version },
+  })
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockImplementation(async (_id, date, req) => stored(ack(date, req.is_done, req.base_completion_version + 1)))
+  const w = await mountHistory()
+
+  const historyFetch = vi.mocked(challengesApi.getChallengeWeekDays)
+  const expectRefetch = async (change: () => Promise<void>) => {
+    const before = [summaryFetch, todayFetch, historyFetch].map(fetch => fetch.mock.calls.length)
+    await change()
+    await flushPromises()
+    for (const [index, fetch] of [summaryFetch, todayFetch, historyFetch].entries()) {
+      expect(fetch.mock.calls.length).toBeGreaterThan(before[index]!)
+    }
+  }
+  const click = async (selector: string) => {
+    await w.get(selector).trigger('click')
+    await flushPromises()
+  }
+
+  // Done today.
+  await expectRefetch(() => click('#history-action-btn'))
+  // Backfill of a past day.
+  await select(w, '2026-09-17')
+  await expectRefetch(() => click('#history-action-btn'))
+  // Undo.
+  await click('#history-action-btn')
+  await expectRefetch(() => click('#history-undo-confirm'))
+  // Conflict resolved by sending the other choice.
+  mark.mockRejectedValueOnce(conflict('2026-09-17', 3))
+  serverWeek.days[3] = day('2026-09-17', { completion_version: 3 })
+  await click('#history-action-btn')
+  await click('#history-action-btn')
+  await w.get('[data-testid="choice-done"]').setValue()
+  await expectRefetch(() => click('[data-testid="completion-conflict-confirm"]'))
+  // Conflict resolved by keeping the saved state: the undo is refused and Done is chosen again.
+  await select(w, '2026-09-19')
+  mark.mockRejectedValueOnce(conflict('2026-09-19', 5, true))
+  serverWeek.days[5] = day('2026-09-19', { is_done: true, completion_version: 5 })
+  await click('#history-action-btn')
+  await click('#history-undo-confirm')
+  await click('#history-action-btn')
+  await w.get('[data-testid="choice-done"]').setValue()
+  const sent = mark.mock.calls.length
+  await expectRefetch(() => click('[data-testid="completion-conflict-confirm"]'))
+  expect(mark).toHaveBeenCalledTimes(sent)
+
+  stopWatching.forEach(stop => stop())
 })
 
 test('warm-up week is labelled "Tuần khởi động" with its done days still shown', async () => {

@@ -449,7 +449,7 @@ function isChallengeWeekDay(value: unknown): value is ChallengeWeekDay {
     typeof value.has_journal === 'boolean' && typeof value.editable === 'boolean' && reasonMatches
 }
 
-const weekEvaluationStatuses: ReadonlySet<string> = new Set(['in_progress', 'met', 'not_met'])
+const weekEvaluationStatuses: ReadonlySet<string> = new Set(['in_progress', 'met', 'not_met', 'tracking_ended'])
 
 function isDayCount(value: unknown, minimum: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= minimum && value <= 7
@@ -458,6 +458,7 @@ function isDayCount(value: unknown, minimum: number): value is number {
 /**
  * The server's weekly result; Done days may exceed the target, up to seven. warm_up marks
  * the warm-up week, whose Done days and status are kept but never count toward a streak.
+ * tracking_ended marks the unmet archive week of an archived challenge.
  */
 export function isWeekEvaluation(value: unknown): value is WeekEvaluation {
   return isRecord(value) && hasExactKeys(value, ['done_days', 'target_days', 'status'], ['warm_up']) &&
@@ -532,16 +533,28 @@ function isLongestStreakByUnit(value: unknown, unit: unknown, longest: unknown):
 }
 
 /**
+ * The archive freeze: an active challenge has no final week status; an archived one has met or
+ * tracking_ended for its archive week in the week unit, and none in the day unit.
+ */
+function isFinalWeekStatus(value: unknown, final: unknown, unit: unknown): boolean {
+  if (typeof final !== 'boolean') return false
+  if (final && unit === 'week') return value === 'met' || value === 'tracking_ended'
+  return value === null
+}
+
+/**
  * The server decides when streaks start counting, whether the warm-up week is running, the
- * current and longest streak with its unit, the record of each unit, the target in effect and the
- * pending target; clients render them and never derive them.
+ * current and longest streak with its unit, the record of each unit, the target in effect, the
+ * pending target and, for an archived challenge, the frozen final streak; clients render them and
+ * never derive them.
  */
 export function isChallengeProgressSummary(value: unknown): value is ChallengeProgressSummary {
   return isRecord(value) &&
     hasExactKeys(value, [
       'counting_from', 'warm_up_active', 'streak_unit', 'current_streak', 'longest_streak',
-      'current_target', 'pending_target', 'longest_streak_by_unit',
+      'current_target', 'pending_target', 'longest_streak_by_unit', 'final', 'final_week_status',
     ]) &&
+    isFinalWeekStatus(value.final_week_status, value.final, value.streak_unit) &&
     isCalendarDate(value.counting_from) && typeof value.warm_up_active === 'boolean' &&
     isProgressStreak(value.streak_unit, value.current_streak, value.longest_streak) &&
     isTargetDays(value.current_target) && isPendingTarget(value.pending_target) &&

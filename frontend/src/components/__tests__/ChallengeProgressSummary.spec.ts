@@ -9,7 +9,7 @@ import { useSyncStore } from '../../stores/sync'
 import ChallengeProgressSummary from '../ChallengeProgressSummary.vue'
 
 /** The target and per-unit record fields of the summary (Story 3.5). */
-const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null } }
+const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null }, final: false, final_week_status: null }
 
 const challengeId = 'c1111111-2026-4444-9999-000000000001'
 
@@ -184,6 +184,52 @@ test('shows no weekly streak when the server reports none', async () => {
   expect(mounted.find('#challenge-streak-anchor').exists()).toBe(true)
   expect(mounted.find('#challenge-weekly-streak').exists()).toBe(false)
   expect(mounted.text()).not.toContain('Kỷ lục')
+})
+
+test.each([
+  { unit: 'week' as const, finalWeek: 'tracking_ended' as const, suffix: 'tuần', list: '#challenge-weekly-streak' },
+  { unit: 'week' as const, finalWeek: 'met' as const, suffix: 'tuần', list: '#challenge-weekly-streak' },
+  { unit: 'day' as const, finalWeek: null, suffix: 'ngày', list: '#challenge-daily-streak' },
+])('labels the frozen $unit streak of an archived challenge (final week $finalWeek) and keeps the record', async ({ unit, finalWeek, suffix, list }) => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    ...summaryWith(3, 5),
+    streak_unit: unit,
+    longest_streak_by_unit: unit === 'week' ? { week: 5, day: null } : { week: null, day: 5 },
+    final: true,
+    final_week_status: finalWeek,
+  })
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  expect(mounted.findAll(`${list} li`).map(item => item.text())).toEqual([
+    `Chuỗi khi kết thúc theo dõi: 3 ${suffix}`,
+    `Kỷ lục: 5 ${suffix}`,
+  ])
+  expect(mounted.text()).not.toContain('Chuỗi hiện tại')
+})
+
+test('refetches the final streak and record of an archived challenge after an acknowledged history edit', async () => {
+  const archived = (current: number, longest: number): challengesApi.ChallengeProgressSummary => ({
+    ...summaryWith(current, longest),
+    final: true,
+    final_week_status: 'tracking_ended',
+  })
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary')
+    .mockResolvedValueOnce(archived(1, 2))
+    .mockResolvedValueOnce(archived(3, 3))
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+
+  const mounted = mountSummary()
+  await flushPromises()
+  await sync.recordMutationAck(2, 1)
+  await flushPromises()
+
+  expect(mounted.findAll('#challenge-weekly-streak li').map(item => item.text())).toEqual([
+    'Chuỗi khi kết thúc theo dõi: 3 tuần',
+    'Kỷ lục: 3 tuần',
+  ])
 })
 
 // Done, backfill and undo all converge through the same acknowledged-write path.

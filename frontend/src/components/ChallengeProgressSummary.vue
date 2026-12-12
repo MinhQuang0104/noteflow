@@ -24,6 +24,9 @@ const {
   retry: false,
 })
 
+/** An archived challenge's streak is frozen at its archive date, so it is not "current". */
+const streakLabel = computed(() => (summary.value?.final ? 'Chuỗi khi kết thúc theo dõi' : 'Chuỗi hiện tại'))
+
 /** The record of the other unit, shown once both units have one. */
 const otherRecord = computed(() => {
   if (!summary.value?.streak_unit) return null
@@ -97,7 +100,7 @@ async function retryLoad(): Promise<void> {
         class="mb-3 space-y-1 text-sm text-slate-900"
       >
         <li id="challenge-current-streak" data-testid="challenge-current-streak" class="font-semibold">
-          Chuỗi hiện tại: {{ summary.current_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}
+          {{ streakLabel }}: {{ summary.current_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}
         </li>
         <li id="challenge-longest-streak" data-testid="challenge-longest-streak">
           Kỷ lục: {{ summary.longest_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}

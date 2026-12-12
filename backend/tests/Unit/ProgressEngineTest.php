@@ -186,12 +186,12 @@ test('a change within 1 to 6/7 continues the weekly streak and judges each week 
     $done = progressDoneWeeks([['2026-09-07', 2], ['2026-09-14', 3], ['2026-09-21', 5], ['2026-09-28', 5]]);
     $streaks = progressStreaks(['2026-09-07' => 2, '2026-09-21' => 5], $done, '2026-10-04');
 
-    expect($streaks)->toBe(['unit' => 'week', 'current' => 4, 'longest' => ['week' => 4, 'day' => null]]);
+    expect($streaks)->toBe(['unit' => 'week', 'current' => 4, 'longest' => ['week' => 4, 'day' => null], 'final_week_status' => null]);
 
     // Three Done days met 2/7 in 09-14, but the same three miss 5/7 from 09-21: the old week keeps its result.
     $missed = progressDoneWeeks([['2026-09-07', 2], ['2026-09-14', 3], ['2026-09-21', 3], ['2026-09-28', 5]]);
     expect(progressStreaks(['2026-09-07' => 2, '2026-09-21' => 5], $missed, '2026-10-04'))
-        ->toBe(['unit' => 'week', 'current' => 1, 'longest' => ['week' => 2, 'day' => null]]);
+        ->toBe(['unit' => 'week', 'current' => 1, 'longest' => ['week' => 2, 'day' => null], 'final_week_status' => null]);
 });
 
 test('a switch from 1 to 6/7 to 7/7 starts the daily streak at 0 on the effective Monday with no warm-up', function () {
@@ -199,11 +199,11 @@ test('a switch from 1 to 6/7 to 7/7 starts the daily streak at 0 on the effectiv
     $done = progressDoneWeeks([['2026-09-07', 7], ['2026-09-14', 7]]);
     $streaks = progressStreaks(['2026-09-07' => 3, '2026-09-21' => 7], $done, '2026-09-21');
 
-    expect($streaks)->toBe(['unit' => 'day', 'current' => 0, 'longest' => ['week' => 2, 'day' => 0]]);
+    expect($streaks)->toBe(['unit' => 'day', 'current' => 0, 'longest' => ['week' => 2, 'day' => 0], 'final_week_status' => null]);
 
     // Fourteen earlier Done days never join the new daily run: three Done days from the switch count three.
     $later = progressStreaks(['2026-09-07' => 3, '2026-09-21' => 7], [...$done, '2026-09-21', '2026-09-22', '2026-09-23'], '2026-09-23');
-    expect($later)->toBe(['unit' => 'day', 'current' => 3, 'longest' => ['week' => 2, 'day' => 3]]);
+    expect($later)->toBe(['unit' => 'day', 'current' => 3, 'longest' => ['week' => 2, 'day' => 3], 'final_week_status' => null]);
 });
 
 test('a switch from 7/7 back to 1 to 6/7 starts at 0 and never joins the older weekly run', function () {
@@ -211,12 +211,12 @@ test('a switch from 7/7 back to 1 to 6/7 starts at 0 and never joins the older w
     $done = progressDoneWeeks([['2026-09-07', 4], ['2026-09-14', 4], ['2026-09-21', 7], ['2026-09-28', 2]]);
     $streaks = progressStreaks(['2026-09-07' => 4, '2026-09-21' => 7, '2026-09-28' => 4], $done, '2026-09-30');
 
-    expect($streaks)->toBe(['unit' => 'week', 'current' => 0, 'longest' => ['week' => 2, 'day' => 7]]);
+    expect($streaks)->toBe(['unit' => 'week', 'current' => 0, 'longest' => ['week' => 2, 'day' => 7], 'final_week_status' => null]);
 
     // Once the new week is met it counts one week, not three: records stay per unit and are never added.
     $met = progressDoneWeeks([['2026-09-07', 4], ['2026-09-14', 4], ['2026-09-21', 7], ['2026-09-28', 4]]);
     expect(progressStreaks(['2026-09-07' => 4, '2026-09-21' => 7, '2026-09-28' => 4], $met, '2026-10-01'))
-        ->toBe(['unit' => 'week', 'current' => 1, 'longest' => ['week' => 2, 'day' => 7]]);
+        ->toBe(['unit' => 'week', 'current' => 1, 'longest' => ['week' => 2, 'day' => 7], 'final_week_status' => null]);
 });
 
 test('the longest streak of a unit is the best over every segment of that unit', function () {
@@ -226,18 +226,18 @@ test('the longest streak of a unit is the best over every segment of that unit',
     ]);
     $streaks = progressStreaks(['2026-09-07' => 2, '2026-09-21' => 7, '2026-09-28' => 2], $done, '2026-10-18');
 
-    expect($streaks)->toBe(['unit' => 'week', 'current' => 3, 'longest' => ['week' => 3, 'day' => 7]]);
+    expect($streaks)->toBe(['unit' => 'week', 'current' => 3, 'longest' => ['week' => 3, 'day' => 7], 'final_week_status' => null]);
 });
 
 test('streaks before counting_from are zero in the current unit and an archive date bounds the history', function () {
     // Start Wednesday 2026-09-09, counting from Monday 09-14; account-today in the warm-up week.
     expect(progressStreaks(['2026-09-09' => 7], ['2026-09-09', '2026-09-10'], '2026-09-11', '2026-09-09'))
-        ->toBe(['unit' => 'day', 'current' => 0, 'longest' => ['week' => null, 'day' => 0]]);
+        ->toBe(['unit' => 'day', 'current' => 0, 'longest' => ['week' => null, 'day' => 0], 'final_week_status' => null]);
 
     // Archived Wednesday 09-23 inside a 7/7 week: days after it never count.
     $done = progressDoneWeeks([['2026-09-14', 3], ['2026-09-21', 7]]);
     expect(progressStreaks(['2026-09-14' => 3, '2026-09-21' => 7], $done, '2026-10-04', '2026-09-14', '2026-09-23'))
-        ->toBe(['unit' => 'day', 'current' => 3, 'longest' => ['week' => 1, 'day' => 3]]);
+        ->toBe(['unit' => 'day', 'current' => 3, 'longest' => ['week' => 1, 'day' => 3], 'final_week_status' => null]);
 });
 
 test('streaks reject malformed bounds', function () {

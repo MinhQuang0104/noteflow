@@ -50,11 +50,11 @@ test('the progress summary over HTTP returns counting_from, warm_up_active and t
     $monday = progressApiChallenge($owner, '2026-09-14');
 
     $response = $this->actingAs($owner)->getJson("/api/v1/challenges/{$midWeek}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null]]);
+        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null], 'final' => false, 'final_week_status' => null]);
     expect($response->headers->get('cache-control'))->toContain('no-store');
 
     $this->actingAs($owner)->getJson("/api/v1/challenges/{$monday}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-14', 'warm_up_active' => false, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null]]);
+        ->assertExactJson(['counting_from' => '2026-09-14', 'warm_up_active' => false, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null], 'final' => false, 'final_week_status' => null]);
 });
 
 test('Done days in the warm-up week are kept in the week history and marked warm_up', function () {
@@ -72,7 +72,7 @@ test('Done days in the warm-up week are kept in the week history and marked warm
         ->assertJsonPath('days.3.is_done', true)
         ->assertJsonPath('evaluation', ['done_days' => 2, 'target_days' => 3, 'status' => 'in_progress', 'warm_up' => true]);
     $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null]]);
+        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0, 'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null], 'final' => false, 'final_week_status' => null]);
 });
 
 test('the progress summary over HTTP is authenticated and owner scoped', function () {
@@ -116,6 +116,7 @@ test('the weekly streak over HTTP follows Done and undo on the server account-to
         'counting_from' => '2026-09-07', 'warm_up_active' => false,
         'streak_unit' => 'week', 'current_streak' => 1, 'longest_streak' => 1,
         'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 1, 'day' => null],
+        'final' => false, 'final_week_status' => null,
     ]);
 
     $mark('2026-09-16', true, 0);
@@ -149,6 +150,7 @@ test('a 7/7 challenge over HTTP has the daily streak, following Done, backfill a
         'counting_from' => '2026-09-07', 'warm_up_active' => false,
         'streak_unit' => 'day', 'current_streak' => 5, 'longest_streak' => 5,
         'current_target' => 7, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => null, 'day' => 5],
+        'final' => false, 'final_week_status' => null,
     ]);
 
     $mark('2026-09-17', true, 0);

@@ -209,7 +209,7 @@ export interface components {
     "WeekEvaluation": {
       "done_days": number
       "target_days": number
-      "status": "in_progress" | "met" | "not_met"
+      "status": "in_progress" | "met" | "not_met" | "tracking_ended"
       "warm_up"?: boolean
     }
     "ChallengeProgressSummary": {
@@ -224,6 +224,8 @@ export interface components {
       "week": number | null
       "day": number | null
     }
+      "final": boolean
+      "final_week_status": "met" | "tracking_ended" | null
     }
     "PendingTarget": {
       "target_days": number
