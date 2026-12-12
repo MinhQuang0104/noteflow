@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:6a3c91339cc4924dc5f4e46f6c9aeab3829c567de565c12501e9522c28ee990f
 sprint_key: 3-4-tính-streak-theo-ngày-cho-target-7-7
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -122,8 +122,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-3-4/finalization.json
+  receipt_digest: sha256:1442b74f402b71ad7055aba9885cc7ca7e02cb88744d03c564823ad2a973483c
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:4dd5b3fb647278c1d5a02b7171f8b8ff320d1b185ee287b208cc26bbe14a3619
+  implementation_commit_set_digest: sha256:823a6c10c1964dbd0920672b6df2924a8be8679a31f3630ec2f5fe67da18e64a
+  final_scoped_tree_digest: sha256:483a28e09740ad846e5d08ded27b0b6fab2541a126593f4b50854351d3159da1
+  prepared_from_head: 5e4a309a12e78b92fbbb4211cb6d0ed6dc69ad0a
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 autopilot:
   schema_version: 1
