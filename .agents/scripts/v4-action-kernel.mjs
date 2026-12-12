@@ -14,7 +14,7 @@ import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
 import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
-import { loadChainCoverage } from './v4-chain-authorization.mjs'
+import { storyChainCoverage } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
@@ -1867,11 +1867,11 @@ function verificationError(error) {
   return errorResult(error)
 }
 
-// The kernel itself reads the chain authorization committed at the Story checkout's HEAD; a caller's claim of
+// The kernel itself reads the chain authorization from the chain base commit recorded in the Story's claim; a caller's claim of
 // coverage is never accepted. Needed only for an ai_reviewer or a SPEC_AMBIGUITY finding.
 function chainCoverageFor(root, preview, review) {
   if (review?.reviewer?.type !== 'ai_reviewer' && !(review?.findings ?? []).some(item => item?.class === 'SPEC_AMBIGUITY')) return null
-  return loadChainCoverage(root, preview.story_id, preview.original_plan?.story?.normative_digest)
+  return storyChainCoverage(root, preview.story_id, preview.original_plan?.story?.normative_digest)
 }
 
 function reviewPolicy(preview, bundle, review = null, chain = null) {

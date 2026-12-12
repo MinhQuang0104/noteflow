@@ -21,16 +21,22 @@ export function validateBranching(config) {
   const fail = () => { throw new Error('BRANCHING_INVALID') }
   if (!config || typeof config !== 'object' || Array.isArray(config) || config.schema !== 'branching-v1') fail()
   const keys = ['schema', 'integrationBranch', 'candidateBranch', 'releaseBranch', 'storyPrefix', 'legacyStoryPrefixes', 'workPrefixes', 'hotfixPrefix']
-  if (Object.keys(config).some(key => !keys.includes(key)) || keys.some(key => config[key] === undefined)) fail()
+  // Night chain: `chainBranch` and `promotePrefix` are optional so older configs stay valid, but come as a pair.
+  const optional = ['chainBranch', 'promotePrefix']
+  if (Object.keys(config).some(key => !keys.includes(key) && !optional.includes(key)) || keys.some(key => config[key] === undefined)) fail()
   const { integrationBranch, candidateBranch, releaseBranch, storyPrefix, legacyStoryPrefixes, workPrefixes, hotfixPrefix } = config
-  const tiers = [integrationBranch, candidateBranch, releaseBranch]
+  const { chainBranch, promotePrefix } = config
+  if ((chainBranch === undefined) !== (promotePrefix === undefined)) fail()
+  const tiers = [integrationBranch, candidateBranch, releaseBranch, ...(chainBranch === undefined ? [] : [chainBranch])]
   if (tiers.some(value => !plainBranch(value)) || new Set(tiers).size !== tiers.length) fail()
   if (!prefix(storyPrefix, '-') || !storyPrefix.includes('/') || !prefix(hotfixPrefix, '/')) fail()
   if (!Array.isArray(legacyStoryPrefixes) || legacyStoryPrefixes.some(value => !prefix(value, '-') || !value.includes('/'))) fail()
   if (!Array.isArray(workPrefixes) || !workPrefixes.length || workPrefixes.some(value => !prefix(value, '/'))) fail()
-  const all = [storyPrefix, ...legacyStoryPrefixes, ...workPrefixes, hotfixPrefix]
+  if (promotePrefix !== undefined && !prefix(promotePrefix, '/')) fail()
+  const all = [storyPrefix, ...legacyStoryPrefixes, ...workPrefixes, hotfixPrefix, ...(promotePrefix === undefined ? [] : [promotePrefix])]
   if (new Set(all).size !== all.length) fail()
   if (workPrefixes.some(value => hotfixPrefix.startsWith(value) || value.startsWith(hotfixPrefix))) fail()
+  if (promotePrefix !== undefined && [...workPrefixes, hotfixPrefix].some(value => promotePrefix.startsWith(value) || value.startsWith(promotePrefix))) fail()
   if (legacyStoryPrefixes.some(value => workPrefixes.some(work => value.startsWith(work)) || value.startsWith(hotfixPrefix))) fail()
   return config
 }
@@ -53,6 +59,7 @@ export function branchKind(config, name) {
   if (name === config.releaseBranch) return { kind: 'release' }
   if (name === config.candidateBranch) return { kind: 'candidate' }
   if (name === config.integrationBranch) return { kind: 'integration' }
+  if (config.chainBranch !== undefined && name === config.chainBranch) return { kind: 'chain' }
   const storyId = storyMatch(config.storyPrefix, name)
   if (storyId) return { kind: 'story', storyId }
   if (name.startsWith(config.storyPrefix)) return { kind: 'malformed-story' }
@@ -60,6 +67,7 @@ export function branchKind(config, name) {
     const legacyId = storyMatch(legacy, name)
     if (legacyId) return { kind: 'legacy-story', storyId: legacyId }
   }
+  if (config.promotePrefix !== undefined && name.startsWith(config.promotePrefix) && name.length > config.promotePrefix.length) return { kind: 'promote' }
   if (name.startsWith(config.hotfixPrefix) && name.length > config.hotfixPrefix.length) return { kind: 'hotfix' }
   if (config.workPrefixes.some(work => name.startsWith(work) && name.length > work.length)) return { kind: 'work' }
   return { kind: 'unknown' }
@@ -68,7 +76,7 @@ export function branchKind(config, name) {
 // develop <- Story/work branches and the main back-merge; main <- develop promotion and the
 // prod back-merge after a hotfix; prod <- main release and hotfix branches.
 const INTO = {
-  integration: [new Set(['story', 'legacy-story', 'work', 'candidate']), 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
+  integration: [new Set(['story', 'legacy-story', 'work', 'candidate', 'promote']), 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
   candidate: [new Set(['integration', 'release']), 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'],
   release: [new Set(['candidate', 'hotfix']), 'HEAD_NOT_ALLOWED_INTO_RELEASE']
 }

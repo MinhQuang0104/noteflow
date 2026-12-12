@@ -9,11 +9,14 @@ GitFlow Lite branch model (`.agents/config/branching.json`):
 | `develop` | Integration; canonical checkout lives here | `main` | `main` (promotion PR) | owner |
 | `feature/story-<e>-<s>` | One V4 Story | `develop` | `develop` | owner (= integration) |
 | `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` | Non-Story features, all docs and plans, control-plane, non-Story fixes | `develop` | `develop` | owner |
+| `chain` | Night chain: long-lived rolling branch the chained Stories stack on (V4 night chain lane) | `develop` (synced by merging `develop` into it) | never directly; reaches `develop` only through `promote/*` | agents (local merges of Story branches) |
+| `promote/<story>` | Pull request source that carries approved chain commits into `develop` | `chain` | `develop` | owner |
 | `hotfix/<slug>` | Urgent fix of a release | `prod` | `prod`, then back-merge PRs `prod → main` and `main → develop` | owner |
 
 ## Push and Merge Authority
 
-- **Who may push what:** Agents may only push their own `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` work branch. Agents never push `develop`, `main` or `prod`, and never force push.
+- **Who may push what:** Agents may only push their own `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` work branch, the `chain` branch and `promote/*` branches. Agents never push `develop`, `main` or `prod`, and never force push (`chain` included).
+- **Chain branch:** Agents may commit to `chain`, merge Story branches into it locally and push it without force (backup and pull request source). `promote/*` branches are pull request sources into `develop` that the owner merges; agents never merge them, nor `develop`, `main` or `prod`.
 - **Who merges:** Repository owner only, merge commit only (`--no-ff`). Squash and rebase merges are strictly forbidden.
 - **Destination:** Every doc, plan and BMAD artifact goes to `develop`.
 - **Browser smoke:** CI skips it by default. Add the label `run-browser-smoke` to a PR (or run `gh workflow run browser-smoke.yml --ref <branch>`) when the change needs it.

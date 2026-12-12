@@ -6,5 +6,7 @@
   "storyPrefix": "feature/story-",
   "legacyStoryPrefixes": ["MinhQuang0104/story-"],
   "workPrefixes": ["feature/", "docs/", "chore/", "arch/", "fix/"],
-  "hotfixPrefix": "hotfix/"
+  "hotfixPrefix": "hotfix/",
+  "chainBranch": "chain",
+  "promotePrefix": "promote/"
 }

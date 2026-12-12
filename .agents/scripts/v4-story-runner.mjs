@@ -15,7 +15,7 @@ import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
-import { loadChainCoverage } from './v4-chain-authorization.mjs'
+import { storyChainCoverage } from './v4-chain-authorization.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 export { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
@@ -716,7 +716,7 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     const level = String(current?.risk?.level ?? current?.risk ?? plan.risk?.level ?? plan.risk ?? '').toUpperCase()
     if (nextAction.kind === 'verify_slice' && current?.status === 'checkpointed' &&
         (level === 'HIGH' || (level === 'MEDIUM' && !isWorkerExecutor(current.executor))) &&
-        loadChainCoverage(root, storyId, plan.story?.normative_digest).covered) {
+        storyChainCoverage(root, storyId, plan.story?.normative_digest).covered) {
       return autopilotStatusStop(nextAction, ['AI_REVIEW_REQUIRED'], budgetsRemaining)
     }
     return { status: 'CONTINUE', next_action: nextAction, reasons: [], budgets_remaining: budgetsRemaining }

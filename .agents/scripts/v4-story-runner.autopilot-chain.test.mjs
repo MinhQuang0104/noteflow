@@ -23,7 +23,7 @@ function reviewStep(risk, { chain = true } = {}) {
       expires_at: '2999-01-01T00:00:00Z', forbidden_review_flags: [], stories: [{ id: '9.1', sprint_key: '9-1-fixture', plan_normative_digest: plan.story.normative_digest }] }))
     git(f.root, 'add', '-A'); git(f.root, 'commit', '-qm', 'authorize chain')
   }
-  assert.equal(claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'codex', session: 'fixture' }).status, 'APPLIED')
+  assert.equal(claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'codex', session: 'fixture', ...(chain ? { chain: true } : {}) }).status, 'APPLIED')
   const recorded = runCli(f.root, ['run', '9.1', '--expected-head', git(f.root, 'rev-parse', 'HEAD'), '--authorize-autopilot', JSON.stringify(autopilotInput())])
   assert.equal(recorded.status, 0, recorded.stdout)
   return f

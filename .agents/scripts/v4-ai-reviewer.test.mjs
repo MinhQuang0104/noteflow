@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AI_REVIEW_MODEL, buildReviewPrompt, parseVerdict, runAiReview } from './v4-ai-reviewer.mjs'
@@ -37,6 +37,10 @@ function pendingReview({ authorization = null } = {}) {
       forbidden_review_flags: [], stories: [{ id: '9.1', sprint_key: '9-1-fixture', plan_normative_digest: digest }], ...authorization(digest) }
     write(f.root, CHAIN_AUTHORIZATION_PATH, JSON.stringify(auth))
     git(f.root, 'add', CHAIN_AUTHORIZATION_PATH); git(f.root, 'commit', '-q', '-m', 'authorize chain')
+    // The kernel trusts only the authorization at the chain base recorded in the Story's claim (here: the authorize commit).
+    const runs = path.join(path.resolve(f.root, git(f.root, 'rev-parse', '--git-common-dir')), 'noteflow-v4-runs/stories')
+    mkdirSync(runs, { recursive: true })
+    writeFileSync(path.join(runs, '9.1.json'), JSON.stringify({ chain: { chainId: 'night-1', chainBaseCommit: git(f.root, 'rev-parse', 'HEAD') } }))
   }
   const fields = runnerFields(f.verifyRequest)
   const built = buildLeadPayload(f.root, 'verify', '9.1', VERIFY)

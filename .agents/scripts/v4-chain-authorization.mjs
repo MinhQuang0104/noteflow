@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 // Night chain authorization (design: .agents/docs/v4-night-chain-design.md §6). The file is
@@ -57,24 +59,78 @@ export function chainCoverage(auth, { storyId, planNormativeDigest, now = new Da
     chainId: auth.chain_id, ...(entry?.budgets ? { budgets: entry.budgets } : {}) }
 }
 
-/** Reads the authorization from `commit` (default HEAD) of the checkout at `root`. */
-export function loadChainAuthorization(root, commit = 'HEAD', { exec = defaultExec } = {}) {
+const SHA = /^[0-9a-f]{40,64}$/
+
+function resolveCommit(root, commit, exec) {
   const resolved = exec('git', ['-C', root, 'rev-parse', '--verify', '--quiet', `${commit}^{commit}`])
   const sha = resolved.status === 0 ? resolved.stdout.trim() : ''
-  if (!/^[0-9a-f]{40,64}$/.test(sha)) return { status: 'ABSENT', reasons: ['CHAIN_COMMIT_UNRESOLVED'], authorization: null, commit: null }
-  const shown = exec('git', ['-C', root, 'show', `${sha}:${CHAIN_AUTHORIZATION_PATH}`])
-  if (shown.status !== 0) return { status: 'ABSENT', reasons: ['CHAIN_AUTHORIZATION_ABSENT'], authorization: null, commit: sha }
-  let authorization
-  try { authorization = JSON.parse(shown.stdout) } catch { return { status: 'INVALID', reasons: ['CHAIN_AUTH_JSON_INVALID'], authorization: null, commit: sha } }
-  const valid = validateChainAuthorization(authorization)
-  return { status: valid.status, reasons: valid.reasons, authorization: valid.status === 'VALID' ? authorization : null, commit: sha }
+  return SHA.test(sha) ? sha : null
 }
 
-/** Coverage of one Story by the authorization committed at the checkout's HEAD. */
-export function loadChainCoverage(root, storyId, planNormativeDigest, { commit = 'HEAD', now = new Date(), exec } = {}) {
-  const loaded = loadChainAuthorization(root, commit, exec ? { exec } : undefined)
-  if (loaded.status !== 'VALID') return { covered: false, reasons: loaded.reasons, forbiddenFlags: [] }
-  return chainCoverage(loaded.authorization, { storyId, planNormativeDigest, now })
+function readAuthorizationText(root, commit, exec) {
+  const sha = resolveCommit(root, commit, exec)
+  if (!sha) return { status: 'ABSENT', reasons: ['CHAIN_COMMIT_UNRESOLVED'], text: null, commit: null }
+  const shown = exec('git', ['-C', root, 'show', `${sha}:${CHAIN_AUTHORIZATION_PATH}`])
+  if (shown.status !== 0) return { status: 'ABSENT', reasons: ['CHAIN_AUTHORIZATION_ABSENT'], text: null, commit: sha }
+  return { status: 'PRESENT', reasons: [], text: shown.stdout, commit: sha }
+}
+
+/** Reads the authorization from `commit` (default HEAD) of the checkout at `root`. */
+export function loadChainAuthorization(root, commit = 'HEAD', { exec = defaultExec } = {}) {
+  const read = readAuthorizationText(root, commit, exec)
+  if (read.status !== 'PRESENT') return { status: 'ABSENT', reasons: read.reasons, authorization: null, commit: read.commit }
+  let authorization
+  try { authorization = JSON.parse(read.text) } catch { return { status: 'INVALID', reasons: ['CHAIN_AUTH_JSON_INVALID'], authorization: null, commit: read.commit } }
+  const valid = validateChainAuthorization(authorization)
+  return { status: valid.status, reasons: valid.reasons, authorization: valid.status === 'VALID' ? authorization : null, commit: read.commit }
+}
+
+/**
+ * Coverage of one Story. The only trusted copy is the one committed at `chainBaseCommit`, the commit the Story
+ * started from in chain mode (recorded in its registry claim). The file at `commit` (default HEAD) must still be
+ * byte-identical to it, so a session inside the Story worktree cannot forge or alter an authorization. A Story
+ * without a recorded chain base is never covered.
+ */
+export function loadChainCoverage(root, storyId, planNormativeDigest, { chainBaseCommit, commit = 'HEAD', now = new Date(), exec = defaultExec } = {}) {
+  const uncovered = reasons => ({ covered: false, reasons, forbiddenFlags: [] })
+  if (!SHA.test(chainBaseCommit ?? '')) return uncovered(['CHAIN_NOT_STARTED'])
+  const trusted = loadChainAuthorization(root, chainBaseCommit, { exec })
+  if (trusted.status !== 'VALID' || trusted.commit !== chainBaseCommit) return uncovered(trusted.reasons.length ? trusted.reasons : ['CHAIN_AUTHORIZATION_ABSENT'])
+  const head = resolveCommit(root, commit, exec)
+  if (!head || exec('git', ['-C', root, 'merge-base', '--is-ancestor', chainBaseCommit, head]).status !== 0) return uncovered(['CHAIN_AUTHORIZATION_TAMPERED', 'CHAIN_BASE_NOT_ANCESTOR'])
+  const current = readAuthorizationText(root, head, exec)
+  const base = readAuthorizationText(root, chainBaseCommit, exec)
+  if (current.status !== 'PRESENT' || current.text !== base.text) return uncovered(['CHAIN_AUTHORIZATION_TAMPERED'])
+  return chainCoverage(trusted.authorization, { storyId, planNormativeDigest, now })
+}
+
+function runsDirectory(root, exec) {
+  const common = exec('git', ['-C', root, 'rev-parse', '--git-common-dir'])
+  return common.status === 0 ? path.join(path.resolve(root, common.stdout.trim()), 'noteflow-v4-runs') : null
+}
+
+function readJson(file) {
+  try { return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null } catch { return null }
+}
+
+/** The chain a Story was started in (`{ chainId, chainBaseCommit }`) from its registry claim, or null. */
+export function storyChainStart(root, storyId, { exec = defaultExec } = {}) {
+  const directory = runsDirectory(root, exec)
+  const chain = directory ? readJson(path.join(directory, 'stories', `${storyId}.json`))?.chain : null
+  return chain && typeof chain.chainId === 'string' && SHA.test(chain.chainBaseCommit ?? '') ? { chainId: chain.chainId, chainBaseCommit: chain.chainBaseCommit } : null
+}
+
+/** Coverage of a Story from the chain base recorded in its claim; never covered when it was not started in chain mode. */
+export function storyChainCoverage(root, storyId, planNormativeDigest, { now, exec } = {}) {
+  const start = storyChainStart(root, storyId, exec ? { exec } : undefined)
+  return loadChainCoverage(root, storyId, planNormativeDigest, { chainBaseCommit: start?.chainBaseCommit, ...(now ? { now } : {}), ...(exec ? { exec } : {}) })
+}
+
+/** The PROVISIONAL_DONE record kept after a chain Story's claim is released, or null. */
+export function readProvisionalRecord(root, storyId, { exec = defaultExec } = {}) {
+  const directory = runsDirectory(root, exec)
+  const record = directory ? readJson(path.join(directory, 'provisional', `${storyId}.json`)) : null
+  return record?.state === 'PROVISIONAL_DONE' && record.storyId === storyId ? record : null
 }
 
 function defaultExec(command, args) {
