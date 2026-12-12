@@ -132,7 +132,23 @@ finalization:
   implementation_commit_set_digest: sha256:13c943362b5ebf50dcfd328386e6eaf39d0c6595039e940ef123cb7101d572ea
   final_scoped_tree_digest: sha256:e41e67db8130b1b832519a20505d2aa9ecd96e12d0686a1ef76f20c76e992bfb
   prepared_from_head: 64e2353b4ce11acc4284512df8d2664349b2d98f
-human_approval: null
+human_approval:
+  schema_version: 1
+  story_id: "3.5"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-12T10:20:43.044Z"
+  story_normative_digest: "sha256:fd6f32ce7f35031e80319c044da25d422cc5369ccb33a64dbdade62e265d1de7"
+  finalization_receipt_digest: "sha256:bcc841b31bb263aaa76b805f441e9a3e1d7030c4de56ebb41873c4ebe9cc305b"
+  done_gate_summary_digest: "sha256:9aee1348607d569a2f9039f30b8fb77de803782675331b6e07015d56f3412b0c"
+  scope_paths_digest: "sha256:3651ebeb8fb0abe9d0ea9e25696d9c5515d916bed630b511463bbf51a0ac516a"
+  implementation_commit_set_digest: "sha256:13c943362b5ebf50dcfd328386e6eaf39d0c6595039e940ef123cb7101d572ea"
+  final_scope_digest: "sha256:e41e67db8130b1b832519a20505d2aa9ecd96e12d0686a1ef76f20c76e992bfb"
+  final_scoped_tree_digest: "sha256:e41e67db8130b1b832519a20505d2aa9ecd96e12d0686a1ef76f20c76e992bfb"
+  approved_review_head: "a5f796b74debc38527df18f55950cd8e021b2bd8"
+  approved_commit: "a5f796b74debc38527df18f55950cd8e021b2bd8"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
 next_action:
   kind: complete_story
   target: story
