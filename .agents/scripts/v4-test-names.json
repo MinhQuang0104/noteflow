@@ -43,6 +43,7 @@
   "Change Log does not change normative digest",
   "Claude worker prepare and checkpoint bind worker evidence and the scope gate",
   "Claude worker scope gate blocks out-of-scope files",
+  "Claude worker settings allow the command inside each prose check, never the prose",
   "Completion Notes does not change normative digest",
   "File List does not change normative digest",
   "Git add failure retains subprocess diagnostics rather than reporting a scope mismatch",
