@@ -66,4 +66,43 @@ final readonly class ProgressEngine
             StreakAnchor::isWarmUpWeek($weekStart, $startDate),
         );
     }
+
+    /**
+     * The weekly streak from counting_from to the week of the last counted day (account-today,
+     * or archived_on when earlier), each week evaluated with the target in effect for it.
+     * Recalculated from facts on every call, so a backfill or undo in any week changes it.
+     *
+     * @param  iterable<string>  $doneDates  local dates whose stored state is Done
+     */
+    public function weeklyStreak(
+        string $startDate,
+        string $accountToday,
+        ?string $archivedOn,
+        TargetTimeline $timeline,
+        iterable $doneDates,
+    ): WeeklyStreak {
+        $countingFrom = StreakAnchor::countingFrom($startDate);
+        if (! ChallengeDayWindow::isCalendarDate($accountToday)
+            || ($archivedOn !== null && ! ChallengeDayWindow::isCalendarDate($archivedOn))) {
+            throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
+        }
+        $lastDay = min($accountToday, $archivedOn ?? $accountToday);
+        if ($lastDay < $countingFrom) {
+            return new WeeklyStreak(0, 0);
+        }
+
+        $done = [];
+        foreach ($doneDates as $date) {
+            $done[] = $date;
+        }
+        $last = new DateTimeImmutable($lastDay);
+        $lastWeekStart = $last->modify('-'.((int) $last->format('N') - 1).' days')->format('Y-m-d');
+
+        $weeks = [];
+        for ($week = $countingFrom; $week <= $lastWeekStart; $week = (new DateTimeImmutable($week))->modify('+7 days')->format('Y-m-d')) {
+            $weeks[] = $this->evaluateWeek($week, $startDate, $accountToday, $archivedOn, $timeline, $done);
+        }
+
+        return WeeklyStreak::fromWeeks($weeks, $countingFrom);
+    }
 }

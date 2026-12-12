@@ -125,3 +125,12 @@ test('a running warm-up week stays in_progress with warm_up and a Monday start h
         ->and($monday->warmUp)->toBeFalse()
         ->and($monday->toArray())->toBe(['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
 });
+
+test('the weekly streak rejects malformed bounds', function () {
+    $engine = new ProgressEngine;
+    $timeline = new TargetTimeline(['2026-09-07' => 3]);
+
+    expect(fn () => $engine->weeklyStreak('2026-09-07', '2026/09/30', null, $timeline, []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $engine->weeklyStreak('2026-09-07', '2026-09-30', '30-09-2026', $timeline, []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $engine->weeklyStreak('not-a-date', '2026-09-30', null, $timeline, []))->toThrow(InvalidArgumentException::class);
+});

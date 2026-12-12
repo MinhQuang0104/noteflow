@@ -803,10 +803,11 @@ test('getChallengeWeekDays does not trust a non-boolean warm_up', async () => {
   }
 })
 
-test('getChallengeProgressSummary requests the challenge progress and returns counting_from and warm_up_active', async () => {
+test('getChallengeProgressSummary requests the challenge progress and returns the anchor, warm-up and streak', async () => {
   for (const body of [
-    { counting_from: '2026-09-21', warm_up_active: true },
-    { counting_from: '2026-09-14', warm_up_active: false },
+    { counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 },
+    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 5 },
+    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: null, current_streak: null, longest_streak: null },
   ]) {
     const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
@@ -820,15 +821,31 @@ test('getChallengeProgressSummary requests the challenge progress and returns co
 })
 
 test('getChallengeProgressSummary does not trust a summary that does not match the contract', async () => {
-  const valid = { counting_from: '2026-09-21', warm_up_active: true }
+  const valid = { counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 2, longest_streak: 3 }
+  const { streak_unit: _unit, ...withoutUnit } = valid
+  const { current_streak: _current, ...withoutCurrent } = valid
+  const { longest_streak: _longest, ...withoutLongest } = valid
   for (const body of [
     null,
     { warm_up_active: true },
     { counting_from: '2026-09-21' },
+    { counting_from: '2026-09-21', warm_up_active: true },
     { ...valid, counting_from: null },
     { ...valid, counting_from: '21/09/2026' },
     { ...valid, warm_up_active: 'true' },
     { ...valid, streak: 0 },
+    withoutUnit,
+    withoutCurrent,
+    withoutLongest,
+    { ...valid, streak_unit: 'day' },
+    { ...valid, streak_unit: 'tuần' },
+    { ...valid, current_streak: -1 },
+    { ...valid, current_streak: '2' },
+    { ...valid, longest_streak: 1.5 },
+    { ...valid, current_streak: 4, longest_streak: 3 },
+    { ...valid, streak_unit: null },
+    { ...valid, streak_unit: null, current_streak: null },
+    { ...valid, current_streak: null, longest_streak: null },
   ]) {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
     const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)

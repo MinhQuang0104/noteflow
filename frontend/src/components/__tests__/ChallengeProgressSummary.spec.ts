@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import * as challengesApi from '../../api/challenges'
 import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
 import ChallengeProgressSummary from '../ChallengeProgressSummary.vue'
 
 const challengeId = 'c1111111-2026-4444-9999-000000000001'
@@ -43,6 +44,9 @@ test('shows warm-up notice with kept Done days and stated Monday during warm-up 
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-21',
     warm_up_active: true,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 
   const mounted = mountSummary()
@@ -61,6 +65,9 @@ test('shows nothing about warm-up from counting_from on when warm_up_active is f
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-14',
     warm_up_active: false,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 
   const mounted = mountSummary()
@@ -88,17 +95,81 @@ test('shows loading state while fetching progress summary', async () => {
   expect(mounted.find('#challenge-progress-loading').text()).toContain('Đang tải tóm tắt tiến độ')
   expect(mounted.find('#challenge-progress-error').exists()).toBe(false)
 
-  resolveRequest({ counting_from: '2026-09-21', warm_up_active: true })
+  resolveRequest({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 })
   await flushPromises()
 
   expect(mounted.find('#challenge-progress-loading').exists()).toBe(false)
   expect(mounted.find('#challenge-warm-up-notice').exists()).toBe(true)
 })
 
+function summaryWith(current: number, longest: number): challengesApi.ChallengeProgressSummary {
+  return {
+    counting_from: '2026-09-07',
+    warm_up_active: false,
+    streak_unit: 'week',
+    current_streak: current,
+    longest_streak: longest,
+  }
+}
+
+test('shows the current and record weekly streak as a named list, apart from the done days of the week', async () => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue(summaryWith(2, 5))
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  const streak = mounted.get('ul[aria-label="Chuỗi theo tuần"]')
+  expect(streak.findAll('li').map(item => item.text())).toEqual([
+    'Chuỗi hiện tại: 2 tuần',
+    'Kỷ lục: 5 tuần',
+  ])
+  expect(mounted.text()).not.toContain('ngày tuần này')
+  expect(streak.text()).not.toMatch(/\d+\/\d+/)
+})
+
+test('shows no weekly streak when the server reports none', async () => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    ...summaryWith(0, 0),
+    streak_unit: null,
+    current_streak: null,
+    longest_streak: null,
+  })
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  expect(mounted.find('#challenge-streak-anchor').exists()).toBe(true)
+  expect(mounted.find('#challenge-weekly-streak').exists()).toBe(false)
+  expect(mounted.text()).not.toContain('Kỷ lục')
+})
+
+// Done, backfill and undo all converge through the same acknowledged-write path.
+test('refetches the streak after each acknowledged Done, backfill or undo', async () => {
+  const spy = vi.spyOn(challengesApi, 'getChallengeProgressSummary')
+    .mockResolvedValueOnce(summaryWith(1, 4))
+    .mockResolvedValueOnce(summaryWith(2, 4))
+    .mockResolvedValueOnce(summaryWith(5, 5))
+    .mockResolvedValueOnce(summaryWith(0, 5))
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+
+  const mounted = mountSummary()
+  await flushPromises()
+  const lines = () => mounted.findAll('#challenge-weekly-streak li').map(item => item.text())
+  expect(lines()).toEqual(['Chuỗi hiện tại: 1 tuần', 'Kỷ lục: 4 tuần'])
+
+  for (const [revision, current, longest] of [[2, 2, 4], [3, 5, 5], [4, 0, 5]] as const) {
+    await sync.recordMutationAck(revision, 1)
+    await flushPromises()
+    expect(lines()).toEqual([`Chuỗi hiện tại: ${current} tuần`, `Kỷ lục: ${longest} tuần`])
+  }
+  expect(spy).toHaveBeenCalledTimes(4)
+})
+
 test('shows error state and retries loading when request fails', async () => {
   const spy = vi.spyOn(challengesApi, 'getChallengeProgressSummary')
     .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Network error', 500))
-    .mockResolvedValueOnce({ counting_from: '2026-09-21', warm_up_active: true })
+    .mockResolvedValueOnce({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 })
 
   const mounted = mountSummary()
   await flushPromises()

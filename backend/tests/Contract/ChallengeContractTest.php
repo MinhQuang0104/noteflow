@@ -666,7 +666,22 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
 
     $summary = $this->actingAs($owner)->getJson($url);
     assertChallengeContractResponse($validator, 'GET', $path, $summary, 200);
-    expect($summary->json())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+    expect($summary->json())->toBe([
+        'counting_from' => '2026-09-21', 'warm_up_active' => false,
+        'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0,
+    ]);
+
+    // A 7/7 target has no streak yet: the null unit and streaks satisfy the contract.
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 7, 'effective_from' => '2026-09-19',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $daily = $this->actingAs($owner)->getJson($url);
+    assertChallengeContractResponse($validator, 'GET', $path, $daily, 200);
+    expect($daily->json())->toBe([
+        'counting_from' => '2026-09-21', 'warm_up_active' => false,
+        'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null,
+    ]);
 
     $foreign = (string) Str::uuid();
     DB::table('challenges')->insert([
@@ -677,11 +692,14 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
     assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/progress'), 404);
 });
 
-test('progress summary contract rejects a missing anchor, a non-boolean warm-up flag and unknown fields', function () {
+test('progress summary contract rejects a missing anchor, a non-boolean warm-up flag, invalid streak fields and unknown fields', function () {
     $validator = challengeContractValidator();
     $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
     $path = '/api/v1/challenges/{id}/progress';
-    $summary = ['counting_from' => '2026-09-21', 'warm_up_active' => true];
+    $summary = [
+        'counting_from' => '2026-09-21', 'warm_up_active' => true,
+        'streak_unit' => 'week', 'current_streak' => 2, 'longest_streak' => 3,
+    ];
 
     $validator->validate('GET', $path, new Response(200, $headers, json_encode($summary, JSON_THROW_ON_ERROR)));
     foreach ([
@@ -691,6 +709,14 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         [...$summary, 'counting_from' => '21/09/2026'],
         [...$summary, 'warm_up_active' => 'true'],
         [...$summary, 'streak' => 0],
+        array_diff_key($summary, ['streak_unit' => true]),
+        array_diff_key($summary, ['current_streak' => true]),
+        array_diff_key($summary, ['longest_streak' => true]),
+        [...$summary, 'streak_unit' => 'day'],
+        [...$summary, 'streak_unit' => 'tuần'],
+        [...$summary, 'current_streak' => -1],
+        [...$summary, 'current_streak' => '2'],
+        [...$summary, 'longest_streak' => 1.5],
     ] as $payload) {
         expect(fn () => $validator->validate('GET', $path, new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
             ->toThrow(ValidationFailed::class);

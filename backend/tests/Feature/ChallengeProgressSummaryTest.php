@@ -48,6 +48,35 @@ function progressSummaryChallenge(User $owner, string $startDate, int $targetDay
     return $id;
 }
 
+/**
+ * The expected summary. A 1–6/7 target has the week unit; a 7/7 target has no streak until
+ * the day unit exists, so its streak fields are null.
+ *
+ * @return array{counting_from: string, warm_up_active: bool, streak_unit: ?string, current_streak: ?int, longest_streak: ?int}
+ */
+function progressSummary(string $countingFrom, bool $warmUpActive, int $current = 0, int $longest = 0, bool $weekUnit = true): array
+{
+    return [
+        'counting_from' => $countingFrom,
+        'warm_up_active' => $warmUpActive,
+        'streak_unit' => $weekUnit ? 'week' : null,
+        'current_streak' => $weekUnit ? $current : null,
+        'longest_streak' => $weekUnit ? $longest : null,
+    ];
+}
+
+/** @param  list<string>  $dates */
+function progressSummaryDone(User $owner, string $challengeId, array $dates, bool $isDone = true): void
+{
+    foreach ($dates as $date) {
+        DB::table('challenge_daily_records')->insert([
+            'owner_id' => $owner->id, 'challenge_id' => $challengeId, 'local_date' => $date, 'is_done' => $isDone,
+            'completion_version' => 1, 'journal' => null, 'journal_version' => 0,
+            'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+}
+
 test('a mid-week start is in warm-up until the next Monday on the server account-today', function () {
     $owner = progressSummaryOwner();
     $id = progressSummaryChallenge($owner, '2026-09-16');
@@ -55,15 +84,15 @@ test('a mid-week start is in warm-up until the next Monday on the server account
 
     // Wednesday 10:00 in UTC+7.
     progressSummaryClock('2026-09-16T03:00:00+00:00');
-    expect($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+    expect($query())->toBe(progressSummary('2026-09-21', true));
     // Sunday 23:59 account-local is still the warm-up week.
     progressSummaryClock('2026-09-20T16:59:00+00:00');
-    expect($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+    expect($query())->toBe(progressSummary('2026-09-21', true));
     // Monday 00:00 account-local is counting_from: warm-up is over.
     progressSummaryClock('2026-09-20T17:00:00+00:00');
-    expect($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+    expect($query())->toBe(progressSummary('2026-09-21', false));
     progressSummaryClock('2026-10-14T03:00:00+00:00');
-    expect($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+    expect($query())->toBe(progressSummary('2026-09-21', false));
 });
 
 test('warm_up_active follows the account-local day, not the UTC or device date', function () {
@@ -75,11 +104,11 @@ test('warm_up_active follows the account-local day, not the UTC or device date',
     // Monday 03:00 in the account's Asia/Ho_Chi_Minh timezone: warm-up is over.
     progressSummaryClock('2026-09-20T20:00:00+00:00');
     expect((new DateTimeImmutable('2026-09-20T20:00:00+00:00'))->format('Y-m-d'))->toBe('2026-09-20')
-        ->and($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+        ->and($query())->toBe(progressSummary('2026-09-21', false));
     // 2026-09-15T18:00Z is still Tuesday in UTC, before the start date, but already
     // Wednesday 01:00 account-local: the warm-up week is running.
     progressSummaryClock('2026-09-15T18:00:00+00:00');
-    expect($query())->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+    expect($query())->toBe(progressSummary('2026-09-21', true));
 });
 
 test('a Monday start counts from that day and has no warm-up', function () {
@@ -88,24 +117,24 @@ test('a Monday start counts from that day and has no warm-up', function () {
     $id = progressSummaryChallenge($owner, '2026-09-21');
 
     expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
-        ->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+        ->toBe(progressSummary('2026-09-21', false));
 });
 
-test('the anchor is the same for a 1–6/7 and a 7/7 target and a later target change does not move it', function () {
+test('the anchor is the same for a 1–6/7 and a 7/7 target, a 7/7 target has no weekly streak, and a later target change does not move the anchor', function () {
     progressSummaryClock('2026-09-17T03:00:00+00:00');
     $owner = progressSummaryOwner();
     $weekly = progressSummaryChallenge($owner, '2026-09-17', 3);
     $daily = progressSummaryChallenge($owner, '2026-09-17', 7);
     $query = app(GetChallengeProgressSummaryQuery::class);
 
-    expect($query->execute($owner->id, $weekly))->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true])
-        ->and($query->execute($owner->id, $daily))->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+    expect($query->execute($owner->id, $weekly))->toBe(progressSummary('2026-09-21', true))
+        ->and($query->execute($owner->id, $daily))->toBe(progressSummary('2026-09-21', true, weekUnit: false));
 
     DB::table('challenge_target_periods')->insert([
         'owner_id' => $owner->id, 'challenge_id' => $weekly, 'target_days' => 7, 'effective_from' => '2026-09-28',
         'created_at' => now(), 'updated_at' => now(),
     ]);
-    expect($query->execute($owner->id, $weekly))->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+    expect($query->execute($owner->id, $weekly))->toBe(progressSummary('2026-09-21', true));
 });
 
 test('an archived challenge keeps its anchor', function () {
@@ -115,7 +144,7 @@ test('an archived challenge keeps its anchor', function () {
     DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-18']);
 
     expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
-        ->toBe(['counting_from' => '2026-09-21', 'warm_up_active' => false]);
+        ->toBe(progressSummary('2026-09-21', false));
 });
 
 test('another owner challenge and an unknown challenge are not found', function () {
@@ -145,4 +174,88 @@ test('the progress summary is read-only', function () {
         DB::table('account_states')->get()->toArray(),
         DB::table('challenge_daily_records')->count(),
     ])->toEqual($before);
+});
+
+test('consecutive met weeks give the weekly current and longest streak on the server account-today', function () {
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07');
+    progressSummaryDone($owner, $id, [
+        '2026-09-07', '2026-09-08', '2026-09-09',
+        // Seven Done days in one week still add one week.
+        '2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20',
+        '2026-09-21', '2026-09-22',
+    ]);
+    $query = fn () => app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id);
+
+    // Tuesday 2026-09-22 account-local: the current week is 2/3 and does not break the streak.
+    progressSummaryClock('2026-09-22T03:00:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 2, 2));
+
+    // Sunday 23:59 account-local: still the same week.
+    progressSummaryClock('2026-09-27T16:59:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 2, 2));
+
+    // Monday 00:00 account-local (still Sunday in UTC): the 2/3 week has ended and breaks it.
+    progressSummaryClock('2026-09-27T17:00:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 0, 2));
+});
+
+test('the current week adds once met', function () {
+    progressSummaryClock('2026-09-16T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07');
+    progressSummaryDone($owner, $id, ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-14', '2026-09-15']);
+    $query = fn () => app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id);
+
+    expect($query())->toBe(progressSummary('2026-09-07', false, 1, 1));
+
+    progressSummaryDone($owner, $id, ['2026-09-16']);
+    expect($query())->toBe(progressSummary('2026-09-07', false, 2, 2));
+});
+
+test('a backfill or undo in an earlier week changes the streak on the next read', function () {
+    progressSummaryClock('2026-09-28T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07');
+    progressSummaryDone($owner, $id, [
+        '2026-09-07', '2026-09-08', '2026-09-09',
+        '2026-09-14', '2026-09-15',
+        '2026-09-21', '2026-09-22', '2026-09-23',
+    ]);
+    $query = fn () => app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id);
+
+    expect($query())->toBe(progressSummary('2026-09-07', false, 1, 1));
+
+    // Backfill the missing day of the 2026-09-14 week.
+    progressSummaryDone($owner, $id, ['2026-09-20']);
+    expect($query())->toBe(progressSummary('2026-09-07', false, 3, 3));
+
+    // Undo a Done day of the first week: the stored row stays, it is no longer Done.
+    DB::table('challenge_daily_records')->where('challenge_id', $id)->where('local_date', '2026-09-07')
+        ->update(['is_done' => false, 'completion_version' => 2]);
+    expect($query())->toBe(progressSummary('2026-09-07', false, 2, 2));
+});
+
+test('Done days in the warm-up week neither add to nor break the weekly streak', function () {
+    progressSummaryClock('2026-09-28T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-16');
+    // The warm-up week 2026-09-14 is met; the first counted week 2026-09-21 is met too.
+    progressSummaryDone($owner, $id, ['2026-09-16', '2026-09-17', '2026-09-18', '2026-09-21', '2026-09-22', '2026-09-23']);
+
+    expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
+        ->toBe(progressSummary('2026-09-21', false, 1, 1));
+});
+
+test('the streak of another challenge is not mixed in', function () {
+    progressSummaryClock('2026-09-21T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07');
+    $other = progressSummaryChallenge($owner, '2026-09-07');
+    progressSummaryDone($owner, $other, ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-14', '2026-09-15', '2026-09-16']);
+
+    expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
+        ->toBe(progressSummary('2026-09-07', false, 0, 0))
+        ->and(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $other))
+        ->toBe(progressSummary('2026-09-07', false, 2, 2));
 });

@@ -111,6 +111,9 @@ async function installWarmUpFakeServer(
       return json(route, 200, {
         counting_from: options.countingFrom,
         warm_up_active: options.warmUpActive,
+        streak_unit: 'week',
+        current_streak: 0,
+        longest_streak: 0,
       })
     }
 
@@ -264,5 +267,83 @@ test.describe('Story 3.2 — Tuần khởi động (real backend)', () => {
     await expect(page.locator('#challenge-warm-up-notice')).toHaveCount(0)
     await expect(page.locator('#challenge-counting-from')).toHaveText(currentWeekStart)
     await expect(page.locator('#week-history-warm-up')).toHaveCount(0)
+  })
+})
+
+// Story 3.3 — weekly streak derived by the real backend from seeded Done days.
+test.describe('Story 3.3 — Chuỗi tuần (real backend)', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('shows the streak and record, restores it by backfill and keeps it while the current week is below target (AC-1, AC-2, AC-3)', async ({ page }, testInfo) => {
+    const accountResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/account') && res.request().method() === 'GET' && res.status() === 200,
+    )
+    await login(page)
+    const account = (await (await accountResponsePromise).json()) as {
+      account_date: string
+      week: { start_date: string }
+    }
+    const today = account.account_date
+    const currentWeekStart = account.week.start_date
+    const weekStartAgo = (weeks: number) => shiftDate(currentWeekStart, -7 * weeks)
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Đọc sách hằng tuần')
+    await page.locator('#create-target').fill('2')
+    await page.locator('#create-submit-btn').click()
+    await expect(page.locator('#challenge-detail-name')).toHaveText('Đọc sách hằng tuần')
+    const challengeId = page.url().split('/').pop()!
+
+    // Four ended weeks from a Monday start: three met (one with an extra day), the second one short by a day.
+    runDbHelper(['set-challenge-start-date', challengeId, weekStartAgo(4)])
+    runDbHelper(['seed-target-period', challengeId, weekStartAgo(4), '2'])
+    const doneDays: Array<[weeksAgo: number, dayOffset: number]> = [[4, 0], [4, 1], [4, 2], [3, 0], [2, 0], [2, 1], [1, 0], [1, 1]]
+    for (const [weeksAgo, dayOffset] of doneDays) {
+      runDbHelper(['seed-daily-record', challengeId, shiftDate(weekStartAgo(weeksAgo), dayOffset), 'true', '1'])
+    }
+    await page.reload()
+
+    const current = page.locator('#challenge-current-streak')
+    const record = page.locator('#challenge-longest-streak')
+    const weekProgress = page.getByTestId('challenge-list-progress')
+    await expect(page.getByRole('list', { name: 'Chuỗi theo tuần' })).toBeVisible()
+    await expect(current).toHaveText('Chuỗi hiện tại: 2 tuần')
+    await expect(record).toHaveText('Kỷ lục: 2 tuần')
+    await expect(weekProgress).toHaveText('0/2 ngày tuần này')
+
+    // Backfill the missing day three weeks back: the ended week becomes met.
+    for (const weeksAgo of [1, 2, 3]) {
+      await page.locator('#week-history-previous').click()
+      await expect(page.getByTestId(`history-day-${weekStartAgo(weeksAgo)}`)).toBeVisible()
+    }
+    const missingDay = shiftDate(weekStartAgo(3), 1)
+    await page.getByTestId(`history-day-${missingDay}`).click()
+    await page.locator('#history-action-btn').click()
+    await expect(current).toHaveText('Chuỗi hiện tại: 4 tuần')
+    await expect(record).toHaveText('Kỷ lục: 4 tuần')
+    await page.screenshot({ path: testInfo.outputPath('weekly-streak-restored.png'), fullPage: true })
+
+    // Done today leaves the current week below its target of 2: the streak is kept.
+    await page.reload()
+    await page.getByTestId(`history-day-${today}`).click()
+    await page.locator('#history-action-btn').click()
+    await expect(weekProgress).toHaveText('1/2 ngày tuần này')
+    await expect(current).toHaveText('Chuỗi hiện tại: 4 tuần')
+    await expect(record).toHaveText('Kỷ lục: 4 tuần')
+    await page.screenshot({ path: testInfo.outputPath('weekly-streak-current-week-below-target.png'), fullPage: true })
+
+    // Undo the backfilled day: the ended week is short again and the streak follows.
+    for (const weeksAgo of [1, 2, 3]) {
+      await page.locator('#week-history-previous').click()
+      await expect(page.getByTestId(`history-day-${weekStartAgo(weeksAgo)}`)).toBeVisible()
+    }
+    await page.getByTestId(`history-day-${missingDay}`).click()
+    await page.locator('#history-action-btn').click()
+    await page.locator('#history-undo-confirm').click()
+    await expect(current).toHaveText('Chuỗi hiện tại: 2 tuần')
+    await expect(record).toHaveText('Kỷ lục: 2 tuần')
   })
 })
