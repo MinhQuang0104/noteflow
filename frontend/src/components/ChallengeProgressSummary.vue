@@ -80,19 +80,19 @@ async function retryLoad(): Promise<void> {
     </div>
 
     <div v-else-if="summary" class="mt-3">
-      <!-- A 7/7 target has no weekly streak: its unit and counts are null together. -->
+      <!-- A 7/7 target counts its streak in days, other targets in weeks. -->
       <ul
-        v-if="summary.streak_unit === 'week'"
-        id="challenge-weekly-streak"
-        data-testid="challenge-weekly-streak"
-        aria-label="Chuỗi theo tuần"
+        v-if="summary.streak_unit"
+        :id="summary.streak_unit === 'day' ? 'challenge-daily-streak' : 'challenge-weekly-streak'"
+        :data-testid="summary.streak_unit === 'day' ? 'challenge-daily-streak' : 'challenge-weekly-streak'"
+        :aria-label="summary.streak_unit === 'day' ? 'Chuỗi theo ngày' : 'Chuỗi theo tuần'"
         class="mb-3 space-y-1 text-sm text-slate-900"
       >
         <li id="challenge-current-streak" data-testid="challenge-current-streak" class="font-semibold">
-          Chuỗi hiện tại: {{ summary.current_streak }} tuần
+          Chuỗi hiện tại: {{ summary.current_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}
         </li>
         <li id="challenge-longest-streak" data-testid="challenge-longest-streak">
-          Kỷ lục: {{ summary.longest_streak }} tuần
+          Kỷ lục: {{ summary.longest_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}
         </li>
       </ul>
 

@@ -127,6 +127,23 @@ test('shows the current and record weekly streak as a named list, apart from the
   expect(streak.text()).not.toMatch(/\d+\/\d+/)
 })
 
+test('shows the current and record daily streak of a 7/7 challenge in days', async () => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    ...summaryWith(9, 12),
+    streak_unit: 'day',
+  })
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  const streak = mounted.get('ul[aria-label="Chuỗi theo ngày"]')
+  expect(streak.findAll('li').map(item => item.text())).toEqual([
+    'Chuỗi hiện tại: 9 ngày',
+    'Kỷ lục: 12 ngày',
+  ])
+  expect(mounted.find('#challenge-weekly-streak').exists()).toBe(false)
+})
+
 test('shows no weekly streak when the server reports none', async () => {
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     ...summaryWith(0, 0),
