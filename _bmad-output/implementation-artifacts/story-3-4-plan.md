@@ -74,7 +74,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 8e860d69c5b6af6fac791eefd9f481a8f250e677
     checkpoint_commit: b6954c6ae012713e2db00da351f1225519177a5a
     subject_digest: sha256:1cc52529e888378b9288beaec342a4fb056129d19810bda0a60566e5b604cba7
@@ -83,6 +83,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-4/B-implementation.json
         digest: sha256:e805f40727fb9aea8656857331f979a10efb2803b3c69987a54b0baa712d8272
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-4/B-verification.json
+        digest: sha256:1307192ee9458d238b1753a136572538def6f1809414ddb45914b3811c428b3e
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-4/B-review.json
+        digest: sha256:9ef1ed56b9a254de4f30d9d21c08b3437be1344c9c87f720217a97c75968b6a0
     task_refs: [T-3]
     depends_on: [A]
     executor: claude
@@ -97,11 +103,28 @@ slices:
       - npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend
       - ChallengeProgressSummary.spec.ts proves "Chuỗi hiện tại: N ngày" and "Kỷ lục: N ngày" for a 7/7 challenge with "x/7 ngày tuần này" still shown, and the 1–6/7 week display from Story 3.3 unchanged
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (a 7/7 challenge with seeded consecutive days across a week boundary shows the daily streak; today not Done keeps it; a missed day resets it while the weekly progress stays right) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude-worker-authored MEDIUM slice, 4 changed paths; full e2e after the checkpoint 93 passed, 5 skipped"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: b6954c6ae012713e2db00da351f1225519177a5a
+      risk_context_digest: sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T05:18:21.606Z"
