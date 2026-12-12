@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:f7d96ed98d00d2487e92e0176d765087e772d77f8064cc36a2d51a310670439b
   dependency_sprint_keys: [3-2-áp-dụng-tuần-khởi-động]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [time_invariant, public_contract]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     baseline_commit: 60149cfa5d0031e784da5302bac65261e17eff87
     checkpoint_commit: 09062ae21fd4ee5f0c09a2ee87c6b5a9cad3bbe8
     subject_digest: sha256:fef523067da1ac6b7ec2d2dae5ec9b844062547082c72947364274fc399d1f1a
@@ -34,6 +34,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-3/A-implementation.json
         digest: sha256:ffe0a5b56a030c7bbb97b5e3834a62a5435f4c16250c23266ce942720d67e4c3
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-3/A-verification.json
+        digest: sha256:38c73130eef39ad3ea27eaff7bd5748a19f0aba97f631b0b0d0278530ac9dd43
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-3/A-review.json
+        digest: sha256:2ca7698d21cb609196132b28a3ad9534de3552952c4343dee9de83890f6f636d
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -50,6 +56,23 @@ slices:
       - WeeklyStreakTest proves consecutive met weeks add one week each, extra Done days in a week add nothing, the current week adds once met, the current week below target and not ended does not break the streak, an ended week below target resets the current streak to zero, weeks before counting_from neither add nor break, and the longest streak is kept across a break
       - ChallengeProgressSummaryTest proves streak_unit week, current_streak and longest_streak for a 1–6/7 challenge from the server account-today, and that a backfill or undo in an earlier week changes them on the next read
       - ChallengeProgressSummaryApiTest and ChallengeContractTest cover the streak fields against the OpenAPI schemas
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "owner exact-scope review of the Lead-authored HIGH slice, 14 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 09062ae21fd4ee5f0c09a2ee87c6b5a9cad3bbe8
+      risk_context_digest: sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-3]
@@ -69,8 +92,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T03:43:33.610Z"
