@@ -74,7 +74,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     task_refs: [T-3]
     depends_on: [A]
     executor: claude
@@ -97,11 +97,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-6/B-implementation.json
         digest: sha256:ef366dd16704bc9a08d2e4c91d5beee30cdc5c2fac73d2bed7020a8bb4c0c649
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/B-verification.json
+        digest: sha256:b3c5202e85ccbb6d001df0c7f2e003ef88f93dd097736a2c51a4354f167b8a7b
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/B-review.json
+        digest: sha256:d40ffdfd7415a967e310eda52b12aff93fae65fa66cea586cc0ab2fed18d61b1
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude worker-authored MEDIUM slice, 6 changed paths; open note: a challenge archived during its warm-up week still shows the warm-up notice until that week ends because warm_up_active follows account-today (Lead decision in slice A, not part of FR-042)"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 2e82af5297e3237a1fe5b58ac67298481c351919
+      risk_context_digest: sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T12:53:45.478Z"
