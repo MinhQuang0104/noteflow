@@ -6,12 +6,15 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { validateObligationEvidence, validateReviewPayload } from './check-artifact-contract.mjs'
-import { actionFingerprint, expectedReworkAttempt, inspectChangeEvidence, reworkAttemptSnapshot, reworkDependents } from './v4-action-kernel.mjs'
+import { actionFingerprint, reworkDependents } from './v4-action-kernel.mjs'
 import { autopilotInput, exitCodeForStatus, extensionInput, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
 import { decideReviewOutcome } from './v4-review-policy.mjs'
 import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { readRegistryRecord, registryPaths } from './story-registry.mjs'
+import { Refusal, changeEvidence, handoffPaths, isObject, pinned, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
+
+export { evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './v4-plan-template.mjs'
 
 // Builds the exact payload and command of an owner operation from the owner's structured
 // choice (Story Canvas SC-8, .agents/docs/v4-story-canvas-design.md §6). It runs from the
@@ -32,21 +35,8 @@ export const PAYLOAD_FILE = '{{PAYLOAD_FILE}}'
 // The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5). The kernel default allows no
 // rework, and an authorization cannot be raised afterwards.
 export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120 })
-const MAX_SET_PATHS = 16
-const MAX_SETS = 8
 
-class Refusal extends Error {
-  constructor(status, reason, extra = {}) {
-    super(reason)
-    this.status = status
-    this.extra = extra
-  }
-}
-const refuse = (status, reason, extra) => { throw new Refusal(status, reason, extra) }
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const text = value => typeof value === 'string' && value.trim().length > 0
-const same = (left, right) => actionFingerprint(left ?? null) === actionFingerprint(right ?? null)
-const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 
 function git(root, args) {
   const result = spawnSync('git', ['-c', 'core.quotepath=false', '--no-optional-locks', ...args], {
@@ -60,15 +50,6 @@ function gitOutput(root, args, failure) {
   const result = git(root, args)
   if (result.status !== 0) throw new Error(failure ?? `GIT_FAILED:${args[0]}`)
   return result.stdout.trim()
-}
-
-// Runs a read-only script of the Story's own pinned checkout.
-function pinned(worktree, script, args) {
-  const result = spawnSync(process.execPath, [script, ...args], {
-    cwd: worktree, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 64 * 1024 * 1024
-  })
-  if (result.error || result.status === null) throw new Error('PINNED_SCRIPT_UNAVAILABLE')
-  try { return JSON.parse(result.stdout.trim()) } catch { throw new Error('PINNED_SCRIPT_OUTPUT_INVALID') }
 }
 
 /**
@@ -143,166 +124,7 @@ const ready = (operation, storyId, context, summary, steps, extra = {}) => ({
   ...(context.record ? { generation: context.record.generation } : {}), pin: context.pin, summary, steps, ...extra
 })
 
-// ---------- Plan text ----------
-
-const indentOf = line => /^ */.exec(line)[0].length
-
-function blockEnd(lines, start, indent, end) {
-  let cursor = start + 1
-  while (cursor < end && (!lines[cursor].trim() || indentOf(lines[cursor]) > indent)) cursor++
-  return cursor
-}
-
-/** Line editor over the Plan frontmatter. Its result is always re-parsed and compared. */
-function planEditor(source, sliceId) {
-  const eol = source.includes('\r\n') ? '\r\n' : '\n'
-  const lines = source.split(/\r?\n/)
-  const unsupported = () => refuse('BLOCKED', 'PLAN_TEMPLATE_UNSUPPORTED')
-  const fence = () => lines.findIndex((line, index) => index > 0 && line === '---')
-  const top = key => {
-    const found = lines.findIndex((line, index) => index < fence() && (line === `${key}:` || line.startsWith(`${key}: `)))
-    return found < 0 ? unsupported() : found
-  }
-  const slice = () => {
-    const start = lines.findIndex((line, index) => index < fence() && /^  - id: /.test(line) &&
-      line.slice(8).trim().replace(/^(["'])(.*)\1$/, '$2') === sliceId)
-    if (start < 0) unsupported()
-    let end = blockEnd(lines, start, 2, fence())
-    while (!lines[end - 1].trim()) end--
-    return { start, end }
-  }
-  const field = (key, { start, end }) => {
-    for (let index = start; index < end; index++) {
-      if (lines[index] === `    ${key}:` || lines[index].startsWith(`    ${key}: `)) return index
-    }
-    return -1
-  }
-  const required = key => {
-    const range = slice(), index = field(key, range)
-    return index < 0 ? unsupported() : { index, end: range.end }
-  }
-  return {
-    top(key, value) { lines[top(key)] = `${key}: ${value}` },
-    nextAction(kind, target) {
-      const start = top('next_action'), end = blockEnd(lines, start, 0, fence())
-      lines.splice(start, end - start, 'next_action:', `  kind: ${kind}`, `  target: ${target}`)
-    },
-    set(key, value) { lines[required(key).index] = `    ${key}: ${value}` },
-    remove(key) {
-      const range = slice(), index = field(key, range)
-      if (index >= 0) lines.splice(index, blockEnd(lines, index, 4, range.end) - index)
-    },
-    appendInside(key, added) {
-      const { index, end } = required(key)
-      lines.splice(blockEnd(lines, index, 4, end), 0, ...added)
-    },
-    append(added) { lines.splice(slice().end, 0, ...added) },
-    text: () => lines.join(eol)
-  }
-}
-
-function yamlScalar(value) {
-  if (value === null || typeof value === 'boolean' || Number.isSafeInteger(value)) return String(value)
-  if (typeof value !== 'string') return refuse('BLOCKED', 'PLAN_TEMPLATE_UNSUPPORTED')
-  return /^[A-Za-z_./][\w./-]*$|^sha256:[0-9a-f]{64}$|^[0-9a-f]{40,64}$/.test(value) && !['null', 'true', 'false'].includes(value)
-    ? value : JSON.stringify(value)
-}
-
-function yamlMap(value, indent) {
-  return Object.entries(value).flatMap(([key, item]) => {
-    const head = `${' '.repeat(indent)}${key}:`
-    if (Array.isArray(item)) return item.length ? [head, ...yamlList(item, indent + 2)] : [`${head} []`]
-    if (isObject(item)) return [head, ...yamlMap(item, indent + 2)]
-    return [`${head} ${yamlScalar(item)}`]
-  })
-}
-
-function yamlList(values, indent) {
-  return values.flatMap(item => {
-    if (!isObject(item)) return [`${' '.repeat(indent)}- ${typeof item === 'string' ? JSON.stringify(item) : yamlScalar(item)}`]
-    const [first, ...rest] = yamlMap(item, indent + 2)
-    return [`${' '.repeat(indent)}- ${first.trimStart()}`, ...rest]
-  })
-}
-
-function assertTemplate(rendered, expected) {
-  let parsed
-  try { parsed = frontmatter(rendered) } catch { refuse('BLOCKED', 'PLAN_TEMPLATE_UNSUPPORTED') }
-  if (!same(parsed, expected)) refuse('BLOCKED', 'PLAN_TEMPLATE_UNSUPPORTED')
-}
-
-const SAMPLE = {
-  CURRENT_SLICE: 'sample-slice', TARGET_STATUS: 'reviewed', VERIFICATION_RECEIPT_PATH: 'sample/verification.json',
-  VERIFICATION_RECEIPT_DIGEST: `sha256:${'1'.repeat(64)}`, REVIEW_RECEIPT_PATH: 'sample/review.json',
-  REVIEW_RECEIPT_DIGEST: `sha256:${'2'.repeat(64)}`, VERIFICATION_STATUS: 'PASS', CANONICAL_STATUS: 'PASS',
-  ESCALATION_DECISION: 'REVIEW_REQUIRED', PROGRESSION_ELIGIBLE: 'true', REVIEW_JUDGMENT: 'APPROVE',
-  REVIEWED_COMMIT: `a${'3'.repeat(39)}`, RISK_CONTEXT_DIGEST: `sha256:${'4'.repeat(64)}`, REVIEWER: 'sample-reviewer',
-  NEXT_ACTION_KIND: 'implement_slice', NEXT_ACTION_TARGET: 'sample-slice'
-}
-
-/** The current Plan with the kernel's review tokens; dry-rendered and compared before use. */
-export function reviewPlanTemplate(source, sliceId, disclosure) {
-  const edit = planEditor(source, sliceId)
-  edit.top('current_slice', '{{CURRENT_SLICE}}')
-  edit.set('status', '{{TARGET_STATUS}}')
-  edit.appendInside('receipt_refs', [
-    '      verification:', '        path: {{VERIFICATION_RECEIPT_PATH}}', '        digest: {{VERIFICATION_RECEIPT_DIGEST}}',
-    '      review:', '        path: {{REVIEW_RECEIPT_PATH}}', '        digest: {{REVIEW_RECEIPT_DIGEST}}'])
-  edit.append([
-    '    verification:', '      status: {{VERIFICATION_STATUS}}', '      canonical:', '        status: {{CANONICAL_STATUS}}',
-    '      escalation:', '        decision: {{ESCALATION_DECISION}}', '      progression_eligible: {{PROGRESSION_ELIGIBLE}}',
-    `      review_disclosure: ${JSON.stringify(disclosure)}`,
-    '    review:', '      freshness: FRESH_CANDIDATE', '      judgment: {{REVIEW_JUDGMENT}}', '      reviewed_commit: {{REVIEWED_COMMIT}}',
-    '      risk_context_digest: {{RISK_CONTEXT_DIGEST}}', '      reviewer: {{REVIEWER}}'])
-  edit.nextAction('{{NEXT_ACTION_KIND}}', '{{NEXT_ACTION_TARGET}}')
-  const template = edit.text()
-  const expected = structuredClone(frontmatter(source))
-  expected.current_slice = SAMPLE.CURRENT_SLICE
-  expected.next_action = { kind: SAMPLE.NEXT_ACTION_KIND, target: SAMPLE.NEXT_ACTION_TARGET }
-  const slice = expected.slices.find(item => item.id === sliceId)
-  slice.status = SAMPLE.TARGET_STATUS
-  slice.receipt_refs = { ...slice.receipt_refs,
-    verification: { path: SAMPLE.VERIFICATION_RECEIPT_PATH, digest: SAMPLE.VERIFICATION_RECEIPT_DIGEST },
-    review: { path: SAMPLE.REVIEW_RECEIPT_PATH, digest: SAMPLE.REVIEW_RECEIPT_DIGEST } }
-  slice.verification = { status: SAMPLE.VERIFICATION_STATUS, canonical: { status: SAMPLE.CANONICAL_STATUS },
-    escalation: { decision: SAMPLE.ESCALATION_DECISION }, progression_eligible: true, review_disclosure: disclosure }
-  slice.review = { freshness: 'FRESH_CANDIDATE', judgment: SAMPLE.REVIEW_JUDGMENT, reviewed_commit: SAMPLE.REVIEWED_COMMIT,
-    risk_context_digest: SAMPLE.RISK_CONTEXT_DIGEST, reviewer: SAMPLE.REVIEWER }
-  assertTemplate(template.replace(/\{\{([A-Z_]+)\}\}/g, (token, name) => SAMPLE[name] ?? token), expected)
-  return template
-}
-
-const REWORK_CLEARED = ['baseline_commit', 'checkpoint_commit', 'subject_digest', 'changed_paths_sha256', 'receipt_refs',
-  'verification', 'review', 'attempt_history', 'current_attempt']
-
-/** The same slice as a pending new attempt, with the old attempt appended to its history. */
-export function reworkPlanTemplate(source, storyId, sliceId) {
-  const plan = frontmatter(source)
-  const slice = plan.slices.find(item => item.id === sliceId)
-  const snapshot = reworkAttemptSnapshot(slice)
-  const attempt = expectedReworkAttempt(storyId, sliceId, snapshot.attempt_id + 1)
-  const history = [...(slice.attempt_history ?? []), snapshot]
-  const edit = planEditor(source, sliceId)
-  edit.set('status', 'pending')
-  for (const key of REWORK_CLEARED) edit.remove(key)
-  edit.append([...yamlMap({ attempt_history: history }, 4), ...yamlMap({ current_attempt: attempt }, 4)])
-  edit.nextAction('implement_slice', yamlScalar(sliceId))
-  const template = edit.text()
-  const expected = structuredClone(plan)
-  const next = expected.slices.find(item => item.id === sliceId)
-  for (const key of REWORK_CLEARED) delete next[key]
-  Object.assign(next, { status: 'pending', attempt_history: history, current_attempt: attempt })
-  expected.next_action = { kind: 'implement_slice', target: sliceId }
-  assertTemplate(template, expected)
-  return template
-}
-
 // ---------- Verification handoff and change evidence ----------
-
-export function handoffPaths(storyId, sliceId) {
-  const stem = `.agent-state/v4-scratch/${storyId.replace('.', '-')}-${sliceId}`
-  return { payload: `${stem}-verify.json`, result: `${stem}-verify-result.json` }
-}
 
 function readJson(file, missing, invalid) {
   if (!existsSync(file)) refuse('BLOCKED', missing, { path: file })
@@ -358,39 +180,6 @@ function verifyHandoff(context, storyId, choice) {
   // The Runner derives the review transaction from the preview's own id.
   delete request.transaction_id
   return { sliceId, slice, request: { ...request, preview }, pending }
-}
-
-/** Consecutive chunks of at most 16 paths; every chunk of a split keeps more than 4 (the set form). */
-export function evidenceChunks(paths) {
-  const count = Math.ceil(paths.length / MAX_SET_PATHS)
-  if (count > MAX_SETS) refuse('BLOCKED', 'CHANGE_EVIDENCE_SPLIT_LIMIT')
-  const size = Math.floor(paths.length / count), extra = paths.length % count
-  const chunks = []
-  for (let index = 0, start = 0; index < count; index++) {
-    const end = start + size + (index < extra ? 1 : 0)
-    chunks.push(paths.slice(start, end))
-    start = end
-  }
-  return chunks
-}
-
-function changeEvidence(context, pending) {
-  const commands = [], outputs = []
-  for (const chunk of evidenceChunks(pending.changed_paths)) {
-    const args = ['--comparison', 'explicit-pair', '--base', pending.baseline_commit, '--head', pending.checkpoint_commit,
-      ...chunk.flatMap(relative => ['--path', relative])]
-    const produced = pinned(context.worktree, '.agents/scripts/prepare-change-evidence.mjs', args)
-    if (produced.status !== 'OK') refuse('BLOCKED', `CHANGE_EVIDENCE_${produced.status}`, { detail: produced.reason ?? null })
-    outputs.push(produced.changeEvidence)
-    commands.push({ command: `node .agents/scripts/prepare-change-evidence.mjs ${args.join(' ')}`, exit_code: 0, tool: 'prepare-change-evidence',
-      environment: `owner-payload builder in ${path.basename(context.worktree)}, ${process.platform}, Node ${process.version}` })
-  }
-  const evidence = outputs.length === 1 ? outputs[0] : { evidenceSets: outputs.map(item => item.evidenceSet) }
-  const inspected = inspectChangeEvidence(evidence, pending.changed_paths)
-  if (!inspected.valid) refuse('BLOCKED', inspected.reasons[0])
-  const requested = pending.requested_evidence?.scope_digest
-  if (requested != null && requested !== inspected.scope_digest) refuse('STALE', 'REVIEW_EVIDENCE_SCOPE_DIGEST_MISMATCH')
-  return { evidence, scopeDigest: inspected.scope_digest, commands }
 }
 
 // ---------- Review inputs ----------
@@ -543,7 +332,7 @@ function ownerReview(root, storyId, choice) {
       (pending.focused_evidence ?? []).some(item => item.status !== 'PASS'))) refuse('BLOCKED', 'VERIFICATION_NOT_APPROVABLE')
   if (approve && autopilotActive(context.plan) && policy.decision !== 'APPROVE_ALLOWED') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
   if (approve && pending.verification_status === 'INCOMPLETE' && !text(choice.disclosure)) refuse('INVALID', 'INCOMPLETE_REVIEW_DISCLOSURE_REQUIRED')
-  const change = changeEvidence(context, pending)
+  const change = changeEvidence(context.worktree, pending, 'owner-payload builder')
   // The owner's commands come first so that `{ command: <index> }` refs keep their index.
   const commands = [...(choice.commands ?? []), ...change.commands]
   const review = { judgment: choice.judgment, reviewer: { ...HUMAN }, answers, commands, findings, scope_paths: pending.changed_paths,
