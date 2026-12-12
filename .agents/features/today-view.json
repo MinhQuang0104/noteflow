@@ -17,7 +17,7 @@
     "frontend/src/views/TodayView.vue": "f738dbdb175e1c964a7c48c366f2fea87420e421",
     "frontend/src/views/__tests__/today.spec.ts": "65cb236bb9cca6fdf60c7fa1b1bce6aa7cba54d9",
     "frontend/src/views/__tests__/account-time.spec.ts": "4ca9fcb47939d4884fcd16839e6e24d5f4c5c627",
-    "frontend/src/api/challenges.ts": "0caaa8718852db19f37938c432a54ba93c461652",
+    "frontend/src/api/challenges.ts": "9a8f755c204e468b103441546e7fb181a79abb37",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
     "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76"
   }
