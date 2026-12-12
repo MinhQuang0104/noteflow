@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:c8ef4171e9eac03baea687d51970882d33ab2b995e38b9349fc533263035143d
 sprint_key: 3-6-tính-lại-và-chốt-streak-khi-archive
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -147,9 +147,7 @@ human_approval:
   approved_commit: "92418f830dbea7a5cc9f32d5a60fdcfa766d932d"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T12:53:45.478Z"

@@ -1,7 +1,7 @@
 ---
 story_id: "3.6"
 title: Tính lại và chốt streak khi archive
-status: review
+status: done
 ---
 
 # Story 3.6: Tính lại và chốt streak khi archive
@@ -123,4 +123,5 @@ As a chủ tài khoản, I want kết quả được tính lại sau sửa histo
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
