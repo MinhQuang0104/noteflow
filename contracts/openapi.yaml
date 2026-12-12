@@ -1917,26 +1917,33 @@ components:
           nullable: true
           enum:
             - week
+            - day
             - null
           description: >-
-            The unit of current_streak and longest_streak: week while the target in effect for
-            the account-today week is 1 to 6 days per week. Null for a 7/7 target, whose streak
-            is not available yet; current_streak and longest_streak are null with it.
+            The unit of current_streak and longest_streak, picked by the target in effect for
+            the account-today week: week for 1 to 6 days per week, day for 7/7. The server
+            always sends week or day since Story 3.4; null stays in the schema so clients
+            written for Story 3.3 still compile, and then current_streak and longest_streak are
+            null with it.
         current_streak:
           type: integer
           nullable: true
           minimum: 0
           description: >-
-            Consecutive weeks from counting_from that met the target in effect for each week. A
-            met week adds exactly one week however many extra days were Done; the current week
-            adds once met and never breaks the streak before it ends; an ended week below its
-            target resets it to zero. Weeks before counting_from neither add nor break it.
+            For the week unit: consecutive weeks from counting_from that met the target in
+            effect for each week. A met week adds exactly one week however many extra days were
+            Done; the current week adds once met and never breaks the streak before it ends; an
+            ended week below its target resets it to zero. For the day unit: consecutive Done
+            days from counting_from, with no reset at a week boundary; today adds once Done and
+            keeps the streak up to yesterday while not Done; a fully ended day without Done
+            resets it to zero. Days and weeks before counting_from neither add nor break it.
         longest_streak:
           type: integer
           nullable: true
           minimum: 0
           description: >-
-            The longest run of consecutive met weeks over the whole history, in streak_unit.
+            The longest run over the whole history, in streak_unit: consecutive met weeks for
+            the week unit, consecutive Done days for the day unit.
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false

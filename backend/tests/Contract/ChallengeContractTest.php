@@ -671,7 +671,7 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
         'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0,
     ]);
 
-    // A 7/7 target has no streak yet: the null unit and streaks satisfy the contract.
+    // A 7/7 target has the day unit.
     DB::table('challenge_target_periods')->insert([
         'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 7, 'effective_from' => '2026-09-19',
         'created_at' => now(), 'updated_at' => now(),
@@ -680,7 +680,7 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
     assertChallengeContractResponse($validator, 'GET', $path, $daily, 200);
     expect($daily->json())->toBe([
         'counting_from' => '2026-09-21', 'warm_up_active' => false,
-        'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null,
+        'streak_unit' => 'day', 'current_streak' => 0, 'longest_streak' => 0,
     ]);
 
     $foreign = (string) Str::uuid();
@@ -701,7 +701,14 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         'streak_unit' => 'week', 'current_streak' => 2, 'longest_streak' => 3,
     ];
 
-    $validator->validate('GET', $path, new Response(200, $headers, json_encode($summary, JSON_THROW_ON_ERROR)));
+    foreach ([
+        $summary,
+        [...$summary, 'streak_unit' => 'day', 'current_streak' => 9, 'longest_streak' => 12],
+        // Kept in the schema for clients written for Story 3.3; the server no longer sends it.
+        [...$summary, 'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null],
+    ] as $valid) {
+        $validator->validate('GET', $path, new Response(200, $headers, json_encode($valid, JSON_THROW_ON_ERROR)));
+    }
     foreach ([
         ['warm_up_active' => true],
         ['counting_from' => '2026-09-21'],
@@ -712,7 +719,8 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         array_diff_key($summary, ['streak_unit' => true]),
         array_diff_key($summary, ['current_streak' => true]),
         array_diff_key($summary, ['longest_streak' => true]),
-        [...$summary, 'streak_unit' => 'day'],
+        [...$summary, 'streak_unit' => 'days'],
+        [...$summary, 'streak_unit' => 'ngày'],
         [...$summary, 'streak_unit' => 'tuần'],
         [...$summary, 'current_streak' => -1],
         [...$summary, 'current_streak' => '2'],

@@ -491,14 +491,15 @@ export async function getChallengeWeekDays(id: string, weekStart: string): Promi
 }
 
 /**
- * A weekly streak carries the week unit with non-negative counts, the longest never below the
- * current; a 7/7 target has no streak yet, so its unit and both counts are null together.
+ * A streak carries its unit, week for a 1–6/7 target or day for 7/7, with non-negative counts,
+ * the longest never below the current. A null unit (no streak) comes with both counts null.
  */
 function isProgressStreak(unit: unknown, current: unknown, longest: unknown): boolean {
   if (unit === null) {
     return current === null && longest === null
   }
-  return unit === 'week' && isNonNegativeInteger(current) && isNonNegativeInteger(longest) && longest >= current
+  return (unit === 'week' || unit === 'day') &&
+    isNonNegativeInteger(current) && isNonNegativeInteger(longest) && longest >= current
 }
 
 /**

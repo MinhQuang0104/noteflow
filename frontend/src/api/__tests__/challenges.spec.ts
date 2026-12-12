@@ -807,6 +807,8 @@ test('getChallengeProgressSummary requests the challenge progress and returns th
   for (const body of [
     { counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 },
     { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 5 },
+    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 9, longest_streak: 12 },
+    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 0, longest_streak: 0 },
     { counting_from: '2026-09-14', warm_up_active: false, streak_unit: null, current_streak: null, longest_streak: null },
   ]) {
     const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
@@ -837,8 +839,11 @@ test('getChallengeProgressSummary does not trust a summary that does not match t
     withoutUnit,
     withoutCurrent,
     withoutLongest,
-    { ...valid, streak_unit: 'day' },
+    { ...valid, streak_unit: 'days' },
+    { ...valid, streak_unit: 'ngày' },
     { ...valid, streak_unit: 'tuần' },
+    { ...valid, streak_unit: 'day', current_streak: 4, longest_streak: 3 },
+    { ...valid, streak_unit: 'day', current_streak: null, longest_streak: null },
     { ...valid, current_streak: -1 },
     { ...valid, current_streak: '2' },
     { ...valid, longest_streak: 1.5 },
