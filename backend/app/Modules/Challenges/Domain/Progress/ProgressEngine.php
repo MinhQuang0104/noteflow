@@ -18,7 +18,8 @@ final readonly class ProgressEngine
      * Counts distinct Done days of the week from the start date up to the earliest of the
      * week end, account-today and archived_on. A week is met once the count reaches its
      * target, even before it ends; otherwise it is not_met once its Sunday is before
-     * account-today, and in_progress until then.
+     * account-today, and in_progress until then. The week containing a mid-week start date
+     * is marked warm_up (StreakAnchor); its Done days and status are kept as they are.
      *
      * @param  iterable<string>  $doneDates  local dates whose stored state is Done
      */
@@ -56,6 +57,13 @@ final readonly class ProgressEngine
             default => WeekEvaluation::IN_PROGRESS,
         };
 
-        return new WeekEvaluation($weekStart, $weekEnd, $doneDays, $targetDays, $status);
+        return new WeekEvaluation(
+            $weekStart,
+            $weekEnd,
+            $doneDays,
+            $targetDays,
+            $status,
+            StreakAnchor::isWarmUpWeek($weekStart, $startDate),
+        );
     }
 }

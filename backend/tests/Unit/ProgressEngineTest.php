@@ -59,7 +59,7 @@ test('a week not ended and below target is in_progress', function () {
     $evaluation = evaluateProgressWeek('2026-09-21', ['2026-09-21', '2026-09-22'], accountToday: '2026-09-24');
 
     expect($evaluation->status)->toBe(WeekEvaluation::IN_PROGRESS)
-        ->and($evaluation->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'in_progress']);
+        ->and($evaluation->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'in_progress', 'warm_up' => false]);
 });
 
 test('the Sunday of the current week is not ended yet', function () {
@@ -71,15 +71,15 @@ test('a week reaching its target is met even before it ends', function () {
     $evaluation = evaluateProgressWeek('2026-09-21', ['2026-09-21', '2026-09-22', '2026-09-23'], accountToday: '2026-09-23');
 
     expect($evaluation->status)->toBe(WeekEvaluation::MET)
-        ->and($evaluation->toArray())->toBe(['done_days' => 3, 'target_days' => 3, 'status' => 'met']);
+        ->and($evaluation->toArray())->toBe(['done_days' => 3, 'target_days' => 3, 'status' => 'met', 'warm_up' => false]);
 });
 
 test('an ended week below target is not_met and an ended week above target stays met with every Done day', function () {
     $below = evaluateProgressWeek('2026-09-14', ['2026-09-14', '2026-09-20']);
     $above = evaluateProgressWeek('2026-09-14', ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17']);
 
-    expect($below->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met'])
-        ->and($above->toArray())->toBe(['done_days' => 4, 'target_days' => 3, 'status' => 'met']);
+    expect($below->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false])
+        ->and($above->toArray())->toBe(['done_days' => 4, 'target_days' => 3, 'status' => 'met', 'warm_up' => false]);
 });
 
 test('each week uses its own target when periods change', function () {
@@ -89,13 +89,13 @@ test('each week uses its own target when periods change', function () {
     $older = evaluateProgressWeek('2026-09-14', $done, periods: $periods);
     $newer = evaluateProgressWeek('2026-09-21', $done, periods: $periods);
 
-    expect($older->toArray())->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met'])
-        ->and($newer->toArray())->toBe(['done_days' => 3, 'target_days' => 4, 'status' => 'not_met']);
+    expect($older->toArray())->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false])
+        ->and($newer->toArray())->toBe(['done_days' => 3, 'target_days' => 4, 'status' => 'not_met', 'warm_up' => false]);
 });
 
 test('a week wholly after account-today counts nothing and is in_progress', function () {
     expect(evaluateProgressWeek('2026-10-05', ['2026-10-05'], accountToday: '2026-09-30')->toArray())
-        ->toBe(['done_days' => 0, 'target_days' => 3, 'status' => 'in_progress']);
+        ->toBe(['done_days' => 0, 'target_days' => 3, 'status' => 'in_progress', 'warm_up' => false]);
 });
 
 test('the engine rejects a week start that is not a Monday and malformed bounds', function () {
@@ -103,4 +103,25 @@ test('the engine rejects a week start that is not a Monday and malformed bounds'
         ->and(fn () => evaluateProgressWeek('2026-09-14', [], accountToday: '2026-9-30'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => evaluateProgressWeek('2026-09-14', [], startDate: 'start'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => evaluateProgressWeek('2026-09-14', [], archivedOn: '2026-13-01'))->toThrow(InvalidArgumentException::class);
+});
+
+test('the week before counting_from is evaluated as warm_up and keeps its done days and result', function () {
+    // Start date Wednesday 2026-09-16: counting_from is Monday 2026-09-21.
+    $warmUp = evaluateProgressWeek('2026-09-14', ['2026-09-16', '2026-09-17'], startDate: '2026-09-16', periods: ['2026-09-16' => 3]);
+    $met = evaluateProgressWeek('2026-09-14', ['2026-09-16', '2026-09-17', '2026-09-18'], startDate: '2026-09-16', periods: ['2026-09-16' => 3]);
+    $first = evaluateProgressWeek('2026-09-21', ['2026-09-21'], startDate: '2026-09-16', periods: ['2026-09-16' => 3]);
+
+    expect($warmUp->warmUp)->toBeTrue()
+        ->and($warmUp->toArray())->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => true])
+        ->and($met->toArray())->toBe(['done_days' => 3, 'target_days' => 3, 'status' => 'met', 'warm_up' => true])
+        ->and($first->toArray())->toBe(['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
+});
+
+test('a running warm-up week stays in_progress with warm_up and a Monday start has no warm-up week', function () {
+    $running = evaluateProgressWeek('2026-09-14', ['2026-09-19'], accountToday: '2026-09-19', startDate: '2026-09-19', periods: ['2026-09-19' => 2]);
+    $monday = evaluateProgressWeek('2026-09-14', ['2026-09-14'], startDate: '2026-09-14', periods: ['2026-09-14' => 3]);
+
+    expect($running->toArray())->toBe(['done_days' => 1, 'target_days' => 2, 'status' => 'in_progress', 'warm_up' => true])
+        ->and($monday->warmUp)->toBeFalse()
+        ->and($monday->toArray())->toBe(['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
 });

@@ -78,6 +78,10 @@ beforeEach(() => {
   account.status = 'ready'
 
   vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => historyWeek())
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    counting_from: '2026-09-21',
+    warm_up_active: true,
+  })
 })
 
 function createTestRouter() {
@@ -1393,4 +1397,37 @@ test('the archived detail shows the archived label with its date and offers no e
   expect(wrapper.find('#archive-challenge-btn').exists()).toBe(false)
   expect(wrapper.find('button[id*="reopen"]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('Mở lại')
+})
+
+test('challenge detail renders progress summary with warm-up notice when warm_up_active is true', async () => {
+  const challenge = {
+    id: 'c3200000-0000-4000-8000-000000000001',
+    name: 'Viết nhật ký mỗi ngày',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 3,
+    row_version: 1,
+    created_at: '2026-09-16T00:00:00Z',
+    updated_at: '2026-09-16T00:00:00Z',
+  }
+
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    counting_from: '2026-09-21',
+    warm_up_active: true,
+  })
+
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+
+  await flushPromises()
+
+  expect(wrapper.find('#challenge-progress-summary').exists()).toBe(true)
+  expect(wrapper.find('#challenge-warm-up-notice').text()).toContain('2026-09-21')
 })

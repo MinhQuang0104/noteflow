@@ -5,6 +5,8 @@ namespace App\Modules\Challenges\Domain\Progress;
 /**
  * The result of one Monday-to-Sunday week: Done days counted by the engine, the target
  * in effect for that week and its status. Done days may exceed the target, up to seven.
+ * A warm-up week (StreakAnchor) keeps its Done days and status but never counts toward
+ * or breaks a streak.
  */
 final readonly class WeekEvaluation
 {
@@ -21,15 +23,17 @@ final readonly class WeekEvaluation
         public int $doneDays,
         public int $targetDays,
         public string $status,
+        public bool $warmUp = false,
     ) {}
 
-    /** @return array{done_days: int, target_days: int, status: string} */
+    /** @return array{done_days: int, target_days: int, status: string, warm_up: bool} */
     public function toArray(): array
     {
         return [
             'done_days' => $this->doneDays,
             'target_days' => $this->targetDays,
             'status' => $this->status,
+            'warm_up' => $this->warmUp,
         ];
     }
 }

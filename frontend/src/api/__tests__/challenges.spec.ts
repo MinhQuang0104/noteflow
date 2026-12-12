@@ -7,6 +7,7 @@ import {
   getChallenge,
   getChallenges,
   getChallengeJournal,
+  getChallengeProgressSummary,
   getChallengeWeekDays,
   markChallengeCompletion,
   saveChallengeJournal,
@@ -775,4 +776,74 @@ test('completion and journal writes after the archive date expose after_archive 
     command_id: 'c', data_epoch: 1, is_done: true, base_completion_version: 0,
   }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
   expect(wrongFamily?.problem).toBeUndefined()
+})
+
+test('getChallengeWeekDays returns a warm-up week with its Done days and result kept', async () => {
+  for (const evaluation of [
+    { done_days: 2, target_days: 3, status: 'not_met', warm_up: true },
+    { done_days: 3, target_days: 3, status: 'met', warm_up: true },
+    { done_days: 1, target_days: 7, status: 'in_progress', warm_up: true },
+    { done_days: 1, target_days: 3, status: 'not_met', warm_up: false },
+  ]) {
+    const body = weekDays({ evaluation })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+
+    await expect(getChallengeWeekDays('challenge-1', '2026-09-14')).resolves.toEqual(body)
+  }
+})
+
+test('getChallengeWeekDays does not trust a non-boolean warm_up', async () => {
+  const valid = weekDays()
+  for (const warmUp of [null, 'true', 1]) {
+    const body = { ...valid, evaluation: { ...valid.evaluation, warm_up: warmUp } }
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeWeekDays('challenge-1', '2026-09-14').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Week day history did not match the contract.')
+  }
+})
+
+test('getChallengeProgressSummary requests the challenge progress and returns counting_from and warm_up_active', async () => {
+  for (const body of [
+    { counting_from: '2026-09-21', warm_up_active: true },
+    { counting_from: '2026-09-14', warm_up_active: false },
+  ]) {
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await expect(getChallengeProgressSummary('challenge-1')).resolves.toEqual(body)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/challenges/challenge-1/progress',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    )
+  }
+})
+
+test('getChallengeProgressSummary does not trust a summary that does not match the contract', async () => {
+  const valid = { counting_from: '2026-09-21', warm_up_active: true }
+  for (const body of [
+    null,
+    { warm_up_active: true },
+    { counting_from: '2026-09-21' },
+    { ...valid, counting_from: null },
+    { ...valid, counting_from: '21/09/2026' },
+    { ...valid, warm_up_active: 'true' },
+    { ...valid, streak: 0 },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Progress summary did not match the contract.')
+  }
+})
+
+test('getChallengeProgressSummary exposes not found and unauthenticated as errors', async () => {
+  for (const status of [401, 404]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Challenge not found' }), { status }),
+    ))
+    const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.status).toBe(status)
+  }
 })

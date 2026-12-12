@@ -17,6 +17,7 @@ import {
 } from '../api/challenges'
 import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
+import ChallengeProgressSummary from '../components/ChallengeProgressSummary.vue'
 import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
@@ -1205,6 +1206,12 @@ async function submitEditInternal(): Promise<void> {
               </dd>
             </div>
           </dl>
+
+          <ChallengeProgressSummary
+            v-if="account.context"
+            :key="`summary-${selectedChallenge.id}`"
+            :challenge-id="selectedChallenge.id"
+          />
 
           <ChallengeWeekHistory
             v-if="account.context"

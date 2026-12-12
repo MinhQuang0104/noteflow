@@ -877,3 +877,23 @@ test('marking Done updates the week evaluation in the history immediately', asyn
   expect(w.get('#week-history-progress').text()).toBe('3/3 ngày')
   expect(w.get('#week-history-status').text()).toBe('Đạt mục tiêu')
 })
+
+test('warm-up week is labelled "Tuần khởi động" with its done days still shown', async () => {
+  serverWeek = currentWeek({ done_days: 2, target_days: 3, status: 'in_progress', warm_up: true })
+
+  const w = await mountHistory()
+
+  expect(w.get('#week-history-warm-up').text()).toBe('Tuần khởi động')
+  expect(w.get('#week-history-progress').text()).toBe('2/3 ngày')
+  expect(w.get('#week-history-status').text()).toBe('Đang diễn ra')
+  expect(w.get('[data-testid="history-day-2026-09-16"]').text()).toContain('✓')
+  expect(w.get('[data-testid="history-day-2026-09-18"]').text()).toContain('✓')
+})
+
+test('non-warm-up week does not show the warm-up label', async () => {
+  serverWeek = currentWeek({ done_days: 2, target_days: 3, status: 'in_progress', warm_up: false })
+
+  const w = await mountHistory()
+
+  expect(w.find('#week-history-warm-up').exists()).toBe(false)
+})

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\ChallengeCompletionController;
 use App\Http\Controllers\ChallengeController;
 use App\Http\Controllers\ChallengeJournalController;
+use App\Http\Controllers\ChallengeProgressController;
 use App\Http\Controllers\ChallengeWeekDaysController;
 use App\Http\Controllers\FoundationHealthController;
 use App\Http\Controllers\NotebookController;
@@ -57,6 +58,10 @@ Route::put('/v1/challenges/{id}/completions/{date}', [ChallengeCompletionControl
 Route::get('/v1/challenges/{id}/weeks/{weekStart}/days', [ChallengeWeekDaysController::class, 'show'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.weeks.days');
+
+Route::get('/v1/challenges/{id}/progress', [ChallengeProgressController::class, 'show'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('challenges.progress');
 
 Route::get('/v1/notebooks', [NotebookController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
