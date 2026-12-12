@@ -51,3 +51,73 @@ test('autopilot-status is unchanged without a chain and for LOW slices', () => {
     } finally { f.cleanup() }
   }
 })
+
+// Night chain C4a: a covering chain authorization acts as the autopilot authorization, with budgets from its entry.
+function chainOnly(risk, { budgets, mutate } = {}) {
+  const f = fixture(risk)
+  git(f.root, 'config', 'user.name', 'Test'); git(f.root, 'config', 'user.email', 'test@example.invalid'); git(f.root, 'config', 'core.autocrlf', 'false')
+  const plan = frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8'))
+  write(f.root, CHAIN_AUTHORIZATION_PATH, JSON.stringify({ schema_version: 1, chain_id: 'c', approver_type: 'human', approved_at: '2026-01-01T00:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z', forbidden_review_flags: [], stories: [{ id: '9.1', sprint_key: '9-1-fixture', plan_normative_digest: plan.story.normative_digest, ...(budgets ? { budgets } : {}) }] }))
+  git(f.root, 'add', '-A'); git(f.root, 'commit', '-qm', 'authorize chain')
+  assert.equal(claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'codex', session: 'fixture', chain: true }).status, 'APPLIED')
+  mutate?.(f)
+  return f
+}
+
+test('a chain-covered Story continues without an owner autopilot authorization and takes budgets from its chain entry', () => {
+  const f = chainOnly('LOW', { budgets: { max_slices: 1, max_rework_per_slice: 2, max_minutes_per_slice: 90 } })
+  try {
+    const result = status(f)
+    assert.equal(result.status, 'CONTINUE', JSON.stringify(result))
+    assert.deepEqual([result.budgets_remaining.slices.max, result.budgets_remaining.rework.max, result.budgets_remaining.time.max_minutes], [1, 2, 90])
+  } finally { f.cleanup() }
+})
+
+test('chain budgets default to all slices, 3 reworks and 120 minutes', () => {
+  const f = chainOnly('LOW')
+  try {
+    const result = status(f)
+    assert.equal(result.status, 'CONTINUE', JSON.stringify(result))
+    assert.deepEqual([result.budgets_remaining.slices.max, result.budgets_remaining.rework.max, result.budgets_remaining.time.max_minutes], [1, 3, 120])
+  } finally { f.cleanup() }
+})
+
+test('a chain entry with invalid budgets stops', () => {
+  const bad = chainOnly('LOW', { budgets: { max_rework_per_slice: 9 } })
+  try { assert.deepEqual(status(bad).reasons, ['CHAIN_BUDGETS_INVALID']) } finally { bad.cleanup() }
+})
+
+test('an owner revocation stops a chain-covered Story and an uncovered Story still has NO_AUTHORIZATION', () => {
+  const revoked = chainOnly('LOW')
+  try {
+    const recorded = runCli(revoked.root, ['run', '9.1', '--expected-head', git(revoked.root, 'rev-parse', 'HEAD'), '--authorize-autopilot', JSON.stringify(autopilotInput())])
+    assert.equal(recorded.status, 0, recorded.stdout)
+    const stop = runCli(revoked.root, ['run', '9.1', '--expected-head', git(revoked.root, 'rev-parse', 'HEAD'), '--revoke-autopilot'])
+    assert.equal(stop.status, 0, stop.stdout)
+    const result = status(revoked)
+    assert.deepEqual([result.status, result.reasons], ['STOP', ['REVOKED']])
+  } finally { revoked.cleanup() }
+  const plain = reviewStepWithoutAuthorization()
+  try {
+    const result = status(plain)
+    assert.deepEqual([result.status, result.reasons], ['STOP', ['NO_AUTHORIZATION']])
+  } finally { plain.cleanup() }
+})
+
+test('a tampered chain authorization no longer covers the Story', () => {
+  const f = chainOnly('LOW')
+  try {
+    write(f.root, CHAIN_AUTHORIZATION_PATH, readFileSync(path.join(f.root, CHAIN_AUTHORIZATION_PATH), 'utf8').replace('"c"', '"forged"'))
+    git(f.root, 'add', '-A'); git(f.root, 'commit', '-qm', 'tamper')
+    const result = status(f)
+    assert.deepEqual([result.status, result.reasons], ['STOP', ['NO_AUTHORIZATION']])
+  } finally { f.cleanup() }
+})
+
+function reviewStepWithoutAuthorization() {
+  const f = fixture('LOW')
+  git(f.root, 'config', 'user.name', 'Test'); git(f.root, 'config', 'user.email', 'test@example.invalid'); git(f.root, 'config', 'core.autocrlf', 'false')
+  assert.equal(claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'codex', session: 'fixture' }).status, 'APPLIED')
+  return f
+}

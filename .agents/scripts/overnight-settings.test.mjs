@@ -33,8 +33,37 @@ test('overnight child settings deny every owner operation, history rewrite, eval
     'Bash(*integrate-story.mjs*)', 'Bash(*start-story.mjs*)', 'Bash(*story-registry.mjs claim*)', 'Bash(*story-registry.mjs release*)',
     'Bash(*refresh-scope*)', 'Bash(*git push*)', 'Bash(*git reset*)', 'Bash(*git update-ref*)', 'Bash(*git checkout*)', 'Bash(*git commit*)',
     'Bash(*node -e*)', 'Bash(*node --eval*)', 'Bash(*-Command*)', 'Bash(*npm install*)',
-    'Read(**/.env)', 'Edit(.agents/**)', 'Edit(.claude/**)', 'Edit(AGENTS.md)', 'Edit(_bmad-output/**)',
+    'Read(**/.env)', 'Edit(.agents/**)', 'Edit(.claude/**)', 'Edit(AGENTS.md)',
   ]) assert.ok(deny.includes(rule), rule)
+})
+
+// Night chain C4a. Deny beats allow, so the Plan files must not sit under a broader deny: the blanket
+// `Edit(_bmad-output/**)` is gone and every protected artifact is denied by name instead.
+test('overnight child settings let the Lead maintain Plans but deny chain owner operations and protected artifacts', () => {
+  for (const rule of [
+    'Bash(node .agents/scripts/v4-plan-maintenance.mjs record *)',
+    'Edit(_bmad-output/implementation-artifacts/story-*-plan.md)', 'Write(_bmad-output/implementation-artifacts/story-*-plan.md)',
+    'Edit(_bmad-output/implementation-artifacts/story-*-plan-maintenance-*.json)', 'Write(_bmad-output/implementation-artifacts/story-*-plan-maintenance-*.json)',
+  ]) assert.ok(allow.includes(rule), rule)
+  for (const rule of [
+    'Bash(*v4-chain.mjs*)', 'Bash(*v4-ai-reviewer.mjs*)', 'Bash(*aiReviewer*)', 'Bash(*mark-provisional-done*)', 'Bash(*refresh-scope*)',
+    'Bash(*git merge *)', 'Bash(*git push*)', 'Bash(*git checkout*)', 'Bash(*git switch*)', 'Bash(*git branch -f*)', 'Bash(*git branch --force*)', 'Bash(*git update-ref*)',
+  ]) assert.ok(deny.includes(rule), rule)
+  for (const target of ['_bmad-output/implementation-artifacts/chain-authorization.json', '_bmad-output/implementation-artifacts/sprint-status.yaml',
+    '_bmad-output/implementation-artifacts/[0-9]*.md', '_bmad-output/implementation-artifacts/receipts/**', '_bmad-output/planning-artifacts/**', 'docs/product/**']) {
+    for (const tool of ['Edit', 'Write']) assert.ok(deny.includes(`${tool}(${target})`), `${tool}(${target})`)
+  }
+  // A deny that covered the Plan or maintenance files would silently override the allow rules above.
+  assert.equal(deny.some(rule => /^(Edit|Write)\(_bmad-output\/(\*\*|implementation-artifacts\/(\*\*|\*[^)]*))\)$/.test(rule)), false)
+  assert.equal(deny.some(rule => /^(Edit|Write)\(.*story-.*plan/.test(rule)), false)
+  assert.equal(allow.some(rule => /v4-chain|v4-ai-reviewer|mark-provisional-done|refresh-scope/.test(rule)), false)
+})
+
+test('interactive Lead settings deny the chain owner operations and the AI reviewer next to owner-payload', () => {
+  const lead = JSON.parse(read('.claude/settings.json')).permissions
+  for (const rule of ['Bash(node *v4-chain.mjs*)', 'PowerShell(node *v4-chain.mjs*)', 'Bash(node *v4-ai-reviewer.mjs*)', 'PowerShell(node *v4-ai-reviewer.mjs*)',
+    'Bash(node *owner-payload.mjs*)']) assert.ok(lead.deny.includes(rule), rule)
+  assert.equal(lead.allow.some(rule => /v4-chain|v4-ai-reviewer/.test(rule)), false)
 })
 
 test('AGY contract move uses the K7 helper instead of inline node eval', () => {

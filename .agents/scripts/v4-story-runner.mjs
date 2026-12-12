@@ -15,7 +15,7 @@ import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
-import { storyChainCoverage } from './v4-chain-authorization.mjs'
+import { normalizeChainBudgets, storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 export { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
@@ -676,8 +676,19 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     if (recoveryPending(root, storyId)) return autopilotStatusStop(null, ['RECOVERY_REQUIRED'])
     plan = frontmatter(readFileSync(path.join(root, relative), 'utf8'))
     const nextAction = plan.next_action ?? null
-    if (!plan.autopilot) return autopilotStatusStop(nextAction, ['NO_AUTHORIZATION'])
-    if (plan.autopilot.revoked === true) return autopilotStatusStop(nextAction, ['REVOKED'])
+    // A covering chain authorization acts as the autopilot authorization of a Story started in chain mode (night chain C4a):
+    // budgets come from its entry and count from the commit the Story started from. An owner autopilot record, when present,
+    // wins and so does its revocation.
+    let authority = plan.autopilot
+    if (!authority) {
+      const start = storyChainStart(root, storyId)
+      const coverage = start ? storyChainCoverage(root, storyId, plan.story?.normative_digest) : null
+      if (!coverage?.covered) return autopilotStatusStop(nextAction, ['NO_AUTHORIZATION'])
+      const budgets = normalizeChainBudgets(coverage.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
+      if (!budgets) return autopilotStatusStop(nextAction, ['CHAIN_BUDGETS_INVALID'])
+      authority = { budgets, authorized_head: start.chainBaseCommit, revoked: false }
+    }
+    if (authority.revoked === true) return autopilotStatusStop(nextAction, ['REVOKED'])
 
     const planCheck = validateStoryPlan(root, storyId)
     const autopilotReasons = planCheck.reasons.filter(reason => reason.startsWith('AUTOPILOT_'))
@@ -692,15 +703,15 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
 
     const fence = checkLeadGeneration(root, storyId, leadGeneration)
     if (fence.status !== 'READY') return autopilotStatusStop(nextAction, fence.reasons)
-    const budgetsRemaining = autopilotBudgetSnapshot(root, plan)
+    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority })
     if (nextAction?.kind === 'complete_story') return autopilotStatusStop(nextAction, ['HUMAN_GATE'], budgetsRemaining)
     if (!AUTOPILOT_STATUS_ACTIONS.has(nextAction?.kind)) {
       return autopilotStatusStop(nextAction, ['ACTION_NOT_AUTOPILOT_ALLOWED'], budgetsRemaining)
     }
     const current = (plan.slices ?? []).find(slice => slice?.id === plan.current_slice)
     const currentCheckpointed = SHA.test(current?.checkpoint_commit ?? '') &&
-      current.checkpoint_commit !== plan.autopilot.authorized_head &&
-      isAncestor(root, plan.autopilot.authorized_head, current.checkpoint_commit)
+      current.checkpoint_commit !== authority.authorized_head &&
+      isAncestor(root, authority.authorized_head, current.checkpoint_commit)
     if (budgetsRemaining.slices.used >= budgetsRemaining.slices.max &&
         nextAction.kind === 'implement_slice' && !currentCheckpointed) {
       return autopilotStatusStop(nextAction, ['BUDGET_SLICES'], budgetsRemaining)
