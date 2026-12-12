@@ -320,6 +320,7 @@ Boundaries:
 | 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
 | 2026-12-12 | D2 amended: the AGY subscription ended; new worker executor `claude` (Claude Code, `claude-sonnet-5-5`, effort medium, pinned in `v4-worker-executors.mjs`, launched with per-attempt `dontAsk` permission settings); `agy` stays valid for existing Plans; a Lead review of a Claude worker's diff counts as independent | `v4-auto-design.md` D2 amendment; `references/claude-worker-transport.md` |
 | 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
+| 2026-12-12 | Night chain proposed (not built): Stories stack on a rolling `chain` branch; HIGH slices approved by a driver-spawned AI reviewer; the Human Gate is taken later from a report (`PROVISIONAL_DONE`); approved Stories are promoted into `develop` in chain order; broad Lead Plan maintenance on the chain; replaces stage 2 as the next step | `v4-night-chain-design.md` |
 
 ## 7. Current state and known gaps
 
