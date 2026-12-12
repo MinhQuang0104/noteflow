@@ -18,6 +18,7 @@ import {
 import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeProgressSummary from '../components/ChallengeProgressSummary.vue'
+import ChallengeTargetEditor from '../components/ChallengeTargetEditor.vue'
 import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
@@ -981,7 +982,7 @@ async function submitEditInternal(): Promise<void> {
           <div class="border-b border-slate-100 pb-3">
             <h3 class="text-lg font-semibold text-slate-900">Chỉnh sửa thông tin challenge</h3>
             <p class="text-sm text-slate-500">
-              Bạn có thể sửa tên và mô tả. Ngày bắt đầu và mục tiêu không thể thay đổi sau khi tạo.
+              Bạn có thể sửa tên và mô tả. Ngày bắt đầu không thể thay đổi; mục tiêu được đổi ở trang chi tiết.
             </p>
           </div>
 
@@ -1102,7 +1103,7 @@ async function submitEditInternal(): Promise<void> {
                 </p>
               </div>
               <p class="col-span-2 text-xs text-slate-500">
-                Ngày bắt đầu và mục tiêu tuần được bảo toàn và không thể chỉnh sửa tại đây.
+                Ngày bắt đầu được bảo toàn; mục tiêu tuần không thể chỉnh sửa tại đây.
               </p>
             </div>
 
@@ -1206,6 +1207,13 @@ async function submitEditInternal(): Promise<void> {
               </dd>
             </div>
           </dl>
+
+          <ChallengeTargetEditor
+            v-if="account.context && !selectedChallenge.archived_on"
+            :key="`target-${selectedChallenge.id}`"
+            :challenge-id="selectedChallenge.id"
+            :base-version="selectedChallenge.row_version"
+          />
 
           <ChallengeProgressSummary
             v-if="account.context"

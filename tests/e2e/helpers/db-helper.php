@@ -288,6 +288,17 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'effective_from' => $effectiveFrom, 'target_days' => $targetDays], JSON_THROW_ON_ERROR);
         break;
 
+    case 'clear-target-periods':
+        $challengeId = $argv[2] ?? '';
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare('DELETE FROM challenge_target_periods WHERE challenge_id = :challenge_id');
+        $stmt->execute(['challenge_id' => $challengeId]);
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId], JSON_THROW_ON_ERROR);
+        break;
+
     case 'set-challenge-start-date':
         $challengeId = $argv[2] ?? '';
         $startDate = $argv[3] ?? '';

@@ -137,6 +137,7 @@ test('shows the current and record daily streak of a 7/7 challenge in days', asy
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     ...summaryWith(9, 12),
     streak_unit: 'day',
+    longest_streak_by_unit: { week: null, day: 12 },
   })
 
   const mounted = mountSummary()
@@ -148,6 +149,24 @@ test('shows the current and record daily streak of a 7/7 challenge in days', asy
     'Kỷ lục: 12 ngày',
   ])
   expect(mounted.find('#challenge-weekly-streak').exists()).toBe(false)
+})
+
+test('shows a record per unit once both exist and the current streak in the current unit only', async () => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    ...summaryWith(0, 6),
+    streak_unit: 'day',
+    current_target: 7,
+    longest_streak_by_unit: { week: 4, day: 6 },
+  })
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  expect(mounted.findAll('#challenge-daily-streak li').map(item => item.text())).toEqual([
+    'Chuỗi hiện tại: 0 ngày',
+    'Kỷ lục: 6 ngày',
+    'Kỷ lục: 4 tuần',
+  ])
 })
 
 test('shows no weekly streak when the server reports none', async () => {
