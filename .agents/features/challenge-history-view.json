@@ -28,7 +28,7 @@
     "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "37c0bdf5a03312983c6fbca2b988acdbb8057d09",
     "frontend/src/views/ChallengesView.vue": "4bfaa8b950e5449bcf30c0a182e894beb1330500",
     "frontend/src/components/ChallengeJournalEditor.vue": "d3d1f1a8f71368d597fc6c6c5610715a40626854",
-    "frontend/src/views/__tests__/challenges.spec.ts": "f7fffc174cecc02597a81c40ad204bd8eeb707b5",
+    "frontend/src/views/__tests__/challenges.spec.ts": "9b5a8477133faa568dfa5ce711627fde613b63d4",
     "frontend/src/views/__tests__/journal.spec.ts": "6d8548cc5f7dc2d0c897103a9b2f6be8dd782715",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "1a9ff36fb7278cb8698106af54fc4d14d8c2468c",
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
@@ -39,8 +39,8 @@
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "c866681702d166237bd58938b38611ab8907fe49",
     "tests/e2e/challenge-archive.spec.ts": "dcb4967a53c7177543138882b05c5d9e0b885954",
     "tests/e2e/challenge-progress.spec.ts": "5f6243572bf4301eeaede437289fed09af8c747f",
-    "frontend/src/components/ChallengeProgressSummary.vue": "b9e3382881f9d04e708e40bc7a9183de4ae95156",
-    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts": "20d92d8c18c629a412625051d135b2e5f6c7e917",
-    "tests/e2e/challenge-streak.spec.ts": "d5a17e94436c8c0989168e55cf8b4643dd4ef9f1"
+    "frontend/src/components/ChallengeProgressSummary.vue": "052acb1ec4c89833464b7a76f05fe43789bb704d",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts": "2840a49f1563c74e565c7e2e33524bd1e4fa33ce",
+    "tests/e2e/challenge-streak.spec.ts": "1ca48d8cfc1f27f76e9d537592c8876412e18626"
   }
 }
