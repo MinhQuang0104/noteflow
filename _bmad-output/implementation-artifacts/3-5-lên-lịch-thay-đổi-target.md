@@ -1,7 +1,7 @@
 ---
 story_id: "3.5"
 title: Lên lịch thay đổi target
-status: review
+status: done
 ---
 
 # Story 3.5: Lên lịch thay đổi target
@@ -143,4 +143,5 @@ As a chủ tài khoản, I want thay đổi target từ tuần sau, So that hist
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
