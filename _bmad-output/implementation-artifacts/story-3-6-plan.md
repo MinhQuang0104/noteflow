@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [time_invariant, public_contract]
     scope:
-      paths: [backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php, backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php, contracts/openapi.yaml, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Unit/ArchiveFreezeTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Feature/ChallengeProgressRecalculationTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts]
+      paths: [backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php, backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php, backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php, backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php, contracts/openapi.yaml, backend/tests/Unit/ProgressEngineTest.php, backend/tests/Unit/ArchiveFreezeTest.php, backend/tests/Feature/ChallengeProgressSummaryTest.php, backend/tests/Feature/ChallengeProgressRecalculationTest.php, backend/tests/Feature/ChallengeProgressSummaryApiTest.php, backend/tests/Contract/ChallengeContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/challenges.ts, frontend/src/api/__tests__/challenges.spec.ts, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts, frontend/src/views/__tests__/challenges.spec.ts]
     verification_obligations:
       - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
       - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
@@ -46,12 +46,12 @@ slices:
     status: pending
     task_refs: [T-3]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
     scope:
-      paths: [frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-archive-streak.spec.ts, tests/e2e/helpers/db-helper.php]
+      paths: [frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, tests/e2e/challenge-archive-streak.spec.ts, tests/e2e/challenge-streak.spec.ts, tests/e2e/helpers/db-helper.php]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -73,9 +73,9 @@ final_week_status fields, with feature tests proving every projection is
 recalculated from facts after any valid history edit. Slice A is HIGH, so its
 review stops for the owner.
 
-Slice B (AGY) labels the archived streak "Chuỗi khi kết thúc theo dõi" and an
+Slice B (Claude worker) labels the archived streak "Chuỗi khi kết thúc theo dõi" and an
 unmet archive week "Kết thúc theo dõi" and refreshes the summary, history and
-Today after each change. Slice B is MEDIUM with an AGY executor, so it takes
+Today after each change. Slice B is MEDIUM with a Claude worker executor, so it takes
 the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: the calendar
