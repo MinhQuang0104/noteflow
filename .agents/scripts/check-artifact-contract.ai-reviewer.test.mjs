@@ -38,3 +38,19 @@ test('only an ai_reviewer approval may keep SPEC_AMBIGUITY findings, and never a
   assert.deepEqual(check(ai, { findings: [finding('F-1', 'NEEDS_HUMAN_DECISION')] }), ['REVIEW_FINDINGS_OPEN'])
   assert.deepEqual(check({ type: 'lead', vendor: 'claude', independent: false }, { findings: [finding('F-1', 'SPEC_AMBIGUITY')] }), ['REVIEW_FINDINGS_OPEN'])
 })
+
+test('under a covered chain a SPEC_AMBIGUITY finding must carry a resolution with a decision and a rationale (NC-10)', () => {
+  const ai = { type: 'ai_reviewer', vendor: 'claude', independent: true, model: 'm', session_id: 's', prompt_digest: `sha256:${'a'.repeat(64)}` }
+  const finding = (id, klass) => ({ id, class: klass, summary: 's', paths: ['a.txt'] })
+  const withResolution = resolution => ({ ...finding('F-1', 'SPEC_AMBIGUITY'), ...(resolution === undefined ? {} : { resolution }) })
+  const chained = findings => validateReviewPayload({ judgment: 'APPROVE', reviewer: ai, findings }, 'lead', { chain: true })
+  assert.deepEqual(chained([withResolution({ decision: 'use X', rationale: 'AC-1 says X' })]), [])
+  for (const bad of [undefined, null, {}, { decision: 'x' }, { decision: '', rationale: 'r' }, { decision: 'd', rationale: ' ' }, { decision: 'd', rationale: 'r', extra: 1 }, 'text']) {
+    assert.deepEqual(chained([withResolution(bad)]), ['REVIEW_FINDINGS_INVALID'], JSON.stringify(bad))
+  }
+  // Other classes need none under a chain.
+  assert.deepEqual(chained([finding('F-2', 'FALSE_POSITIVE')]), [])
+  // Outside a chain receipts are unchanged: no resolution required, a present one is still shape-checked.
+  assert.deepEqual(validateReviewPayload({ judgment: 'APPROVE', reviewer: ai, findings: [withResolution(undefined)] }, 'lead'), [])
+  assert.deepEqual(validateReviewPayload({ judgment: 'APPROVE', reviewer: ai, findings: [withResolution({ decision: '' })] }, 'lead'), ['REVIEW_FINDINGS_INVALID'])
+})

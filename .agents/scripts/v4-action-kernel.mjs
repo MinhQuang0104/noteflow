@@ -1582,8 +1582,8 @@ function reviewCommandRecords(review) {
   return records.map(item => ({ command: item.command, exit_code: item.exit_code, tool: item.tool, environment: item.environment }))
 }
 
-function validatedSliceReview(review, preview) {
-  const payloadErrors = validateReviewPayload(review, preview.original_slice.executor ?? 'lead')
+function validatedSliceReview(review, preview, chain = null) {
+  const payloadErrors = validateReviewPayload(review, preview.original_slice.executor ?? 'lead', { chain: chain?.covered === true })
   if (payloadErrors.length) throw new Error(payloadErrors[0])
   return review?.reviewer && typeof review.reviewer === 'object'
     ? { ...review, reviewer: { ...review.reviewer,
@@ -1870,7 +1870,7 @@ function verificationError(error) {
 // The kernel itself reads the chain authorization from the chain base commit recorded in the Story's claim; a caller's claim of
 // coverage is never accepted. Needed only for an ai_reviewer or a SPEC_AMBIGUITY finding.
 function chainCoverageFor(root, preview, review) {
-  if (review?.reviewer?.type !== 'ai_reviewer' && !(review?.findings ?? []).some(item => item?.class === 'SPEC_AMBIGUITY')) return null
+  if (review?.reviewer?.type !== 'ai_reviewer' && !(Array.isArray(review?.findings) ? review.findings : []).some(item => item?.class === 'SPEC_AMBIGUITY')) return null
   return storyChainCoverage(root, preview.story_id, preview.original_plan?.story?.normative_digest)
 }
 
@@ -1943,8 +1943,8 @@ function recordSliceReviewCore(root, request = {}, reportPolicy = () => {}) {
     const descriptorPreview = verificationDescriptorFromPreview(root, { ...request, action: 'verify_slice' }, preview, recovery)
     if (pending.preview_fingerprint !== descriptorPreview.fingerprint || pending.story_id !== descriptorPreview.story_id || pending.slice_id !== descriptorPreview.slice_id) throw new Error('PENDING_EVIDENCE_STALE')
     if (!exactList(pending.changed_paths, descriptorPreview.changed_paths) || pending.changed_paths_sha256 !== descriptorPreview.changed_paths_sha256) throw new Error('PENDING_SCOPE_MISMATCH')
-    const validatedReview = validatedSliceReview(request.review, descriptorPreview)
-    const chain = chainCoverageFor(root, descriptorPreview, validatedReview)
+    const chain = chainCoverageFor(root, descriptorPreview, request.review)
+    const validatedReview = validatedSliceReview(request.review, descriptorPreview, chain)
     if (validatedReview?.reviewer?.type === 'ai_reviewer' && chain?.covered !== true) throw new Error('AI_REVIEW_NOT_AUTHORIZED')
     const policy = reviewPolicy(descriptorPreview, {
       verification: pending.verification, focusedEvidence: pending.focused_evidence,

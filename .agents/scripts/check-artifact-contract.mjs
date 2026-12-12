@@ -155,7 +155,14 @@ function validAiReviewer(reviewer) {
     nonEmpty(reviewer.session_id) && AI_REVIEWER_DIGEST.test(reviewer.prompt_digest ?? '')
 }
 
-export function validateReviewPayload(review, executor = 'lead') {
+// NC-10: a SPEC_AMBIGUITY finding resolved by the Lead carries `resolution: { decision, rationale }`. It is required
+// under a covered chain (`options.chain`), and its shape is checked wherever it is present.
+function validResolution(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
+    nonEmpty(value.decision) && nonEmpty(value.rationale)
+}
+
+export function validateReviewPayload(review, executor = 'lead', { chain = false } = {}) {
   const errors = []
   const reviewer = review?.reviewer
   if (reviewer !== undefined && typeof reviewer !== 'string') {
@@ -171,7 +178,8 @@ export function validateReviewPayload(review, executor = 'lead') {
         !['VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION'].includes(item.class) ||
         typeof item.summary !== 'string' || !item.summary.trim() || !Array.isArray(item.paths) ||
         item.paths.some(value => typeof value !== 'string' || !value || path.isAbsolute(value) || path.win32.isAbsolute(value) ||
-          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..'))) ||
+          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..')) ||
+        ((Object.hasOwn(item, 'resolution') || (chain && item.class === 'SPEC_AMBIGUITY')) && !validResolution(item.resolution))) ||
         new Set(findings?.map?.(item => item?.id)).size !== findings?.length) errors.push('REVIEW_FINDINGS_INVALID')
     else {
       const decision = reviewDecision(review)

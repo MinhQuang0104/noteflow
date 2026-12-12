@@ -229,3 +229,40 @@ test('the review prompt demands outcome tests, classified findings and the stric
   for (const text of ['asserts the OUTCOME', 'VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION', 'AI_REVIEW_VERDICT', 'DIFF', 'STORY']) assert.ok(prompt.includes(text), text)
   assert.deepEqual(parseVerdict('x', { review_questions: [] }).reasons, ['VERDICT_MARKER_MISSING'])
 })
+
+const RESOLVED = { id: 'F-1', class: 'SPEC_AMBIGUITY', summary: 'AC-1 does not say what a retry keeps', paths: ['src/feature.txt'],
+  resolution: { decision: 'Keep the draft text', rationale: 'AC-1: Keep the draft on retry' } }
+
+test('the review prompt asks for a resolution of every SPEC_AMBIGUITY and the parser requires and carries it (NC-10)', () => {
+  const pending = { review_questions: [], verification_obligations: [], changed_paths: ['a'], focused_evidence: [], baseline_commit: 'b', checkpoint_commit: 'c' }
+  const prompt = buildReviewPrompt({ storyId: '9.1', sliceId: 'A', slice: { id: 'A' }, diff: 'D', storyText: 'S', commands: [], pending })
+  assert.match(prompt, /MUST propose the resolution as "resolution":\{"decision"/)
+  assert.match(prompt, /acceptance criteria of the Story/)
+  const verdict = findings => `AI_REVIEW_VERDICT ${JSON.stringify({ judgment: 'APPROVE', answers: {}, acceptance_criteria: [{ id: 'AC-1', test: 't', asserts_outcome: true, note: '' }],
+    obligation_evidence: [], findings })}`
+  const ok = parseVerdict(verdict([RESOLVED]), pending)
+  assert.equal(ok.ok, true, JSON.stringify(ok))
+  assert.deepEqual(ok.verdict.findings[0].resolution, RESOLVED.resolution)
+  for (const resolution of [undefined, {}, { decision: 'x' }, { decision: '', rationale: 'r' }]) {
+    const { resolution: _, ...bare } = RESOLVED
+    assert.deepEqual(parseVerdict(verdict([resolution === undefined ? bare : { ...bare, resolution }]), pending).reasons, ['VERDICT_RESOLUTION_MISSING'])
+  }
+})
+
+test('under a chain the kernel records an ai_reviewer approval with a resolved SPEC_AMBIGUITY and refuses an unresolved one', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const { resolution, ...bare } = RESOLVED
+    const bad = buildLeadPayload(f.root, 'review', '9.1', { ...APPROVE, findings: [bare] })
+    const refused = run(f.root, 'record-review', bad.out, f.fields)
+    assert.equal(refused.status, 'INVALID', JSON.stringify(refused))
+    assert.deepEqual(refused.reasons, ['REVIEW_FINDINGS_INVALID'])
+    assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+    const { result } = review(f, { ...APPROVE, findings: [RESOLVED] })
+    assert.equal(result.status, 'APPLIED', JSON.stringify(result))
+    assert.deepEqual(result.policy, { decision: 'APPROVE_ALLOWED', reasons: ['AI_REVIEW_UNDER_CHAIN', 'SPEC_AMBIGUITY_LEAD_RESOLVED'] })
+    const receipt = JSON.parse(readFileSync(path.join(f.root, REVIEW_RECEIPT), 'utf8'))
+    assert.deepEqual(receipt.findings[0].resolution, RESOLVED.resolution)
+    assert.deepEqual(validateReceipt(f.root, frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8')), 'A', 'review'), [])
+  } finally { f.cleanup() }
+})

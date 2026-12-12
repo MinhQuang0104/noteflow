@@ -28,10 +28,10 @@ function authorized(options = {}) {
   return f
 }
 
-// A commit that contains the Story's current HEAD, made on a side branch so the Story checkout stays put.
-function chainMerge(f) {
+// A commit that contains the Story's current HEAD, made on the chain branch so the Story checkout stays put.
+function chainMerge(f, name = 'chain') {
   const branch = f.git(['branch', '--show-current'])
-  f.git(['checkout', '-q', '-b', 'chain-merge'])
+  f.git(['checkout', '-q', '-b', name])
   f.git(['commit', '-q', '--allow-empty', '-m', 'merge story into chain'])
   const merge = f.git(['rev-parse', 'HEAD'])
   f.git(['checkout', '-q', branch])
@@ -112,6 +112,22 @@ test('mark-provisional-done stores the chain record, releases the claim and its 
     assert.deepEqual(registryStatus(f.root).records, [], 'no active claim keeps the Story scope or resources')
     assert.equal(readFileSync(path.join(f.root, '_bmad-output/implementation-artifacts/sprint-status.yaml'), 'utf8'), sprint)
     assert.equal(existsSync(path.join(f.root, '.git/noteflow-v4-runs/stories/9.1.json')), false)
+  } finally { f.cleanup() }
+})
+
+test('mark-provisional-done refuses a chain merge commit that is not on the chain branch tip', () => {
+  const f = authorized()
+  try {
+    assert.equal(claim(f).status, 'APPLIED')
+    // Contains the Story but sits on a side branch, and there is no chain branch yet.
+    const side = chainMerge(f, 'side')
+    assert.deepEqual(markProvisionalDone(f.root, '9.1', 1, side, { classify: FINAL }).reasons, ['CHAIN_MERGE_NOT_ON_CHAIN'])
+    f.git(['branch', 'chain', f.git(['rev-parse', 'HEAD'])])
+    assert.deepEqual(markProvisionalDone(f.root, '9.1', 1, side, { classify: FINAL }).reasons, ['CHAIN_MERGE_NOT_ON_CHAIN'])
+    // Once the chain branch contains the merge, it is accepted; a later chain tip still contains it.
+    f.git(['branch', '-f', 'chain', side])
+    assert.equal(markProvisionalDone(f.root, '9.1', 1, side, { classify: FINAL }).status, 'APPLIED')
+    assert.equal(readRegistryRecord(f.root, '9.1').status, 'BLOCKED')
   } finally { f.cleanup() }
 })
 
