@@ -323,6 +323,57 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'start_date' => $startDate], JSON_THROW_ON_ERROR);
         break;
 
+    case 'set-challenge-archived-on':
+        $challengeId = $argv[2] ?? '';
+        $archivedOn = $argv[3] ?? '';
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $archivedOn);
+        if ($date === false || $date->format('Y-m-d') !== $archivedOn) {
+            fwrite(STDERR, "Invalid archived_on\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare('
+            UPDATE challenges
+            SET archived_on = :archived_on, updated_at = NOW()
+            WHERE id = :challenge_id
+        ');
+        $stmt->execute(['challenge_id' => $challengeId, 'archived_on' => $archivedOn]);
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'archived_on' => $archivedOn], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'age-challenge':
+        // Moves every fact of a challenge into the past, which reads the same as account-today
+        // moving on. Whole weeks keep the weekdays; keep the shift longer than the seeded
+        // history so that no row collides with one not moved yet.
+        $challengeId = $argv[2] ?? '';
+        $days = (int) ($argv[3] ?? 0);
+        if (preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $challengeId) !== 1) {
+            fwrite(STDERR, "Invalid challenge ID\n");
+            exit(1);
+        }
+        if ($days < 7 || $days % 7 !== 0) {
+            fwrite(STDERR, "Invalid shift (must be a positive number of whole weeks in days)\n");
+            exit(1);
+        }
+        $pdo->beginTransaction();
+        foreach ([
+            'UPDATE challenges SET start_date = start_date - CAST(:days AS integer), archived_on = archived_on - CAST(:archived_days AS integer) WHERE id = :challenge_id',
+            'UPDATE challenge_target_periods SET effective_from = effective_from - CAST(:days AS integer) WHERE challenge_id = :challenge_id',
+            'UPDATE challenge_daily_records SET local_date = local_date - CAST(:days AS integer) WHERE challenge_id = :challenge_id',
+        ] as $sql) {
+            $params = ['challenge_id' => $challengeId, 'days' => $days];
+            if (str_contains($sql, ':archived_days')) {
+                $params['archived_days'] = $days;
+            }
+            $pdo->prepare($sql)->execute($params);
+        }
+        $pdo->commit();
+        echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'days' => $days], JSON_THROW_ON_ERROR);
+        break;
+
     case 'seed-daily-record':
         $challengeId = $argv[2] ?? '';
         $localDate = $argv[3] ?? '';
