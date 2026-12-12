@@ -74,7 +74,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-3]
     depends_on: [A]
     executor: claude
@@ -89,10 +89,18 @@ slices:
       - npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend
       - ChallengeProgressSummary.spec.ts and ChallengeWeekHistory.spec.ts prove an archived challenge shows "Chuỗi khi kết thúc theo dõi" with its unit and record, an unmet archive week is labelled "Kết thúc theo dõi", and the summary, history and Today refetch after a Done, backfill, undo or conflict resolution
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-archive-streak.spec.ts (archive a 1–6/7 challenge mid-week with the week met and not met, archive a 7/7 challenge with the archive day Done and not Done, edit the archived history within range and see the final streak and record change, and see no change after the account date moves on) and the existing challenge e2e
+    baseline_commit: 7ef419cae2049ecfecf81309e1edf1b1927d4ae9
+    checkpoint_commit: 2e82af5297e3237a1fe5b58ac67298481c351919
+    subject_digest: sha256:c8dfeb276b741e7cec281d5978961eee3fee37d00d5e0b1fd4f0c7ea1199e8ed
+    changed_paths_sha256: sha256:1824620b227fe52b306a2f032ea9250141dee322e3eea91a1ee4dcd87d1009f1
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/B-implementation.json
+        digest: sha256:ef366dd16704bc9a08d2e4c91d5beee30cdc5c2fac73d2bed7020a8bb4c0c649
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 autopilot:
   schema_version: 1
