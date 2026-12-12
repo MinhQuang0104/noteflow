@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { reviewDecision } from './v4-finalization-contract.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
@@ -130,14 +131,14 @@ function equalPathList(left, right) {
 
 function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
   if (kind !== 'implementation') return
-  if (slice?.executor === 'agy') {
+  if (isWorkerExecutor(slice?.executor)) {
     const worker = receipt.worker
     if (!worker || typeof worker !== 'object' || Array.isArray(worker)) {
       errors.push('WORKER_EVIDENCE_MISSING')
       return
     }
     const gate = worker.scope_gate
-    if (worker.executor !== 'agy' || !gate || typeof gate !== 'object' || Array.isArray(gate) ||
+    if (worker.executor !== slice.executor || !gate || typeof gate !== 'object' || Array.isArray(gate) ||
         gate.status !== 'PASS' || gate.base !== receipt.baseline_commit ||
         !equalPathList(gate.allowed, slice.scope?.paths)) errors.push('WORKER_EVIDENCE_MISMATCH')
   } else if (Object.hasOwn(receipt, 'worker')) {
@@ -152,7 +153,7 @@ export function validateReviewPayload(review, executor = 'lead') {
     if (!reviewer || typeof reviewer !== 'object' || Array.isArray(reviewer) ||
         !['lead', 'human'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
         typeof reviewer.independent !== 'boolean') errors.push('REVIEWER_INVALID')
-    else if (reviewer.independent !== (reviewer.type === 'lead' && executor === 'agy')) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
+    else if (reviewer.independent !== (reviewer.type === 'lead' && isWorkerExecutor(executor))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
   }
   if (Object.hasOwn(review ?? {}, 'findings')) {
     const findings = review.findings

@@ -15,6 +15,7 @@ import { recordActionFinished, recordActionStarted, recordCheckFinished } from '
 import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
   canonicalPaths,
   executeMetadataTransaction,
@@ -251,7 +252,7 @@ function cloneJson(value) {
 
 function validateWorkerEvidence(request, executor) {
   const hasWorker = Object.hasOwn(request, 'worker')
-  if (executor !== 'agy') {
+  if (!isWorkerExecutor(executor)) {
     if (hasWorker) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
     return null
   }
@@ -261,7 +262,7 @@ function validateWorkerEvidence(request, executor) {
   const orcaKeys = new Set(['run_id', 'task_id', 'dispatch_ids'])
   const valid = worker && typeof worker === 'object' && !Array.isArray(worker) &&
     Object.keys(worker).every(key => allowedKeys.has(key)) &&
-    worker.executor === 'agy' && worker.orca && typeof worker.orca === 'object' && !Array.isArray(worker.orca) &&
+    worker.executor === executor && worker.orca && typeof worker.orca === 'object' && !Array.isArray(worker.orca) &&
     Object.keys(worker.orca).every(key => orcaKeys.has(key)) &&
     workerText(worker.orca.run_id) && workerText(worker.orca.task_id) &&
     Array.isArray(worker.orca.dispatch_ids) && worker.orca.dispatch_ids.length > 0 &&
@@ -466,12 +467,12 @@ function buildPreview(root, request) {
   if (slice.status !== 'pending') throw new Error('SLICE_NOT_PENDING')
   const executor = slice.executor ?? 'lead'
   const worker = validateWorkerEvidence(request, executor)
-  if (executor !== 'agy' && head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
+  if (!isWorkerExecutor(executor) && head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
   const storyPath = plan.schema_version === 2 ? plan.story?.path : 'docs/product/epics.md'
   if (!safeRelative(storyPath)) throw new Error('STORY_PATH_INVALID')
   const owned = normalizePaths(root, request.owned_paths, 'IMPLEMENTATION_SCOPE')
   let scopeGate = null
-  if (executor === 'agy') {
+  if (isWorkerExecutor(executor)) {
     if (owned.some(relative => !isAllowed(relative, slice.scope.paths))) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
     scopeGate = inspectAgyScope(root, request.expected_head, slice.scope.paths).compact
     if (head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
@@ -528,7 +529,7 @@ function buildPreview(root, request) {
     story_digest: story.files[storyPath],
     story_normative_digest: plan.story?.normative_digest ?? null,
     executor,
-    ...(executor === 'agy' ? { worker, scope_gate: scopeGate } : {}),
+    ...(isWorkerExecutor(executor) ? { worker, scope_gate: scopeGate } : {}),
     policy: { paths: policy.paths, files: policy.files, digest: policy.digest },
     recipes: { paths: recipes.paths, files: recipes.files, digest: recipes.digest },
     pointer_digest: hash(pointerBytes),
@@ -583,8 +584,8 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
   if (request.selected_tasks !== undefined && !sameJson(request.selected_tasks, preview.selected_tasks)) throw new Error('SELECTED_TASKS_CHANGED')
   if (request.selected_acceptance_criteria !== undefined && !sameJson(request.selected_acceptance_criteria, preview.selected_acceptance_criteria)) throw new Error('SELECTED_AC_CHANGED')
   if (request.red_green !== undefined && !sameJson(request.red_green, preview.red_green)) throw new Error('RED_GREEN_CHANGED')
-  if (preview.executor === 'agy' && !sameJson(request.worker, preview.worker)) throw new Error('WORKER_EVIDENCE_CHANGED')
-  if (preview.executor !== 'agy' && Object.hasOwn(request, 'worker')) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
+  if (isWorkerExecutor(preview.executor) && !sameJson(request.worker, preview.worker)) throw new Error('WORKER_EVIDENCE_CHANGED')
+  if (!isWorkerExecutor(preview.executor) && Object.hasOwn(request, 'worker')) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
   const metadataPaths = preview.metadata_paths
   return {
     action: 'implement_slice',
@@ -602,7 +603,7 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
     original_plan: preview.original_plan,
     original_slice: preview.original_slice,
     executor: preview.executor,
-    ...(preview.executor === 'agy' ? { worker: preview.worker, scope_gate: preview.scope_gate } : {}),
+    ...(isWorkerExecutor(preview.executor) ? { worker: preview.worker, scope_gate: preview.scope_gate } : {}),
     commands: preview.commands,
     semantic_coverage: preview.semantic_coverage,
     red_green: preview.red_green,
@@ -610,7 +611,7 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
     metadata_message: preview.metadata_message,
     buildMetadata: checkpoint => buildMetadata(root, preview, checkpoint),
     recheck: freshRoot => {
-      if (preview.executor === 'agy') {
+      if (isWorkerExecutor(preview.executor)) {
         let current
         try { current = inspectScope(freshRoot, preview.expected_head, preview.original_slice.scope.paths, { forbidCommits: true }) }
         catch { throw new Error('STALE_AGY_SCOPE_GATE_CHANGED') }
@@ -679,7 +680,7 @@ function buildMetadata(root, preview, checkpoint) {
     created_from_head: checkpoint.checkpoint_commit,
     changed_paths_sha256: checkpoint.changed_paths_sha256,
     commands: preview.commands,
-    ...(preview.executor === 'agy' ? { worker: { ...preview.worker, scope_gate: preview.scope_gate } } : {})
+    ...(isWorkerExecutor(preview.executor) ? { worker: { ...preview.worker, scope_gate: preview.scope_gate } } : {})
   } : null
   const receiptBytes = receipt ? `${JSON.stringify(receipt, null, 2)}\n` : null
   const receiptDigestValue = receipt ? receiptDigest(receipt) : null
@@ -1050,7 +1051,7 @@ function buildRequestFromPreview(preview, request, operation) {
     semantic_coverage: request.semantic_coverage ?? preview.semantic_coverage,
     plan_template: request.plan_template ?? preview.plan_template
   }
-  if (preview.executor === 'agy') result.worker = request.worker ?? preview.worker
+  if (isWorkerExecutor(preview.executor)) result.worker = request.worker ?? preview.worker
   return result
 }
 
@@ -1585,7 +1586,7 @@ function validatedSliceReview(review, preview) {
   if (payloadErrors.length) throw new Error(payloadErrors[0])
   return review?.reviewer && typeof review.reviewer === 'object'
     ? { ...review, reviewer: { ...review.reviewer,
-        independent: review.reviewer.type === 'lead' && preview.original_slice.executor === 'agy' } }
+        independent: review.reviewer.type === 'lead' && isWorkerExecutor(preview.original_slice.executor) } }
     : review
 }
 

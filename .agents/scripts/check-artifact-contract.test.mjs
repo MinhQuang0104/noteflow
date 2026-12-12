@@ -209,6 +209,7 @@ function reviewReceiptCase(reviewer, findings, mutate = () => {}, executor = 'le
 
 for (const [name, reviewer, findings, mutate, executor, reason] of [
   ['independent AGY lead', { type: 'lead', vendor: 'claude', independent: true }, [], () => {}, 'agy', null],
+  ['independent Claude worker lead', { type: 'lead', vendor: 'claude', independent: true }, [], () => {}, 'claude', null],
   ['same lead', { type: 'lead', vendor: 'codex', independent: false }, undefined, () => {}, 'lead', null],
   ['human', { type: 'human', vendor: null, independent: false }, [], () => {}, 'agy', null],
   ['legacy string', 'same-lead', undefined, receipt => receipt.schema_version = 1, 'lead', null],

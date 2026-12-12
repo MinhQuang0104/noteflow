@@ -25,7 +25,7 @@ same change, including the "Last verified" line.
 |---|---|
 | V3 / V3.1 / V3.2 | Earlier Orca + worker orchestration with leases and generations. **Retired as a lane in P7**; its AGY transport survives as a V4 reference. Historical runs stay readable. |
 | V4 Lite | Token-lean Story execution: router → bounded context → one action → deterministic checks → risk-based review. |
-| V4 Auto | V4 plus AGY executor, risk-tiered review policy, owner-granted autopilot, Story registry and merge queue (phases P1–P7, merged 2026-10-11). |
+| V4 Auto | V4 plus worker executor (AGY, Claude worker since 2026-12-12), risk-tiered review policy, owner-granted autopilot, Story registry and merge queue (phases P1–P7, merged 2026-10-11). |
 
 Roles:
 
@@ -33,8 +33,8 @@ Roles:
 |---|---|---|
 | Owner | the human | Product intent (BMAD), autopilot authorization, Human Gate, `complete_story`, takeover, conflicts |
 | Lead | Codex or Claude, mixable per Story, switchable mid-Story | Routing, context compile, scope gate, checkpoints, verification, review, integration command |
-| Worker | Antigravity (AGY, Gemini 4 Hydrogen, Medium) via Orca terminal | Implementing one `executor: agy` slice inside its contract; never commits, never accepts |
-| Orca | desktop orchestrator | Worktrees, terminals, task/dispatch messaging to AGY |
+| Worker | Claude Code worker (`claude-sonnet-5-5`, effort medium) via Orca terminal, since 2026-12-12; Antigravity (AGY) kept for existing `executor: agy` Plans | Implementing one `executor: claude` (or `agy`) slice inside its contract; never commits, never accepts |
+| Orca | desktop orchestrator | Worktrees, terminals, task/dispatch messaging to the worker |
 | Overnight driver | `v4-overnight.mjs` plus one headless `claude -p` child per action | Replaces the owner typing "continue" between autopilot steps; heartbeat, night tripwire, morning report; never runs owner operations, never integrates, never pushes |
 
 Principles that shape everything else:
@@ -58,8 +58,8 @@ owner opens Story worktree (story-<epic>-<story>) in Orca
   → [optional] owner authorize_autopilot (budgets, bound to Plan digest + HEAD)
   → start_story            lifecycle commit, Plan becomes the work queue
   → per slice:
-      implement_slice      executor lead | agy
-                           agy: contract → Orca dispatch → worker_done
+      implement_slice      executor lead | claude | agy
+                           claude/agy: contract → Orca dispatch → worker_done
                                 → check-worker-scope → Lead checkpoint
       verify_slice         deterministic checks → escalation → review policy
                            LOW clean → NO_REVIEW → verified
@@ -103,7 +103,7 @@ in the morning.
 | `.agents/context/{control-plane,context-routing,verification-context}.md` | L1 modules for migration-lane work |
 | `.agents/skills/v4-story-runner/SKILL.md` | Story entry: bootstrap, CLI contract, exit codes, shared invariants |
 | `.agents/skills/v4-story-runner/actions/*.md` | One contract per action (`start`, `reconcile-lifecycle`, `implement`, `verify`, `finalize`, `complete`) |
-| `.agents/skills/v4-story-runner/references/*.md` | Lazy: `autopilot`, `agy-executor`, `agy-transport`, `recovery`, `implementation-techniques`, `runner-payloads` (payload recipes for `implement_slice` / `verify_slice`, also named by the overnight child prompt; not authority) |
+| `.agents/skills/v4-story-runner/references/*.md` | Lazy: `autopilot`, `agy-executor` (worker executors), `agy-transport`, `claude-worker-transport`, `recovery`, `implementation-techniques`, `runner-payloads` (payload recipes for `implement_slice` / `verify_slice`, also named by the overnight child prompt; not authority) |
 
 ### Execution kernel (`.agents/scripts/`)
 
@@ -138,7 +138,8 @@ in the morning.
 | File | Role |
 |---|---|
 | `build-worker-contract.mjs` + `.agents/templates/worker-contract.md` | Contract from the compiled projection; scope = slice `scope.paths` |
-| `.agents/skills/v4-story-runner/references/agy-executor.md`, `agy-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
+| `v4-worker-executors.mjs` | Worker executors (`claude`, `agy`), the pinned Claude worker model and effort, its per-attempt `dontAsk` permission settings and launch command (the builder returns them as `launch` for a `claude` slice) |
+| `.agents/skills/v4-story-runner/references/agy-executor.md`, `claude-worker-transport.md`, `agy-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
 | `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done` |
 | `move-worker-contract.mjs` | K7 helper: after the scope gate passes, moves the delivered `.orca-contract/contract.md` to `.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md`; refuses to overwrite attempt evidence. Replaces the inline `node -e` move (`agy-executor.md` step 6) so overnight children need no `node -e` |
 | `.agents/schemas/worker-*.schema.json` | Worker report/state shapes |
@@ -316,6 +317,7 @@ Boundaries:
 | 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
 | 2026-12-01 | Heavy test queue after the CPU overload incident: one full suite at a time, 6 of 12 threads; a Linux run on the exact commit is the `test:v4` gate, no full Windows rerun. Local `test:v4` runs in a capped Linux container (measured 932/932 in 105 s, host CPU 42% average, against 664-912 s on Windows); green-tree receipts are the approved next phase, not built | owner decision; `AGENTS.md` Heavy tests |
 | 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
+| 2026-12-12 | D2 amended: the AGY subscription ended; new worker executor `claude` (Claude Code, `claude-sonnet-5-5`, effort medium, pinned in `v4-worker-executors.mjs`, launched with per-attempt `dontAsk` permission settings); `agy` stays valid for existing Plans; a Lead review of a Claude worker's diff counts as independent | `v4-auto-design.md` D2 amendment; `references/claude-worker-transport.md` |
 | 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
 
 ## 7. Current state and known gaps

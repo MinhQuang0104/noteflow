@@ -7,6 +7,7 @@ import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import * as kernel from './v4-action-kernel.mjs'
 
 import { git, write, digest } from './v4-test-helpers.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 export const PLAN = '_bmad-output/implementation-artifacts/story-9-1-plan.md'
 export const STORY = 'docs/story.md'
@@ -32,7 +33,7 @@ export function storySource() {
 export function v2Plan(storyDigest, status, agy = false) {
   const checkpoint = status === 'checkpointed'
   const executionContract = agy
-    ? ['    executor: agy', '    scope:', '      paths: [src/]', '    verification_obligations: [node --check src/feature.txt]']
+    ? [`    executor: ${agy === true ? 'agy' : agy}`, '    scope:', '      paths: [src/]', '    verification_obligations: [node --check src/feature.txt]']
     : []
   return [
     '---', 'schema_version: 2', 'story_id: "9.1"', 'story:', '  path: ' + STORY,
@@ -62,7 +63,7 @@ export function v1Plan(sourceDigest, status) {
 
 export function v2Template(agy = false) {
   const executionContract = agy
-    ? ['    executor: agy', '    scope:', '      paths: [src/]', '    verification_obligations: [node --check src/feature.txt]']
+    ? [`    executor: ${agy === true ? 'agy' : agy}`, '    scope:', '      paths: [src/]', '    verification_obligations: [node --check src/feature.txt]']
     : []
   return [
     '---', 'schema_version: 2', 'story_id: "9.1"', 'story:', '  path: ' + STORY,
@@ -112,7 +113,7 @@ export function fixture(kind, options = {}) {
     const story = storySource()
     sourceDigest = normativeDigest(inspectStory(story))
     write(root, STORY, story)
-    write(root, PLAN, v2Plan(sourceDigest, 'pending', options.executor === 'agy'))
+    write(root, PLAN, v2Plan(sourceDigest, 'pending', isWorkerExecutor(options.executor) ? options.executor : false))
   } else {
     const epic = v1Epic()
     sourceDigest = digest(epic.slice(epic.indexOf('### Story 9.1:'), epic.indexOf('### Story 9.2:')))
@@ -132,7 +133,7 @@ export function fixture(kind, options = {}) {
   const request = {
     action: 'implement_slice', operation: 'prepare', story_id: '9.1', slice_id: 'A',
     expected_head: head, transaction_id: 'fixture-' + kind, owned_paths: ['src/feature.txt'],
-    plan_template: kind === 'v2' ? v2Template(options.executor === 'agy') : v1Template(),
+    plan_template: kind === 'v2' ? v2Template(isWorkerExecutor(options.executor) ? options.executor : false) : v1Template(),
     policy_paths: ['AGENTS.md', 'CLAUDE.md', '.agents/routing/task-router.md', '.agents/context/control-plane.md',
       '.agents/context/context-routing.md', '.agents/skills/v4-story-runner/SKILL.md'],
     recipe_paths: ['.agents/skills/v4-story-runner/actions/implement-slice.md', '.agents/skills/v4-story-runner/references/implementation-techniques.md'],
@@ -144,9 +145,9 @@ export function fixture(kind, options = {}) {
   return { root, head, request, cleanup }
 }
 
-export function agyWorker() {
+export function agyWorker(executor = 'agy') {
   return {
-    executor: 'agy',
+    executor,
     orca: { run_id: 'run-fixture', task_id: 'task-fixture', dispatch_ids: ['ctx_fixture'] },
     attempt: 1,
     contract_sha256: 'a'.repeat(64),
@@ -155,9 +156,9 @@ export function agyWorker() {
   }
 }
 
-export function agyFixture() {
-  const f = fixture('v2', { executor: 'agy' })
-  f.request.worker = agyWorker()
+export function agyFixture(executor = 'agy') {
+  const f = fixture('v2', { executor })
+  f.request.worker = agyWorker(executor)
   return f
 }
 

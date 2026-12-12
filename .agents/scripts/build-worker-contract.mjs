@@ -8,6 +8,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { compileActionContext } from './compile-v4-context.mjs'
 import { sliceResources, resourceConflicts } from './story-scope.mjs'
 import { readRegistryRecord, activeRegistryRecords } from './story-registry.mjs'
+import { claudeWorkerCommand, claudeWorkerSettings, CLAUDE_WORKER, isWorkerExecutor, workerRuntimeLabel } from './v4-worker-executors.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/i
 const CONTRACT_SCHEMA = 'worker-contract-v1'
@@ -220,7 +221,8 @@ function renderContract(template, projection, options) {
     ['<N>', String(options.attempt)],
     ['<durable Task ID and bounded scope; survives terminal/session replacement>', `Task ${options.taskId}; Story ${projection.identity.story_id}; Slice ${projection.identity.slice_id}`],
     ['<generation>', 'not applicable (V4 Lead)'],
-    ['<execution mode / runtime / Run / Task / Dispatch-if-any / worker-or-terminal / worktree IDs>', `V3.2 Antigravity loop; Run ${options.runId}; Task ${options.taskId}; Dispatch IDs supplied by Orca; isolated worker worktree`],
+    ['Worker: Antigravity (fixed)', options.executor === 'claude' ? `Worker: Claude Code, ${CLAUDE_WORKER.model} at effort ${CLAUDE_WORKER.effort} (fixed)` : 'Worker: Antigravity (fixed)'],
+    ['<execution mode / runtime / Run / Task / Dispatch-if-any / worker-or-terminal / worktree IDs>', `${workerRuntimeLabel(options.executor)}; Run ${options.runId}; Task ${options.taskId}; Dispatch IDs supplied by Orca; isolated worker worktree`],
     ['<bounded outcome>', `Implement the projected Story ${projection.identity.story_id} slice ${projection.identity.slice_id} and stop after worker_done.`],
     ['<repo-relative path>', source],
     ['<pinned Git commit>', options.expectedHead],
@@ -240,7 +242,7 @@ function renderContract(template, projection, options) {
     ['<worker artifact directory>', artifactPath],
     ['<attempt-specific log paths>', `${workerRoot}/logs/attempt-${options.attempt}`],
     ['<file-digest>', 'SHA256_HEX_OF_THAT_REPORT_FILE'],
-    // The shared template's trailer points V3 workers at V3 policy; a V4 AGY
+    // The shared template's trailer points V3 workers at V3 policy; a V4 worker
     // worker follows only the AGENTS.md worker role.
     ['Follow root AGENTS.md and V3 policy.', 'Follow only the AGENTS.md "Worker role" section.'],
   ])
@@ -267,7 +269,9 @@ export function buildWorkerContract(root, options) {
   if (projection.known_scope.file_scope.status !== 'KNOWN') return blocked('SCOPE_UNKNOWN', options)
   if (projection.known_scope.checks.status !== 'KNOWN') return blocked('CHECKS_UNKNOWN', options)
   const { plan, slice } = storySlice(root, options.storyId, options.sliceId)
-  if ((slice.executor ?? 'lead') !== 'agy') return blocked('NOT_AGY_SLICE', options)
+  const executor = slice.executor ?? 'lead'
+  if (!isWorkerExecutor(executor)) return blocked('NOT_AGY_SLICE', options)
+  options = { ...options, executor }
   const resources = sliceResources(plan, slice)
   if (resources.length) {
     const loaded = readRegistryRecord(root, options.storyId)
@@ -288,6 +292,15 @@ export function buildWorkerContract(root, options) {
   const bytes = Buffer.from(`${preamble}\n\n${rendered}${resourceText}`, 'utf8')
   mkdirSync(path.dirname(outPath), { recursive: true })
   writeFileSync(outPath, bytes)
+  let launch = null
+  if (executor === 'claude') {
+    // Gitignored like the report, so it never enters the scope gate.
+    const settingsPath = `${workerRootPath(options)}/claude-settings-attempt-${options.attempt}.json`
+    const settings = claudeWorkerSettings(projection.known_scope.checks.items.map(checkText))
+    mkdirSync(path.dirname(path.join(root, settingsPath)), { recursive: true })
+    writeFileSync(path.join(root, settingsPath), `${JSON.stringify(settings, null, 2)}\n`)
+    launch = { agent: 'claude', model: CLAUDE_WORKER.model, effort: CLAUDE_WORKER.effort, settings_path: settingsPath, command: claudeWorkerCommand(settingsPath) }
+  }
   return {
     schema: CONTRACT_SCHEMA,
     status: 'READY',
@@ -297,6 +310,8 @@ export function buildWorkerContract(root, options) {
     allow: [...projection.known_scope.file_scope.paths],
     base: options.expectedHead,
     attempt: options.attempt,
+    executor,
+    ...(launch ? { launch } : {}),
     ...(resources.length ? { resources } : {}),
   }
 }

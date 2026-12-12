@@ -299,6 +299,23 @@ for (const [name, edit, reason] of [
   } finally { fixture.cleanup() }
 })
 
+test('schema-v2 Claude worker slice accepts a normalized product scope and checks', () => {
+  const fixture = agyPlanFixture(text => text.replace('executor: agy', 'executor: claude'))
+  try {
+    const result = check(fixture.root, '9.1')
+    assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+  } finally { fixture.cleanup() }
+})
+
+test('schema-v2 Claude worker slice gets the worker scope and check rules', () => {
+  const fixture = agyPlanFixture(text => text.replace('executor: agy', 'executor: claude').replace('    scope:\n      paths: [src/]\n', ''))
+  try {
+    const result = check(fixture.root, '9.1')
+    assert.equal(result.json.status, 'INVALID', JSON.stringify(result.json))
+    assert.ok(result.json.reasons.includes('AGY_SCOPE_REQUIRED'), JSON.stringify(result.json))
+  } finally { fixture.cleanup() }
+})
+
 test('AGY scope accepts files whose names merely prefix an authority path', () => {
   const fixture = agyPlanFixture(text => text.replace('paths: [src/]', 'paths: [src/, .agent, AGENTS]'))
   try {
