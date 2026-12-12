@@ -1,7 +1,7 @@
 ---
 story_id: "3.4"
 title: Tính streak theo ngày cho target 7/7
-status: review
+status: done
 ---
 
 # Story 3.4: Tính streak theo ngày cho target 7/7
@@ -106,4 +106,5 @@ As a chủ tài khoản, I want xem streak ngày cho challenge 7/7, So that chu�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
