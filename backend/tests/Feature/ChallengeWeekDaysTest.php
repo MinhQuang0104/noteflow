@@ -207,5 +207,6 @@ test('the evaluation of an archived challenge counts only Done days up to the ar
 
     $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
 
-    expect($result['evaluation'])->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
+    // Below its target, the archive week is tracking_ended (FR-042), never not_met.
+    expect($result['evaluation'])->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'tracking_ended', 'warm_up' => false]);
 });

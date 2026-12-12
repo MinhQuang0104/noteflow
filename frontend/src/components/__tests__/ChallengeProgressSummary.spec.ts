@@ -9,7 +9,7 @@ import { useSyncStore } from '../../stores/sync'
 import ChallengeProgressSummary from '../ChallengeProgressSummary.vue'
 
 /** The target and per-unit record fields of the summary (Story 3.5). */
-const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null } }
+const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null }, final: false, final_week_status: null }
 
 const challengeId = 'c1111111-2026-4444-9999-000000000001'
 
