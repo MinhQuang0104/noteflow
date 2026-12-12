@@ -1402,6 +1402,82 @@ test('the archived detail shows the archived label with its date and offers no e
   expect(wrapper.text()).not.toContain('Mở lại')
 })
 
+test('challenge detail refreshes the weekly streak after Done, backfill and undo, apart from the week progress', async () => {
+  const challenge = {
+    id: 'c3300000-0000-4000-8000-000000000001',
+    name: 'Đọc sách mỗi ngày',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 3,
+    row_version: 1,
+    created_at: '2026-09-16T00:00:00Z',
+    updated_at: '2026-09-16T00:00:00Z',
+  }
+  const weekProgress = { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 3 }
+  let streak = { current_streak: 1, longest_streak: 2 }
+
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({
+    challenges: [{ ...listItem(challenge), week_progress: weekProgress }],
+  })
+  vi.spyOn(challengesApi, 'getChallengeJournal').mockImplementation(async (challengeId, localDate) => ({
+    journal: { challenge_id: challengeId, local_date: localDate, journal: null, journal_version: 0 },
+  }))
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockImplementation(async () => ({
+    counting_from: '2026-09-07',
+    warm_up_active: false,
+    streak_unit: 'week',
+    ...streak,
+  }))
+  let revision = 1
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockImplementation(async (challengeId, localDate, command) => {
+    revision += 1
+    streak = { current_streak: revision, longest_streak: revision + 1 }
+    return {
+      completion: {
+        challenge_id: challengeId,
+        local_date: localDate,
+        is_done: command.is_done,
+        completion_version: command.base_completion_version + 1,
+      },
+      week_progress: weekProgress,
+      account_revision: revision,
+      data_epoch: 1,
+    }
+  })
+
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+    attachTo: document.body,
+  })
+  await flushPromises()
+
+  const streakLines = () => wrapper.findAll('#challenge-weekly-streak li').map(item => item.text())
+  expect(streakLines()).toEqual(['Chuỗi hiện tại: 1 tuần', 'Kỷ lục: 2 tuần'])
+  expect(wrapper.get('[data-testid="challenge-list-progress"]').text()).toBe('1/3 ngày tuần này')
+
+  // Done on account-today, backfill of a past day, then undo of a Done day.
+  for (const [date, expected] of [['2026-09-19', 2], ['2026-09-17', 3], ['2026-09-16', 4]] as const) {
+    await wrapper.get(`[data-testid="history-day-${date}"]`).trigger('click')
+    await wrapper.get('#history-action-btn').trigger('click')
+    await flushPromises()
+    if (date === '2026-09-16') {
+      await wrapper.get('#history-undo-confirm').trigger('click')
+      await flushPromises()
+    }
+    expect(streakLines()).toEqual([`Chuỗi hiện tại: ${expected} tuần`, `Kỷ lục: ${expected + 1} tuần`])
+  }
+  expect(mark.mock.calls.map(call => [call[1], call[2].is_done])).toEqual([
+    ['2026-09-19', true],
+    ['2026-09-17', true],
+    ['2026-09-16', false],
+  ])
+  wrapper.unmount()
+})
+
 test('challenge detail renders progress summary with warm-up notice when warm_up_active is true', async () => {
   const challenge = {
     id: 'c3200000-0000-4000-8000-000000000001',
