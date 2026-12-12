@@ -77,6 +77,8 @@ services:
   postgres-test:
     profiles: [test]
     image: postgres:17
+    # Docker Desktop runs test services in its WSL2 VM, outside the heavy test queue's host CPU cap.
+    cpus: 1
     environment:
       POSTGRES_DB: ${LOCAL_TEST_DB_DATABASE:-noteflow_test}
       POSTGRES_USER: ${LOCAL_TEST_DB_USERNAME:-noteflow}
@@ -94,6 +96,7 @@ services:
 
   backend-test:
     profiles: [test]
+    cpus: 3
     build:
       context: ./deploy/local
       dockerfile: Dockerfile
