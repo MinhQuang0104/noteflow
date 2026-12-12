@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:b48729d5010517bcf3f69c43dd1dc76af3e2c45c91536dbfc73e70b6f071c7df
   dependency_sprint_keys: [3-5-lên-lịch-thay-đổi-target]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [time_invariant, public_contract]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -50,6 +50,29 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-6/A-implementation.json
         digest: sha256:cc8f88c5a7d378043c81b6dca8a1674d9d356cdfef12986adc3cfe4daf286b1a
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/A-verification.json
+        digest: sha256:678f477f3aa726c5cdbe3f6f74ddb53780933ec34b18e43a0c59760ee6fa6a63
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/A-review.json
+        digest: sha256:162c45fe7861b1672a82759a2daf469e508ac51ec222a4690cea1ee67e705315
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "owner exact-scope review of the Lead-authored HIGH slice, 19 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 74412ed324cf0b1d8da95d159b09f41b6b2dc819
+      risk_context_digest: sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
   - id: B
     status: pending
     task_refs: [T-3]
@@ -69,8 +92,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T12:53:45.478Z"
