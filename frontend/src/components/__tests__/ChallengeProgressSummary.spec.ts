@@ -43,6 +43,9 @@ test('shows warm-up notice with kept Done days and stated Monday during warm-up 
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-21',
     warm_up_active: true,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 
   const mounted = mountSummary()
@@ -61,6 +64,9 @@ test('shows nothing about warm-up from counting_from on when warm_up_active is f
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-14',
     warm_up_active: false,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 
   const mounted = mountSummary()
@@ -88,7 +94,7 @@ test('shows loading state while fetching progress summary', async () => {
   expect(mounted.find('#challenge-progress-loading').text()).toContain('Đang tải tóm tắt tiến độ')
   expect(mounted.find('#challenge-progress-error').exists()).toBe(false)
 
-  resolveRequest({ counting_from: '2026-09-21', warm_up_active: true })
+  resolveRequest({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 })
   await flushPromises()
 
   expect(mounted.find('#challenge-progress-loading').exists()).toBe(false)
@@ -98,7 +104,7 @@ test('shows loading state while fetching progress summary', async () => {
 test('shows error state and retries loading when request fails', async () => {
   const spy = vi.spyOn(challengesApi, 'getChallengeProgressSummary')
     .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Network error', 500))
-    .mockResolvedValueOnce({ counting_from: '2026-09-21', warm_up_active: true })
+    .mockResolvedValueOnce({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 })
 
   const mounted = mountSummary()
   await flushPromises()

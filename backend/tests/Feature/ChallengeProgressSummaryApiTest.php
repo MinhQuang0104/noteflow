@@ -44,17 +44,17 @@ function progressApiChallenge(User $owner, string $startDate): string
     return $id;
 }
 
-test('the progress summary over HTTP returns counting_from and warm_up_active privately', function () {
+test('the progress summary over HTTP returns counting_from, warm_up_active and the weekly streak privately', function () {
     $owner = progressApiOwner();
     $midWeek = progressApiChallenge($owner, '2026-09-16');
     $monday = progressApiChallenge($owner, '2026-09-14');
 
     $response = $this->actingAs($owner)->getJson("/api/v1/challenges/{$midWeek}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0]);
     expect($response->headers->get('cache-control'))->toContain('no-store');
 
     $this->actingAs($owner)->getJson("/api/v1/challenges/{$monday}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-14', 'warm_up_active' => false]);
+        ->assertExactJson(['counting_from' => '2026-09-14', 'warm_up_active' => false, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0]);
 });
 
 test('Done days in the warm-up week are kept in the week history and marked warm_up', function () {
@@ -72,7 +72,7 @@ test('Done days in the warm-up week are kept in the week history and marked warm
         ->assertJsonPath('days.3.is_done', true)
         ->assertJsonPath('evaluation', ['done_days' => 2, 'target_days' => 3, 'status' => 'in_progress', 'warm_up' => true]);
     $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/progress")->assertOk()
-        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true]);
+        ->assertExactJson(['counting_from' => '2026-09-21', 'warm_up_active' => true, 'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0]);
 });
 
 test('the progress summary over HTTP is authenticated and owner scoped', function () {
@@ -95,4 +95,45 @@ test('the progress summary over HTTP is authenticated and owner scoped', functio
         ->assertNotFound()->assertExactJson(['message' => 'Challenge not found']);
     $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/progress')->assertNotFound();
     $this->actingAs($owner)->getJson('/api/v1/challenges/not-a-uuid/progress')->assertNotFound();
+});
+
+test('the weekly streak over HTTP follows Done and undo on the server account-today', function () {
+    $owner = progressApiOwner();
+    // Monday start 2026-09-07; account-today is Thursday 2026-09-17.
+    $id = progressApiChallenge($owner, '2026-09-07');
+    $mark = function (string $date, bool $isDone, int $base) use ($owner, $id): void {
+        $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/{$date}", [
+            'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => $isDone, 'base_completion_version' => $base,
+        ])->assertOk();
+    };
+    foreach (['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-14', '2026-09-15'] as $date) {
+        $mark($date, true, 0);
+    }
+    $url = "/api/v1/challenges/{$id}/progress";
+
+    // The current week is 2/3 and not ended: the first week still counts.
+    $this->actingAs($owner)->getJson($url)->assertOk()->assertExactJson([
+        'counting_from' => '2026-09-07', 'warm_up_active' => false,
+        'streak_unit' => 'week', 'current_streak' => 1, 'longest_streak' => 1,
+    ]);
+
+    $mark('2026-09-16', true, 0);
+    $this->actingAs($owner)->getJson($url)->assertOk()
+        ->assertJsonPath('current_streak', 2)->assertJsonPath('longest_streak', 2);
+
+    // Undo a Done day of the first week: it is no longer met.
+    $mark('2026-09-07', false, 1);
+    $this->actingAs($owner)->getJson($url)->assertOk()
+        ->assertJsonPath('current_streak', 1)->assertJsonPath('longest_streak', 1);
+});
+
+test('a 7/7 challenge over HTTP has no weekly streak', function () {
+    $owner = progressApiOwner();
+    $id = progressApiChallenge($owner, '2026-09-14');
+    DB::table('challenge_target_periods')->where('challenge_id', $id)->update(['target_days' => 7]);
+
+    $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/progress")->assertOk()->assertExactJson([
+        'counting_from' => '2026-09-14', 'warm_up_active' => false,
+        'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null,
+    ]);
 });

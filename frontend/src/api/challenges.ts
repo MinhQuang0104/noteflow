@@ -490,10 +490,26 @@ export async function getChallengeWeekDays(id: string, weekStart: string): Promi
   return result
 }
 
-/** The server decides when streaks start counting and whether the warm-up week is running. */
+/**
+ * A weekly streak carries the week unit with non-negative counts, the longest never below the
+ * current; a 7/7 target has no streak yet, so its unit and both counts are null together.
+ */
+function isProgressStreak(unit: unknown, current: unknown, longest: unknown): boolean {
+  if (unit === null) {
+    return current === null && longest === null
+  }
+  return unit === 'week' && isNonNegativeInteger(current) && isNonNegativeInteger(longest) && longest >= current
+}
+
+/**
+ * The server decides when streaks start counting, whether the warm-up week is running and the
+ * current and longest streak with its unit; clients render them and never derive them.
+ */
 export function isChallengeProgressSummary(value: unknown): value is ChallengeProgressSummary {
-  return isRecord(value) && hasExactKeys(value, ['counting_from', 'warm_up_active']) &&
-    isCalendarDate(value.counting_from) && typeof value.warm_up_active === 'boolean'
+  return isRecord(value) &&
+    hasExactKeys(value, ['counting_from', 'warm_up_active', 'streak_unit', 'current_streak', 'longest_streak']) &&
+    isCalendarDate(value.counting_from) && typeof value.warm_up_active === 'boolean' &&
+    isProgressStreak(value.streak_unit, value.current_streak, value.longest_streak)
 }
 
 export async function getChallengeProgressSummary(id: string): Promise<ChallengeProgressSummary> {

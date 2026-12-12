@@ -81,6 +81,9 @@ beforeEach(() => {
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-21',
     warm_up_active: true,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 })
 
@@ -1415,6 +1418,9 @@ test('challenge detail renders progress summary with warm-up notice when warm_up
   vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
     counting_from: '2026-09-21',
     warm_up_active: true,
+    streak_unit: 'week',
+    current_streak: 0,
+    longest_streak: 0,
   })
 
   const router = createTestRouter()
