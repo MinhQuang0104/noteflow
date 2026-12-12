@@ -5,7 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
-import { autopilotStatus, exitCodeForStatus } from './v4-story-runner.mjs'
+import { autopilotStatus, exitCodeForStatus, phaseBoundary, sessionEnvMismatch } from './v4-story-runner.mjs'
 import { declaredScope, declaredResources, heldHotPaths, resourceConflicts, scopeConflicts } from './story-scope.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
@@ -22,6 +22,13 @@ const text = value => typeof value === 'string' && value.trim().length > 0
 const validDetours = value => value === undefined || (Array.isArray(value) && value.every(item => text(item?.branch) &&
   Number.isSafeInteger(item.pr) && item.pr > 0 && timestamp(item.linkedAt)))
 const timestamp = value => text(value) && Number.isFinite(Date.parse(value))
+// Phase-boundary fields (PB-1..PB-3) are optional, so earlier v2 records stay valid.
+const validPhaseFields = record => (record.lead.boundary === undefined || record.lead.boundary === null || text(record.lead.boundary)) &&
+  (record.lead.waiver === undefined || record.lead.waiver === 'story') &&
+  (record.resumes === undefined || (Array.isArray(record.resumes) && record.resumes.every(item =>
+    timestamp(item?.at) && text(item.boundary) && text(item.previousSession)))) &&
+  (record.waivers === undefined || (Array.isArray(record.waivers) && record.waivers.every(item =>
+    timestamp(item?.at) && text(item.boundary) && text(item.session))))
 
 function git(root, args) {
   const result = spawnSync('git', ['--no-optional-locks', ...args], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 })
@@ -65,7 +72,7 @@ export const REGISTRY_READERS = Object.freeze({
   2: (record, storyId) => validRecordV1({ ...record, schemaVersion: 1, overlapOverride: null }, storyId) &&
     record?.schemaVersion === 2 && (record.resources === undefined || (Array.isArray(record.resources) &&
       record.resources.every(text) && new Set(record.resources).size === record.resources.length)) &&
-    validDetours(record.detours) && (record.overlapOverride === null ||
+    validDetours(record.detours) && validPhaseFields(record) && (record.overlapOverride === null ||
       (text(record.overlapOverride?.reason) && timestamp(record.overlapOverride?.at) &&
         Array.isArray(record.overlapOverride?.conflicts) && record.overlapOverride.conflicts.every(item =>
           STORY_ID.test(item.storyId ?? '') && Array.isArray(item.paths) && item.paths.every(text) &&
@@ -184,8 +191,10 @@ export function claimStory(root, storyId, options = {}) {
         const checked = validateStoryPlan(record.worktree, storyId)
         if (!checked.valid || checked.status !== 'READY') return { status: checked.status, reasons: checked.reasons }
         const now = new Date().toISOString()
+        // PB-2: the takeover session is fresh, so it starts at the current boundary.
+        const boundary = phaseBoundary(frontmatter(readFileSync(path.join(record.worktree, planRelative(storyId)), 'utf8')))
         return applied({ ...record, generation: record.generation + 1,
-          lead: { vendor: options.leadVendor, sessionId: options.session, claimedAt: now }, heartbeatAt: now,
+          lead: { vendor: options.leadVendor, sessionId: options.session, claimedAt: now, boundary }, heartbeatAt: now,
           takeover: { previous: { vendor: record.lead.vendor, session: record.lead.sessionId, generation: record.generation }, at: now } })
       })
     }
@@ -292,6 +301,62 @@ export function linkDetour(root, storyId, generation, branch, pr) {
   } catch (error) { return failure('ERROR', error.message) }
 }
 
+function currentBoundary(record, storyId) {
+  if (!pointerIdle(record.worktree)) return failure('BLOCKED', 'V3_POINTER_NOT_IDLE')
+  const plan = frontmatter(readFileSync(path.join(record.worktree, planRelative(storyId)), 'utf8'))
+  return { status: 'READY', plan, boundary: phaseBoundary(plan) }
+}
+
+/**
+ * PB-2: a fresh session of the same Lead vendor rebinds the claim at a phase
+ * boundary. Same generation, same vendor; the Lead may run it. Anything else
+ * (vendor switch, crash, context threshold) stays an owner takeover.
+ */
+export function resumeStory(root, storyId, generation, session) {
+  try {
+    if (!STORY_ID.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 || !text(session)) return failure('INVALID', 'RESUME_INPUT_INVALID')
+    return compareAndSwap(root, storyId, generation, record => {
+      const current = currentBoundary(record, storyId)
+      if (current.status !== 'READY') return current
+      if (!current.boundary) return failure('BLOCKED', 'RESUME_NOT_AT_BOUNDARY')
+      const used = [record.lead.sessionId, record.takeover?.previous?.session, ...(record.resumes ?? []).map(item => item.previousSession)]
+      if (used.includes(session)) return failure('INVALID', 'RESUME_SESSION_NOT_FRESH')
+      const now = new Date().toISOString()
+      return applied({ ...record, lead: { vendor: record.lead.vendor, sessionId: session, claimedAt: now, boundary: current.boundary },
+        heartbeatAt: now, resumes: [...(record.resumes ?? []), { at: now, boundary: current.boundary, previousSession: record.lead.sessionId }] })
+    })
+  } catch (error) { return failure('ERROR', error.message) }
+}
+
+/**
+ * PB-3, owner-only like --extend-autopilot: lets the current Lead session pass
+ * one boundary (consumed once the session reaches the next one), or every
+ * boundary of a LOW-risk Story (`"boundary":"story"`). Not fenced.
+ */
+export function allowSameSession(root, storyId, waiver) {
+  try {
+    if (!STORY_ID.test(storyId ?? '') || !waiver || typeof waiver !== 'object' || Array.isArray(waiver) ||
+        Object.keys(waiver).length !== 3 || waiver.action !== 'allow_same_session' || waiver.story_id !== storyId ||
+        !text(waiver.boundary)) return failure('INVALID', 'WAIVER_INPUT_INVALID')
+    const loaded = readRegistryRecord(root, storyId)
+    if (loaded.status !== 'READY') return loaded
+    return compareAndSwap(root, storyId, loaded.record.generation, record => {
+      const current = currentBoundary(record, storyId)
+      if (current.status !== 'READY') return current
+      const lead = { ...record.lead }
+      if (waiver.boundary === 'story') {
+        if (current.plan.risk?.level !== 'LOW') return failure('BLOCKED', 'WAIVER_STORY_REQUIRES_LOW_RISK')
+        lead.waiver = 'story'
+      } else {
+        if (waiver.boundary !== current.boundary) return failure('BLOCKED', 'WAIVER_BOUNDARY_NOT_CURRENT', { boundary: current.boundary })
+        lead.boundary = current.boundary
+      }
+      return applied({ ...record, lead,
+        waivers: [...(record.waivers ?? []), { at: new Date().toISOString(), boundary: waiver.boundary, session: record.lead.sessionId }] })
+    })
+  } catch (error) { return failure('ERROR', error.message) }
+}
+
 export function heartbeatStory(root, storyId, generation, state) {
   try {
     if (!Number.isSafeInteger(generation) || generation < 1 || !RUN_STATES.has(state)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
@@ -340,7 +405,7 @@ export function registryStatus(root, now = Date.now()) {
       if (!existsSync(record.worktree)) flags.push('ORPHANED')
       let stop = null
       if (plan?.autopilot && plan.autopilot.revoked === false) {
-        stop = autopilotStatus(record.worktree, record.storyId, git(record.worktree, ['rev-parse', 'HEAD']), record.generation)
+        stop = autopilotStatus(record.worktree, record.storyId, git(record.worktree, ['rev-parse', 'HEAD']), record.generation, record.lead.sessionId)
       }
       if (record.state === 'WAITING_HUMAN' || stop?.status === 'STOP') flags.push('WAITING_OWNER')
       let integrationStatus = record.state === 'INTEGRATING' ? 'INTEGRATING' : (record.state === 'PR_OPEN' ? 'PR_OPEN' : null)
@@ -404,10 +469,11 @@ function parseArguments(argv) {
   const [command, ...tail] = argv
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
   if (command === 'policy-drift') return tail.length === 1 && STORY_ID.test(tail[0]) ? { command, storyId: tail[0] } : null
-  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
+  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
-  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr' }
-  const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(command === 'heartbeat' ? ['generation', 'state'] : command === 'link-detour' ? ['generation', 'branch', 'pr'] : ['generation'])
+  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver' }
+  const allowedByCommand = { heartbeat: ['generation', 'state'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'] }
+  const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(allowedByCommand[command] ?? ['generation'])
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], name = names[flag]
     if (command === 'claim' && flag === '--takeover' && !result.takeover) result.takeover = true
@@ -435,6 +501,17 @@ function main() {
   if (args.command === 'link-detour') {
     return [args.generation, args.branch, args.pr].includes(undefined) ? failure('INVALID', 'REGISTRY_USAGE')
       : linkDetour(root, args.storyId, args.generation, args.branch, args.pr)
+  }
+  if (args.command === 'resume') {
+    if (args.generation === undefined || args.session === undefined) return failure('INVALID', 'REGISTRY_USAGE')
+    const mismatch = sessionEnvMismatch(args.session)
+    return mismatch ? failure('INVALID', mismatch) : resumeStory(root, args.storyId, args.generation, args.session)
+  }
+  if (args.command === 'allow-same-session') {
+    if (args.waiver === undefined) return failure('INVALID', 'REGISTRY_USAGE')
+    let waiver
+    try { waiver = JSON.parse(args.waiver) } catch { return failure('INVALID', 'WAIVER_JSON_INVALID') }
+    return allowSameSession(root, args.storyId, waiver)
   }
   if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state)
   if (args.command === 'release') return releaseStory(root, args.storyId, args.generation, args.disposition)

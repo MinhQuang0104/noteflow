@@ -40,7 +40,7 @@ export function storyToken(storyId) {
 
 function defaultExec(command, args, options = {}) {
   const result = spawnSync(command, args, {
-    cwd: options.cwd, input: options.input, encoding: 'utf8', windowsHide: true,
+    cwd: options.cwd, input: options.input, env: options.env, encoding: 'utf8', windowsHide: true,
     timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024,
   })
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error?.code ?? null }
@@ -56,8 +56,16 @@ function git(ctx, cwd, args) {
   return result.stdout.trim()
 }
 
+// The driver's registry session is its own, not the Claude session that may
+// have launched it, so kernel scripts must not see CLAUDE_CODE_SESSION_ID.
+function driverEnv() {
+  const env = { ...process.env }
+  delete env.CLAUDE_CODE_SESSION_ID
+  return env
+}
+
 function node(ctx, cwd, script, args, timeoutMs) {
-  return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+  return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
 }
 
 function readJson(file) {
@@ -268,8 +276,8 @@ export function childPrompt(story, status, head) {
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     'This is an explicit Story request for exactly one V4 Runner action. Read AGENTS.md and the router as usual.',
     'Before building any Runner payload, read .agents/skills/v4-story-runner/references/runner-payloads.md in this worktree if it exists; it lists the prepare-then-act sequence, payload fields, plan_template tokens and Windows pitfalls.',
-    `Run: node .agents/scripts/v4-story-runner.mjs autopilot-status ${story.id} --expected-head ${head} --lead-generation ${story.generation}`,
-    `If it returns CONTINUE, load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
+    `The driver ran autopilot-status at HEAD ${head}: CONTINUE with next_action ${status.next_action?.kind}. Do not run autopilot-status yourself; the registry session is the driver's.`,
+    `Load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
     'Never run owner operations, never integrate, push, commit by hand, or edit control-plane or BMAD files. If the action reaches a human or blocked stop, report it and stop.',
     'Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head.',
     'Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.',
@@ -341,10 +349,28 @@ export function preflight(ctx) {
 export function runStory(ctx, story, runDir, baseline, counter) {
   const log = { id: story.id, actions: [], stop: null }
   let previous = null
+  let resumedAt = null
+  // The registry's Lead session; an earlier night may have resumed it.
+  let session = baseline.stories[story.id]?.registry?.session ?? story.session
   for (let step = 0; step < ctx.maxActions; step++) {
     if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
     const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
-    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--lead-generation', String(story.generation)])
+    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--session', session, '--lead-generation', String(story.generation)])
+    // Every child is a fresh Claude process, so a phase boundary only rebinds
+    // the registry to a new driver session (PB-2 resume), once per HEAD.
+    if (status.status === 'STOP' && status.reasons?.length === 1 && status.reasons[0] === 'PHASE_BOUNDARY' && resumedAt !== head) {
+      const next = `overnight-${randomUUID()}`
+      const resumed = node(ctx, story.worktree, 'story-registry.mjs', ['resume', story.id, '--generation', String(story.generation), '--session', next])
+      if (resumed.status === 'APPLIED') {
+        session = next
+        resumedAt = head
+        if (baseline.stories[story.id]?.registry) baseline.stories[story.id].registry.session = next
+        step -= 1
+        continue
+      }
+      log.stop = { kind: 'BLOCKED', reasons: ['RESUME_FAILED', ...(resumed.reasons ?? [])], next_action: status.next_action ?? null }
+      return log
+    }
     if (status.status !== 'CONTINUE') {
       const human = (status.reasons ?? []).some(reason => HUMAN_STOP.has(reason))
       node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', human ? 'WAITING_HUMAN' : 'BLOCKED'])

@@ -3,10 +3,56 @@
 Load this reference when preparing an owner-requested autopilot authorization
 or when the Plan carries one.
 
-1. Run `node .agents/scripts/v4-story-runner.mjs autopilot-status <story-id> --expected-head <sha> --lead-generation <n>` using the generation returned by this session's claim or owner-approved takeover.
-2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. For `BUDGET_TIME`, that decision is the owner's `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now.
+1. Run `node .agents/scripts/v4-story-runner.mjs autopilot-status <story-id> --expected-head <sha> --session <id> --lead-generation <n>` using the generation returned by this session's claim, resume or owner-approved takeover. `--session` is this session's registry Lead session; Claude passes `"$CLAUDE_CODE_SESSION_ID"`.
+2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. For `BUDGET_TIME`, that decision is the owner's `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now. For `PHASE_BOUNDARY`, see Phase boundaries below.
 3. For `CONTINUE`, load only the one action contract named by the durable Plan.
-4. Run that action to its next durable state, then repeat from `autopilot-status`.
+4. Run that action to its next durable state, then repeat from `autopilot-status`. The loop never crosses a phase boundary: `PHASE_BOUNDARY` ends this session's work.
+
+## Phase boundaries
+
+One session works one Story phase (owner decisions PB-1..PB-3, 2026-12-12).
+A boundary opens at `implement_slice` of an `executor: lead` slice
+(`implement_slice:<slice>`), at `verify_slice` of a worker slice
+(`verify_slice:<slice>`), and at `finalize_story`. A Lead slice's own verify and
+rework, and a worker slice's dispatch and rework, stay inside the phase.
+
+The registry binds the Lead session to the boundary it started at: a claim
+binds to none (the start phase), a resume or takeover to the current boundary.
+`autopilot-status` stops with `SESSION_REQUIRED` without `--session`,
+`SESSION_NOT_LEAD` when the flag is not the registry's Lead session, and
+`PHASE_BOUNDARY` (with `boundary`) when the next action opens a boundary the
+session is not bound to. Inside Claude Code a `--session` that differs from
+`CLAUDE_CODE_SESSION_ID` is `INVALID` `SESSION_ENV_MISMATCH`. These checks
+guard against mistakes; they are not a security boundary.
+
+On `PHASE_BOUNDARY`, report it and end the turn; propose a fresh session even
+when the owner said "continue". In the fresh session (a new window, or `/clear`,
+which gives Claude Code a new session id) the same Lead vendor rebinds the
+claim, keeping the generation, and resumes from `autopilot-status`:
+
+```text
+node .agents/scripts/story-registry.mjs resume <story-id> --generation <n> --session <new-session-id>
+```
+
+Resume is accepted only at a boundary (`RESUME_NOT_AT_BOUNDARY`) and only for a
+session id that never led the Story (`RESUME_SESSION_NOT_FRESH`). A vendor
+switch, crash or context threshold stays an owner takeover, which also starts
+fresh at the current boundary.
+
+Only the owner waives a boundary for the current session, never the Lead:
+
+```text
+node .agents/scripts/story-registry.mjs allow-same-session <story-id> --waiver '{"action":"allow_same_session","story_id":"<id>","boundary":"implement_slice:A"}'
+```
+
+The waiver names the current boundary (`WAIVER_BOUNDARY_NOT_CURRENT` otherwise)
+and is used up when the session reaches the next one. `"boundary":"story"`
+waives every boundary for this session, only for a Story whose Plan risk is
+`LOW` (`WAIVER_STORY_REQUIRES_LOW_RISK`); MEDIUM and HIGH Stories need one
+waiver per boundary. The registry keeps `resumes` and `waivers` as a log.
+
+The overnight driver starts a fresh Claude process per action, so it runs
+`resume` with a new driver session itself at each boundary.
 
 Each action re-reads the Plan, Git state, and receipts before acting. Chat
 memory is never evidence, including after a context compaction or vendor change.
@@ -38,7 +84,7 @@ owner's takeover decision.
 
 Owner operations are never fenced: `--approve-exact-scope`, `complete_story`,
 `record-owner-review`, `--authorize-autopilot` / `--revoke-autopilot` /
-`--extend-autopilot`, and owner
+`--extend-autopilot`, `story-registry.mjs allow-same-session`, and owner
 or maintenance recovery. Read-only `prepare` and `autopilot-status` are not
 fenced; status still reports claim or generation failures as STOP reasons.
 `complete_story`, owner review and Human Gate remain manual (D-P5-a).
@@ -262,7 +308,9 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(git push *--tags*)",
       "Bash(git push * -f*)",
       "Bash(node *owner-payload.mjs*)",
-      "PowerShell(node *owner-payload.mjs*)"
+      "PowerShell(node *owner-payload.mjs*)",
+      "Bash(node *story-registry.mjs allow-same-session*)",
+      "PowerShell(node *story-registry.mjs allow-same-session*)"
     ]
   }
 }
