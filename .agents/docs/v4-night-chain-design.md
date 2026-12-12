@@ -55,6 +55,8 @@ through ordinary pull requests that the owner merges.
 | NC-6 | The cost of a rejected Story (everything stacked on it is redone) is accepted while the lane is an experiment; the owner currently approves every Story. |
 | NC-7 | Hitting the Claude usage limit is a pause, not a stop: the run resumes when the limit resets (§8). |
 | NC-8 | Same-OS-account risk accepted, as for Story Canvas (SC decisions). Anchors in §9 still hold. |
+| NC-9 | `forbidden_review_flags` defaults to empty: the AI reviewer may approve every HIGH slice, including `SECURITY`, `AUTH`, `MIGRATION` and `DESTRUCTIVE` flags. Every such approval is listed in the report. |
+| NC-10 | A `SPEC_AMBIGUITY` finding is resolved by the Lead, recorded and listed in the report. Only a change to an acceptance criterion parks the Story. |
 
 Unchanged:
 
@@ -161,12 +163,10 @@ that lists the Story:
   review policy allows `APPROVE_ALLOWED` for HIGH, and for MEDIUM same-Lead
   slices, only when a valid chain authorization covers the Story and the
   slice's flags are not in the authorization's `forbidden_review_flags`.
-  Default list: `SECURITY`, `AUTH`, `MIGRATION`, `DESTRUCTIVE`; the owner may
-  empty it.
+  Default: empty (NC-9); the owner may list flags that still need a human.
 - **Findings.** `VALID` → existing rework loop (attempts 1–3, rework receipts).
-  `FALSE_POSITIVE` → recorded. `SPEC_AMBIGUITY` → the Lead may resolve it under
-  NC-4 if no acceptance criterion changes, recorded for the report; otherwise
-  `PARKED`. `NEEDS_HUMAN_DECISION` → `PARKED`.
+  `FALSE_POSITIVE` → recorded. `SPEC_AMBIGUITY` → the Lead resolves it (NC-10),
+  recorded for the report; a change to an acceptance criterion → `PARKED`. `NEEDS_HUMAN_DECISION` → `PARKED`.
 - **Independence.** A worker-executed slice keeps the existing independent Lead
   review; the AI reviewer is added only where the policy today requires the
   owner. A Claude worker slice still takes a Lead review because the worker and
@@ -306,10 +306,8 @@ current rules.
 
 ## 13. Open items
 
-1. `forbidden_review_flags` default (`SECURITY`, `AUTH`, `MIGRATION`,
-   `DESTRUCTIVE`): keep, or empty?
-2. `SPEC_AMBIGUITY` resolved by the Lead when no AC changes (§4): keep, or
-   always park?
+1. ~~`forbidden_review_flags` default~~: decided, empty (NC-9).
+2. ~~`SPEC_AMBIGUITY` handling~~: decided, Lead resolves and reports (NC-10).
 3. Reviewer model for Claude worker slices: the existing independent Lead
    review only, or an AI reviewer in addition for HIGH?
 4. Does stage 2 §14 gap 1 still hold on the current kernel (`REVIEW_REQUIRED`
