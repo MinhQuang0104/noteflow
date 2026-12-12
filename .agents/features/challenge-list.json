@@ -41,8 +41,8 @@
   "anchor_blobs": {
     "frontend/src/router/index.ts": "d4df883c5f46625c230cc52a7ad510ca04453450",
     "frontend/src/views/ChallengesView.vue": "4bfaa8b950e5449bcf30c0a182e894beb1330500",
-    "frontend/src/api/challenges.ts": "ddc017835caec9e2a75c8faccee9cca57c2a0ac5",
-    "frontend/src/views/__tests__/challenges.spec.ts": "f7fffc174cecc02597a81c40ad204bd8eeb707b5",
-    "frontend/src/api/__tests__/challenges.spec.ts": "d31d5a2b6319fbf96637ad938b570ab944cd3464"
+    "frontend/src/api/challenges.ts": "af528ce6f9fe012912618199956512f6650485c0",
+    "frontend/src/views/__tests__/challenges.spec.ts": "9b5a8477133faa568dfa5ce711627fde613b63d4",
+    "frontend/src/api/__tests__/challenges.spec.ts": "5f59572e0b1cde613c77dd40b317e245932045ad"
   }
 }
