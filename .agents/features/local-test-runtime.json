@@ -13,7 +13,7 @@
     "tests/e2e/playwright.config.ts"
   ],
   "anchor_blobs": {
-    "compose.local.yaml": "a6d8e583e638e1d3d310af6cf6ba142d596c024f",
+    "compose.local.yaml": "faffc9bbec3a33e7eaaa44d7b9710b2db61f9580",
     "scripts/local-runtime.psm1": "8527e3c3174aafe23d2c603a3baa86c1d2b6d858",
     "scripts/local.ps1": "9a79ee489f3408b130de09de7661aa47a5c541e5",
     "scripts/tests/local-runtime.Tests.ps1": "981592c1b20c61e83df1b6d43e2f51b3ff2eba3a",
