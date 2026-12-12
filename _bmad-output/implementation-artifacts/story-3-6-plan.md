@@ -25,7 +25,7 @@ risk:
   flags: [time_invariant, public_contract]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -42,6 +42,14 @@ slices:
       - ArchiveFreezeTest proves a 1–6/7 archive week that met its target adds one week, an unmet archive week is tracking_ended and neither adds nor breaks, weeks ended before it are judged normally, a 7/7 Done archive day counts, an archive day not Done keeps the streak up to the day before, earlier missed days still break it, an archive in the warm-up week gives 0, and the result is identical when account-today is weeks later
       - ChallengeProgressRecalculationTest proves a backfill, undo or conflict resolution on an active challenge and a history edit within the start–archive range of an archived challenge change progress, history, current streak and longest record on the next read from the facts alone
       - ChallengeProgressSummaryTest and ChallengeContractTest cover final, final_week_status and the tracking_ended week evaluation against the OpenAPI schemas
+    baseline_commit: 23b84f160ee3b9a37d4a7d89caaaf3fb4270f3a7
+    checkpoint_commit: 74412ed324cf0b1d8da95d159b09f41b6b2dc819
+    subject_digest: sha256:c8dfeb276b741e7cec281d5978961eee3fee37d00d5e0b1fd4f0c7ea1199e8ed
+    changed_paths_sha256: sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-6/A-implementation.json
+        digest: sha256:cc8f88c5a7d378043c81b6dca8a1674d9d356cdfef12986adc3cfe4daf286b1a
   - id: B
     status: pending
     task_refs: [T-3]
@@ -61,7 +69,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 autopilot:
   schema_version: 1
