@@ -13,6 +13,7 @@ import * as kernel from './v4-action-kernel.mjs'
 import { executeSliceTransaction, executeMetadataTransaction, snapshotWorkingFiles, transactionHash, transactionIdentity } from './v4-slice-transaction.mjs'
 import { runLifecycleTransaction, lifecyclePaths } from './v4-lifecycle-transaction.mjs'
 import { applyFinalization } from './finalize-story.mjs'
+import { fixtureEnv } from './v4-story-runner-fixture.mjs'
 
 const RUNNER = fileURLToPath(new URL('./v4-story-runner.mjs', import.meta.url))
 const authority = { action: 'authorize_autopilot', story_id: '9.1', lead_vendor: 'codex',
@@ -33,19 +34,21 @@ test('Runner and autopilot-status require the current generation and claimed wor
     const current = head(f), bytes = readFileSync(f.paths.plan, 'utf8'), before = f.gitStatus()
     const input = { story_id: '9.1', action: 'implement_slice', slice_id: 'A', expected_head: current }
     assert.deepEqual(runV4Story(f.root, '9.1', { expectedHead: current, operation: 'checkpoint', input }).reasons, ['REGISTRY_CLAIM_REQUIRED'])
-    assert.deepEqual(autopilotStatus(f.root, '9.1', current).reasons, ['REGISTRY_CLAIM_REQUIRED'])
-    assert.equal(autopilotStatus(f.root, '9.1', current, 1).status, 'CONTINUE')
+    assert.deepEqual(autopilotStatus(f.root, '9.1', current, undefined, 'original').reasons, ['REGISTRY_CLAIM_REQUIRED'])
+    // The claiming session is the start phase: the Lead slice is a new phase.
+    assert.deepEqual(autopilotStatus(f.root, '9.1', current, 1, 'original').reasons, ['PHASE_BOUNDARY'])
     assert.equal(takeover(f.root).record.generation, 2)
     assert.deepEqual(runV4Story(f.root, '9.1', { expectedHead: current, leadGeneration: 1, operation: 'checkpoint', input }).reasons, ['GENERATION_FENCED'])
-    assert.deepEqual(autopilotStatus(f.root, '9.1', current, 1).reasons, ['GENERATION_FENCED'])
-    const cli = spawnSync(process.execPath, [RUNNER, 'autopilot-status', '9.1', '--expected-head', current, '--lead-generation', '2'], { cwd: f.root, encoding: 'utf8', windowsHide: true })
+    assert.deepEqual(autopilotStatus(f.root, '9.1', current, 1, 'original').reasons, ['GENERATION_FENCED'])
+    // A takeover session is fresh, so it continues at the current boundary (PB-2).
+    const cli = spawnSync(process.execPath, [RUNNER, 'autopilot-status', '9.1', '--expected-head', current, '--session', 'replacement', '--lead-generation', '2'], { cwd: f.root, encoding: 'utf8', windowsHide: true, env: fixtureEnv() })
     assert.equal(cli.status, 0, cli.stdout)
     assert.equal(JSON.parse(cli.stdout).status, 'CONTINUE')
     const recordFile = registryPaths(f.root, '9.1').record
     const record = JSON.parse(readFileSync(recordFile, 'utf8'))
     record.worktree = path.join(f.root, 'another worktree')
     writeFileSync(recordFile, JSON.stringify(record))
-    assert.deepEqual(autopilotStatus(f.root, '9.1', current, 2).reasons, ['REGISTRY_CLAIM_REQUIRED'])
+    assert.deepEqual(autopilotStatus(f.root, '9.1', current, 2, 'replacement').reasons, ['REGISTRY_CLAIM_REQUIRED'])
     assert.equal(readFileSync(f.paths.plan, 'utf8'), bytes)
     assert.deepEqual(f.gitStatus(), before)
     assert.equal(head(f), current)

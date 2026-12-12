@@ -34,6 +34,10 @@ A Story is complete only with every AC evidenced, recent deterministic checks, i
 
 Full suites (`npm run test:v4`, `scripts/local.ps1 test` or `e2e`, Playwright) enter one machine-wide FIFO queue by themselves and may wait up to 60 minutes: run them in the background, then wait for the completion notice without polling. Never start one around the queue, raise its CPU share or redirect `NOTEFLOW_HEAVY_HOME`. `HEAVY_RUN` with `QUEUE_TIMEOUT`, `CANCELLED` or `CONTAINER_UNAVAILABLE` means the suite did not run; it is never a test result, and there is no Windows fallback: start Docker and retry. `node .agents/scripts/heavy-run.mjs status` shows the queue.
 
+## Session cost
+
+Lead cost grows with calls × context size. Wait, don't poll: start a long test or worker once in the background (or one blocking `orca orchestration check --wait`), then end the turn until its notice; never loop Monitor or log re-reads. Start each Lead (`executor: lead`) slice in a fresh session. One session per Story phase: start; each Lead slice; worker-slice verify and review; finalize and propose; land, cleanup and anchor PR. At a phase boundary stop and propose a fresh session even when told "continue"; only an explicit owner "stay in this session" waives it. Under autopilot, `autopilot-status` enforces this as `PHASE_BOUNDARY` (`references/autopilot.md`).
+
 ## Checkout safety
 
 Before Story work inspect status, branch, and worktrees. In a linked worktree compare `AGENTS.md`, `task-router.md`, and `v4-story-runner` with the canonical integration branch (`develop`, see `.agents/config/branching.json`); report stale policy. Never reset, clean, stash, or update ignored policy copies as a proxy for canonical policy.

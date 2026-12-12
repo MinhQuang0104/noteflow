@@ -47,7 +47,7 @@ function fakeContext(f, script = {}) {
   }
   const integrationBranch = branching.integrationBranch
   const calls = []
-  const state = { integration: 'i'.repeat(40), heads: [...(script.heads ?? ['1'.repeat(40)])], statuses: [...(script.statuses ?? [])], children: [...(script.children ?? [])] }
+  const state = { integration: 'i'.repeat(40), heads: [...(script.heads ?? ['1'.repeat(40)])], statuses: [...(script.statuses ?? [])], children: [...(script.children ?? [])], session: 's' }
   let head = state.heads[0]
   const exec = (command, args, options = {}) => {
     calls.push({ command, args, cwd: options.cwd, input: options.input })
@@ -82,7 +82,8 @@ function fakeContext(f, script = {}) {
       const [scriptPath, ...rest] = args
       const name = path.basename(scriptPath)
       if (name === 'v4-story-runner.mjs' && rest[0] === 'autopilot-status') return ok(JSON.stringify(state.statuses.shift() ?? { status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }))
-      if (name === 'story-registry.mjs' && rest[0] === 'status') return ok(JSON.stringify({ status: 'READY', records: [{ storyId: '9.1', generation: 1, lead: { sessionId: 's' }, worktree: f.worktree }] }))
+      if (name === 'story-registry.mjs' && rest[0] === 'status') return ok(JSON.stringify({ status: 'READY', records: [{ storyId: '9.1', generation: 1, lead: { sessionId: state.session }, worktree: f.worktree }] }))
+      if (name === 'story-registry.mjs' && rest[0] === 'resume') { state.session = rest[rest.indexOf('--session') + 1]; return ok(script.resumeResult ?? '{"status":"APPLIED"}') }
       if (name === 'story-registry.mjs' && rest[0] === 'heartbeat') return ok('{"status":"APPLIED"}')
       if (name === 'story-registry.mjs' && rest[0] === 'claim') return ok(JSON.stringify({ status: 'APPLIED', record: { generation: 1 } }))
       if (name === 'start-story.mjs' && rest[0] === 'check') return ok(JSON.stringify({ status: 'READY', fingerprint: 'fp' }))
@@ -389,5 +390,37 @@ test('a moved integration branch yields INTEGRATION_BRANCH in baselineViolations
     state.integration = 'moved'.repeat(8)
     const after = captureBaseline(ctx, [story])
     assert.deepEqual(baselineViolations(before, after), ['INTEGRATION_BRANCH'])
+  } finally { f.cleanup() }
+})
+
+// PB-2 (2026-12-12): each child is a fresh Claude process, so at a phase
+// boundary the driver rebinds the registry to a new driver session and goes on.
+test('overnight driver resumes a fresh session at a phase boundary and passes the registry session to autopilot-status', () => {
+  const f = fixture()
+  try {
+    const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], boundary: 'implement_slice:A', next_action: { kind: 'implement_slice', slice_id: 'A' } }
+    const { ctx, calls, story } = fakeContext(f, { statuses: [boundary, cont('implement_slice')], children: [{ status: 'HUMAN_REQUIRED', reason: 'stop' }] })
+    const baseline = captureBaseline(ctx, [story])
+    const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), baseline, { value: 0 })
+    assert.equal(log.stop.kind, 'HUMAN_STOP')
+    assert.deepEqual(log.actions.map(action => action.kind), ['implement_slice'])
+    const scripts = calls.filter(call => call.command === process.execPath).map(call => call.args.slice(1))
+    const statuses = scripts.filter(args => args[0] === 'autopilot-status')
+    const resume = scripts.find(args => args[0] === 'resume')
+    const fresh = resume[resume.indexOf('--session') + 1]
+    assert.match(fresh, /^overnight-/)
+    assert.equal(statuses[0][statuses[0].indexOf('--session') + 1], 's')
+    assert.equal(statuses[1][statuses[1].indexOf('--session') + 1], fresh)
+    assert.doesNotMatch(calls.find(call => call.command === 'claude').input, /Run: node .agents\/scripts\/v4-story-runner.mjs autopilot-status/)
+  } finally { f.cleanup() }
+})
+
+test('overnight driver stops BLOCKED when a phase-boundary resume is refused', () => {
+  const f = fixture()
+  try {
+    const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], next_action: { kind: 'verify_slice', slice_id: 'B' } }
+    const { ctx, story } = fakeContext(f, { statuses: [boundary], resumeResult: '{"status":"BLOCKED","reasons":["RESUME_NOT_AT_BOUNDARY"]}' })
+    const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), captureBaseline(ctx, [story]), { value: 0 })
+    assert.deepEqual(log.stop, { kind: 'BLOCKED', reasons: ['RESUME_FAILED', 'RESUME_NOT_AT_BOUNDARY'], next_action: { kind: 'verify_slice', slice_id: 'B' } })
   } finally { f.cleanup() }
 })
