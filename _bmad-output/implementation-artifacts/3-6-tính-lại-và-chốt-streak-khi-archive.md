@@ -1,7 +1,7 @@
 ---
 story_id: "3.6"
 title: Tính lại và chốt streak khi archive
-status: in-progress
+status: review
 ---
 
 # Story 3.6: Tính lại và chốt streak khi archive
@@ -62,3 +62,65 @@ As a chủ tài khoản, I want kết quả được tính lại sau sửa histo
 - ux: docs/ux/ux-spec.md#pf-07-sửa-lịch-sử-mục-tiêu-và-lưu-trữ-challenge
 - ux: docs/ux/ux-spec.md#85-cập-nhật-liên-màn-hình
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-3-6/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-6/A-verification.json (sha256:678f477f3aa726c5cdbe3f6f74ddb53780933ec34b18e43a0c59760ee6fa6a63); _bmad-output/implementation-artifacts/receipts/story-3-6/B-verification.json (sha256:b3c5202e85ccbb6d001df0c7f2e003ef88f93dd097736a2c51a4354f167b8a7b)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-6/A-verification.json (sha256:678f477f3aa726c5cdbe3f6f74ddb53780933ec34b18e43a0c59760ee6fa6a63); _bmad-output/implementation-artifacts/receipts/story-3-6/B-verification.json (sha256:b3c5202e85ccbb6d001df0c7f2e003ef88f93dd097736a2c51a4354f167b8a7b)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-6/A-verification.json (sha256:678f477f3aa726c5cdbe3f6f74ddb53780933ec34b18e43a0c59760ee6fa6a63); _bmad-output/implementation-artifacts/receipts/story-3-6/B-verification.json (sha256:b3c5202e85ccbb6d001df0c7f2e003ef88f93dd097736a2c51a4354f167b8a7b)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-6/A-verification.json (sha256:678f477f3aa726c5cdbe3f6f74ddb53780933ec34b18e43a0c59760ee6fa6a63); _bmad-output/implementation-artifacts/receipts/story-3-6/B-verification.json (sha256:b3c5202e85ccbb6d001df0c7f2e003ef88f93dd097736a2c51a4354f167b8a7b)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** backfill/undo/resolve conflict **When** lưu thành công **Then** progress/history/current streak/longest record/calendar projection được derive lại từ target timeline.
+- Evidenced behavior: **Given** archive challenge 1–6/7 giữa tuần **When** tuần đã đạt target **Then** tính một tuần; nếu chưa đạt thì “Kết thúc theo dõi” không cộng/ngắt chuỗi trước.
+- Evidenced behavior: **Given** archive challenge 7/7 **When** archive day Done/chưa Done **Then** tính hoặc giữ chuỗi đến hôm qua theo rule và các missed day trước đó vẫn có hiệu lực.
+- Evidenced behavior: **Given** sửa history archived trong range **When** lưu **Then** “Chuỗi khi kết thúc theo dõi” và record được tính lại, không trôi theo thời gian.
+
+### File List
+
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php
+- backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeProgressRecalculationTest.php
+- backend/tests/Feature/ChallengeProgressSummaryApiTest.php
+- backend/tests/Feature/ChallengeProgressSummaryTest.php
+- backend/tests/Feature/ChallengeWeekDaysTest.php
+- backend/tests/Unit/ArchiveFreezeTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-archive-streak.spec.ts
+- tests/e2e/challenge-streak.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
