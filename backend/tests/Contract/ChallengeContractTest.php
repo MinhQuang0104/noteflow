@@ -669,11 +669,17 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
     expect($summary->json())->toBe([
         'counting_from' => '2026-09-21', 'warm_up_active' => false,
         'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0,
+        // No stored period keeps the default target of one.
+        'current_target' => 1, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null],
     ]);
 
-    // A 7/7 target has the day unit.
+    // A 7/7 target has the day unit; a pending target comes with its effective Monday.
     DB::table('challenge_target_periods')->insert([
         'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 7, 'effective_from' => '2026-09-19',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 2, 'effective_from' => '2026-09-28',
         'created_at' => now(), 'updated_at' => now(),
     ]);
     $daily = $this->actingAs($owner)->getJson($url);
@@ -681,6 +687,8 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
     expect($daily->json())->toBe([
         'counting_from' => '2026-09-21', 'warm_up_active' => false,
         'streak_unit' => 'day', 'current_streak' => 0, 'longest_streak' => 0,
+        'current_target' => 7, 'pending_target' => ['target_days' => 2, 'effective_from' => '2026-09-28'],
+        'longest_streak_by_unit' => ['week' => null, 'day' => 0],
     ]);
 
     $foreign = (string) Str::uuid();
@@ -699,11 +707,13 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
     $summary = [
         'counting_from' => '2026-09-21', 'warm_up_active' => true,
         'streak_unit' => 'week', 'current_streak' => 2, 'longest_streak' => 3,
+        'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 3, 'day' => null],
     ];
 
     foreach ([
         $summary,
         [...$summary, 'streak_unit' => 'day', 'current_streak' => 9, 'longest_streak' => 12],
+        [...$summary, 'pending_target' => ['target_days' => 7, 'effective_from' => '2026-09-28'], 'longest_streak_by_unit' => ['week' => 3, 'day' => 12]],
         // Kept in the schema for clients written for Story 3.3; the server no longer sends it.
         [...$summary, 'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null],
     ] as $valid) {
@@ -725,8 +735,97 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         [...$summary, 'current_streak' => -1],
         [...$summary, 'current_streak' => '2'],
         [...$summary, 'longest_streak' => 1.5],
+        array_diff_key($summary, ['current_target' => true]),
+        array_diff_key($summary, ['pending_target' => true]),
+        array_diff_key($summary, ['longest_streak_by_unit' => true]),
+        [...$summary, 'current_target' => 0],
+        [...$summary, 'current_target' => 8],
+        [...$summary, 'current_target' => null],
+        [...$summary, 'pending_target' => ['target_days' => 8, 'effective_from' => '2026-09-28']],
+        [...$summary, 'pending_target' => ['target_days' => 5]],
+        [...$summary, 'pending_target' => ['target_days' => 5, 'effective_from' => '28/09/2026']],
+        [...$summary, 'pending_target' => ['target_days' => 5, 'effective_from' => '2026-09-28', 'unit' => 'week']],
+        [...$summary, 'longest_streak_by_unit' => ['week' => 3]],
+        [...$summary, 'longest_streak_by_unit' => ['week' => -1, 'day' => null]],
+        [...$summary, 'longest_streak_by_unit' => ['week' => 3, 'day' => null, 'month' => 1]],
+        [...$summary, 'longest_streak_by_unit' => 3],
     ] as $payload) {
         expect(fn () => $validator->validate('GET', $path, new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+});
+
+test('pending target set, cancel, replay, problem, validation, fence and access branches satisfy OpenAPI contract', function () {
+    // Account-today Monday 2026-09-21: a pending target starts Monday 2026-09-28.
+    completionContractClock();
+    $owner = createContractOwner();
+    $other = User::factory()->create(['is_owner' => false]);
+    $id = completionContractChallenge($owner);
+    $archived = archiveContractChallenge($owner, '2026-09-20');
+    $validator = challengeContractValidator();
+    $path = '/api/v1/challenges/{id}/pending-target';
+    $url = "/api/v1/challenges/{$id}/pending-target";
+    $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1, 'target_days' => 5];
+
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->putJson($url, $command), 401);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->deleteJson($url, $command), 401);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($other)->putJson($url, $command), 403);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($other)->deleteJson($url, $command), 403);
+    $this->actingAsGuest('web');
+    $this->actingAsGuest('sanctum');
+
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, $command + ['extra' => 1]), 422);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, ['target_days' => 8] + $command), 422);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($owner)->deleteJson($url, $command), 422);
+
+    $set = $this->actingAs($owner)->putJson($url, $command);
+    $set->assertJsonPath('pending_target', ['target_days' => 5, 'effective_from' => '2026-09-28']);
+    assertChallengeContractResponse($validator, 'PUT', $path, $set, 200);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, $command), 200);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, ['target_days' => 6] + $command), 409);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid()] + $command), 409);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($owner)->deleteJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 2, 'base_version' => 2]), 409);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson("/api/v1/challenges/{$archived}/pending-target", ['command_id' => (string) Str::uuid()] + $command), 409);
+
+    $cancel = $this->actingAs($owner)->deleteJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 2]);
+    $cancel->assertJsonPath('pending_target', null);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $cancel, 200);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($owner)->deleteJson('/api/v1/challenges/'.Str::uuid().'/pending-target', ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1]), 404);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson('/api/v1/challenges/'.Str::uuid().'/pending-target', ['command_id' => (string) Str::uuid()] + $command), 404);
+
+    DB::table('account_states')->where('owner_id', $owner->id)->update(['write_state' => 'locked_for_import']);
+    assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($owner)->putJson($url, ['command_id' => (string) Str::uuid(), 'base_version' => 3] + $command), 423);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($owner)->deleteJson($url, ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 3]), 423);
+});
+
+test('pending target contract rejects a result without the pending target, a malformed pending target and a problem from another family', function () {
+    $validator = challengeContractValidator();
+    $path = '/api/v1/challenges/{id}/pending-target';
+    $json = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
+    $problem = ['Content-Type' => 'application/problem+json', 'Cache-Control' => 'private, no-store'];
+    $challenge = [
+        'id' => (string) Str::uuid(), 'name' => 'Walk', 'description' => null, 'start_date' => '2026-09-19', 'archived_on' => null,
+        'target_days' => 3, 'row_version' => 2, 'created_at' => '2026-09-19T01:00:00+00:00', 'updated_at' => '2026-09-21T01:00:00+00:00',
+    ];
+    $result = ['challenge' => $challenge, 'pending_target' => ['target_days' => 5, 'effective_from' => '2026-09-28'], 'account_revision' => 1, 'data_epoch' => 1];
+
+    $validator->validate('PUT', $path, new Response(200, $json, json_encode($result, JSON_THROW_ON_ERROR)));
+    $validator->validate('DELETE', $path, new Response(200, $json, json_encode([...$result, 'pending_target' => null], JSON_THROW_ON_ERROR)));
+    foreach ([
+        array_diff_key($result, ['pending_target' => true]),
+        [...$result, 'pending_target' => ['target_days' => 0, 'effective_from' => '2026-09-28']],
+        [...$result, 'pending_target' => ['effective_from' => '2026-09-28']],
+        [...$result, 'pending_target' => 5],
+        [...$result, 'extra' => true],
+    ] as $payload) {
+        expect(fn () => $validator->validate('PUT', $path, new Response(200, $json, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+    foreach ([
+        ['code' => 'after_archive', 'message' => 'After', 'archived_on' => '2026-09-20'],
+        ['code' => 'version_conflict', 'message' => 'Stale', 'resource_id' => $challenge['id'], 'current_version' => 2],
+    ] as $payload) {
+        expect(fn () => $validator->validate('PUT', $path, new Response(409, $problem, json_encode($payload, JSON_THROW_ON_ERROR))))
             ->toThrow(ValidationFailed::class);
     }
 });

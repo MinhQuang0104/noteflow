@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
  * The owner's progress summary of one challenge for its detail: the day streaks start
  * counting, whether its warm-up week is running, and its streak, all on the server
  * account-today, never the device date. Streaks are recalculated from facts on every read
- * (AD-3). Read-only; Stories 3.5 and 3.6 extend it with target changes and the archive
- * freeze.
+ * (AD-3). Read-only; it carries the target in effect, the pending target and the record of
+ * each unit (Story 3.5); Story 3.6 extends it with the archive freeze.
  */
 final readonly class GetChallengeProgressSummaryQuery
 {
@@ -23,9 +23,11 @@ final readonly class GetChallengeProgressSummaryQuery
     ) {}
 
     /**
-     * Another owner's challenge is null. The target in effect for the account-today week
-     * picks the unit: 1–6/7 counts met weeks, 7/7 counts Done days. Both walk the whole
-     * history from counting_from in that unit; streaks across a target change are Story 3.5.
+     * Another owner's challenge is null. The target in effect for the week of the last
+     * counted day (account-today, or archived_on when earlier) picks the unit: 1–6/7 counts
+     * met weeks, 7/7 counts Done days. The history splits into unit segments
+     * (ProgressEngine::streaks): the current streak runs in the current unit only, and
+     * longest_streak is the record of the current unit, also listed per unit.
      *
      * @return array{
      *     counting_from: string,
@@ -33,6 +35,9 @@ final readonly class GetChallengeProgressSummaryQuery
      *     streak_unit: 'week'|'day',
      *     current_streak: int,
      *     longest_streak: int,
+     *     current_target: int,
+     *     pending_target: array{target_days: int, effective_from: string}|null,
+     *     longest_streak_by_unit: array{week: ?int, day: ?int},
      * }|null
      */
     public function execute(int $ownerId, string $challengeId): ?array
@@ -65,28 +70,23 @@ final readonly class GetChallengeProgressSummaryQuery
             ->pluck('local_date')
             ->map(fn ($date): string => (string) $date);
 
-        $daily = $timeline->targetForWeek($context->weekStart) === 7;
-        $streak = $daily
-            ? $this->engine->dailyStreak(
-                startDate: $startDate,
-                accountToday: $context->accountDate,
-                archivedOn: $archivedOn,
-                doneDates: $doneDates,
-            )
-            : $this->engine->weeklyStreak(
-                startDate: $startDate,
-                accountToday: $context->accountDate,
-                archivedOn: $archivedOn,
-                timeline: $timeline,
-                doneDates: $doneDates,
-            );
+        $streaks = $this->engine->streaks(
+            startDate: $startDate,
+            accountToday: $context->accountDate,
+            archivedOn: $archivedOn,
+            timeline: $timeline,
+            doneDates: $doneDates,
+        );
 
         return [
             'counting_from' => $countingFrom,
             'warm_up_active' => StreakAnchor::isWarmUpActive($startDate, $context->accountDate),
-            'streak_unit' => $daily ? 'day' : 'week',
-            'current_streak' => $streak->current,
-            'longest_streak' => $streak->longest,
+            'streak_unit' => $streaks['unit'],
+            'current_streak' => $streaks['current'],
+            'longest_streak' => $streaks['longest'][$streaks['unit']] ?? 0,
+            'current_target' => $timeline->targetForWeek($context->weekStart),
+            'pending_target' => $timeline->pendingAfter($context->accountDate),
+            'longest_streak_by_unit' => $streaks['longest'],
         ];
     }
 }

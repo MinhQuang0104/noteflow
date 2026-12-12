@@ -50,18 +50,36 @@ function progressSummaryChallenge(User $owner, string $startDate, int $targetDay
 }
 
 /**
- * The expected summary. A 1–6/7 target has the week unit; a 7/7 target has the day unit.
+ * The expected summary. A 1–6/7 target has the week unit; a 7/7 target has the day unit. By
+ * default the current target is the 3/7 or 7/7 of the helpers, nothing is pending and only the
+ * current unit has a record.
  *
- * @return array{counting_from: string, warm_up_active: bool, streak_unit: string, current_streak: int, longest_streak: int}
+ * @param  array{target_days: int, effective_from: string}|null  $pending
+ * @param  array{week: ?int, day: ?int}|null  $byUnit
+ * @return array<string, mixed>
  */
-function progressSummary(string $countingFrom, bool $warmUpActive, int $current = 0, int $longest = 0, string $unit = 'week'): array
-{
+function progressSummary(
+    string $countingFrom,
+    bool $warmUpActive,
+    int $current = 0,
+    int $longest = 0,
+    string $unit = 'week',
+    ?int $target = null,
+    ?array $pending = null,
+    ?array $byUnit = null,
+): array {
     return [
         'counting_from' => $countingFrom,
         'warm_up_active' => $warmUpActive,
         'streak_unit' => $unit,
         'current_streak' => $current,
         'longest_streak' => $longest,
+        'current_target' => $target ?? ($unit === 'day' ? 7 : 3),
+        'pending_target' => $pending,
+        'longest_streak_by_unit' => $byUnit ?? [
+            'week' => $unit === 'week' ? $longest : null,
+            'day' => $unit === 'day' ? $longest : null,
+        ],
     ];
 }
 
@@ -134,7 +152,8 @@ test('the anchor is the same for a 1–6/7 and a 7/7 target, a 7/7 target has th
         'owner_id' => $owner->id, 'challenge_id' => $weekly, 'target_days' => 7, 'effective_from' => '2026-09-28',
         'created_at' => now(), 'updated_at' => now(),
     ]);
-    expect($query->execute($owner->id, $weekly))->toBe(progressSummary('2026-09-21', true));
+    expect($query->execute($owner->id, $weekly))
+        ->toBe(progressSummary('2026-09-21', true, pending: ['target_days' => 7, 'effective_from' => '2026-09-28']));
 });
 
 test('an archived challenge keeps its anchor', function () {
@@ -323,4 +342,76 @@ test('the unit follows the target in effect for the account-today week', functio
     expect($query()['streak_unit'])->toBe('week');
     progressSummaryClock('2026-09-21T03:00:00+00:00');
     expect($query()['streak_unit'])->toBe('day');
+});
+
+/** Adds a target period to a seeded challenge. */
+function progressSummaryPeriod(User $owner, string $challengeId, string $effectiveFrom, int $targetDays): void
+{
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $challengeId, 'target_days' => $targetDays, 'effective_from' => $effectiveFrom,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+
+test('the summary shows the target in effect and the pending target with its effective Monday', function () {
+    // Thursday 2026-09-24 account-local.
+    progressSummaryClock('2026-09-24T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07');
+    progressSummaryPeriod($owner, $id, '2026-09-21', 5);
+    progressSummaryPeriod($owner, $id, '2026-09-28', 2);
+    $query = fn () => app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id);
+
+    expect($query())->toBe(progressSummary('2026-09-07', false, target: 5, pending: ['target_days' => 2, 'effective_from' => '2026-09-28']));
+
+    // Monday 2026-09-28 account-local: it takes effect and nothing is pending.
+    progressSummaryClock('2026-09-28T03:00:00+00:00');
+    expect($query())->toMatchArray(['current_target' => 2, 'pending_target' => null]);
+});
+
+test('a target change within 1 to 6/7 continues the weekly streak and older weeks keep their target', function () {
+    // Account-today Thursday 2026-10-01; 2/7 until 09-20, 5/7 from 09-21.
+    progressSummaryClock('2026-10-01T03:00:00+00:00');
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07', 2);
+    progressSummaryPeriod($owner, $id, '2026-09-21', 5);
+    progressSummaryDone($owner, $id, [
+        '2026-09-07', '2026-09-08',
+        '2026-09-14', '2026-09-15',
+        '2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25',
+        '2026-09-28',
+    ]);
+
+    // Two weeks met 2/7 and one met 5/7: three weeks, the current week is still in progress.
+    expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
+        ->toBe(progressSummary('2026-09-07', false, 3, 3, target: 5));
+    expect(app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14')['evaluation'])
+        ->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false]);
+});
+
+test('a switch between 1 to 6/7 and 7/7 starts the current streak at 0 in the new unit and keeps each unit record', function () {
+    // 3/7 met for 09-07 and 09-14, 7/7 from Monday 09-21.
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07', 3);
+    progressSummaryPeriod($owner, $id, '2026-09-21', 7);
+    progressSummaryDone($owner, $id, [
+        '2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10', '2026-09-11', '2026-09-12', '2026-09-13',
+        '2026-09-14', '2026-09-15', '2026-09-16',
+    ]);
+    $query = fn () => app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id);
+
+    // Monday 2026-09-21 account-local, not Done yet: the daily streak starts at 0 with no warm-up.
+    progressSummaryClock('2026-09-21T03:00:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 0, 0, 'day', byUnit: ['week' => 2, 'day' => 0]));
+
+    // Two Done days count two days, never joined with the ten earlier ones.
+    progressSummaryDone($owner, $id, ['2026-09-21', '2026-09-22']);
+    progressSummaryClock('2026-09-22T03:00:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 2, 2, 'day', byUnit: ['week' => 2, 'day' => 2]));
+
+    // Back to 3/7 from 09-28 after a 7/7 week of seven Done days: the weekly streak starts at 0 again.
+    progressSummaryPeriod($owner, $id, '2026-09-28', 3);
+    progressSummaryDone($owner, $id, ['2026-09-23', '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27', '2026-09-28']);
+    progressSummaryClock('2026-09-28T03:00:00+00:00');
+    expect($query())->toBe(progressSummary('2026-09-07', false, 0, 2, byUnit: ['week' => 2, 'day' => 7]));
 });

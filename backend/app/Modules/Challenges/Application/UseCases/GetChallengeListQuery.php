@@ -49,23 +49,14 @@ final readonly class GetChallengeListQuery
 
         $challengeIds = $challenges->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
-        // Get latest effective target period for each challenge, scoped by owner
-        $targetPeriods = DB::table('challenge_target_periods')
-            ->where('owner_id', $ownerId)
-            ->whereIn('challenge_id', $challengeIds)
-            ->orderBy('effective_from', 'desc')
-            ->get()
-            ->groupBy('challenge_id');
-
         $projection = $this->weekProgressQuery->execute($ownerId, $challengeIds);
 
         $result = [];
         foreach ($challenges as $challenge) {
             $id = (string) $challenge->id;
-            $periods = $targetPeriods->get($id);
-            $targetDays = ($periods !== null && $periods->isNotEmpty())
-                ? (int) $periods->first()->target_days
-                : 1;
+            // The target in effect for the account-today week, never a pending one (Story 3.5):
+            // the shared projection evaluates that week with it.
+            $targetDays = $projection[$id]['week_progress']['target_days'];
 
             $result[] = [
                 'id' => $id,

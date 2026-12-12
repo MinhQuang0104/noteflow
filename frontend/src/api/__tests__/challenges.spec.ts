@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
   archiveChallenge,
+  cancelPendingTarget,
   createChallenge,
   getArchivedChallenges,
   getChallenge,
@@ -11,6 +12,7 @@ import {
   getChallengeWeekDays,
   markChallengeCompletion,
   saveChallengeJournal,
+  setPendingTarget,
   updateChallengeMetadata,
   ChallengeApiError,
   type JournalSnapshot,
@@ -803,13 +805,34 @@ test('getChallengeWeekDays does not trust a non-boolean warm_up', async () => {
   }
 })
 
-test('getChallengeProgressSummary requests the challenge progress and returns the anchor, warm-up and streak', async () => {
+/** A summary with the Story 3.5 targets: nothing pending and only the current unit has a record. */
+function progressBody(
+  base: { counting_from: string, warm_up_active: boolean, streak_unit: 'week' | 'day' | null, current_streak: number | null, longest_streak: number | null },
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    ...base,
+    current_target: base.streak_unit === 'day' ? 7 : 3,
+    pending_target: null,
+    longest_streak_by_unit: {
+      week: base.streak_unit === 'week' ? base.longest_streak : null,
+      day: base.streak_unit === 'day' ? base.longest_streak : null,
+    },
+    ...extra,
+  }
+}
+
+test('getChallengeProgressSummary requests the challenge progress and returns the anchor, warm-up, streak and targets', async () => {
   for (const body of [
-    { counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 },
-    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 5 },
-    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 9, longest_streak: 12 },
-    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 0, longest_streak: 0 },
-    { counting_from: '2026-09-14', warm_up_active: false, streak_unit: null, current_streak: null, longest_streak: null },
+    progressBody({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 5 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 9, longest_streak: 12 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 0, longest_streak: 0 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: null, current_streak: null, longest_streak: null }),
+    progressBody(
+      { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 2, longest_streak: 4 },
+      { pending_target: { target_days: 3, effective_from: '2026-09-28' }, longest_streak_by_unit: { week: 6, day: 4 } },
+    ),
   ]) {
     const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
@@ -823,10 +846,13 @@ test('getChallengeProgressSummary requests the challenge progress and returns th
 })
 
 test('getChallengeProgressSummary does not trust a summary that does not match the contract', async () => {
-  const valid = { counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 2, longest_streak: 3 }
+  const valid = progressBody({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 2, longest_streak: 3 })
   const { streak_unit: _unit, ...withoutUnit } = valid
   const { current_streak: _current, ...withoutCurrent } = valid
   const { longest_streak: _longest, ...withoutLongest } = valid
+  const { current_target: _target, ...withoutTarget } = valid
+  const { pending_target: _pending, ...withoutPending } = valid
+  const { longest_streak_by_unit: _byUnit, ...withoutByUnit } = valid
   for (const body of [
     null,
     { warm_up_active: true },
@@ -851,6 +877,21 @@ test('getChallengeProgressSummary does not trust a summary that does not match t
     { ...valid, streak_unit: null },
     { ...valid, streak_unit: null, current_streak: null },
     { ...valid, current_streak: null, longest_streak: null },
+    withoutTarget,
+    withoutPending,
+    withoutByUnit,
+    { ...valid, current_target: 0 },
+    { ...valid, current_target: 8 },
+    { ...valid, current_target: '3' },
+    { ...valid, pending_target: { target_days: 8, effective_from: '2026-09-28' } },
+    { ...valid, pending_target: { target_days: 5, effective_from: '2026-09-29' } },
+    { ...valid, pending_target: { target_days: 5 } },
+    { ...valid, pending_target: { target_days: 5, effective_from: '2026-09-28', unit: 'week' } },
+    { ...valid, longest_streak_by_unit: { week: 3 } },
+    { ...valid, longest_streak_by_unit: { week: 2, day: null } },
+    { ...valid, longest_streak_by_unit: { week: 3, day: -1 } },
+    { ...valid, longest_streak_by_unit: { week: 3, day: null, month: 1 } },
+    { ...valid, longest_streak_by_unit: 3 },
   ]) {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
     const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)
@@ -868,4 +909,109 @@ test('getChallengeProgressSummary exposes not found and unauthenticated as error
     expect(error).toBeInstanceOf(ChallengeApiError)
     expect(error.status).toBe(status)
   }
+})
+
+const targetChallenge = {
+  id: archivedId,
+  name: 'Bơi buổi sáng',
+  description: null,
+  start_date: '2026-09-16',
+  archived_on: null,
+  target_days: 3,
+  row_version: 2,
+  created_at: '2026-09-16T01:00:00+00:00',
+  updated_at: '2026-09-24T03:00:00+00:00',
+}
+
+test('setPendingTarget sends one PUT with command, epoch, base version and target and returns the pending target', async () => {
+  const payload = { command_id: 'cmd-target', data_epoch: 2, base_version: 1, target_days: 7 }
+  const pending = { target_days: 7, effective_from: '2026-09-28' }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: targetChallenge, pending_target: pending, account_revision: 4, data_epoch: 2 }), { status: 200 },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await setPendingTarget(archivedId, payload)
+
+  expect(result.pending_target).toEqual(pending)
+  expect(result.challenge.target_days).toBe(3)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/pending-target`, expect.objectContaining({
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('cancelPendingTarget sends one DELETE with command, epoch and base version and returns no pending target', async () => {
+  const payload = { command_id: 'cmd-cancel', data_epoch: 2, base_version: 2 }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: { ...targetChallenge, row_version: 3 }, pending_target: null, account_revision: 5, data_epoch: 2 }), { status: 200 },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await cancelPendingTarget(archivedId, payload)
+
+  expect(result.pending_target).toBeNull()
+  expect(result.challenge.row_version).toBe(3)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/pending-target`, expect.objectContaining({
+    method: 'DELETE',
+    headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('pending target changes do not trust an acknowledgement that does not match the contract', async () => {
+  const pending = { target_days: 5, effective_from: '2026-09-28' }
+  const ok = { challenge: targetChallenge, pending_target: pending, account_revision: 4, data_epoch: 2 }
+  for (const body of [
+    { ...ok, challenge: { ...targetChallenge, id: 'd9b9b5a8-2026-4444-9999-000000000006' } },
+    { ...ok, pending_target: null },
+    { ...ok, pending_target: { target_days: 9, effective_from: '2026-09-28' } },
+    { ...ok, pending_target: { target_days: 5, effective_from: '2026-09-30' } },
+    { ...ok, account_revision: -1 },
+    { ...ok, extra: true },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await setPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1, target_days: 5 }).catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Pending target acknowledgement did not match the contract.')
+  }
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(ok), { status: 200 })))
+  const error = await cancelPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 }).catch(caught => caught)
+  expect(error).toBeInstanceOf(ChallengeApiError)
+})
+
+test('pending target changes expose version conflicts, challenge_archived, state problems and field errors', async () => {
+  const set = () => setPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1, target_days: 5 })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  const conflict = {
+    message: 'The resource has been updated by another session or device.',
+    code: 'version_conflict',
+    resource_id: archivedId,
+    current_version: 3,
+    current_snapshot: { id: archivedId, name: 'Bơi buổi sáng', description: null, start_date: '2026-09-16', target_days: 3, row_version: 3, archived_on: null },
+  }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(conflict)))
+  expect((await set())?.problem).toEqual(conflict)
+
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+  expect((await set())?.problem).toEqual(archived)
+
+  for (const [code, status] of [['stale_data_epoch', 409], ['idempotency_key_reused', 409], ['write_fence_active', 423]] as const) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ code, message: code }, status)))
+    const error = await set()
+    expect(error?.status).toBe(status)
+    expect(error?.problem).toEqual({ code, message: code })
+  }
+
+  const validation = { message: 'Validation failed', errors: { target_days: ['The target days field must not be greater than 7.'] } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(validation), { status: 422 })))
+  const invalid = await set()
+  expect(invalid?.status).toBe(422)
+  expect(invalid?.validation).toEqual(validation)
 })
