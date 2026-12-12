@@ -270,6 +270,69 @@ test.describe('Story 3.2 — Tuần khởi động (real backend)', () => {
   })
 })
 
+// Story 3.4 — daily streak of a 7/7 challenge derived by the real backend from seeded Done days.
+test.describe('Story 3.4 — Chuỗi ngày (real backend)', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('counts days across a week boundary, keeps the run while today is open and breaks it on a missed day (AC-1, AC-2, AC-3)', async ({ page }, testInfo) => {
+    const accountResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/account') && res.request().method() === 'GET' && res.status() === 200,
+    )
+    await login(page)
+    const account = (await (await accountResponsePromise).json()) as {
+      account_date: string
+      week: { start_date: string }
+    }
+    const today = account.account_date
+    const currentWeekStart = account.week.start_date
+    // Ended days of the current week: 0 on a Monday, 6 on a Sunday.
+    const endedThisWeek = (Date.parse(today) - Date.parse(currentWeekStart)) / 86_400_000
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Thiền mỗi ngày')
+    await page.locator('#create-target').fill('7')
+    await page.locator('#create-submit-btn').click()
+    await expect(page.locator('#challenge-detail-name')).toHaveText('Thiền mỗi ngày')
+    const challengeId = page.url().split('/').pop()!
+
+    // Nine Done days up to yesterday always cross at least one Monday.
+    const startDate = shiftDate(currentWeekStart, -14)
+    runDbHelper(['set-challenge-start-date', challengeId, startDate])
+    runDbHelper(['seed-target-period', challengeId, startDate, '7'])
+    for (let daysAgo = 9; daysAgo >= 1; daysAgo--) {
+      runDbHelper(['seed-daily-record', challengeId, shiftDate(today, -daysAgo), 'true', '1'])
+    }
+    await page.reload()
+
+    const current = page.locator('#challenge-current-streak')
+    const record = page.locator('#challenge-longest-streak')
+    const weekProgress = page.getByTestId('challenge-list-progress')
+    await expect(page.getByRole('list', { name: 'Chuỗi theo ngày' })).toBeVisible()
+    await expect(current).toHaveText('Chuỗi hiện tại: 9 ngày')
+    await expect(record).toHaveText('Kỷ lục: 9 ngày')
+    await expect(weekProgress).toHaveText(`${endedThisWeek}/7 ngày tuần này`)
+    await page.screenshot({ path: testInfo.outputPath('daily-streak-today-open.png'), fullPage: true })
+
+    // Yesterday was missed for the whole day: the run breaks, the record and the week progress remain.
+    runDbHelper(['seed-daily-record', challengeId, shiftDate(today, -1), 'false', '2'])
+    await page.reload()
+    const doneThisWeek = Math.max(endedThisWeek - 1, 0)
+    await expect(current).toHaveText('Chuỗi hiện tại: 0 ngày')
+    await expect(record).toHaveText('Kỷ lục: 8 ngày')
+    await expect(weekProgress).toHaveText(`${doneThisWeek}/7 ngày tuần này`)
+    await page.screenshot({ path: testInfo.outputPath('daily-streak-missed-day.png'), fullPage: true })
+
+    await page.getByTestId(`history-day-${today}`).click()
+    await page.locator('#history-action-btn').click()
+    await expect(current).toHaveText('Chuỗi hiện tại: 1 ngày')
+    await expect(record).toHaveText('Kỷ lục: 8 ngày')
+    await expect(weekProgress).toHaveText(`${doneThisWeek + 1}/7 ngày tuần này`)
+  })
+})
+
 // Story 3.3 — weekly streak derived by the real backend from seeded Done days.
 test.describe('Story 3.3 — Chuỗi tuần (real backend)', () => {
   test.describe.configure({ mode: 'serial' })

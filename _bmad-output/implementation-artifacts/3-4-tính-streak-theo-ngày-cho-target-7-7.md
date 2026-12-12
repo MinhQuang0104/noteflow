@@ -1,7 +1,7 @@
 ---
 story_id: "3.4"
 title: Tính streak theo ngày cho target 7/7
-status: ready-for-dev
+status: done
 ---
 
 # Story 3.4: Tính streak theo ngày cho target 7/7
@@ -57,3 +57,54 @@ As a chủ tài khoản, I want xem streak ngày cho challenge 7/7, So that chu�
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-3--facts-are-authoritative-streaks-are-projections-proposed
 - ux: docs/ux/ux-spec.md#52-challenge-và-hôm-nay
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-3-4/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-4/A-verification.json (sha256:203b4ee4c847faa46ba5a8b7042bcaaf948651ec62432804e55d4936891571db); _bmad-output/implementation-artifacts/receipts/story-3-4/B-verification.json (sha256:1307192ee9458d238b1753a136572538def6f1809414ddb45914b3811c428b3e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-4/A-verification.json (sha256:203b4ee4c847faa46ba5a8b7042bcaaf948651ec62432804e55d4936891571db); _bmad-output/implementation-artifacts/receipts/story-3-4/B-verification.json (sha256:1307192ee9458d238b1753a136572538def6f1809414ddb45914b3811c428b3e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-4/A-verification.json (sha256:203b4ee4c847faa46ba5a8b7042bcaaf948651ec62432804e55d4936891571db); _bmad-output/implementation-artifacts/receipts/story-3-4/B-verification.json (sha256:1307192ee9458d238b1753a136572538def6f1809414ddb45914b3811c428b3e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** các ngày Done liên tiếp **When** xem challenge **Then** current/longest streak có số đúng và đơn vị “ngày”, không reset ở ranh giới tuần.
+- Evidenced behavior: **Given** hôm nay chưa kết thúc và chưa Done **When** xem streak **Then** giữ chuỗi đến hôm qua.
+- Evidenced behavior: **Given** bỏ lỡ trọn một ngày **When** sang ngày tiếp theo **Then** current streak ngắt nhưng weekly progress vẫn đúng.
+
+### File List
+
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php
+- backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeProgressSummaryApiTest.php
+- backend/tests/Feature/ChallengeProgressSummaryTest.php
+- backend/tests/Unit/DailyStreakTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-streak.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

@@ -58,7 +58,7 @@ development_status:
   3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: done
   3-2-áp-dụng-tuần-khởi-động: done
   3-3-tính-streak-theo-tuần-cho-target-1-6-7: done
-  3-4-tính-streak-theo-ngày-cho-target-7-7: ready-for-dev
+  3-4-tính-streak-theo-ngày-cho-target-7-7: done
   3-5-lên-lịch-thay-đổi-target: ready-for-dev
   3-6-tính-lại-và-chốt-streak-khi-archive: ready-for-dev
   epic-3-retrospective: optional

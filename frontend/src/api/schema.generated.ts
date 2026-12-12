@@ -215,7 +215,7 @@ export interface components {
     "ChallengeProgressSummary": {
       "counting_from": string
       "warm_up_active": boolean
-      "streak_unit": "week" | null
+      "streak_unit": "week" | "day" | null
       "current_streak": number | null
       "longest_streak": number | null
     }

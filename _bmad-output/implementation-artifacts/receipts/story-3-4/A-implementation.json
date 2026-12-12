@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "3.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "971cd46ffb8cb3112d384a46214abd70584d9c5f",
+  "baseline_commit": "23ac4ee97e16e723a00c6d6407ed3091cea5c077",
+  "subject_digest": "sha256:1cc52529e888378b9288beaec342a4fb056129d19810bda0a60566e5b604cba7",
+  "created_from_head": "971cd46ffb8cb3112d384a46214abd70584d9c5f",
+  "changed_paths_sha256": "sha256:377bab2cadb22c26a4f96c3cc18e74f91e62fab3e44602f6b52d3166172b4c84",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); full backend suite 348 passed (2350 assertions), no test warnings, including DailyStreakTest, ProgressEngineTest, ChallengeProgressSummaryTest, ChallengeProgressSummaryApiTest and ChallengeContractTest"
+    },
+    {
+      "command": "vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); inside noteflow-test-c980656a889f-backend-test-1; 155 files PASS"
+    },
+    {
+      "command": "composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); inside noteflow-test-c980656a889f-backend-test-1; No errors"
+    },
+    {
+      "command": "npm run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); cwd frontend; API description valid"
+    },
+    {
+      "command": "npm run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); cwd frontend; schema.generated.ts matches contracts/openapi.yaml"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); cwd frontend; no diagnostics"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); cwd frontend; no diagnostics"
+    },
+    {
+      "command": "npm run test:unit -- --run src/api/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop test runtime noteflow-test-c980656a889f (backend-test PHP container) + Node 24 frontend (npm ci); cwd frontend; 1 file, 33 tests passed"
+    }
+  ]
+}

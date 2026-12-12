@@ -105,4 +105,27 @@ final readonly class ProgressEngine
 
         return WeeklyStreak::fromWeeks($weeks, $countingFrom);
     }
+
+    /**
+     * The daily streak from counting_from to the last counted day (account-today, or
+     * archived_on when earlier), ignoring week boundaries. Recalculated from facts on every
+     * call, so a backfill or undo of any day changes it. The weekly evaluation of the same
+     * days is unaffected.
+     *
+     * @param  iterable<string>  $doneDates  local dates whose stored state is Done
+     */
+    public function dailyStreak(
+        string $startDate,
+        string $accountToday,
+        ?string $archivedOn,
+        iterable $doneDates,
+    ): DailyStreak {
+        $countingFrom = StreakAnchor::countingFrom($startDate);
+        if (! ChallengeDayWindow::isCalendarDate($accountToday)
+            || ($archivedOn !== null && ! ChallengeDayWindow::isCalendarDate($archivedOn))) {
+            throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
+        }
+
+        return DailyStreak::fromDays($doneDates, $countingFrom, min($accountToday, $archivedOn ?? $accountToday), $accountToday);
+    }
 }

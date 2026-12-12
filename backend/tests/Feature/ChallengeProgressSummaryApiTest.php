@@ -127,13 +127,37 @@ test('the weekly streak over HTTP follows Done and undo on the server account-to
         ->assertJsonPath('current_streak', 1)->assertJsonPath('longest_streak', 1);
 });
 
-test('a 7/7 challenge over HTTP has no weekly streak', function () {
+test('a 7/7 challenge over HTTP has the daily streak, following Done, backfill and undo on the server account-today', function () {
     $owner = progressApiOwner();
-    $id = progressApiChallenge($owner, '2026-09-14');
+    // Monday start 2026-09-07; account-today is Thursday 2026-09-17.
+    $id = progressApiChallenge($owner, '2026-09-07');
     DB::table('challenge_target_periods')->where('challenge_id', $id)->update(['target_days' => 7]);
+    $mark = function (string $date, bool $isDone, int $base) use ($owner, $id): void {
+        $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/{$date}", [
+            'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'is_done' => $isDone, 'base_completion_version' => $base,
+        ])->assertOk();
+    };
+    // Saturday 2026-09-12 to Wednesday 2026-09-16, across Monday 2026-09-14.
+    foreach (['2026-09-12', '2026-09-13', '2026-09-14', '2026-09-15', '2026-09-16'] as $date) {
+        $mark($date, true, 0);
+    }
+    $url = "/api/v1/challenges/{$id}/progress";
 
-    $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/progress")->assertOk()->assertExactJson([
-        'counting_from' => '2026-09-14', 'warm_up_active' => false,
-        'streak_unit' => null, 'current_streak' => null, 'longest_streak' => null,
+    // Today is not Done yet: the streak is kept up to yesterday.
+    $this->actingAs($owner)->getJson($url)->assertOk()->assertExactJson([
+        'counting_from' => '2026-09-07', 'warm_up_active' => false,
+        'streak_unit' => 'day', 'current_streak' => 5, 'longest_streak' => 5,
     ]);
+
+    $mark('2026-09-17', true, 0);
+    $this->actingAs($owner)->getJson($url)->assertOk()
+        ->assertJsonPath('current_streak', 6)->assertJsonPath('longest_streak', 6);
+
+    // Backfill Friday 2026-09-11, then undo Sunday 2026-09-13.
+    $mark('2026-09-11', true, 0);
+    $this->actingAs($owner)->getJson($url)->assertOk()
+        ->assertJsonPath('current_streak', 7)->assertJsonPath('longest_streak', 7);
+    $mark('2026-09-13', false, 1);
+    $this->actingAs($owner)->getJson($url)->assertOk()
+        ->assertJsonPath('current_streak', 4)->assertJsonPath('longest_streak', 4);
 });

@@ -134,3 +134,19 @@ test('the weekly streak rejects malformed bounds', function () {
         ->and(fn () => $engine->weeklyStreak('2026-09-07', '2026-09-30', '30-09-2026', $timeline, []))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $engine->weeklyStreak('not-a-date', '2026-09-30', null, $timeline, []))->toThrow(InvalidArgumentException::class);
 });
+
+test('the daily streak rejects malformed bounds and never changes the weekly evaluation of the same days', function () {
+    $engine = new ProgressEngine;
+
+    expect(fn () => $engine->dailyStreak('2026-09-07', '2026/09/30', null, []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $engine->dailyStreak('2026-09-07', '2026-09-30', '30-09-2026', []))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $engine->dailyStreak('not-a-date', '2026-09-30', null, []))->toThrow(InvalidArgumentException::class);
+
+    // A 7/7 week with a missed Thursday: the daily streak breaks, the week is 6/7 not_met.
+    $done = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-11', '2026-09-12', '2026-09-13'];
+    $streak = $engine->dailyStreak('2026-09-07', '2026-09-14', null, $done);
+    $week = evaluateProgressWeek('2026-09-07', $done, accountToday: '2026-09-14', startDate: '2026-09-07', periods: ['2026-09-07' => 7]);
+
+    expect([$streak->current, $streak->longest])->toBe([3, 3])
+        ->and($week->toArray())->toBe(['done_days' => 6, 'target_days' => 7, 'status' => 'not_met', 'warm_up' => false]);
+});

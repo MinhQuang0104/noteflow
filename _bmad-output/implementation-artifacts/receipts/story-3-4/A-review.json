@@ -1,0 +1,228 @@
+{
+  "schema_version": 2,
+  "story_id": "3.4",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "971cd46ffb8cb3112d384a46214abd70584d9c5f",
+  "baseline_commit": "23ac4ee97e16e723a00c6d6407ed3091cea5c077",
+  "subject_digest": "sha256:1cc52529e888378b9288beaec342a4fb056129d19810bda0a60566e5b604cba7",
+  "created_from_head": "971cd46ffb8cb3112d384a46214abd70584d9c5f",
+  "changed_paths_sha256": "sha256:377bab2cadb22c26a4f96c3cc18e74f91e62fab3e44602f6b52d3166172b4c84",
+  "commands": [
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 23ac4ee97e16e723a00c6d6407ed3091cea5c077 --head 971cd46ffb8cb3112d384a46214abd70584d9c5f --path backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php --path backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php --path backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php --path backend/tests/Contract/ChallengeContractTest.php --path backend/tests/Feature/ChallengeProgressSummaryApiTest.php --path backend/tests/Feature/ChallengeProgressSummaryTest.php --path backend/tests/Unit/DailyStreakTest.php --path backend/tests/Unit/ProgressEngineTest.php --path contracts/openapi.yaml --path frontend/src/api/__tests__/challenges.spec.ts --path frontend/src/api/challenges.ts --path frontend/src/api/schema.generated.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "owner-payload builder in story-3-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "APPROVE slice A tại 971cd46f: owner đã xem diff, 9 check PASS."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "unit_index": 0,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "unit_index": 1,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "unit_index": 2,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "unit_index": 3,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Progress/DailyStreak.php",
+      "unit_index": 4,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+      "unit_index": 5,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 7,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 9,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "unit_index": 13,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "unit_index": 14,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "unit_index": 15,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Unit/DailyStreakTest.php",
+      "unit_index": 16,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "backend/tests/Unit/ProgressEngineTest.php",
+      "unit_index": 17,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 18,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "3605d7e8371b3bc5771c8c4e9c239e11bf2ef931e520a3be2d89d7047f9cf021"
+    }
+  ],
+  "scope_digest": "sha256:d288f1ddcf85d3dbff25ba692632447dcafd1f5afba76750a58efd217d77bd1d",
+  "risk_context_digest": "sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993",
+  "reviewed_commit": "971cd46ffb8cb3112d384a46214abd70584d9c5f",
+  "reviewer": {
+    "type": "human",
+    "vendor": null,
+    "independent": false
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "check": "backend-full-suite"
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "backend-pint"
+        },
+        {
+          "check": "backend-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "DailyStreakTest proves consecutive Done days count across a Sunday to Monday boundary, today Done adds one, today not Done keeps the streak up to yesterday, one fully missed day before today resets it to zero, days before counting_from neither add nor break, and the longest daily streak is kept across a break",
+      "evidence": [
+        {
+          "check": "backend-streak-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummaryTest proves streak_unit day, current_streak and longest_streak for a 7/7 challenge from the server account-today while the weekly evaluation stays unchanged, and that a backfill of a missed day restores the run on the next read",
+      "evidence": [
+        {
+          "check": "backend-streak-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummaryApiTest and ChallengeContractTest cover the day-unit streak against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backend-streak-focused"
+        }
+      ]
+    }
+  ]
+}
