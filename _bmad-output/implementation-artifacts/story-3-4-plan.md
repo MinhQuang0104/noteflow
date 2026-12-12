@@ -46,7 +46,7 @@ slices:
     status: pending
     task_refs: [T-3]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -71,9 +71,10 @@ Slice A (Lead) adds the daily streak for 7/7 targets to the progress engine
 and the day-unit current and longest streak to the progress summary. Slice A
 is HIGH, so its review stops for the owner.
 
-Slice B (AGY) shows the daily streak and record in the challenge detail
-summary next to the weekly progress. Slice B is MEDIUM with an AGY executor,
-so it takes the independent Lead review path.
+Slice B (Claude worker) shows the daily streak and record in the challenge
+detail summary next to the weekly progress. Slice B is MEDIUM with a Claude
+worker executor (claude-sonnet-5-5, effort medium), so it takes the
+independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: Story 3.3 is
 an added dependency because both Stories extend the same engine, summary and
@@ -89,3 +90,7 @@ challenges-client or challenge-history-view recipe; anchors of files that do
 not exist yet use the empty-blob placeholder, so the slice must create every
 listed path. A path that turns out to be unnecessary is a Plan maintenance,
 not an omission. Slice A paths are never anchored in the slice B map.
+
+Plan maintenance 2026-12-12 (owner-approved): slice B moves from `agy` to
+`claude` because the Antigravity subscription ended (PR #26); PR #29 lets the
+worker run the declared check commands.
