@@ -33,7 +33,7 @@
     "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php": "4dad5e3054bef81d4a90f84a2acb3fc0052809f4",
     "backend/app/Http/Controllers/NoteController.php": "4fe1717a086f464dc9c526351f58d2c69b4d0db3",
     "backend/routes/api.php": "4f77bfb860141bd4f813959205945d74b95de55e",
-    "contracts/openapi.yaml": "eebcfa844688a263148460ceab26ec51a3412061",
+    "contracts/openapi.yaml": "bfeb9c3157cac82fd5567b5319a0c43c27e0fa53",
     "backend/tests/Unit/NoteLabelTest.php": "e4999fb281c63749d16fbed0db037661996d92e6",
     "backend/tests/Feature/NotePersistenceTest.php": "723663206f1723046577baf9bf8c95f64e4a8892",
     "backend/tests/Feature/NoteUseCasesTest.php": "f7734c572e17dc9acce7d29357df729414cdaaeb",
