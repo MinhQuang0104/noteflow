@@ -12,6 +12,9 @@ import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengesView from '../ChallengesView.vue'
 
+/** The target and per-unit record fields of the summary (Story 3.5). */
+const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null } }
+
 // List rows carry the shared week projection and today state (Story 2.2).
 const listItem = (challenge: challengesApi.Challenge): challengesApi.ChallengeListItem => ({
   ...challenge,
@@ -84,6 +87,7 @@ beforeEach(() => {
     streak_unit: 'week',
     current_streak: 0,
     longest_streak: 0,
+    ...summaryTargets,
   })
 })
 
@@ -1400,6 +1404,34 @@ test('the archived detail shows the archived label with its date and offers no e
   expect(wrapper.find('#archive-challenge-btn').exists()).toBe(false)
   expect(wrapper.find('button[id*="reopen"]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('Mở lại')
+  // No target change either (Story 3.5).
+  expect(wrapper.find('#challenge-target-editor').exists()).toBe(false)
+})
+
+test('challenge detail shows the target editor of an active challenge', async () => {
+  const challenge = {
+    id: 'c1111111-2026-4444-9999-000000000001',
+    name: 'Đọc sách mỗi ngày',
+    description: null,
+    start_date: '2026-09-16',
+    target_days: 3,
+    row_version: 1,
+    created_at: '2026-09-16T10:00:00Z',
+    updated_at: '2026-09-16T10:00:00Z',
+  }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+
+  const wrapper = mount(ChallengesView, {
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], router],
+    },
+  })
+  await flushPromises()
+
+  expect(wrapper.get('#challenge-target-current').text()).toBe('Mục tiêu hiện tại: 3 ngày/tuần')
+  expect(wrapper.find('#challenge-target-input').exists()).toBe(true)
 })
 
 test('challenge detail shows the daily streak of a 7/7 challenge beside the week progress', async () => {
@@ -1426,6 +1458,9 @@ test('challenge detail shows the daily streak of a 7/7 challenge beside the week
     streak_unit: 'day',
     current_streak: 11,
     longest_streak: 11,
+    ...summaryTargets,
+    current_target: 7,
+    longest_streak_by_unit: { week: null, day: 11 },
   })
 
   const router = createTestRouter()
@@ -1471,6 +1506,8 @@ test('challenge detail refreshes the weekly streak after Done, backfill and undo
     warm_up_active: false,
     streak_unit: 'week',
     ...streak,
+    ...summaryTargets,
+    longest_streak_by_unit: { week: streak.longest_streak, day: null },
   }))
   let revision = 1
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockImplementation(async (challengeId, localDate, command) => {
@@ -1541,6 +1578,7 @@ test('challenge detail renders progress summary with warm-up notice when warm_up
     streak_unit: 'week',
     current_streak: 0,
     longest_streak: 0,
+    ...summaryTargets,
   })
 
   const router = createTestRouter()

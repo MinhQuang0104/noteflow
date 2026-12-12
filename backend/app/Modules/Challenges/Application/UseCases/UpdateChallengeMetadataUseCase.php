@@ -9,12 +9,16 @@ use App\Modules\Challenges\Domain\Exceptions\InvalidChallengeNameException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
+use App\Modules\Identity\Application\AccountTimeContextFactory;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 final readonly class UpdateChallengeMetadataUseCase
 {
+    public function __construct(private AccountTimeContextFactory $timeContextFactory) {}
+
     /**
      * @return array{
      *     challenge: array{
@@ -97,13 +101,12 @@ final readonly class UpdateChallengeMetadataUseCase
                 throw ChallengeArchivedException::alreadyArchived((string) $challenge->archived_on);
             }
 
-            // Scope target period query by owner_id (Item 1)
-            $targetPeriod = DB::table('challenge_target_periods')
+            // The target in effect for the account-today week, never a pending one (Story 3.5).
+            $targetDays = TargetTimeline::fromRows(DB::table('challenge_target_periods')
                 ->where('owner_id', $command->ownerId)
                 ->where('challenge_id', $challenge->id)
-                ->orderBy('effective_from', 'desc')
-                ->first();
-            $targetDays = $targetPeriod !== null ? (int) $targetPeriod->target_days : 1;
+                ->get(['effective_from', 'target_days']))
+                ->targetOn($this->timeContextFactory->capture((string) $accountState->timezone)->accountDate);
 
             if ($command->baseVersion !== (int) $challenge->row_version) {
                 throw new VersionConflictException(

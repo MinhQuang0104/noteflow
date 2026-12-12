@@ -1,0 +1,213 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import * as challengesApi from '../../api/challenges'
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
+import ChallengeTargetEditor from '../ChallengeTargetEditor.vue'
+
+const challengeId = 'c1111111-2026-4444-9999-000000000001'
+const effectiveFrom = '2026-09-21'
+
+let queryClient: QueryClient
+let wrapper: VueWrapper | null = null
+/** The state of the fake server behind the summary. */
+let serverPending: challengesApi.PendingTarget | null
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.restoreAllMocks()
+  serverPending = null
+
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  auth.generation = 1
+
+  const account = useAccountStore()
+  account.context = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    account_date: '2026-09-19',
+    week: { start_date: '2026-09-14', end_date: '2026-09-20' },
+    account_revision: 1,
+    data_epoch: 1,
+    write_state: 'open',
+  }
+  account.status = 'ready'
+
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+  vi.spyOn(sync, 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockImplementation(async () => ({
+    counting_from: '2026-09-07',
+    warm_up_active: false,
+    streak_unit: 'week',
+    current_streak: 1,
+    longest_streak: 1,
+    current_target: 3,
+    pending_target: serverPending,
+    longest_streak_by_unit: { week: 1, day: null },
+  }))
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  queryClient.clear()
+})
+
+function ack(targetDays: number | null, rowVersion: number): challengesApi.PendingTargetMutationResult {
+  serverPending = targetDays === null ? null : { target_days: targetDays, effective_from: effectiveFrom }
+  return {
+    challenge: {
+      id: challengeId,
+      name: 'Đọc sách',
+      description: null,
+      start_date: '2026-09-07',
+      target_days: 3,
+      row_version: rowVersion,
+      created_at: '2026-09-07T01:00:00Z',
+      updated_at: '2026-09-19T01:00:00Z',
+    },
+    pending_target: serverPending,
+    account_revision: rowVersion,
+    data_epoch: 1,
+  }
+}
+
+async function mountEditor(props: { archivedOn?: string } = {}): Promise<VueWrapper> {
+  wrapper = mount(ChallengeTargetEditor, {
+    props: { challengeId, baseVersion: 1, ...props },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+async function submitTarget(mounted: VueWrapper, value: string): Promise<void> {
+  await mounted.get('#challenge-target-input').setValue(value)
+  await mounted.get('form').trigger('submit')
+  await flushPromises()
+}
+
+test('shows the current target and no pending target or cancel action', async () => {
+  const mounted = await mountEditor()
+
+  expect(mounted.get('#challenge-target-current').text()).toBe('Mục tiêu hiện tại: 3 ngày/tuần')
+  expect(mounted.find('#challenge-target-pending').exists()).toBe(false)
+  expect(mounted.find('#challenge-target-cancel').exists()).toBe(false)
+})
+
+test('sets, changes and cancels the pending target with one command each on the latest base_version', async () => {
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+    .mockImplementationOnce(async () => ack(5, 2))
+    .mockImplementationOnce(async () => ack(7, 3))
+  const cancel = vi.spyOn(challengesApi, 'cancelPendingTarget').mockImplementation(async () => ack(null, 4))
+  const mounted = await mountEditor()
+
+  await submitTarget(mounted, '5')
+  expect(mounted.get('#challenge-target-pending').text())
+    .toBe(`Mục tiêu chờ: 5 ngày/tuần, áp dụng từ thứ Hai ngày ${effectiveFrom}.`)
+  expect(mounted.get('#challenge-target-current').text()).toContain('3 ngày/tuần')
+
+  // The view passes the refreshed row_version down.
+  await mounted.setProps({ baseVersion: 2 })
+  await submitTarget(mounted, '7')
+  expect(mounted.get('#challenge-target-pending').text()).toContain('7 ngày/tuần')
+  expect(mounted.get('#challenge-target-unit-notice').text()).toContain('bắt đầu lại từ 0')
+
+  await mounted.setProps({ baseVersion: 3 })
+  await mounted.get('#challenge-target-cancel').trigger('click')
+  await flushPromises()
+  expect(mounted.find('#challenge-target-pending').exists()).toBe(false)
+
+  expect(set.mock.calls.map(([id, payload]) => [id, payload.base_version, payload.target_days, payload.data_epoch]))
+    .toEqual([[challengeId, 1, 5, 1], [challengeId, 2, 7, 1]])
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(cancel.mock.calls[0]![1]).toMatchObject({ base_version: 3, data_epoch: 1 })
+  const commandIds = [...set.mock.calls, ...cancel.mock.calls].map(([, payload]) => payload.command_id)
+  expect(new Set(commandIds).size).toBe(3)
+})
+
+test('shows a field error for a target outside 1 to 7, keeps the input and sends nothing', async () => {
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+  const mounted = await mountEditor()
+
+  for (const value of ['0', '8', '2.5', '']) {
+    await submitTarget(mounted, value)
+    expect(mounted.get('#challenge-target-input-error').text()).toContain('từ 1 đến 7')
+    expect((mounted.get('#challenge-target-input').element as HTMLInputElement).value).toBe(value)
+  }
+  expect(set).not.toHaveBeenCalled()
+})
+
+test('shows the server field error on the target field', async () => {
+  vi.spyOn(challengesApi, 'setPendingTarget').mockRejectedValue(new challengesApi.ChallengeApiError(
+    'Validation failed', 422, undefined, { message: 'Validation failed', errors: { target_days: ['Mục tiêu không hợp lệ.'] } },
+  ))
+  const mounted = await mountEditor()
+
+  await submitTarget(mounted, '5')
+
+  expect(mounted.get('#challenge-target-input-error').text()).toBe('Mục tiêu không hợp lệ.')
+})
+
+test('a stale change keeps the previous state with a message', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  const set = vi.spyOn(challengesApi, 'setPendingTarget').mockRejectedValue(new challengesApi.ChallengeApiError(
+    'stale', 409, {
+      code: 'version_conflict',
+      message: 'stale',
+      resource_id: challengeId,
+      current_version: 2,
+      current_snapshot: { id: challengeId, name: 'Đọc sách', description: null, start_date: '2026-09-07', target_days: 3, row_version: 2, archived_on: null },
+    },
+  ))
+  const mounted = await mountEditor()
+
+  await submitTarget(mounted, '4')
+
+  expect(set).toHaveBeenCalledTimes(1)
+  expect(mounted.get('#challenge-target-error').text()).toContain('thay đổi ở nơi khác')
+  expect(mounted.get('#challenge-target-pending').text()).toContain('5 ngày/tuần')
+  expect((mounted.get('#challenge-target-input').element as HTMLInputElement).value).toBe('4')
+})
+
+test('a failed cancel keeps the pending target with a message and a retry reuses its command', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  const cancel = vi.spyOn(challengesApi, 'cancelPendingTarget')
+    .mockRejectedValue(new challengesApi.ChallengeApiError('Mất kết nối.', 500))
+  const mounted = await mountEditor()
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await mounted.get('#challenge-target-cancel').trigger('click')
+    await flushPromises()
+  }
+
+  expect(mounted.get('#challenge-target-error').text()).toBe('Mất kết nối.')
+  expect(mounted.get('#challenge-target-pending').text()).toContain('5 ngày/tuần')
+  expect(cancel.mock.calls[1]![1].command_id).toBe(cancel.mock.calls[0]![1].command_id)
+})
+
+test('sends nothing when the write preflight refuses', async () => {
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Không thể kết nối mạng.' })
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+  const mounted = await mountEditor()
+
+  await submitTarget(mounted, '5')
+
+  expect(set).not.toHaveBeenCalled()
+  expect(mounted.get('#challenge-target-error').text()).toBe('Không thể kết nối mạng.')
+})
+
+test('shows no editor for an archived challenge', async () => {
+  const mounted = await mountEditor({ archivedOn: '2026-09-19' })
+
+  expect(mounted.find('#challenge-target-editor').exists()).toBe(false)
+  expect(mounted.find('#challenge-target-input').exists()).toBe(false)
+})

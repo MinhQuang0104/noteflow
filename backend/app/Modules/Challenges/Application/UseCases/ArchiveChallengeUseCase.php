@@ -8,6 +8,7 @@ use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
 use App\Modules\Identity\Application\AccountTimeContextFactory;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +90,10 @@ final readonly class ArchiveChallengeUseCase
                 throw ChallengeArchivedException::alreadyArchived((string) $challenge->archived_on);
             }
 
+            // Account-today, bounded by the start date should a timezone ever move it earlier.
+            $accountToday = $this->timeContextFactory->capture((string) $accountState->timezone)->accountDate;
+            $archivedOn = max($accountToday, (string) $challenge->start_date);
+
             if ($command->baseVersion !== (int) $challenge->row_version) {
                 throw new VersionConflictException(
                     resourceId: (string) $challenge->id,
@@ -98,17 +103,14 @@ final readonly class ArchiveChallengeUseCase
                         'name' => (string) $challenge->name,
                         'description' => $challenge->description !== null ? (string) $challenge->description : null,
                         'start_date' => (string) $challenge->start_date,
-                        'target_days' => $this->latestTargetDays($command->ownerId, (string) $challenge->id),
+                        'target_days' => $this->currentTargetDays($command->ownerId, (string) $challenge->id, $accountToday),
                         'row_version' => (int) $challenge->row_version,
                         'archived_on' => null,
                     ],
                 );
             }
 
-            // Account-today, bounded by the start date should a timezone ever move it earlier.
-            $accountToday = $this->timeContextFactory->capture((string) $accountState->timezone)->accountDate;
-            $archivedOn = max($accountToday, (string) $challenge->start_date);
-
+            // Removes the pending target in this transaction (FR-013, Story 3.5).
             DB::table('challenge_target_periods')
                 ->where('owner_id', $command->ownerId)
                 ->where('challenge_id', $challenge->id)
@@ -139,7 +141,7 @@ final readonly class ArchiveChallengeUseCase
                     'description' => $challenge->description !== null ? (string) $challenge->description : null,
                     'start_date' => (string) $challenge->start_date,
                     'archived_on' => $archivedOn,
-                    'target_days' => $this->latestTargetDays($command->ownerId, (string) $challenge->id),
+                    'target_days' => $this->currentTargetDays($command->ownerId, (string) $challenge->id, $archivedOn),
                     'row_version' => $newVersion,
                     'created_at' => (new DateTimeImmutable((string) $challenge->created_at))->format('c'),
                     'updated_at' => $now->toIso8601String(),
@@ -164,14 +166,13 @@ final readonly class ArchiveChallengeUseCase
         });
     }
 
-    private function latestTargetDays(int $ownerId, string $challengeId): int
+    /** The target in effect for the week of the date, never a pending one (Story 3.5). */
+    private function currentTargetDays(int $ownerId, string $challengeId, string $date): int
     {
-        $targetDays = DB::table('challenge_target_periods')
+        return TargetTimeline::fromRows(DB::table('challenge_target_periods')
             ->where('owner_id', $ownerId)
             ->where('challenge_id', $challengeId)
-            ->orderBy('effective_from', 'desc')
-            ->value('target_days');
-
-        return $targetDays !== null ? (int) $targetDays : 1;
+            ->get(['effective_from', 'target_days']))
+            ->targetOn($date);
     }
 }

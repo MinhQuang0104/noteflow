@@ -617,8 +617,9 @@ paths:
       summary: Get the progress summary of a challenge
       description: >-
         Read-only progress summary for the challenge detail: the day streaks start counting,
-        whether the warm-up week is running and the current and longest streak with its unit,
-        all on the server account-today and recalculated from Done days on every read.
+        whether the warm-up week is running, the current and longest streak with its unit,
+        the record of each unit, the target in effect and the pending target, all on the
+        server account-today and recalculated from Done days on every read.
         Another owner's challenge is not found.
       security:
         - sanctumCookie: []
@@ -652,6 +653,121 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/challenges/{id}/pending-target:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setPendingTarget
+      summary: Set or replace the pending target of a challenge
+      description: >-
+        Schedules target_days to take effect on the Monday after the server account-today.
+        A challenge has at most one pending target; setting again replaces it. The target in
+        effect for the current week and every older week never changes. Setting the same
+        pending target again changes nothing. Each real change steps the challenge
+        row_version and account_revision once. A stale base_version is a version_conflict
+        carrying the current snapshot; an archived challenge is a challenge_archived problem.
+        An identical command replays its stored acknowledgement; a reused command ID with a
+        different payload is rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPendingTargetRequest'
+      responses:
+        '200':
+          description: Pending target set, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingTargetMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: cancelPendingTarget
+      summary: Cancel the pending target of a challenge
+      description: >-
+        Removes the pending target before it takes effect; the target in effect never
+        changes. Cancelling when no target is pending changes nothing and steps no version.
+        Versions, problems and replay follow setPendingTarget.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelPendingTargetRequest'
+      responses:
+        '200':
+          description: Pending target cancelled, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingTargetMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
   /api/v1/notebooks:
     get:
       operationId: getNotebooks
@@ -1356,6 +1472,9 @@ components:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1399,6 +1518,9 @@ components:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1480,6 +1602,9 @@ components:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1900,6 +2025,9 @@ components:
         - streak_unit
         - current_streak
         - longest_streak
+        - current_target
+        - pending_target
+        - longest_streak_by_unit
       properties:
         counting_from:
           type: string
@@ -1921,7 +2049,8 @@ components:
             - null
           description: >-
             The unit of current_streak and longest_streak, picked by the target in effect for
-            the account-today week: week for 1 to 6 days per week, day for 7/7. The server
+            the week of the last counted day (account-today, or the archive date when
+            earlier): week for 1 to 6 days per week, day for 7/7. The server
             always sends week or day since Story 3.4; null stays in the schema so clients
             written for Story 3.3 still compile, and then current_streak and longest_streak are
             null with it.
@@ -1937,13 +2066,134 @@ components:
             days from counting_from, with no reset at a week boundary; today adds once Done and
             keeps the streak up to yesterday while not Done; a fully ended day without Done
             resets it to zero. Days and weeks before counting_from neither add nor break it.
+            A target change within 1 to 6 days per week continues the weekly streak, each week
+            judged by its own target; a switch between 1–6/7 and 7/7 starts it at 0 in the new
+            unit from the effective Monday, with no warm-up and never joining an earlier run of
+            that unit.
         longest_streak:
           type: integer
           nullable: true
           minimum: 0
           description: >-
-            The longest run over the whole history, in streak_unit: consecutive met weeks for
-            the week unit, consecutive Done days for the day unit.
+            The longest run of the current unit over the whole history, in streak_unit:
+            consecutive met weeks for the week unit, consecutive Done days for the day unit.
+            It equals longest_streak_by_unit for streak_unit.
+        current_target:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: The target in effect for the week of the server account-today.
+        pending_target:
+          description: The one target that takes effect on a later Monday, or null when none is pending.
+          oneOf:
+            - $ref: '#/components/schemas/PendingTarget'
+            - type: object
+              nullable: true
+              enum:
+                - null
+        longest_streak_by_unit:
+          type: object
+          additionalProperties: false
+          description: >-
+            The record of each unit, kept separately and never converted or added across
+            units: null for a unit that has never been in effect since counting_from, except
+            the current unit, which is at least 0.
+          required:
+            - week
+            - day
+          properties:
+            week:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: Consecutive met weeks.
+            day:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: Consecutive Done days.
+    PendingTarget:
+      type: object
+      additionalProperties: false
+      description: The one target scheduled to take effect on a later Monday.
+      required:
+        - target_days
+        - effective_from
+      properties:
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+        effective_from:
+          type: string
+          format: date
+          description: The Monday after the server account-today on which it was set.
+    SetPendingTargetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+        - target_days
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+    CancelPendingTargetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+    PendingTargetMutationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge
+        - pending_target
+        - account_revision
+        - data_epoch
+      properties:
+        challenge:
+          $ref: '#/components/schemas/Challenge'
+        pending_target:
+          description: The one target that takes effect on a later Monday, or null when none is pending.
+          oneOf:
+            - $ref: '#/components/schemas/PendingTarget'
+            - type: object
+              nullable: true
+              enum:
+                - null
+        account_revision:
+          type: integer
+          minimum: 0
+        data_epoch:
+          type: integer
+          minimum: 1
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false

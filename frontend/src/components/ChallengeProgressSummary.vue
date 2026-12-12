@@ -24,6 +24,14 @@ const {
   retry: false,
 })
 
+/** The record of the other unit, shown once both units have one. */
+const otherRecord = computed(() => {
+  if (!summary.value?.streak_unit) return null
+  const unit = summary.value.streak_unit === 'day' ? 'week' : 'day'
+  const value = summary.value.longest_streak_by_unit[unit]
+  return value === null ? null : { value, label: unit === 'day' ? 'ngày' : 'tuần' }
+})
+
 async function retryLoad(): Promise<void> {
   await refetch()
 }
@@ -93,6 +101,9 @@ async function retryLoad(): Promise<void> {
         </li>
         <li id="challenge-longest-streak" data-testid="challenge-longest-streak">
           Kỷ lục: {{ summary.longest_streak }} {{ summary.streak_unit === 'day' ? 'ngày' : 'tuần' }}
+        </li>
+        <li v-if="otherRecord" id="challenge-other-unit-record" data-testid="challenge-other-unit-record">
+          Kỷ lục: {{ otherRecord.value }} {{ otherRecord.label }}
         </li>
       </ul>
 

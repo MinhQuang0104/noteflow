@@ -6,6 +6,7 @@ use App\Http\Controllers\ChallengeCompletionController;
 use App\Http\Controllers\ChallengeController;
 use App\Http\Controllers\ChallengeJournalController;
 use App\Http\Controllers\ChallengeProgressController;
+use App\Http\Controllers\ChallengeTargetController;
 use App\Http\Controllers\ChallengeWeekDaysController;
 use App\Http\Controllers\FoundationHealthController;
 use App\Http\Controllers\NotebookController;
@@ -62,6 +63,14 @@ Route::get('/v1/challenges/{id}/weeks/{weekStart}/days', [ChallengeWeekDaysContr
 Route::get('/v1/challenges/{id}/progress', [ChallengeProgressController::class, 'show'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.progress');
+
+Route::put('/v1/challenges/{id}/pending-target', [ChallengeTargetController::class, 'set'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('challenges.pending-target.set');
+
+Route::delete('/v1/challenges/{id}/pending-target', [ChallengeTargetController::class, 'cancel'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('challenges.pending-target.cancel');
 
 Route::get('/v1/notebooks', [NotebookController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])

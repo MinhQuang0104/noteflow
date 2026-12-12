@@ -218,6 +218,33 @@ export interface components {
       "streak_unit": "week" | "day" | null
       "current_streak": number | null
       "longest_streak": number | null
+      "current_target": number
+      "pending_target": components['schemas']["PendingTarget"] | null
+      "longest_streak_by_unit": {
+      "week": number | null
+      "day": number | null
+    }
+    }
+    "PendingTarget": {
+      "target_days": number
+      "effective_from": string
+    }
+    "SetPendingTargetRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+      "target_days": number
+    }
+    "CancelPendingTargetRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+    }
+    "PendingTargetMutationResult": {
+      "challenge": components['schemas']["Challenge"]
+      "pending_target": components['schemas']["PendingTarget"] | null
+      "account_revision": number
+      "data_epoch": number
     }
     "ChallengeWeekDaysResult": {
       "week": components['schemas']["ChallengeWeek"]
@@ -926,6 +953,125 @@ export interface operations {
       "404": {
         content: {
           "application/json": components['schemas']["ApiError"]
+        }
+      }
+    }
+  }
+  "setPendingTarget": {
+    path: "/api/v1/challenges/{id}/pending-target"
+    method: "PUT"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+      "target_days": number
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["PendingTargetMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["ChallengeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "cancelPendingTarget": {
+    path: "/api/v1/challenges/{id}/pending-target"
+    method: "DELETE"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["PendingTargetMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["ChallengeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
         }
       }
     }

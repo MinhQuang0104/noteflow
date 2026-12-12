@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Challenges\Application\Commands\ArchiveChallengeCommand;
 use App\Modules\Challenges\Application\UseCases\ArchiveChallengeUseCase;
+use App\Modules\Challenges\Application\UseCases\GetChallengeProgressSummaryQuery;
 use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
@@ -158,8 +159,10 @@ test('archive keeps completions, journals and target periods up to the archive d
 
     $periods = DB::table('challenge_target_periods')->where('challenge_id', $id)->orderBy('effective_from')
         ->get(['effective_from', 'target_days'])->map(fn ($period): array => [(string) $period->effective_from, (int) $period->target_days])->all();
+    // The kept mid-week period of the archive date only takes effect the following Monday, so the
+    // target in effect for the archive week is the Monday period (Story 3.5), never the latest row.
     expect($periods)->toBe([['2026-09-16', 4], ['2026-09-21', 5], ['2026-09-23', 6]])
-        ->and($result['challenge']['target_days'])->toBe(6);
+        ->and($result['challenge']['target_days'])->toBe(5);
     $records = DB::table('challenge_daily_records')->where('challenge_id', $id)->orderBy('local_date')->get();
     expect($records)->toHaveCount(2)
         ->and($records->pluck('journal')->all())->toBe(['First day', 'Last day'])
@@ -294,4 +297,41 @@ test('every real archive steps row_version and account_revision exactly once per
     expect($result['account_revision'])->toBe(2)
         ->and(archiveRevision($owner))->toBe(2)
         ->and(DB::table('challenges')->whereIn('id', [$first, $second])->pluck('row_version')->map(fn ($v): int => (int) $v)->all())->toBe([2, 2]);
+});
+
+test('archive removes the pending target in the same transaction and no pending target is left', function () {
+    $owner = archiveOwner();
+    $id = archiveChallengeRow($owner);
+    // Account-today is Wednesday 2026-09-23; the pending target starts Monday 2026-09-28.
+    archiveTargetPeriod($owner, $id, '2026-09-28', 7);
+
+    $result = app(ArchiveChallengeUseCase::class)->execute(archiveCommand($owner, $id));
+
+    expect(DB::table('challenge_target_periods')->where('challenge_id', $id)->pluck('effective_from')->all())->toBe(['2026-09-16'])
+        ->and($result['challenge']['target_days'])->toBe(4)
+        ->and(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
+        ->toMatchArray(['current_target' => 4, 'pending_target' => null]);
+});
+
+test('a failed archive leaves the pending target in place', function () {
+    $owner = archiveOwner();
+    $id = archiveChallengeRow($owner);
+    archiveTargetPeriod($owner, $id, '2026-09-28', 7);
+
+    // The account revision step runs after the pending target is removed; failing it rolls the archive back.
+    DB::listen(function ($query) {
+        if (str_starts_with($query->sql, 'update "account_states"')) {
+            throw new RuntimeException('Simulated failure after the pending target was removed.');
+        }
+    });
+
+    expect(fn () => app(ArchiveChallengeUseCase::class)->execute(archiveCommand($owner, $id)))
+        ->toThrow(RuntimeException::class, 'Simulated failure');
+
+    expect(DB::table('challenge_target_periods')->where('challenge_id', $id)->orderBy('effective_from')->pluck('effective_from')->all())
+        ->toBe(['2026-09-16', '2026-09-28'])
+        ->and(DB::table('challenges')->where('id', $id)->value('archived_on'))->toBeNull()
+        ->and((int) DB::table('challenges')->where('id', $id)->value('row_version'))->toBe(1)
+        ->and(archiveRevision($owner))->toBe(0)
+        ->and(DB::table('mutation_commands')->count())->toBe(0);
 });
