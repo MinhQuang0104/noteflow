@@ -75,7 +75,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: 889d16e4f27539ca202f728fd526b615b57245b2
     checkpoint_commit: e089d2002301909f48a3e25dc206dbcb388840e7
     subject_digest: sha256:746b28bbb586e54014b2845923a22873bb886c95be470c730c687b75fdcb3624
@@ -84,6 +84,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-5/B-implementation.json
         digest: sha256:16c5b8653b837b8095abed9fb27b60d0c06b1f6d2bd377553c921e5b081c4f4a
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-5/B-verification.json
+        digest: sha256:f2f72b95ef2ef2669e013927016e4d731dbd5ba80b8e532394694b648fb69c27
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-5/B-review.json
+        digest: sha256:e3764c5ec1aea0f43553c71b006c8ebcb5ab1576e7e57f63c64aac1dc432596d
     task_refs: [T-5]
     depends_on: [A]
     executor: claude
@@ -99,11 +105,28 @@ slices:
       - ChallengeTargetEditor.spec.ts proves the current target, the pending target with its effective Monday, set, change and cancel each sending one command with the latest base_version, a field error for a value outside 1 to 7 keeping the input, a stale or failed change keeping the previous state with a message, and no editor for an archived challenge
       - ChallengeProgressSummary.spec.ts proves a record per unit ("Kỷ lục: N tuần" and "Kỷ lục: N ngày") once both exist and the current streak in the current unit only
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-target.spec.ts (set a pending target and see it with next Monday, change it, cancel it, set one and archive the challenge and see no pending target; a seeded unit switch shows the current streak from 0 and both records) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude-worker-authored MEDIUM slice, 9 changed paths; full e2e after the checkpoint 97 passed, 5 skipped"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: e089d2002301909f48a3e25dc206dbcb388840e7
+      risk_context_digest: sha256:8d92520ea33f8db6b0b89b166264b2847970b65e45618879e525efb4fbc9d4bc
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T08:42:55.583Z"
