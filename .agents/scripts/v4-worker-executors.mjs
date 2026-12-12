@@ -48,18 +48,50 @@ const CLAUDE_WORKER_DENY = Object.freeze([
   'WebFetch', 'WebSearch',
 ])
 
+// A Plan check is written as prose around a command: "npm run lint in
+// frontend", "powershell.exe -File scripts/local.ps1 e2e from the Story
+// worktree after the slice checkpoint - full e2e suite passes ...", or a
+// behaviour statement such as "notes.spec.ts proves ...". Only the command is
+// a permission: allowing the prose verbatim matched nothing the worker could
+// run (Story 3.3 slice B pilot, 2026-12-12). Returns { command, cwd } or null.
+const CHECK_COMMAND_HEAD = /^(npm|npx|node|pwsh|powershell\.exe|Invoke-Pester)\s/
+const CHECK_COMMAND_CWD = / in ((?:[\w.-]+\/)*[\w.-]+)$/
+
+export function checkCommand(check) {
+  if (typeof check !== 'string' || /[\r\n]/.test(check)) return null
+  let text = check.trim()
+  const prose = text.indexOf(' - ')
+  if (prose !== -1) text = text.slice(0, prose)
+  text = text.replace(/ from the Story worktree\b.*$/, '')
+  let cwd = null
+  const inDir = CHECK_COMMAND_CWD.exec(text)
+  if (inDir) {
+    cwd = inDir[1]
+    text = text.slice(0, inDir.index)
+  }
+  text = text.trim()
+  if (!CHECK_COMMAND_HEAD.test(text) || / and /.test(text) || cwd?.split('/').includes('..')) return null
+  return { command: text, cwd }
+}
+
+function checkPermissions({ command, cwd }) {
+  const rules = [`Bash(${command})`, `PowerShell(${command})`]
+  if (cwd) rules.push(`Bash(cd ${cwd} && ${command})`, `PowerShell(cd ${cwd}; ${command})`)
+  return rules
+}
+
 export function claudeWorkerSettings(checks) {
-  const commands = [...new Set(checks.filter(item => typeof item === 'string' && item.trim() && !/[\r\n]/.test(item)))]
+  const commands = checks.map(checkCommand).filter(Boolean)
   return {
     permissions: {
       defaultMode: 'dontAsk',
-      allow: [
+      allow: [...new Set([
         'Read', 'Glob', 'Grep', 'Edit', 'Write',
         'Bash(orca orchestration *)',
         'Bash(node .agents/scripts/heavy-run.mjs status*)',
         'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(git show*)',
-        ...commands.flatMap(command => [`Bash(${command})`, `PowerShell(${command})`]),
-      ],
+        ...commands.flatMap(checkPermissions),
+      ])],
       deny: [...CLAUDE_WORKER_DENY],
     },
   }

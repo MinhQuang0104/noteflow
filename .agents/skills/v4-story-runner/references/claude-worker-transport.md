@@ -9,8 +9,22 @@ The worker is a Claude Code session on `claude-sonnet-5-5` at effort `medium`
 A Story keeps the worker model it started with; a model change is an owner
 decision recorded as a D2 amendment, not a per-slice choice.
 
-Not yet observed end to end: the first live attempt is a pilot. Record its
-outcome (delivery, `worker_done`, scope gate, corrections) as an amendment here.
+Observed 2026-12-12 (Story 3.3 slice B, Claude Code v2.1.346, one attempt):
+the worker started in `dontAsk` mode with no trust or permission prompt, read
+the contract from the one-line send, sent one `escalation` and, after the
+Lead's reply, exactly one `worker_done` with matching Task and Dispatch IDs.
+The scope gate passed (4 paths, no commits), Lead reruns were green and the
+independent review found nothing, so no correction attempt was needed. One
+defect: the settings allowed each Plan check verbatim, prose included
+(`npm run type-check in frontend`), so the worker could run none of the real
+check commands and escalated. The settings now allow only the command inside
+each check (below); the Lead still reruns every check in step 7 of
+`agy-executor.md`.
+
+The Lead builds the contract once before creating the worker terminal only to
+learn `launch.command`, then rebuilds it with the real preamble returned by the
+dispatch: the settings file is the same both times, and the second build's
+`contract_sha256` is the one recorded.
 
 Delivery recipe, one attempt:
 
@@ -38,7 +52,12 @@ Permissions: the session runs in `dontAsk` mode with only the project-independen
 user settings plus the per-attempt settings file. Allowed: read tools, Edit and
 Write (Claude Code keeps them inside the worktree), `orca orchestration`, the
 heavy-queue status, read-only git, and exactly the slice's declared check
-commands. Denied: commits, pushes, history and branch changes, `gh`, installs,
+commands. A check is prose around a command: `checkCommand` in
+`v4-worker-executors.mjs` keeps the leading `npm`, `npx`, `node`, `pwsh`,
+`powershell.exe` or `Invoke-Pester` command, drops a trailing `in <dir>`,
+`from the Story worktree …` or ` - …` description, and ignores behaviour
+statements (`x.spec.ts proves …`). Each command is allowed as written and, with
+a directory, as `cd <dir> && <command>`. Denied: commits, pushes, history and branch changes, `gh`, installs,
 other `orca` commands, lifecycle scripts, and web tools. A denied call is not a
 prompt: the worker must send an `escalation`. As with AGY, the guardrails that
 decide acceptance are the isolated worktree, the contract scope, the mechanical

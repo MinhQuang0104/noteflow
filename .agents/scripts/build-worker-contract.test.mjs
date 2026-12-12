@@ -6,6 +6,7 @@ import test from 'node:test'
 
 import { createV4Fixture } from './v4-architecture-fixture.mjs'
 import { claimStory, registryPaths } from './story-registry.mjs'
+import { checkCommand, claudeWorkerSettings } from './v4-worker-executors.mjs'
 
 const SCRIPT = path.resolve('.agents/scripts/build-worker-contract.mjs')
 const TEMPLATE = readFileSync('.agents/templates/worker-contract.md', 'utf8')
@@ -197,6 +198,37 @@ test('builder emits a Claude worker contract with pinned model, settings and lau
     }
     assert.equal(fixture.git(['status', '--porcelain', '--', '.agent-state']), '')
   } finally { fixture.cleanup() }
+})
+
+test('Claude worker settings allow the command inside each prose check, never the prose', () => {
+  assert.deepEqual(checkCommand('npm run type-check in frontend'), { command: 'npm run type-check', cwd: 'frontend' })
+  assert.deepEqual(
+    checkCommand('npm run test:unit -- --run src/views/__tests__/challenges.spec.ts in frontend'),
+    { command: 'npm run test:unit -- --run src/views/__tests__/challenges.spec.ts', cwd: 'frontend' },
+  )
+  assert.deepEqual(
+    checkCommand('powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including x.spec.ts'),
+    { command: 'powershell.exe -File scripts/local.ps1 e2e', cwd: null },
+  )
+  assert.deepEqual(checkCommand('node --test src/a.test.js'), { command: 'node --test src/a.test.js', cwd: null })
+  for (const prose of [
+    'ChallengeProgressSummary.spec.ts proves "Chuỗi hiện tại: N tuần" and "Kỷ lục: N tuần"',
+    'vendor/bin/pint --test and composer analyse inside the worktree backend-test container',
+    'npm run lint and npm run type-check in frontend',
+    'npm run lint in ../outside',
+    'npm run lint\nrm -rf .',
+    { command: 'npm run lint' },
+  ]) assert.equal(checkCommand(prose), null, JSON.stringify(prose))
+
+  const allow = claudeWorkerSettings([
+    'npm run lint in frontend',
+    'npm run lint in frontend',
+    'x.spec.ts proves y',
+  ]).permissions.allow
+  for (const rule of ['Bash(npm run lint)', 'PowerShell(npm run lint)', 'Bash(cd frontend && npm run lint)', 'PowerShell(cd frontend; npm run lint)']) {
+    assert.equal(allow.filter(entry => entry === rule).length, 1, rule)
+  }
+  assert.equal(allow.some(entry => entry.includes(' in frontend') || entry.includes('proves')), false)
 })
 
 test('builder keeps the Antigravity contract and emits no launch for an agy slice', () => {
