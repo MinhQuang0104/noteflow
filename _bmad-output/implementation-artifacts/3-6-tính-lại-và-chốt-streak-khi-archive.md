@@ -1,7 +1,7 @@
 ---
 story_id: "3.6"
 title: Tính lại và chốt streak khi archive
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 3.6: Tính lại và chốt streak khi archive
