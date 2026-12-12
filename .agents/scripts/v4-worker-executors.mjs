@@ -41,7 +41,7 @@ const CLAUDE_WORKER_DENY = Object.freeze([
   'Bash(node .agents/scripts/v4-story-runner.mjs*)', 'Bash(node .agents/scripts/story-registry.mjs*)',
   'Bash(node .agents/scripts/integrate-story.mjs*)', 'Bash(node .agents/scripts/release.mjs*)',
   'Bash(node *owner-payload.mjs*)', 'Bash(node .agents/scripts/move-worker-contract.mjs*)',
-  'Bash(node .agents/scripts/build-worker-contract.mjs*)',
+  'Bash(node .agents/scripts/build-worker-contract.mjs*)', 'Bash(node .agents/scripts/lead-payload.mjs*)',
   'PowerShell(git commit*)', 'PowerShell(git push*)', 'PowerShell(git reset*)', 'PowerShell(git checkout*)',
   'PowerShell(git stash*)', 'PowerShell(git clean*)', 'PowerShell(gh *)', 'PowerShell(Remove-Item*)',
   'PowerShell(node *owner-payload.mjs*)',

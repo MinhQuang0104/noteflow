@@ -6,6 +6,31 @@ validated Plan and the kernel stay authoritative, and a kernel refusal always
 wins over this page. Load this page only when you are about to build a Runner
 payload, or when a Runner call fails on payload shape.
 
+## Builder
+
+Build the three Lead payloads with `lead-payload.mjs` from the Story worktree
+instead of a per-Story script; it reads HEAD, the dirty set, the Plan and the
+verify handoff, makes the Plan template and change evidence, and prints the next
+Runner command. It never runs the Runner and never builds an owner operation.
+
+```
+node .agents/scripts/lead-payload.mjs <implement|verify|review> <story-id> --input <lead.json> [--out <file>] [--lead-generation <n>] [--preview-from <prepare-result.json>]
+```
+
+- `implement` input: `commands` (an optional `environment` prefixes each
+  command's own), `tasks`, `acceptanceCriteria`, `redGreen`, and `worker` for a
+  worker slice.
+- `verify` input: `environmentIdentity`, `checks` (`{ id, classification,
+  argv | npm, referencedPaths?, timeoutMs? }`; `npm: [...]` becomes the
+  `cmd.exe /d /s /c npm …` argv), `tasks`, `acceptanceCriteria`,
+  `canonicalSelector?`. It writes the owner handoff path below; save the verify
+  result to the printed `resultFile`.
+- `review` input: `judgment`, `vendor`, `answers` (one string or `{ id: answer }`),
+  `commands`, `findings?`, `obligationEvidence` (one evidence list per
+  obligation, in order), `disclosure?`.
+- After `prepare`, rerun the builder with `--preview-from <prepare result>`: a
+  preview is kept only while the rest of the payload is unchanged.
+
 ## Two-step operations
 
 Every `implement_slice` and `verify_slice` write goes through two Runner calls
@@ -152,7 +177,9 @@ successful result is advisory only.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` before
   `docker exec -w /workspace/backend …`, or the path is rewritten.
 - `scripts/local.ps1 test` and `e2e`, Playwright and `npm run test:v4` wait for
-  their turn in the machine-wide heavy test queue; run them in the background.
+  their turn in the machine-wide heavy test queue; run them in the background,
+  then end the turn until the completion notice. Polling the log or re-arming a
+  watch re-reads the whole session context on every call.
   A focused Playwright run is `npm --prefix tests/e2e test -- <args>`.
 - `scripts/local.ps1 test` takes no filter. For a focused backend run, use
   `docker exec -w /workspace/backend <worktree backend-test container> php artisan test --filter=<Name>`.

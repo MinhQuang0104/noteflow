@@ -32,7 +32,7 @@ A Story is complete only with every AC evidenced, recent deterministic checks, i
 
 ## Heavy tests
 
-Full suites (`npm run test:v4`, `scripts/local.ps1 test` or `e2e`, Playwright) enter one machine-wide FIFO queue by themselves and may wait up to 60 minutes: run them in the background. Never start one around the queue, raise its CPU share or redirect `NOTEFLOW_HEAVY_HOME`. `HEAVY_RUN` with `QUEUE_TIMEOUT`, `CANCELLED` or `CONTAINER_UNAVAILABLE` means the suite did not run; it is never a test result, and there is no Windows fallback: start Docker and retry. `node .agents/scripts/heavy-run.mjs status` shows the queue.
+Full suites (`npm run test:v4`, `scripts/local.ps1 test` or `e2e`, Playwright) enter one machine-wide FIFO queue by themselves and may wait up to 60 minutes: run them in the background, then wait for the completion notice without polling. Never start one around the queue, raise its CPU share or redirect `NOTEFLOW_HEAVY_HOME`. `HEAVY_RUN` with `QUEUE_TIMEOUT`, `CANCELLED` or `CONTAINER_UNAVAILABLE` means the suite did not run; it is never a test result, and there is no Windows fallback: start Docker and retry. `node .agents/scripts/heavy-run.mjs status` shows the queue.
 
 ## Checkout safety
 
