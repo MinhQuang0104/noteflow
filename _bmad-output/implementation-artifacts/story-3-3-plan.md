@@ -74,7 +74,7 @@ slices:
         vendor: null
         independent: false
   - id: B
-    status: checkpointed
+    status: reviewed
     baseline_commit: e5b8d233ed1ced481330bd956fced85e86a18ca4
     checkpoint_commit: f788ce8d3940ac3f55bf37df5015a14f93efc29a
     subject_digest: sha256:fef523067da1ac6b7ec2d2dae5ec9b844062547082c72947364274fc399d1f1a
@@ -83,6 +83,12 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-3-3/B-implementation.json
         digest: sha256:9b14bfecdd32933cce68043f6482ccb2a34d103bd6db2a8cff6074effe280e74
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-3/B-verification.json
+        digest: sha256:764cf97c2b76be4f821133c3c5645336b1d9424820c7fb95a27884c9176cbb29
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-3-3/B-review.json
+        digest: sha256:0a2d077cf9462fad3d60f1ca49f8cd99ef25e279dfc530ff9eed079ddc94c09b
     task_refs: [T-3]
     depends_on: [A]
     executor: claude
@@ -97,11 +103,28 @@ slices:
       - npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend
       - ChallengeProgressSummary.spec.ts proves "Chuỗi hiện tại: N tuần" and "Kỷ lục: N tuần" with their accessible names, kept apart from "x/y ngày tuần này", and refetched after Done, backfill or undo
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (seeded met weeks show the weekly streak and record; backfilling a missing day in an ended week restores the streak; the current week below target keeps it) and the existing challenge e2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude-worker-authored MEDIUM slice, 4 changed paths; full e2e after the checkpoint 91 passed, 5 skipped"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: f788ce8d3940ac3f55bf37df5015a14f93efc29a
+      risk_context_digest: sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T03:43:33.610Z"
