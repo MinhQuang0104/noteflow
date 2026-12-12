@@ -235,7 +235,7 @@ function actionSources(root, action) {
     trigger: relative.endsWith('autopilot.md')
       ? AUTOPILOT_TRIGGER
       : relative.endsWith('agy-executor.md')
-      ? 'Load only when the current slice declares executor: agy.'
+      ? 'Load only when the current slice declares a worker executor (agy or claude).'
       : relative.endsWith('recovery.md')
       ? 'Load only when a partial, locked, or recovery-required transaction is observed.'
       : 'Load only when the selected action requires its compact implementation technique or review recipe.',

@@ -64,6 +64,7 @@ const policyRows = [
   ['LOW no flags with human', { risk: { level: 'LOW', flags: [] }, reviewer: human }, 'APPROVE_ALLOWED', 'LOW_REVIEWED'],
   ['MEDIUM without reviewer', { risk: 'MEDIUM', reviewer: null }, 'BLOCKED', 'REVIEW_MISSING'],
   ['MEDIUM independent lead', { risk: 'MEDIUM', executor: 'agy', reviewer: lead }, 'APPROVE_ALLOWED', 'INDEPENDENT_LEAD_REVIEW'],
+  ['MEDIUM independent lead over Claude worker', { risk: 'MEDIUM', executor: 'claude', reviewer: lead }, 'APPROVE_ALLOWED', 'INDEPENDENT_LEAD_REVIEW'],
   ['MEDIUM same lead', { risk: 'MEDIUM', executor: 'lead', reviewer: { ...lead, independent: false } }, 'HUMAN_REVIEW_REQUIRED', 'SAME_LEAD_REVIEW'],
   ['MEDIUM human', { risk: 'MEDIUM', reviewer: human }, 'APPROVE_ALLOWED', 'HUMAN_MEDIUM_RISK_REVIEW'],
   ['HIGH without reviewer', { risk: 'HIGH', reviewer: null }, 'BLOCKED', 'REVIEW_MISSING'],

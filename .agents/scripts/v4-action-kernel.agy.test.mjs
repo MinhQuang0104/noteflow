@@ -101,3 +101,36 @@ test('AGY metadata cannot change the execution contract during checkpoint', () =
     assert.ok(result.reasons.includes('SLICE_EXECUTION_CONTRACT_CHANGED'))
   } finally { f.cleanup() }
 })
+
+test('Claude worker prepare and checkpoint bind worker evidence and the scope gate', () => {
+  const f = agyFixture('claude')
+  try {
+    const prepared = prepareAction(f.root, f.request)
+    assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
+    assert.equal(prepared.preview.worker.executor, 'claude')
+    assert.equal(prepared.preview.scope_gate.status, 'PASS')
+    const result = checkpointImplementation(f.root, checkpointRequest(f, prepared.preview))
+    assert.equal(result.status, 'CHECKPOINTED', JSON.stringify(result))
+    const receipt = JSON.parse(readFileSync(path.join(f.root, RECEIPT), 'utf8'))
+    assert.deepEqual(receipt.worker, { ...agyWorker('claude'), scope_gate: prepared.preview.scope_gate })
+  } finally { f.cleanup() }
+})
+
+test('worker evidence must name the slice executor', () => {
+  const f = agyFixture('claude')
+  try {
+    const result = prepareAction(f.root, { ...f.request, worker: agyWorker('agy') })
+    assert.equal(result.status, 'INVALID', JSON.stringify(result))
+    assert.ok(result.reasons.includes('WORKER_EVIDENCE_INVALID'))
+  } finally { f.cleanup() }
+})
+
+test('Claude worker scope gate blocks out-of-scope files', () => {
+  const f = agyFixture('claude')
+  try {
+    write(f.root, 'docs/outside.txt', 'outside\n')
+    const result = prepareAction(f.root, f.request)
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.ok(result.reasons.includes('AGY_SCOPE_GATE_FAIL'))
+  } finally { f.cleanup() }
+})

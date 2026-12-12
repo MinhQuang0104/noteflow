@@ -43,6 +43,17 @@ model stays fixed. A Story keeps the model it started with: Story 2.5 finishes
 on Gemini 3.8 Flash, and the next Story starts on Hydrogen. The model is chosen
 in the Antigravity app; no script or receipt pins it.
 
+D2 amendment (owner, 2026-12-12): the Antigravity subscription ended. New
+Plans use `executor: claude`: a Claude Code worker session on
+`claude-sonnet-5-5` at effort `medium`, pinned in
+`.agents/scripts/v4-worker-executors.mjs` and launched through Orca with a
+per-attempt `dontAsk` permission settings file
+(`references/claude-worker-transport.md`). Delivery, scope gate, corrections
+and review are unchanged. `agy` stays a valid executor so existing Plans and
+receipts still validate. A Lead review of a Claude worker's diff counts as
+independent, as for AGY. Sonnet was chosen over Opus 5.5 (twice the price, and
+the Lead's own model) and Haiku 5.5 (cheaper, but more correction rounds).
+
 ## 1. Target flow (one Story)
 
 ```text
@@ -101,7 +112,7 @@ session, only VALID findings, ≤3 attempts) and produce a new checkpoint each.
 `policy` on `verify` and `record-review` results; it does not change their
 existing statuses, receipts, human stops, or authorize successor execution.
 All P2 calls use `autopilot: false`; binding enforcement belongs to P3.
-Independence is computed as `reviewer.type === 'lead'` with `executor: agy`,
+Independence is computed as `reviewer.type === 'lead'` with a worker executor (`claude` or `agy`),
 not inferred from a caller's claim or vendor label.
 
 | Tier | Gate after deterministic verification |

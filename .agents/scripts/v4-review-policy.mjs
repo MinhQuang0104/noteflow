@@ -1,3 +1,5 @@
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
+
 // Advisory in P2; callers own enforcement when autopilot is enabled.
 // This module deliberately has no I/O and grants only the table's permissions.
 export function decideReviewOutcome({ risk, executor, reviewer, findings = [], verification,
@@ -37,7 +39,7 @@ export function decideReviewOutcome({ risk, executor, reviewer, findings = [], v
     return outcome('APPROVE_ALLOWED', 'HUMAN_MEDIUM_RISK_REVIEW')
   }
   if (effectiveLevel === 'MEDIUM' && reviewer?.type === 'lead') {
-    return executor === 'agy' ? outcome('APPROVE_ALLOWED', 'INDEPENDENT_LEAD_REVIEW')
+    return isWorkerExecutor(executor) ? outcome('APPROVE_ALLOWED', 'INDEPENDENT_LEAD_REVIEW')
       : outcome('HUMAN_REVIEW_REQUIRED', 'SAME_LEAD_REVIEW')
   }
   if (effectiveLevel === 'HIGH' && reviewer == null) return outcome('BLOCKED', 'REVIEW_MISSING')

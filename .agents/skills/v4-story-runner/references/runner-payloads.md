@@ -105,7 +105,7 @@ review `plan_template`:
   and `review.answers` with one `{ id, answer }` for each
   `pending.review_questions` entry. `type` is required (a missing or other
   value is `REVIEWER_INVALID`); `vendor` is `codex` or `claude`; `independent`
-  is `true` exactly when the slice executor is `agy`, otherwise
+  is `true` exactly when the slice executor is a worker (`claude` or `agy`), otherwise
   `REVIEWER_INDEPENDENCE_MISMATCH`;
 - `review.commands` (`{ command, exit_code, tool, environment }`),
   `review.findings` (`[]` when none), and `review.scope_paths` (exactly

@@ -1,6 +1,6 @@
-# AGY executor reference
+# Worker executor reference (claude, agy)
 
-Load only when the validated current slice declares `executor: agy`.
+Load only when the validated current slice declares a worker executor: `executor: claude` (Claude Code worker, `claude-sonnet-5-5` at effort `medium`, the default for new Plans since 2026-12-12) or `executor: agy` (Antigravity, kept for existing Plans). Both follow the same bounded delivery below; only the transport in step 4 differs. Reason codes keep their `AGY_` prefix for either executor.
 
 ## Bounded delivery
 
@@ -8,10 +8,10 @@ Load only when the validated current slice declares `executor: agy`.
    `node .agents/scripts/check-slice-implementation.mjs check <story-id> <slice-id>`.
 2. Compile context and stop unless it is `READY` with known scope/checks:
    `node .agents/scripts/compile-v4-context.mjs check <story-id> --action implement_slice --slice <slice-id> --expected-head <sha>`.
-3. Immediately before every AGY dispatch, run `node .agents/scripts/story-scope.mjs check-slice <story-id> <slice-id>` in the claimed Story worktree and require `READY`; a conflict or unknown scope stops dispatch. Build the contract in the worker worktree:
+3. Immediately before every worker dispatch, run `node .agents/scripts/story-scope.mjs check-slice <story-id> <slice-id>` in the claimed Story worktree and require `READY`; a conflict or unknown scope stops dispatch. Build the contract in the worker worktree:
    `node .agents/scripts/build-worker-contract.mjs build <story-id> <slice-id> --expected-head <sha> --attempt <n> --run-id <run-id> --task-id <task-id> --preamble-file <preamble-file> --out <worktree>/.orca-contract/contract.md`.
-   Keep its `contract_sha256` and `report_path`; the report path is under gitignored `.agent-state/v4-auto/` and never enters the scope.
-4. Deliver through the Antigravity loop operations in `.agents/skills/v4-story-runner/references/agy-transport.md`: create the terminal, wait for `tui-idle`, context-only dispatch with `--return-preamble`, then send one line instructing AGY to read the contract and wait with `orca orchestration check --wait --types worker_done,escalation,question`.
+   Keep its `contract_sha256` and `report_path`; the report path is under gitignored `.agent-state/v4-auto/` and never enters the scope. For `executor: claude` the result also carries `launch`: the per-attempt permission settings it wrote under the same gitignored worker directory and the exact `command` that starts the worker.
+4. Deliver through the loop operations of the slice's transport: `references/claude-worker-transport.md` for `claude`, `references/agy-transport.md` for `agy`. Either way: create the terminal, wait for `tui-idle`, context-only dispatch with `--return-preamble`, then send one line instructing the worker to read the contract and wait with `orca orchestration check --wait --types worker_done,escalation,question`.
 5. After `worker_done`, run the mechanical gate with the contract digest:
    `node .agents/scripts/check-worker-scope.mjs check --worktree <worktree> --base <sha> --allow <entry> --contract-sha256 <contract-sha256> --forbid-commits`.
 6. Require `PASS`, then move the delivery-only contract out of the worktree scope before Runner prepare, keeping it as attempt evidence at `<worktree>/.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md` (works in any shell; refuses to overwrite existing evidence):

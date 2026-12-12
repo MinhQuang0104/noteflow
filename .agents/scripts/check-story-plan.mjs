@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { validateSeparatedPlan } from './v4-separated-plan.mjs'
 import { normalizeAllowed } from './check-worker-scope.mjs'
 import { validateResources } from './story-scope.mjs'
+import { isWorkerExecutor, SLICE_EXECUTORS } from './v4-worker-executors.mjs'
 
 // Exit codes: READY=0, RECONCILIATION_REQUIRED=1, STALE=2, INVALID=3, ERROR=4.
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, INVALID: 3, ERROR: 4 }
@@ -216,8 +217,8 @@ export function validateSliceRisk(slice, storyRisk) {
 export function validateSliceExecutionContract(slice) {
   const reasons = []
   const executor = slice?.executor === undefined ? 'lead' : slice.executor
-  if (!['lead', 'agy'].includes(executor)) reasons.push('SLICE_EXECUTOR_INVALID')
-  if (executor !== 'agy') return reasons
+  if (!SLICE_EXECUTORS.includes(executor)) reasons.push('SLICE_EXECUTOR_INVALID')
+  if (!isWorkerExecutor(executor)) return reasons
 
   const paths = isObject(slice.scope) ? slice.scope.paths : null
   if (!Array.isArray(paths) || !paths.length) reasons.push('AGY_SCOPE_REQUIRED')

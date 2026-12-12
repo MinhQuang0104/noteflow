@@ -9,6 +9,7 @@ import { validateObligationEvidence, validateReviewPayload } from './check-artif
 import { actionFingerprint, expectedReworkAttempt, inspectChangeEvidence, reworkAttemptSnapshot, reworkDependents } from './v4-action-kernel.mjs'
 import { autopilotInput, exitCodeForStatus, extensionInput, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
 import { decideReviewOutcome } from './v4-review-policy.mjs'
+import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { readRegistryRecord, registryPaths } from './story-registry.mjs'
 
@@ -552,7 +553,7 @@ function ownerReview(root, storyId, choice) {
     const ledger = obligationLedger(choice, handoff, commands)
     if (ledger.length) review.obligation_evidence = ledger
     const disclosure = choice.disclosure ??
-      `owner exact-scope review of the ${executor === 'agy' ? 'AGY' : 'Lead'}-authored ${pending.risk} slice, ${pending.changed_paths.length} changed paths`
+      `owner exact-scope review of the ${isWorkerExecutor(executor) ? workerDisplayName(executor) : 'Lead'}-authored ${pending.risk} slice, ${pending.changed_paths.length} changed paths`
     // One line without template braces; the kernel refuses any token left in the Plan.
     payload.plan_template = reviewPlanTemplate(context.source, sliceId, disclosure.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim())
   }
@@ -572,7 +573,7 @@ function rework(root, storyId, choice) {
   const { sliceId, slice, pending } = handoff
   const executor = slice.executor ?? 'lead'
   const reviewer = choice.findingsBy === 'owner' ? { ...HUMAN }
-    : { type: 'lead', vendor: context.record.lead.vendor, independent: executor === 'agy' }
+    : { type: 'lead', vendor: context.record.lead.vendor, independent: isWorkerExecutor(executor) }
   const findings = reviewFindings(choice, 'CHANGES_REQUIRED', executor, reviewer)
   if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
   const policy = reviewPolicy(handoff, context.plan, findings, reviewer)

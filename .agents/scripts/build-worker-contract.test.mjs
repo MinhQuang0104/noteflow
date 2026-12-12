@@ -169,3 +169,44 @@ test('builder rejects malformed flags before writing output', () => {
     assert.equal(readFileSync(fixture.paths.plan, 'utf8').includes('executor: agy'), true)
   } finally { fixture.cleanup() }
 })
+
+test('builder emits a Claude worker contract with pinned model, settings and launch command', () => {
+  const { fixture, preamble, expectedHead } = agyFixture()
+  try {
+    writeFileSync(fixture.paths.plan, readFileSync(fixture.paths.plan, 'utf8').replace('executor: agy', 'executor: claude'))
+    const out = path.join(fixture.root, '.orca-contract', 'contract.md')
+    const result = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
+    assert.equal(result.status, 0, JSON.stringify(result.json))
+    assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+    assert.equal(result.json.executor, 'claude')
+    const bytes = readFileSync(out, 'utf8')
+    assert.match(bytes, /Worker: Claude Code, claude-sonnet-5-5 at effort medium \(fixed\)/)
+    assert.match(bytes, /Claude Code worker \(claude-sonnet-5-5, effort medium\); Run run-1/)
+    assert.doesNotMatch(bytes, /Antigravity/)
+    const settingsPath = '.agent-state/v4-auto/workers/task-1/claude-settings-attempt-1.json'
+    assert.deepEqual(result.json.launch, {
+      agent: 'claude', model: 'claude-sonnet-5-5', effort: 'medium', settings_path: settingsPath,
+      command: `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings ${settingsPath}`,
+    })
+    const settings = JSON.parse(readFileSync(path.join(fixture.root, settingsPath), 'utf8'))
+    assert.equal(settings.permissions.defaultMode, 'dontAsk')
+    assert.ok(settings.permissions.allow.includes('Bash(node --test src/a.test.js)'))
+    assert.ok(settings.permissions.allow.includes('Edit'))
+    for (const denied of ['Bash(git commit*)', 'Bash(git push*)', 'Bash(gh *)', 'Bash(orca terminal *)', 'Bash(node .agents/scripts/v4-story-runner.mjs*)']) {
+      assert.ok(settings.permissions.deny.includes(denied), denied)
+    }
+    assert.equal(fixture.git(['status', '--porcelain', '--', '.agent-state']), '')
+  } finally { fixture.cleanup() }
+})
+
+test('builder keeps the Antigravity contract and emits no launch for an agy slice', () => {
+  const { fixture, preamble, expectedHead } = agyFixture()
+  try {
+    const out = path.join(fixture.root, '.orca-contract', 'contract.md')
+    const result = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
+    assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+    assert.equal(result.json.executor, 'agy')
+    assert.equal(Object.hasOwn(result.json, 'launch'), false)
+    assert.match(readFileSync(out, 'utf8'), /V3\.2 Antigravity loop; Run run-1/)
+  } finally { fixture.cleanup() }
+})

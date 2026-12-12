@@ -1,0 +1,60 @@
+### Claude worker loop operations
+
+Load only for a slice that declares `executor: claude`, from step 4 of
+`agy-executor.md`. The bounded delivery, scope gate, corrections and stops in
+that file apply unchanged; this file replaces only the Antigravity transport.
+
+The worker is a Claude Code session on `claude-sonnet-5-5` at effort `medium`
+(D2 amendment 2026-12-12), pinned in `.agents/scripts/v4-worker-executors.mjs`.
+A Story keeps the worker model it started with; a model change is an owner
+decision recorded as a D2 amendment, not a per-slice choice.
+
+Not yet observed end to end: the first live attempt is a pilot. Record its
+outcome (delivery, `worker_done`, scope gate, corrections) as an amendment here.
+
+Delivery recipe, one attempt:
+
+1. Dry-run every verification command once in the worker worktree at the
+   dispatch base, as for AGY (`agy-transport.md`, step 2), and create the Orca
+   Task from the bounded contract if absent.
+2. Build the contract (`agy-executor.md`, step 3). Its result carries
+   `launch.command`, for example
+   `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings .agent-state/v4-auto/workers/<task-id>/claude-settings-attempt-<n>.json`.
+   Use that command verbatim; never add flags or edit the settings file.
+3. Start the worker in the worktree:
+   `orca terminal create --worktree <explicit selector> --title claude-worker-<task-id> --command "<launch.command>" --json`,
+   then `orca terminal wait --for tui-idle`.
+4. `orca orchestration dispatch --task <id> --to <handle> --return-preamble`
+   without `--inject`, and record the context-only Dispatch ID.
+5. The contract file and its SHA-256 are written by the builder at
+   `.orca-contract/contract.md`; send exactly one line with
+   `orca terminal send --enter`: read and follow that file. Confirm delivery
+   through the first structured message or one bounded screen read; never resend
+   blindly.
+6. Loop `orca orchestration check --wait --types worker_done,escalation,question`;
+   process every message, reply, then acknowledge.
+
+Permissions: the session runs in `dontAsk` mode with only the project-independent
+user settings plus the per-attempt settings file. Allowed: read tools, Edit and
+Write (Claude Code keeps them inside the worktree), `orca orchestration`, the
+heavy-queue status, read-only git, and exactly the slice's declared check
+commands. Denied: commits, pushes, history and branch changes, `gh`, installs,
+other `orca` commands, lifecycle scripts, and web tools. A denied call is not a
+prompt: the worker must send an `escalation`. As with AGY, the guardrails that
+decide acceptance are the isolated worktree, the contract scope, the mechanical
+scope gate and Lead review, not the permission list.
+
+Liveness, the signal table, the mechanical scope gate and the bounded
+implement/review loop are those of `agy-transport.md`; read "Antigravity
+session" there as "Claude worker session". A correction attempt rebuilds the
+contract and settings for the new attempt number; restart the worker with the
+new `launch.command` when the settings changed, otherwise send one line into
+the same session.
+
+Worker evidence for the Runner payload is the AGY shape with
+`executor: "claude"`; the Runner rejects a `worker.executor` that differs from
+the slice's executor.
+
+Review independence: a Lead reviewing a Claude worker's diff counts as an
+independent review, as for AGY, because the worker session authored it. The
+owner may still ask for a different-vendor Lead (D4) on MEDIUM slices.
