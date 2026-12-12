@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:d91c96cda1bea8abf5588ca9e2c8403d2bf41d5dfe461078eaf25d44a7368050
 sprint_key: 3-3-tính-streak-theo-tuần-cho-target-1-6-7
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -147,9 +147,7 @@ human_approval:
   approved_commit: "43625b8703e49f2548ca07aa33360011505e177b"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-12T03:43:33.610Z"
