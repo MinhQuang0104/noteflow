@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:42b7bd5293a1f846a0dec8276996c92eff4da2594bcf19b783d4a526af3bc31f
 sprint_key: 3-5-lên-lịch-thay-đổi-target
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -124,8 +124,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-3-5/finalization.json
+  receipt_digest: sha256:bcc841b31bb263aaa76b805f441e9a3e1d7030c4de56ebb41873c4ebe9cc305b
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:3651ebeb8fb0abe9d0ea9e25696d9c5515d916bed630b511463bbf51a0ac516a
+  implementation_commit_set_digest: sha256:13c943362b5ebf50dcfd328386e6eaf39d0c6595039e940ef123cb7101d572ea
+  final_scoped_tree_digest: sha256:e41e67db8130b1b832519a20505d2aa9ecd96e12d0686a1ef76f20c76e992bfb
+  prepared_from_head: 64e2353b4ce11acc4284512df8d2664349b2d98f
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 autopilot:
   schema_version: 1

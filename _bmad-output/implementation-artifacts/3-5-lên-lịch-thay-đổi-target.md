@@ -1,7 +1,7 @@
 ---
 story_id: "3.5"
 title: Lên lịch thay đổi target
-status: in-progress
+status: review
 ---
 
 # Story 3.5: Lên lịch thay đổi target
@@ -68,3 +68,79 @@ As a chủ tài khoản, I want thay đổi target từ tuần sau, So that hist
 - ux: docs/ux/ux-spec.md#pf-07-sửa-lịch-sử-mục-tiêu-và-lưu-trữ-challenge
 - ux: docs/ux/ux-spec.md#52-challenge-và-hôm-nay
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-3-5/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json (sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6); _bmad-output/implementation-artifacts/receipts/story-3-5/B-verification.json (sha256:f2f72b95ef2ef2669e013927016e4d731dbd5ba80b8e532394694b648fb69c27)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json (sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6); _bmad-output/implementation-artifacts/receipts/story-3-5/B-verification.json (sha256:f2f72b95ef2ef2669e013927016e4d731dbd5ba80b8e532394694b648fb69c27)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json (sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json (sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-3-5/A-verification.json (sha256:7c606b98427efbf605e0937e3a7e742e6f56021edff8befcd80f54af3bbe09c6); _bmad-output/implementation-artifacts/receipts/story-3-5/B-verification.json (sha256:f2f72b95ef2ef2669e013927016e4d731dbd5ba80b8e532394694b648fb69c27)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** challenge active **When** đặt target mới **Then** chỉ một pending target có hiệu lực Thứ Hai kế tiếp và UI hiển thị current/pending/effective date.
+- Evidenced behavior: **Given** pending target tồn tại **When** sửa hoặc hủy **Then** thay thế hoặc xóa đúng pending period, không đổi target hiện hành.
+- Evidenced behavior: **Given** pending target tồn tại **When** owner archive challenge **Then** pending target bị hủy trong cùng transaction với archive.
+- Evidenced behavior: **Given** đổi trong 1–6/7 **When** target có hiệu lực **Then** weekly streak tiếp tục theo kết quả và history cũ giữ target cũ.
+- Evidenced behavior: **Given** đổi giữa 1–6/7 và 7/7 **When** có hiệu lực **Then** current streak bắt đầu từ 0 theo đơn vị mới, không có warm-up mới và records theo từng đơn vị được giữ riêng.
+
+### File List
+
+- backend/app/Http/Controllers/ChallengeTargetController.php
+- backend/app/Modules/Challenges/Application/Commands/CancelPendingTargetCommand.php
+- backend/app/Modules/Challenges/Application/Commands/SetPendingTargetCommand.php
+- backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/CancelPendingTargetUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php
+- backend/app/Modules/Challenges/Application/UseCases/SetPendingTargetUseCase.php
+- backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php
+- backend/routes/api.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Feature/ChallengeArchiveTest.php
+- backend/tests/Feature/ChallengePendingTargetApiTest.php
+- backend/tests/Feature/ChallengePendingTargetTest.php
+- backend/tests/Feature/ChallengeProgressSummaryApiTest.php
+- backend/tests/Feature/ChallengeProgressSummaryTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- backend/tests/Unit/TargetTimelineTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/ChallengeTargetEditor.vue
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenge-streak.spec.ts
+- tests/e2e/challenge-target.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
