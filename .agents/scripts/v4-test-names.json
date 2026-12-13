@@ -436,6 +436,7 @@
   "dispatch stops when checks add an unclaimed resource or another Story holds it",
   "done cannot advance",
   "done is ready to integrate only while its completion evidence is READY",
+  "driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree",
   "duplicate AC",
   "duplicate Task",
   "duplicate paths across ordered slices are deduplicated and later Story slice owns them",

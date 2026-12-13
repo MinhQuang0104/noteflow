@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
@@ -103,7 +104,7 @@ function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHours = 7 }
         return ok(JSON.stringify(handler ? handler(w, input) : operation === 'prepare-rework' ? { status: 'READY', preview: { fingerprint: 'fp' } } : { status: 'APPLIED' }))
       }
       if (name === 'v4-ai-reviewer.mjs') {
-        w.reviewerCalls.push({ args: rest, cwd: options.cwd })
+        w.reviewerCalls.push({ args: rest, cwd: options.cwd, scriptPath })
         return ok(JSON.stringify(w.script.reviewers.shift() ?? { status: 'RECORDED', reasons: [] }))
       }
       if (name === 'story-registry.mjs') {
@@ -239,6 +240,26 @@ test('AI review: APPROVE continues the loop; CHANGES_REQUIRED applies the kernel
   assert.deepEqual(history.entries.map(item => [item.seq, item.slice, item.verdict]), [[1, 'A', 'CHANGES_REQUIRED'], [2, 'A', 'APPROVE']])
   assert.deepEqual(history.entries[0].findings.map(item => item.uid), ['R1-F-1', 'R1-F-2'])
   assert.ok(history.entries.every(item => item.run_id && item.at))
+})
+
+test('driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), review(), gate)
+  w.script.children.push(implement('backend/app/F1.php'), { effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'RECORDED', reasons: [], verdict: 'APPROVE' })
+  w.run()
+  const driverDir = path.dirname(fileURLToPath(new URL('./v4-overnight.mjs', import.meta.url)))
+  const worktree = path.resolve(w.wt('9.1'))
+  assert.ok(w.reviewerCalls.length >= 1)
+  for (const call of w.reviewerCalls) {
+    assert.ok(path.isAbsolute(call.scriptPath))
+    assert.equal(path.resolve(call.scriptPath), path.join(driverDir, 'v4-ai-reviewer.mjs'))
+    assert.equal(path.resolve(call.cwd), worktree)
+  }
+  const kernel = w.calls.filter(call => call.command === process.execPath && /^(story-registry|v4-story-runner|start-story)\.mjs$/.test(path.basename(call.args[0])))
+  assert.ok(kernel.length > 0)
+  for (const call of kernel) assert.equal(call.args[0].replaceAll('\\', '/'), `.agents/scripts/${path.basename(call.args[0])}`)
+  assert.ok(kernel.some(call => call.cwd && path.resolve(call.cwd) === worktree && path.basename(call.args[0]) === 'story-registry.mjs'))
 })
 
 test('AI review: an invalid verdict is retried once and then parks the Story; a needs-human finding parks at once', t => {
