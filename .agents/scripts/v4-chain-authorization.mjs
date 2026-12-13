@@ -10,6 +10,8 @@ import { loadBranching } from './branching.mjs'
 
 export const CHAIN_AUTHORIZATION_PATH = '_bmad-output/implementation-artifacts/chain-authorization.json'
 export const CHAIN_REVOCATIONS_PATH = '_bmad-output/implementation-artifacts/chain-revocations.json'
+/** Owner-only chain control files: a Story branch must never change them (the driver parks it before merging). */
+export const CHAIN_CONTROL_PATHS = [CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH]
 const TOP_KEYS = Object.freeze(['schema_version', 'chain_id', 'approver_type', 'approved_at', 'expires_at', 'forbidden_review_flags', 'stories'])
 const STORY_KEYS = Object.freeze(['id', 'sprint_key', 'plan_normative_digest', 'budgets'])
 const STORY_ID = /^\d+\.\d+$/

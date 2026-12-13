@@ -113,6 +113,7 @@ function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHours = 7 }
           const id = rest[1], worktree = rest[rest.indexOf('--worktree') + 1]
           const record = { storyId: id, generation: w.generation, worktree, lead: { sessionId: rest[rest.indexOf('--session') + 1] }, scopeRefreshes: [], ...(rest.includes('--chain') ? { chain: { chainId: 'c1', chainBaseCommit: sh(worktree, 'rev-parse', 'HEAD') } } : {}) }
           w.registry.set(id, record)
+          if (record.chain) { const dir = path.join(root, '.git/noteflow-v4-runs/stories'); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(record)) }
           return ok(JSON.stringify({ status: 'APPLIED', record }))
         }
         if (rest[0] === 'refresh-scope') {
@@ -313,6 +314,26 @@ test('a chain merge conflict aborts the merge and parks the Story as CHAIN_MERGE
   assert.equal(w.registry.has('9.1'), true)
 })
 
+const REVOCATIONS = '_bmad-output/implementation-artifacts/chain-revocations.json'
+const AUTHORIZATION = '_bmad-output/implementation-artifacts/chain-authorization.json'
+const PROTECTED = [['edits chain-authorization.json', AUTHORIZATION, false], ['edits chain-revocations.json', REVOCATIONS, true], ['adds chain-revocations.json', REVOCATIONS, false]]
+for (const [name, file, existing] of PROTECTED) {
+  test(`a Story that ${name} is parked as CHAIN_CONTROL_FILE_TOUCHED and never merged`, t => {
+    const w = world(t)
+    if (existing) w.commit(w.chainRoot, file, '{"schema_version":1,"chain_id":"c1","stories":[]}\n', 'chain revocations')
+    w.statuses('9.1', cont(), gate)
+    w.script.children.push(implement(file, '{"schema_version":1,"chain_id":"c1","stories":[{"id":"9.9","at":"2026-12-12T00:00:00Z"}]}\n'))
+    const before = sh(w.root, 'rev-parse', 'chain')
+    w.run()
+    assert.deepEqual(w.story('9.1').stop.reasons, ['CHAIN_CONTROL_FILE_TOUCHED'])
+    assert.deepEqual(w.story('9.1').stop.touched, [file])
+    assert.match(w.story('9.1').stop.ownerAction, /only the owner may change/)
+    assert.equal(sh(w.root, 'rev-parse', 'chain'), before)
+    assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
+    assert.equal(w.registry.has('9.1'), true)
+  })
+}
+
 test('a Story that is finalized but not at the Human Gate is parked instead of merged', t => {
   const w = world(t, { stories: [DEFAULT_STORIES[0]] })
   w.statuses('9.1', gate)
@@ -463,7 +484,10 @@ test('a claimed Story from an earlier run resumes its loop, and a Story already 
   mkdirSync(path.join(second.root, '.git/noteflow-v4-runs/provisional'), { recursive: true })
   writeFileSync(path.join(second.root, '.git/noteflow-v4-runs/provisional/9.1.json'), JSON.stringify({ storyId: '9.1', state: 'PROVISIONAL_DONE', chain_id: 'c1', chain_merge_commit: 'e'.repeat(40), story_final_commit: 'f'.repeat(40) }))
   sh(second.root, 'worktree', 'add', '-q', '-b', 'feature/story-9-2', second.wt('9.2'), 'chain')
-  second.registry.set('9.2', { storyId: '9.2', generation: 4, worktree: second.wt('9.2'), lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: 'a'.repeat(40) }, scopeRefreshes: [] })
+  const held = { storyId: '9.2', generation: 4, worktree: second.wt('9.2'), lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: sh(second.wt('9.2'), 'rev-parse', 'HEAD') }, scopeRefreshes: [] }
+  second.registry.set('9.2', held)
+  mkdirSync(path.join(second.root, '.git/noteflow-v4-runs/stories'), { recursive: true })
+  writeFileSync(path.join(second.root, '.git/noteflow-v4-runs/stories/9.2.json'), JSON.stringify(held))
   second.statuses('9.2', cont(), gate)
   second.script.children.push(implement('backend/app/F2.php'))
   second.run()

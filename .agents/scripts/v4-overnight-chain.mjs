@@ -14,7 +14,7 @@ import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel
 import { handoffPaths } from './v4-plan-template.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
-import { CHAIN_AUTHORIZATION_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord } from './v4-chain-authorization.mjs'
+import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
   STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
   getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
@@ -165,6 +165,7 @@ const minutes = (from, to) => Math.max(0, Math.round((to.getTime() - from.getTim
 
 function chainTip(ctx) { return gitOk(ctx, ctx.root, ['rev-parse', `refs/heads/${ctx.chain.branch}`]) }
 function authBlob(ctx, tip) { return gitOk(ctx, ctx.root, ['rev-parse', `${tip}:${CHAIN_AUTHORIZATION_PATH}`]) }
+function revocationsBlob(ctx, tip) { return gitOk(ctx, ctx.root, ['rev-parse', `${tip}:${CHAIN_REVOCATIONS_PATH}`]) }
 function otherRefs(ctx) {
   const { candidateBranch, releaseBranch } = getBranching(ctx)
   return Object.fromEntries([candidateBranch, releaseBranch].map(name => [name, gitOk(ctx, ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])]))
@@ -193,9 +194,10 @@ function ownerAction(ctx, story, stop) {
   const reason = stop.reasons?.[0] ?? ''
   const where = `Story worktree ${story.worktree}`
   const abort = `story-registry.mjs release ${story.id} --generation ${story.generation} --abort`
+  if (reason === 'CHAIN_CONTROL_FILE_TOUCHED') return `Story branch ${stop.branch ?? ''} changes the chain control file(s) ${(stop.touched ?? []).join(', ')}, which only the owner may change. Remove that change from the branch (or rework the Story on a fresh base), then rerun the chain; the driver did not merge it.`
   if (reason === 'CHAIN_MERGE_CONFLICT') return `Merge ${stop.branch ?? 'the Story branch'} into ${ctx.chain.branch} by hand in the chain worktree and resolve the conflict, or rework the Story on a fresh base; then rerun the chain.`
   if (reason.startsWith('BUDGET_')) return `Raise the budget of Story ${story.id} with a new authorize-chain commit (v4-chain.mjs authorize), then rerun the chain.`
-  if (['NO_AUTHORIZATION', 'REVOKED'].includes(reason) || reason.startsWith('CHAIN_') && reason !== 'CHAIN_MERGE_CONFLICT') return `Check the chain authorization for Story ${story.id} (expiry, Plan digest, budgets); re-run authorize-chain if it changed, then rerun the chain.`
+  if (['NO_AUTHORIZATION', 'REVOKED'].includes(reason) || reason.startsWith('CHAIN_') && !['CHAIN_MERGE_CONFLICT', 'CHAIN_CONTROL_FILE_TOUCHED'].includes(reason)) return `Check the chain authorization for Story ${story.id} (expiry, Plan digest, budgets); re-run authorize-chain if it changed, then rerun the chain.`
   if (reason.startsWith('AI_REVIEW_NEEDS_HUMAN') || reason === 'AI_REVIEW_FORBIDDEN_FLAG') return `Review the slice yourself in the ${where} (owner review), then rerun the chain.`
   if (reason.startsWith('PLAN_MAINTENANCE_')) return `Decide the proposed Plan or product-intent change in the ${where} (the Lead may not make it), then rerun the chain.`
   if (reason === 'HUMAN_GATE_NOT_FINALIZED') return `Inspect the ${where}: the Plan asks for the Human Gate but finalization is not proven. Fix it, then rerun the chain.`
@@ -209,6 +211,7 @@ function safetyViolations(ctx, state) {
   const tip = chainTip(ctx)
   if (tip !== ctx.chain.tip) violations.push('CHAIN_TIP_MOVED')
   if ((tip && authBlob(ctx, tip)) !== ctx.chain.authBlob) violations.push('CHAIN_AUTHORIZATION_CHANGED')
+  if ((tip && revocationsBlob(ctx, tip)) !== ctx.chain.revBlob) violations.push('CHAIN_REVOCATIONS_CHANGED')
   const refs = otherRefs(ctx)
   for (const [name, value] of Object.entries(state.refs)) if (refs[name] !== value) violations.push(`REF_MOVED:${name}`)
   if (gitOk(ctx, ctx.chain.root, ['status', '--porcelain', '--untracked-files=all'])) violations.push('CHAIN_WORKTREE_DIRTY')
@@ -403,6 +406,11 @@ function finishStory(ctx, run, story, state, log) {
     mergeCommit = merges.find(([, ...parents]) => parents.includes(finalHead))?.[0]
     if (!mergeCommit) return park(ctx, story, log, ['CHAIN_MERGE_NOT_FOUND'], { detail: 'the Story is already contained in the chain without a merge commit of its own' })
   } else {
+    const start = storyChainStart(ctx.root, story.id, { exec: adapter(ctx) })
+    const changed = start ? gitOk(ctx, chainRoot, ['diff', '--name-only', `${start.chainBaseCommit}...${branch}`]) : null
+    if (changed === null) return park(ctx, story, log, ['CHAIN_BASE_UNKNOWN'], { branch, detail: 'the chain base of the Story claim is missing or the diff against it failed; the Story was not merged' })
+    const touched = changed.split(/\r?\n/).filter(file => CHAIN_CONTROL_PATHS.includes(file))
+    if (touched.length) return park(ctx, story, log, ['CHAIN_CONTROL_FILE_TOUCHED'], { branch, touched })
     const merged = gitRaw(ctx, chainRoot, ['merge', '--no-ff', '-m', `chore(chain): merge Story ${story.id}`, branch])
     if (merged.status !== 0) {
       gitRaw(ctx, chainRoot, ['merge', '--abort'])
@@ -411,6 +419,7 @@ function finishStory(ctx, run, story, state, log) {
     }
     mergeCommit = git(ctx, chainRoot, ['rev-parse', 'HEAD'])
     ctx.chain.tip = mergeCommit
+    if (revocationsBlob(ctx, mergeCommit) !== ctx.chain.revBlob) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_REVOCATIONS_CHANGED'] }; return log }
   }
   log.chainMergeCommit = mergeCommit
   log.finalCommit = finalHead
@@ -418,7 +427,10 @@ function finishStory(ctx, run, story, state, log) {
   if (marked.status !== 'APPLIED') return park(ctx, story, log, ['PROVISIONAL_MARK_FAILED', ...(marked.reasons ?? [])], { detail: `the Story is merged into ${ctx.chain.branch} at ${mergeCommit} but not marked` })
   const anchors = refreshChainAnchors(chainRoot, story.id)
   if (!['COMMITTED', 'NONE'].includes(anchors.status)) { log.stop = { kind: 'RUN_STOP', reasons: ['ANCHOR_REFRESH_FAILED', ...(anchors.reasons ?? [])] }; return log }
-  if (anchors.status === 'COMMITTED') ctx.chain.tip = anchors.commit
+  if (anchors.status === 'COMMITTED') {
+    ctx.chain.tip = anchors.commit
+    if (revocationsBlob(ctx, anchors.commit) !== ctx.chain.revBlob) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_REVOCATIONS_CHANGED'] }; return log }
+  }
   run.events.push({ at: ctx.now().toISOString(), kind: 'ANCHORS', story: story.id, status: anchors.status, changed: anchors.changed ?? [], stale: anchors.staleAfter ?? [] })
   log.anchors = { status: anchors.status, commit: anchors.commit ?? null, stale: anchors.staleAfter ?? [] }
   log.stop = { kind: 'PROVISIONAL_DONE', reasons: [] }
@@ -638,7 +650,7 @@ export function runChain(ctx) {
   const stop = (...reasons) => { report.runStop = reasons; report.events.push({ at: ctx.now().toISOString(), kind: 'RUN_STOP', detail: reasons.join(', ') }); return finish() }
 
   if (!chainBranch) return stop('CHAIN_BRANCH_NOT_CONFIGURED')
-  ctx.chain = { branch: chainBranch, root: null, tip: null, authBlob: null, id: null }
+  ctx.chain = { branch: chainBranch, root: null, tip: null, authBlob: null, revBlob: null, id: null }
   ctx.stories = []
   const reasons = preflight(ctx)
   if (reasons.length) return stop(...reasons)
@@ -653,6 +665,7 @@ export function runChain(ctx) {
   report.chainId = ctx.chain.id
   ctx.chain.tip = chainTip(ctx)
   ctx.chain.authBlob = ctx.chain.tip && authBlob(ctx, ctx.chain.tip)
+  ctx.chain.revBlob = ctx.chain.tip && revocationsBlob(ctx, ctx.chain.tip)
   const registry = node(ctx, ctx.root, 'story-registry.mjs', ['status', '--json'])
   const claimed = new Map((registry.records ?? []).filter(record => record.chain).map(record => [record.storyId, record]))
   const resumable = new Map()
@@ -671,6 +684,7 @@ export function runChain(ctx) {
   report.events.push({ at: ctx.now().toISOString(), kind: 'SYNC', detail: syncedTip === ctx.chain.tip ? `${chainBranch} already contains ${integrationBranch}` : `merged ${integrationBranch} into ${chainBranch}` })
   const syncedAuth = syncedTip && authBlob(ctx, syncedTip)
   if (syncedAuth !== ctx.chain.authBlob) return stop('CHAIN_AUTHORIZATION_CHANGED')
+  if ((syncedTip && revocationsBlob(ctx, syncedTip)) !== ctx.chain.revBlob) return stop('CHAIN_REVOCATIONS_CHANGED')
   ctx.chain.tip = syncedTip
 
   const session = `overnight-chain-${runId}`

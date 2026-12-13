@@ -338,6 +338,9 @@ Deviations from the sections above, as built:
   worktree copy must stay byte-identical to it. Revocations are the exception: `chain-revocations.json` is read from the `chain` tip,
   so a revocation made later still stops a running Story (`CHAIN_REVOKED`, `autopilot-status` `REVOKED`); a newer `authorize`
   supersedes older revocations.
+- Control-file guard: before merging a finished Story the driver diffs it against its chain base, and a branch that adds, edits or deletes
+  `chain-authorization.json` or `chain-revocations.json` is parked as `CHAIN_CONTROL_FILE_TOUCHED` and not merged; after every merge and
+  anchor commit the `chain-revocations.json` blob at the chain tip must be unchanged, else the run stops (`CHAIN_REVOCATIONS_CHANGED`).
 - `PROVISIONAL_DONE` records live in `<git-common-dir>/noteflow-v4-runs/provisional/<id>.json` (not committed) and keep a `history`;
   states are `PROVISIONAL_DONE`, `COMPLETED`, `REJECTED`, `NEEDS_REDO`.
 - `promote` branches at the completion merge commit itself and refuses while any Story that is only `PROVISIONAL_DONE` sits below it
