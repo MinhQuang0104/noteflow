@@ -1,0 +1,2936 @@
+{
+  "schema_version": 1,
+  "story_id": "3.6",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819",
+  "baseline_commit": "23b84f160ee3b9a37d4a7d89caaaf3fb4270f3a7",
+  "subject_digest": "sha256:c8dfeb276b741e7cec281d5978961eee3fee37d00d5e0b1fd4f0c7ea1199e8ed",
+  "created_from_head": "74412ed324cf0b1d8da95d159b09f41b6b2dc819",
+  "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+  "commands": [
+    {
+      "command": "check:backend-full-suite",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:backend-archive-focused",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:backend-pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:backend-analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:frontend-focused-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-6 worktree (feature/story-3-6)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "backend/tests/Unit/ArchiveFreezeTest.php",
+      "backend/tests/Unit/ProgressEngineTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/__tests__/challenges.spec.ts"
+    ],
+    "matchedPaths": [
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "backend/tests/Unit/ArchiveFreezeTest.php",
+      "backend/tests/Unit/ProgressEngineTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/__tests__/challenges.spec.ts"
+    ],
+    "coveredPaths": [
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+      "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+      "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+      "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "backend/tests/Unit/ArchiveFreezeTest.php",
+      "backend/tests/Unit/ProgressEngineTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/__tests__/challenges.spec.ts"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/views/__tests__/challenges.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:be556d26ef0d35f9a836a4f7ff974a3598a61f4489bde0800c587ba5e80fd922"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:3f264be3113021450f1c608b35d0bf4bb4a3ea309d40f750756b1835f365cbf5"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:87bfe442d0f4c65bb9d9ce222989c1cbd50f7753d5f132c0248618b7dcc5fd87"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:516320233df026cc7df5446b9ec05e2407902c79aa2163941cf9bccb01e8e4b6"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "today-view",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/challenges.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a29728460aba7b36f048bded5f8b72eb0b2236f488bc177cadf343629f5be2d1"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:95a2a3a971f14f716b2d4d37cd6cdc87b6750786ee7a2da7fe826f87e6261a32"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-backend",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b8b3724030f464ee9139b869065ec23e72b712080190c9b648483b2a5e792f14"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-3e7e01611162-backend-test-1  Healthy",
+            "evidence_ref": "sha256:6a11d9f77425b01681750a425eac01ea1459b788bc88b6ebb8d6772b876758c5"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:552e5d13e40ad233493fda2cf2e78c97179431a20c9e68a23013f202b1db473f"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-client",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:1cc5e0029a0b29c389451777db83a578b80961df3b3d3d0789f784451b7ee580"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:2cfddfbac6563b079d4b05bf3b0ab4ede6fc2e9e39b1bb2482ececc02fafc242"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:f01b7b70314d490bbee7d39e2c376ce09aea4f074dcbe377defd48af375750c0"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-3e7e01611162-backend-test-1  Healthy",
+            "evidence_ref": "sha256:6a11d9f77425b01681750a425eac01ea1459b788bc88b6ebb8d6772b876758c5"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:552e5d13e40ad233493fda2cf2e78c97179431a20c9e68a23013f202b1db473f"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-client",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a201e1eaca64af6fcc8ee92ed17af927aa9c47cbeb6015e4f48ff523482ce1e6"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:6ee2ee791da91342f960a34dcea35e88254eeba76503bc1e338be78787ee8342"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-backend",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+            "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+            "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+            "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+            "backend/tests/Contract/ChallengeContractTest.php",
+            "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+            "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+            "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+            "backend/tests/Feature/ChallengeWeekDaysTest.php",
+            "backend/tests/Unit/ArchiveFreezeTest.php",
+            "backend/tests/Unit/ProgressEngineTest.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:3935d05eb264f23081f50f57a39c89edd77ed43b65aae43690f52816429a659a"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-3e7e01611162-backend-test-1  Healthy",
+            "evidence_ref": "sha256:6a11d9f77425b01681750a425eac01ea1459b788bc88b6ebb8d6772b876758c5"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:552e5d13e40ad233493fda2cf2e78c97179431a20c9e68a23013f202b1db473f"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-client",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:5c3207dad076236aec44b3086a563207aee04761064b9303fcbcd75f33f5f819"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:d38bce574dbef0ab3cac7f300c98e92c96c5a3c10ef3fd6ed1760d76459bb525"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeWeekHistory.vue",
+            "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+            "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+            "frontend/src/views/__tests__/challenges.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:0a7531476c1ac84869ab7e4f9798b78926ddb2e2f8d34c614ddb9571544feb6f"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:e0ff661408a131f0a33c7797753fa0ce4dab3ca890e8feb55e04ef271f5bca01"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  8 passed (8)",
+            "evidence_ref": "sha256:f729acab0ce4e57c78d20b97f3de61ccfa81d5ff70f715ec43047c7e6b3aecdd"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-backend",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ad4b4e14c580e23a964dd708ef758f168c3ad5d00974051844fcde31efae4ad5"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-3e7e01611162-backend-test-1  Healthy",
+            "evidence_ref": "sha256:6a11d9f77425b01681750a425eac01ea1459b788bc88b6ebb8d6772b876758c5"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:552e5d13e40ad233493fda2cf2e78c97179431a20c9e68a23013f202b1db473f"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-client",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:9b5c9a26008b608e9e2289a2559fcd8f76861c2b8122c66bf8ad4897ef682a37"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "completion-conflicts",
+        "changedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+          "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+          "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/challenges.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a7430fea430d32d8ff0158d0ecffc6e0aea1f0c221d6cd1108c6d067986f9f5f"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:e0ff661408a131f0a33c7797753fa0ce4dab3ca890e8feb55e04ef271f5bca01"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:f9a827df800b0a1837629c61bfd5ab41e29cfd8d08772f1147c9732f07232598"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:be556d26ef0d35f9a836a4f7ff974a3598a61f4489bde0800c587ba5e80fd922",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:efd02509efcfc20041fab33b7f24a8ff4c2c36da013885ea6351d6dda5506dc5",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "today-view",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "challenge-history-view",
+          "events-client",
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:3f264be3113021450f1c608b35d0bf4bb4a3ea309d40f750756b1835f365cbf5",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:87bfe442d0f4c65bb9d9ce222989c1cbd50f7753d5f132c0248618b7dcc5fd87",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:516320233df026cc7df5446b9ec05e2407902c79aa2163941cf9bccb01e8e4b6",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:f7a3400aef6c51c220952f21ce4920ea409fff5b102a262380965ea4dcb61d96",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a29728460aba7b36f048bded5f8b72eb0b2236f488bc177cadf343629f5be2d1",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:95a2a3a971f14f716b2d4d37cd6cdc87b6750786ee7a2da7fe826f87e6261a32",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b8b3724030f464ee9139b869065ec23e72b712080190c9b648483b2a5e792f14",
+        "recipe_refs": [
+          "notebooks-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-3e7e01611162-backend-test-1  Healthy",
+        "evidence_ref": "sha256:6a11d9f77425b01681750a425eac01ea1459b788bc88b6ebb8d6772b876758c5",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:552e5d13e40ad233493fda2cf2e78c97179431a20c9e68a23013f202b1db473f",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:1cc5e0029a0b29c389451777db83a578b80961df3b3d3d0789f784451b7ee580",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:2cfddfbac6563b079d4b05bf3b0ab4ede6fc2e9e39b1bb2482ececc02fafc242",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:f01b7b70314d490bbee7d39e2c376ce09aea4f074dcbe377defd48af375750c0",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a201e1eaca64af6fcc8ee92ed17af927aa9c47cbeb6015e4f48ff523482ce1e6",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:6ee2ee791da91342f960a34dcea35e88254eeba76503bc1e338be78787ee8342",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:3935d05eb264f23081f50f57a39c89edd77ed43b65aae43690f52816429a659a",
+        "recipe_refs": [
+          "challenges-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:5c3207dad076236aec44b3086a563207aee04761064b9303fcbcd75f33f5f819",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:d38bce574dbef0ab3cac7f300c98e92c96c5a3c10ef3fd6ed1760d76459bb525",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:0a7531476c1ac84869ab7e4f9798b78926ddb2e2f8d34c614ddb9571544feb6f",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:e0ff661408a131f0a33c7797753fa0ce4dab3ca890e8feb55e04ef271f5bca01",
+        "recipe_refs": [
+          "challenge-history-view",
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  8 passed (8)",
+        "evidence_ref": "sha256:f729acab0ce4e57c78d20b97f3de61ccfa81d5ff70f715ec43047c7e6b3aecdd",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ad4b4e14c580e23a964dd708ef758f168c3ad5d00974051844fcde31efae4ad5",
+        "recipe_refs": [
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:9b5c9a26008b608e9e2289a2559fcd8f76861c2b8122c66bf8ad4897ef682a37",
+        "recipe_refs": [
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a7430fea430d32d8ff0158d0ecffc6e0aea1f0c221d6cd1108c6d067986f9f5f",
+        "recipe_refs": [
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:f9a827df800b0a1837629c61bfd5ab41e29cfd8d08772f1147c9732f07232598",
+        "recipe_refs": [
+          "completion-conflicts"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-full-suite",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 45413,
+      "command_digest": "sha256:8dda0b153c41b922fd7f7ad4e6f687174cf298692c26978d4ea738f333c85498",
+      "output_digest": "sha256:2260df8c1b54bd4aaed1e346a7b1da68ac24de17a9cf08fe438b2f3d7e0a23bc",
+      "diagnostic_excerpt": "INFO  Nothing to migrate.  \n\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.02s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.06s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4fd3a41a912df3e6a5da9d0cb710c17fc7392373f64c7244cbaa1d5047044c78"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:12:25.697Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-52ce3eea641eaac4681ae770e63abe36ede871119b700a6d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-52ce3eea641eaac4681ae770e63abe36ede871119b700a6d.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-archive-focused",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 8961,
+      "command_digest": "sha256:894fea4fd7f743e5911f15071e54638321bb5395066dd74910ca6feb17fa418d",
+      "output_digest": "sha256:e0c926b49d55cba27233980251e3441b00087a40b8cbdd36af8b14079ae1f295",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.05s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ProgressEngineTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before the start date, after account-today and after archived_on do not count\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90monly distinct Done days inside the evaluated week count\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week not ended and below target is in_progress\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe Sunday of the current week is not ended yet\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week reaching its target is met even before it ends\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man ended week below target is not_met and ",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Contract/ChallengeContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f7e9901d77ca9fc4a1cbd508b5a1af347984ce75da4bb94ed526eb1b1a591ad7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:11.520Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-929a6acb5ef951023f7ba8182cc9c4698c3da9df1665095d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-929a6acb5ef951023f7ba8182cc9c4698c3da9df1665095d.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1750,
+      "command_digest": "sha256:faa6239eccd3a96b8777b3ff37edc8b110f4919ddad4754219fc75c63c1f27e6",
+      "output_digest": "sha256:8d4fa77fa858161e02b6fac76e049f6f3b1124be0fe76ab6bb2378eeaa9b5ca6",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 164 files",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:cb0ca10745f2a1c0de4f74425d810c6f9824d7f0e5cb31870c5803fa8b6d2889"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:20.818Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0bf0c2db7163415c4cbf6cb9ec5ed85d0fb29f11f32e549b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0bf0c2db7163415c4cbf6cb9ec5ed85d0fb29f11f32e549b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1764,
+      "command_digest": "sha256:881c5372d833dbd1ae68b9f6e3069b0d19e9e1a9fefbb516d8273e242f848853",
+      "output_digest": "sha256:51ac14c8adce24350578e344d84b71b19b689cbabacb7d671887087deca74e69",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/84 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 84/84 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:64f9edb365abd540034109a2f42740a5a973e794673fdfe89491b0ec39caa361"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:22.921Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-beee21dc751f4a0ae591ff6387ad4f9d802bf8e6c9aaa5a6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-beee21dc751f4a0ae591ff6387ad4f9d802bf8e6c9aaa5a6.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3058,
+      "command_digest": "sha256:e4ecf18b90ae404a43edc01d5865b02a8de3cdb6c84588d5f1634244541b1a66",
+      "output_digest": "sha256:484b11eb0747d949785fdb8634cff6e25e88abfdd1fdf920dfc8158ecea11534",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.91.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 75ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:25.064Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-394130cce2de559fcb191a41d54591cd9a7764eb231ee662",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-394130cce2de559fcb191a41d54591cd9a7764eb231ee662.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 706,
+      "command_digest": "sha256:8ade2889c973d27e3a6527b3462cf10ce8eeda6fdc2f3c4858edaee22817b666",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:28.493Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-74041408a7b1b6f37410879f97c7d1826098ed1671a307c0",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-74041408a7b1b6f37410879f97c7d1826098ed1671a307c0.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7411,
+      "command_digest": "sha256:86ea6c97c124b4a8ca072a7a1afe7a839830eb2300e019ee7f283e32d8ad435a",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:29.607Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-147f56d059d92852b9072f9a5105423d4c941177faee3275",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-147f56d059d92852b9072f9a5105423d4c941177faee3275.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3613,
+      "command_digest": "sha256:ad2a0f29dcd8c408e8351ad0e77cf2eee37c22b084e2c6d84bf058d8d3256488",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:37.320Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5e824c46644f960ea16f8a2dba7ebd08b58dbc6a968b8b19",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-5e824c46644f960ea16f8a2dba7ebd08b58dbc6a968b8b19.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5177,
+      "command_digest": "sha256:c0a873de107120a5999f0eae75a63909d24a0240a37697583a68df01d5f03276",
+      "output_digest": "sha256:5fdeca5f8b1859470395e1b85dac10490d990dc96de4bbeeae0dbcf0c78f106c",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/challenges.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/components/__tests__/ChallengeTargetEditor.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-3-6/frontend\n\n\n Test Files  4 passed (4)\n      Tests  82 passed (82)\n   Start at  20:13:42\n   Duration  4.13s (environment 66%, transform 13%, tests 12%, import 9%)\n\nEnvironment  jsdom was created 4 times · 6.02s total, 66% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c0ae8757fda0884188532e35999950eef4d04620be5abe010d82eb93d9ca440c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:41.297Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0ebdf61056f8d988633c48fbe5739d0df2a0fe362b9220a6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0ebdf61056f8d988633c48fbe5739d0df2a0fe362b9220a6.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeProgressSummaryQuery.php",
+        "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+        "backend/app/Modules/Challenges/Domain/Progress/WeeklyStreak.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+        "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "backend/tests/Unit/ArchiveFreezeTest.php",
+        "backend/tests/Unit/ProgressEngineTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-full-suite",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 45413,
+      "command_digest": "sha256:8dda0b153c41b922fd7f7ad4e6f687174cf298692c26978d4ea738f333c85498",
+      "output_digest": "sha256:2260df8c1b54bd4aaed1e346a7b1da68ac24de17a9cf08fe438b2f3d7e0a23bc",
+      "diagnostic_excerpt": "INFO  Nothing to migrate.  \n\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.02s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.06s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4fd3a41a912df3e6a5da9d0cb710c17fc7392373f64c7244cbaa1d5047044c78"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:12:25.697Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-52ce3eea641eaac4681ae770e63abe36ede871119b700a6d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-52ce3eea641eaac4681ae770e63abe36ede871119b700a6d.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-archive-focused",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 8961,
+      "command_digest": "sha256:894fea4fd7f743e5911f15071e54638321bb5395066dd74910ca6feb17fa418d",
+      "output_digest": "sha256:e0c926b49d55cba27233980251e3441b00087a40b8cbdd36af8b14079ae1f295",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.05s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ProgressEngineTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before the start date, after account-today and after archived_on do not count\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90monly distinct Done days inside the evaluated week count\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week not ended and below target is in_progress\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe Sunday of the current week is not ended yet\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week reaching its target is met even before it ends\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man ended week below target is not_met and ",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Unit/ArchiveFreezeTest.php",
+          "backend/tests/Feature/ChallengeProgressRecalculationTest.php",
+          "backend/tests/Unit/ProgressEngineTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryTest.php",
+          "backend/tests/Feature/ChallengeProgressSummaryApiTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Contract/ChallengeContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f7e9901d77ca9fc4a1cbd508b5a1af347984ce75da4bb94ed526eb1b1a591ad7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:11.520Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-929a6acb5ef951023f7ba8182cc9c4698c3da9df1665095d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-929a6acb5ef951023f7ba8182cc9c4698c3da9df1665095d.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1750,
+      "command_digest": "sha256:faa6239eccd3a96b8777b3ff37edc8b110f4919ddad4754219fc75c63c1f27e6",
+      "output_digest": "sha256:8d4fa77fa858161e02b6fac76e049f6f3b1124be0fe76ab6bb2378eeaa9b5ca6",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 164 files",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:cb0ca10745f2a1c0de4f74425d810c6f9824d7f0e5cb31870c5803fa8b6d2889"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:20.818Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0bf0c2db7163415c4cbf6cb9ec5ed85d0fb29f11f32e549b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0bf0c2db7163415c4cbf6cb9ec5ed85d0fb29f11f32e549b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1764,
+      "command_digest": "sha256:881c5372d833dbd1ae68b9f6e3069b0d19e9e1a9fefbb516d8273e242f848853",
+      "output_digest": "sha256:51ac14c8adce24350578e344d84b71b19b689cbabacb7d671887087deca74e69",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/84 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 84/84 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:64f9edb365abd540034109a2f42740a5a973e794673fdfe89491b0ec39caa361"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:22.921Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-beee21dc751f4a0ae591ff6387ad4f9d802bf8e6c9aaa5a6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-beee21dc751f4a0ae591ff6387ad4f9d802bf8e6c9aaa5a6.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3058,
+      "command_digest": "sha256:e4ecf18b90ae404a43edc01d5865b02a8de3cdb6c84588d5f1634244541b1a66",
+      "output_digest": "sha256:484b11eb0747d949785fdb8634cff6e25e88abfdd1fdf920dfc8158ecea11534",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.91.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 75ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:25.064Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-394130cce2de559fcb191a41d54591cd9a7764eb231ee662",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-394130cce2de559fcb191a41d54591cd9a7764eb231ee662.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 706,
+      "command_digest": "sha256:8ade2889c973d27e3a6527b3462cf10ce8eeda6fdc2f3c4858edaee22817b666",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:28.493Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-74041408a7b1b6f37410879f97c7d1826098ed1671a307c0",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-74041408a7b1b6f37410879f97c7d1826098ed1671a307c0.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7411,
+      "command_digest": "sha256:86ea6c97c124b4a8ca072a7a1afe7a839830eb2300e019ee7f283e32d8ad435a",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:29.607Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-147f56d059d92852b9072f9a5105423d4c941177faee3275",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-147f56d059d92852b9072f9a5105423d4c941177faee3275.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3613,
+      "command_digest": "sha256:ad2a0f29dcd8c408e8351ad0e77cf2eee37c22b084e2c6d84bf058d8d3256488",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:37.320Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5e824c46644f960ea16f8a2dba7ebd08b58dbc6a968b8b19",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-5e824c46644f960ea16f8a2dba7ebd08b58dbc6a968b8b19.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5177,
+      "command_digest": "sha256:c0a873de107120a5999f0eae75a63909d24a0240a37697583a68df01d5f03276",
+      "output_digest": "sha256:5fdeca5f8b1859470395e1b85dac10490d990dc96de4bbeeae0dbcf0c78f106c",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/challenges.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/components/__tests__/ChallengeTargetEditor.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-3-6/frontend\n\n\n Test Files  4 passed (4)\n      Tests  82 passed (82)\n   Start at  20:13:42\n   Duration  4.13s (environment 66%, transform 13%, tests 12%, import 9%)\n\nEnvironment  jsdom was created 4 times · 6.02s total, 66% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "74412ed324cf0b1d8da95d159b09f41b6b2dc819"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-6 worktree (feature/story-3-6)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-3e7e01611162-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c0ae8757fda0884188532e35999950eef4d04620be5abe010d82eb93d9ca440c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T13:13:41.297Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0ebdf61056f8d988633c48fbe5739d0df2a0fe362b9220a6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0ebdf61056f8d988633c48fbe5739d0df2a0fe362b9220a6.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_TIME_INVARIANT"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "backend-full-suite",
+      "backend-archive-focused",
+      "backend-pint",
+      "backend-analyse",
+      "contract-validate",
+      "contract-check",
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-focused-tests"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:2ae719a083af5a9e760fe86e3cf0ecece37a9b2a2b55a70c75c40ebc244e9562"
+}

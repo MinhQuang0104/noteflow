@@ -39,7 +39,9 @@
       "Bash(node *v4-chain.mjs*)",
       "PowerShell(node *v4-chain.mjs*)",
       "Bash(node *v4-ai-reviewer.mjs*)",
-      "PowerShell(node *v4-ai-reviewer.mjs*)"
+      "PowerShell(node *v4-ai-reviewer.mjs*)",
+      "Bash(node *story-registry.mjs allow-same-session*)",
+      "PowerShell(node *story-registry.mjs allow-same-session*)"
     ]
   }
 }

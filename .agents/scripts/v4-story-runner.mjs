@@ -651,8 +651,28 @@ function autopilotBudgetSnapshot(root, plan) {
   }
 }
 
-function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null) {
-  return { status: 'STOP', next_action: nextAction ?? null, reasons, budgets_remaining: budgetsRemaining }
+function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null, extra = {}) {
+  return { status: 'STOP', next_action: nextAction ?? null, reasons, budgets_remaining: budgetsRemaining, ...extra }
+}
+
+/**
+ * The phase boundary the Plan's next action opens, or null inside a phase.
+ * Phases (owner decisions PB-1..PB-3, 2026-12-12): start; each Lead slice
+ * (implement_slice of an `executor: lead` slice, with its verify and rework);
+ * verification and review of a worker slice (verify_slice after the worker's
+ * dispatch and checkpoint); finalize. Dispatching a worker slice, and its
+ * rework, stay inside the current phase.
+ */
+export function phaseBoundary(plan) {
+  const kind = plan?.next_action?.kind
+  if (kind === 'finalize_story') return 'finalize_story'
+  if (kind !== 'implement_slice' && kind !== 'verify_slice') return null
+  const sliceId = plan.next_action.target ?? plan.current_slice
+  const slice = (Array.isArray(plan.slices) ? plan.slices : []).find(item => item?.id === sliceId)
+  const worker = isWorkerExecutor(slice?.executor)
+  if (kind === 'implement_slice' && !worker) return `implement_slice:${sliceId}`
+  if (kind === 'verify_slice' && worker) return `verify_slice:${sliceId}`
+  return null
 }
 
 /**
@@ -661,11 +681,12 @@ function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null) {
  * check and must not create observations or infer in-memory verification
  * substates.
  */
-export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
+export function autopilotStatus(root, storyId, expectedHead, leadGeneration, session) {
   let plan = null
   try {
     if (!/^\d+\.\d+$/.test(storyId ?? '')) return autopilotStatusStop(null, ['INVALID_STORY_ID'])
     if (!SHA.test(expectedHead ?? '')) return autopilotStatusStop(null, ['INVALID_EXPECTED_HEAD'])
+    if (typeof session !== 'string' || !session.trim()) return autopilotStatusStop(null, ['SESSION_REQUIRED'])
     const relative = planRelative(storyId)
     if (!existsSync(path.join(root, relative))) return autopilotStatusStop(null, ['PLAN_MISSING'])
     if (!pointerIdle(root)) return autopilotStatusStop(null, ['V3_POINTER_NOT_IDLE'])
@@ -703,6 +724,8 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
 
     const fence = checkLeadGeneration(root, storyId, leadGeneration)
     if (fence.status !== 'READY') return autopilotStatusStop(nextAction, fence.reasons)
+    const lead = fence.record.lead
+    if (lead.sessionId !== session) return autopilotStatusStop(nextAction, ['SESSION_NOT_LEAD'])
     const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority })
     if (nextAction?.kind === 'complete_story') return autopilotStatusStop(nextAction, ['HUMAN_GATE'], budgetsRemaining)
     if (!AUTOPILOT_STATUS_ACTIONS.has(nextAction?.kind)) {
@@ -721,6 +744,13 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     }
     if (budgetsRemaining.time.elapsed_minutes >= budgetsRemaining.time.max_minutes) {
       return autopilotStatusStop(nextAction, ['BUDGET_TIME'], budgetsRemaining)
+    }
+    // One session works one phase: at the next boundary it stops for a fresh
+    // session (resume or takeover) unless it was bound to this boundary, or the
+    // owner waived it (one boundary, or the whole LOW-risk Story).
+    const boundary = phaseBoundary(plan)
+    if (boundary && lead.boundary !== boundary && lead.waiver !== 'story') {
+      return autopilotStatusStop(nextAction, ['PHASE_BOUNDARY'], budgetsRemaining, { boundary })
     }
     // Under a chain authorization a HIGH slice, or a MEDIUM slice its own Lead implemented, is reviewed by the
     // driver-launched AI reviewer instead of waiting for the owner (night chain, C1). The driver handles the stop.
@@ -790,14 +820,16 @@ export function runAction(root, storyId, expectedHead, options = {}) {
 function parseArguments(argv) {
   const [verb, storyId, ...tail] = argv
   if (verb === 'autopilot-status') {
-    let expectedHead, leadGeneration
+    const usage = 'USAGE: autopilot-status <epic.story> --expected-head <sha> --session <id> [--lead-generation <n>]'
+    let expectedHead, leadGeneration, session
     for (let index = 0; index < tail.length; index++) {
       if (tail[index] === '--expected-head' && !expectedHead && SHA.test(tail[index + 1] ?? '')) expectedHead = tail[++index]
+      else if (tail[index] === '--session' && session === undefined && (tail[index + 1] ?? '').trim() && !tail[index + 1].startsWith('--')) session = tail[++index]
       else if (tail[index] === '--lead-generation' && leadGeneration === undefined && /^[1-9]\d*$/.test(tail[index + 1] ?? '') && Number.isSafeInteger(Number(tail[index + 1]))) leadGeneration = Number(tail[++index])
-      else return { error: 'USAGE: autopilot-status <epic.story> --expected-head <sha> [--lead-generation <n>]' }
+      else return { error: usage }
     }
-    if (!/^\d+\.\d+$/.test(storyId ?? '') || !expectedHead) return { error: 'USAGE: autopilot-status <epic.story> --expected-head <sha> [--lead-generation <n>]' }
-    return { command: 'autopilot-status', storyId, expectedHead, leadGeneration }
+    if (!/^\d+\.\d+$/.test(storyId ?? '') || !expectedHead || !session) return { error: usage }
+    return { command: 'autopilot-status', storyId, expectedHead, leadGeneration, session }
   }
   if (!['run', 'execute'].includes(verb) || !/^\d+\.\d+$/.test(storyId ?? '')) return { error: CLI_USAGE }
   let expectedHead
@@ -836,6 +868,15 @@ function parseArguments(argv) {
   return { command: 'run', storyId, expectedHead, operation, inputFile, approveExactScope, startFingerprint, excludeUnrelated, autopilotAuthorization, revokeAutopilot, autopilotExtension, leadGeneration }
 }
 
+/**
+ * PB-1 mistake guard, not a security boundary: inside Claude Code a session
+ * flag must name this Claude session. Other vendors pass the flag alone.
+ */
+export function sessionEnvMismatch(session, env = process.env) {
+  const own = env.CLAUDE_CODE_SESSION_ID
+  return typeof own === 'string' && own.trim() && own !== session ? 'SESSION_ENV_MISMATCH' : null
+}
+
 function readCliInput(root, inputFile) {
   const file = path.resolve(root, inputFile)
   if (!existsSync(file)) return { error: 'INPUT_MISSING' }
@@ -852,7 +893,11 @@ function main() {
   const parsed = parseArguments(process.argv.slice(2))
   if (parsed.error) return invalidResult(parsed.error)
   const root = path.resolve(gitOutput(process.cwd(), ['rev-parse', '--show-toplevel'], 'GIT_ROOT_UNAVAILABLE'))
-  if (parsed.command === 'autopilot-status') return autopilotStatus(root, parsed.storyId, parsed.expectedHead, parsed.leadGeneration)
+  if (parsed.command === 'autopilot-status') {
+    const mismatch = sessionEnvMismatch(parsed.session)
+    if (mismatch) return invalidResult(mismatch)
+    return autopilotStatus(root, parsed.storyId, parsed.expectedHead, parsed.leadGeneration, parsed.session)
+  }
   if (!existsSync(path.join(root, planRelative(parsed.storyId)))) return invalidResult('PLAN_MISSING')
   const loaded = parsed.inputFile ? readCliInput(root, parsed.inputFile) : { value: undefined }
   if (loaded.error) return invalidResult(loaded.error)

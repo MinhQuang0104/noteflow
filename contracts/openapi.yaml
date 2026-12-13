@@ -2002,10 +2002,13 @@ components:
             - in_progress
             - met
             - not_met
+            - tracking_ended
           description: >-
-            met once done_days reaches target_days, even before the week ends; not_met for a
-            week whose Sunday is before account-today and below its target; in_progress
-            otherwise.
+            met once done_days reaches target_days, even before the week ends. Below its
+            target, the archive week of an archived challenge is tracking_ended ("Kết thúc theo
+            dõi", Story 3.6): it neither adds to nor breaks a streak and never turns into
+            not_met as time passes. Otherwise not_met for a week whose Sunday is before
+            account-today and below its target, and in_progress.
         warm_up:
           type: boolean
           description: >-
@@ -2028,6 +2031,8 @@ components:
         - current_target
         - pending_target
         - longest_streak_by_unit
+        - final
+        - final_week_status
       properties:
         counting_from:
           type: string
@@ -2112,6 +2117,27 @@ components:
               nullable: true
               minimum: 0
               description: Consecutive Done days.
+        final:
+          type: boolean
+          description: >-
+            True for an archived challenge (Story 3.6). Its current_streak is then "Chuỗi khi kết
+            thúc theo dõi": evaluated as of the archive date, it never decays as time passes but
+            is recalculated on the next read after a valid history edit within the start to
+            archive range. A 1 to 6/7 archive week that met its target adds one week; an unmet
+            one neither adds nor breaks. A 7/7 archive day that is Done counts; one not Done keeps
+            the streak up to the day before, and earlier missed days still break it. An archive in
+            the warm-up week gives 0.
+        final_week_status:
+          type: string
+          nullable: true
+          enum:
+            - met
+            - tracking_ended
+            - null
+          description: >-
+            The status of the archive week when final is true and streak_unit is week: met when
+            it reached its target, otherwise tracking_ended ("Kết thúc theo dõi"). Null for an
+            active challenge and for the day unit.
     PendingTarget:
       type: object
       additionalProperties: false

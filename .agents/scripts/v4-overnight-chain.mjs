@@ -4,6 +4,7 @@
 // touches develop, main or prod and never pushes. Everything outside the Story worktrees and the chain worktree is anchored
 // by the baseline, and any violation stops the whole run.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 
 import { frontmatter } from './check-story-plan.mjs'
@@ -296,9 +297,8 @@ function reviewPrepPrompt(story, status, head, slice) {
     `Overnight chain child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     `The driver, not you, reviews slice ${slice}: an independent AI reviewer reads the handoff you leave. Your task is only the verify half of verify_slice, and you must NOT record a review.`,
     'This step is the exception to the one-action rule above: autopilot-status returns STOP AI_REVIEW_REQUIRED, not CONTINUE. Follow only the instructions below.',
-    'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual. Run: ' +
-      `node .agents/scripts/v4-story-runner.mjs autopilot-status ${story.id} --expected-head ${head} --lead-generation ${story.generation}`,
-    `It stops with AI_REVIEW_REQUIRED for slice ${slice}. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
+    'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual.',
+    `The driver ran autopilot-status at HEAD ${head}: STOP AI_REVIEW_REQUIRED for slice ${slice}. Do not run autopilot-status yourself; the registry session is the driver's. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
     `Leave the exact verify payload at ${paths.payload} and the unchanged verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree).`,
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
     'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
@@ -429,12 +429,25 @@ function finishStory(ctx, run, story, state, log) {
 function storyLoop(ctx, run, story, state) {
   const log = story.log
   let previous = null
+  let resumedAt = null
   for (let step = 0; step < ctx.chainMaxActions; step++) {
     if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
     const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
-    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--lead-generation', String(story.generation)])
+    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--session', story.session, '--lead-generation', String(story.generation)])
     const reasons = status.reasons ?? []
     const kind = status.next_action?.kind
+    // Every child is a fresh Claude process, so a phase boundary only rebinds the registry to a new driver session
+    // (PB-2 resume), once per HEAD. Never an owner waiver.
+    if (status.status === 'STOP' && reasons.length === 1 && reasons[0] === 'PHASE_BOUNDARY' && resumedAt !== head) {
+      const next = `overnight-chain-${randomUUID()}`
+      const resumed = node(ctx, story.worktree, 'story-registry.mjs', ['resume', story.id, '--generation', String(story.generation), '--session', next])
+      if (resumed.status !== 'APPLIED') return park(ctx, story, log, ['RESUME_FAILED', ...(resumed.reasons ?? [])], { next_action: status.next_action ?? null, human: false })
+      story.session = next
+      rebaseline(ctx, state)
+      resumedAt = head
+      step -= 1
+      continue
+    }
     if (status.status === 'STOP' && reasons.includes('HUMAN_GATE') && kind === 'complete_story') return finishStory(ctx, run, story, state, log)
     const marker = `${head}:${status.status}:${kind}:${status.next_action?.target ?? status.next_action?.slice_id ?? ''}`
     if (status.status === 'STOP' && reasons.includes('AI_REVIEW_REQUIRED')) {

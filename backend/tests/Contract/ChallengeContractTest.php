@@ -506,6 +506,9 @@ test('week day history contract rejects an unknown reason, a short week and a nu
     // A warm-up week keeps its Done days and result.
     $validator->validate('GET', $path, new Response(200, $headers, json_encode(
         ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'warm_up' => true]], JSON_THROW_ON_ERROR)));
+    // The unmet archive week of an archived challenge (Story 3.6).
+    $validator->validate('GET', $path, new Response(200, $headers, json_encode(
+        ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => ['done_days' => 1, 'target_days' => 3, 'status' => 'tracking_ended', 'warm_up' => false]], JSON_THROW_ON_ERROR)));
 
     foreach ([
         ['week' => $week, 'days' => array_fill(0, 7, $day), 'evaluation' => [...$evaluation, 'warm_up' => null]],
@@ -671,6 +674,7 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
         'streak_unit' => 'week', 'current_streak' => 0, 'longest_streak' => 0,
         // No stored period keeps the default target of one.
         'current_target' => 1, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 0, 'day' => null],
+        'final' => false, 'final_week_status' => null,
     ]);
 
     // A 7/7 target has the day unit; a pending target comes with its effective Monday.
@@ -689,6 +693,7 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
         'streak_unit' => 'day', 'current_streak' => 0, 'longest_streak' => 0,
         'current_target' => 7, 'pending_target' => ['target_days' => 2, 'effective_from' => '2026-09-28'],
         'longest_streak_by_unit' => ['week' => null, 'day' => 0],
+        'final' => false, 'final_week_status' => null,
     ]);
 
     $foreign = (string) Str::uuid();
@@ -700,6 +705,30 @@ test('progress summary success and access branches satisfy OpenAPI contract', fu
     assertChallengeContractResponse($validator, 'GET', $path, $this->actingAs($owner)->getJson('/api/v1/challenges/'.Str::uuid().'/progress'), 404);
 });
 
+test('an archived challenge progress summary and its tracking_ended archive week satisfy OpenAPI contract', function () {
+    // Account-today 2026-09-21; the challenge started Saturday 2026-09-19 (warm-up week) and is
+    // archived on Monday 2026-09-21 with a 3/7 target and nothing Done.
+    completionContractClock();
+    $owner = createContractOwner();
+    $id = completionContractChallenge($owner);
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 3, 'effective_from' => '2026-09-19',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-21']);
+    $validator = challengeContractValidator();
+
+    $summary = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/progress");
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges/{id}/progress', $summary, 200);
+    expect($summary->json('final'))->toBeTrue()
+        ->and($summary->json('final_week_status'))->toBe('tracking_ended')
+        ->and($summary->json('current_streak'))->toBe(0);
+
+    $week = $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}/weeks/2026-09-21/days");
+    assertChallengeContractResponse($validator, 'GET', '/api/v1/challenges/{id}/weeks/{week_start}/days', $week, 200);
+    expect($week->json('evaluation'))->toBe(['done_days' => 0, 'target_days' => 3, 'status' => 'tracking_ended', 'warm_up' => false]);
+});
+
 test('progress summary contract rejects a missing anchor, a non-boolean warm-up flag, invalid streak fields and unknown fields', function () {
     $validator = challengeContractValidator();
     $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
@@ -708,10 +737,15 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         'counting_from' => '2026-09-21', 'warm_up_active' => true,
         'streak_unit' => 'week', 'current_streak' => 2, 'longest_streak' => 3,
         'current_target' => 3, 'pending_target' => null, 'longest_streak_by_unit' => ['week' => 3, 'day' => null],
+        'final' => false, 'final_week_status' => null,
     ];
 
     foreach ([
         $summary,
+        // Archived (Story 3.6): the frozen streak with its archive week status.
+        [...$summary, 'final' => true, 'final_week_status' => 'met'],
+        [...$summary, 'final' => true, 'final_week_status' => 'tracking_ended'],
+        [...$summary, 'streak_unit' => 'day', 'current_streak' => 9, 'longest_streak' => 12, 'final' => true],
         [...$summary, 'streak_unit' => 'day', 'current_streak' => 9, 'longest_streak' => 12],
         [...$summary, 'pending_target' => ['target_days' => 7, 'effective_from' => '2026-09-28'], 'longest_streak_by_unit' => ['week' => 3, 'day' => 12]],
         // Kept in the schema for clients written for Story 3.3; the server no longer sends it.
@@ -749,6 +783,13 @@ test('progress summary contract rejects a missing anchor, a non-boolean warm-up 
         [...$summary, 'longest_streak_by_unit' => ['week' => -1, 'day' => null]],
         [...$summary, 'longest_streak_by_unit' => ['week' => 3, 'day' => null, 'month' => 1]],
         [...$summary, 'longest_streak_by_unit' => 3],
+        array_diff_key($summary, ['final' => true]),
+        array_diff_key($summary, ['final_week_status' => true]),
+        [...$summary, 'final' => null],
+        [...$summary, 'final' => 'true'],
+        [...$summary, 'final' => true, 'final_week_status' => 'not_met'],
+        [...$summary, 'final' => true, 'final_week_status' => 'in_progress'],
+        [...$summary, 'final_week_status' => 'kết thúc theo dõi'],
     ] as $payload) {
         expect(fn () => $validator->validate('GET', $path, new Response(200, $headers, json_encode($payload, JSON_THROW_ON_ERROR))))
             ->toThrow(ValidationFailed::class);

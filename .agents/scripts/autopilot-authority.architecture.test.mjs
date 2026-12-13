@@ -84,7 +84,10 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
     'Bash(node *v4-chain.mjs*)',
     'PowerShell(node *v4-chain.mjs*)',
     'Bash(node *v4-ai-reviewer.mjs*)',
-    'PowerShell(node *v4-ai-reviewer.mjs*)'
+    'PowerShell(node *v4-ai-reviewer.mjs*)',
+    // PB-3 (2026-12-12): the phase-boundary waiver is an owner operation.
+    'Bash(node *story-registry.mjs allow-same-session*)',
+    'PowerShell(node *story-registry.mjs allow-same-session*)'
   ]
   assert.deepEqual(settings.permissions.deny, expectedDeny)
 })

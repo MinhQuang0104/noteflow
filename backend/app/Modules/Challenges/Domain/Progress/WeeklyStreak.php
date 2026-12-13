@@ -10,8 +10,9 @@ use InvalidArgumentException;
  * evaluated weeks (AD-3) and never stored: each met week adds exactly one week however many
  * days above the target were Done, the current week adds once met and never breaks while it
  * is in progress, an ended week below its target resets the current streak to zero, and
- * weeks before counting_from (including the warm-up week) neither add nor break. The longest
- * streak is the longest run over the whole history.
+ * weeks before counting_from (including the warm-up week) neither add nor break. A
+ * tracking_ended archive week (FR-042) is the last week and, like an in-progress week, neither
+ * adds nor breaks. The longest streak is the longest run over the whole history.
  */
 final readonly class WeeklyStreak
 {
@@ -21,20 +22,20 @@ final readonly class WeeklyStreak
     ) {}
 
     /**
-     * @param  iterable<WeekEvaluation>  $weeks  consecutive weeks in calendar order; only the last may be in progress
+     * @param  iterable<WeekEvaluation>  $weeks  consecutive weeks in calendar order; only the last may be in progress or tracking_ended
      */
     public static function fromWeeks(iterable $weeks, string $countingFrom): self
     {
         $run = 0;
         $longest = 0;
         $previous = null;
-        $inProgressSeen = false;
+        $openSeen = false;
         foreach ($weeks as $week) {
             if ($previous !== null && $week->weekStart !== self::nextMonday($previous)) {
                 throw new InvalidArgumentException('Weeks of a streak must be consecutive and in calendar order.');
             }
-            if ($inProgressSeen) {
-                throw new InvalidArgumentException('Only the last week of a streak may be in progress.');
+            if ($openSeen) {
+                throw new InvalidArgumentException('Only the last week of a streak may be in progress or tracking_ended.');
             }
             $previous = $week->weekStart;
 
@@ -48,7 +49,8 @@ final readonly class WeeklyStreak
             } elseif ($week->status === WeekEvaluation::NOT_MET) {
                 $run = 0;
             } else {
-                $inProgressSeen = true;
+                // in_progress or tracking_ended: neither adds nor breaks.
+                $openSeen = true;
             }
         }
 

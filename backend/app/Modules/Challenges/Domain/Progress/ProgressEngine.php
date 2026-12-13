@@ -10,16 +10,20 @@ use InvalidArgumentException;
  * The one progress engine (AD-3): weekly results derive only from persisted facts (start
  * date, archived_on, target periods and Done days), never from a stored count. Pure: no
  * database, clock or framework; account-today is passed in. Dates are Y-m-d strings, so
- * lexical comparison is calendar order.
+ * lexical comparison is calendar order. An archived challenge is evaluated as of archived_on
+ * (FR-042): its weeks and streaks never change as account-today moves on after the archive
+ * date, only when its facts change.
  */
 final readonly class ProgressEngine
 {
     /**
      * Counts distinct Done days of the week from the start date up to the earliest of the
      * week end, account-today and archived_on. A week is met once the count reaches its
-     * target, even before it ends; otherwise it is not_met once its Sunday is before
-     * account-today, and in_progress until then. The week containing a mid-week start date
-     * is marked warm_up (StreakAnchor); its Done days and status are kept as they are.
+     * target, even before it ends. Below its target, the week of archived_on (or a later one)
+     * is tracking_ended (FR-042), whatever account-today is; any other week is not_met once
+     * its Sunday is before account-today, and in_progress until then. The week containing a
+     * mid-week start date is marked warm_up (StreakAnchor); its Done days and status are kept
+     * as they are.
      *
      * @param  iterable<string>  $doneDates  local dates whose stored state is Done
      */
@@ -53,6 +57,7 @@ final readonly class ProgressEngine
 
         $status = match (true) {
             $doneDays >= $targetDays => WeekEvaluation::MET,
+            $archivedOn !== null && $weekEnd >= $archivedOn => WeekEvaluation::TRACKING_ENDED,
             $weekEnd < $accountToday => WeekEvaluation::NOT_MET,
             default => WeekEvaluation::IN_PROGRESS,
         };
@@ -113,7 +118,8 @@ final readonly class ProgressEngine
      * counted day (account-today, or archived_on when earlier), ignoring week boundaries. The
      * summary uses streaks(), which splits the history at unit switches. Recalculated from facts on every
      * call, so a backfill or undo of any day changes it. The weekly evaluation of the same
-     * days is unaffected.
+     * days is unaffected. An archived challenge is read as of archived_on (FR-042): an archive
+     * day that is not Done keeps the streak up to the day before, like today.
      *
      * @param  iterable<string>  $doneDates  local dates whose stored state is Done
      */
@@ -129,7 +135,9 @@ final readonly class ProgressEngine
             throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
         }
 
-        return DailyStreak::fromDays($doneDates, $countingFrom, min($accountToday, $archivedOn ?? $accountToday), $accountToday);
+        $asOf = self::asOf($accountToday, $archivedOn);
+
+        return DailyStreak::fromDays($doneDates, $countingFrom, $asOf, $asOf);
     }
 
     /**
@@ -143,8 +151,15 @@ final readonly class ProgressEngine
      * per unit over all segments of that unit, never converted or added across units, and is
      * null for a unit that has no segment, except the current unit, which is at least 0.
      *
+     * An archived challenge is read as of archived_on (FR-042), so the result never changes as
+     * account-today moves on: a met archive week adds one week and an unmet one is
+     * tracking_ended, neither adding nor breaking; a 7/7 archive day not Done keeps the streak up
+     * to the day before, and earlier misses still break it. final_week_status is the status of
+     * the archive week (met or tracking_ended) when the challenge is archived in the week unit,
+     * and null otherwise.
+     *
      * @param  iterable<string>  $doneDates  local dates whose stored state is Done
-     * @return array{unit: 'week'|'day', current: int, longest: array{week: ?int, day: ?int}}
+     * @return array{unit: 'week'|'day', current: int, longest: array{week: ?int, day: ?int}, final_week_status: 'met'|'tracking_ended'|null}
      */
     public function streaks(
         string $startDate,
@@ -158,18 +173,24 @@ final readonly class ProgressEngine
             || ($archivedOn !== null && ! ChallengeDayWindow::isCalendarDate($archivedOn))) {
             throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
         }
-        $lastDay = min($accountToday, $archivedOn ?? $accountToday);
+        $lastDay = self::asOf($accountToday, $archivedOn);
         $lastWeekStart = TargetTimeline::mondayOf($lastDay);
         $unit = $timeline->unitForWeek($lastWeekStart);
         $longest = [TargetTimeline::UNIT_WEEK => null, TargetTimeline::UNIT_DAY => null];
         $longest[$unit] = 0;
-        if ($lastDay < $countingFrom) {
-            return ['unit' => $unit, 'current' => 0, 'longest' => $longest];
-        }
 
         $done = [];
         foreach ($doneDates as $date) {
             $done[] = $date;
+        }
+
+        $finalWeekStatus = null;
+        if ($archivedOn !== null && $unit === TargetTimeline::UNIT_WEEK) {
+            // The week holding archived_on always ends on or after it: met or tracking_ended.
+            $finalWeekStatus = $this->evaluateWeek(TargetTimeline::mondayOf($archivedOn), $startDate, $lastDay, $archivedOn, $timeline, $done)->status;
+        }
+        if ($lastDay < $countingFrom) {
+            return ['unit' => $unit, 'current' => 0, 'longest' => $longest, 'final_week_status' => $finalWeekStatus];
         }
 
         /** @var list<array{unit: 'week'|'day', weeks: non-empty-list<string>}> $segments */
@@ -189,10 +210,10 @@ final readonly class ProgressEngine
             $first = $segment['weeks'][0];
             if ($segment['unit'] === TargetTimeline::UNIT_DAY) {
                 $segmentEnd = min((new DateTimeImmutable(end($segment['weeks'])))->modify('+6 days')->format('Y-m-d'), $lastDay);
-                $streak = DailyStreak::fromDays($done, $first, $segmentEnd, $accountToday);
+                $streak = DailyStreak::fromDays($done, $first, $segmentEnd, $lastDay);
             } else {
                 $streak = WeeklyStreak::fromWeeks(array_map(
-                    fn (string $week): WeekEvaluation => $this->evaluateWeek($week, $startDate, $accountToday, $archivedOn, $timeline, $done),
+                    fn (string $week): WeekEvaluation => $this->evaluateWeek($week, $startDate, $lastDay, $archivedOn, $timeline, $done),
                     $segment['weeks'],
                 ), $first);
             }
@@ -200,6 +221,15 @@ final readonly class ProgressEngine
             $current = $streak->current;
         }
 
-        return ['unit' => $unit, 'current' => $current, 'longest' => $longest];
+        return ['unit' => $unit, 'current' => $current, 'longest' => $longest, 'final_week_status' => $finalWeekStatus];
+    }
+
+    /**
+     * The day an evaluation is read as of: account-today, or archived_on when the challenge is
+     * archived and that date is not later (FR-042).
+     */
+    private static function asOf(string $accountToday, ?string $archivedOn): string
+    {
+        return $archivedOn !== null ? min($accountToday, $archivedOn) : $accountToday;
     }
 }

@@ -13,7 +13,7 @@ import { useSyncStore } from '../../stores/sync'
 import ChallengesView from '../ChallengesView.vue'
 
 /** The target and per-unit record fields of the summary (Story 3.5). */
-const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null } }
+const summaryTargets = { current_target: 3, pending_target: null, longest_streak_by_unit: { week: 0, day: null }, final: false, final_week_status: null }
 
 // List rows carry the shared week projection and today state (Story 2.2).
 const listItem = (challenge: challengesApi.Challenge): challengesApi.ChallengeListItem => ({

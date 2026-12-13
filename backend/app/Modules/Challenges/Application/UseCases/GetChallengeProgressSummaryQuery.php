@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
  * counting, whether its warm-up week is running, and its streak, all on the server
  * account-today, never the device date. Streaks are recalculated from facts on every read
  * (AD-3). Read-only; it carries the target in effect, the pending target and the record of
- * each unit (Story 3.5); Story 3.6 extends it with the archive freeze.
+ * each unit (Story 3.5) and, for an archived challenge, the archive freeze (Story 3.6, FR-042):
+ * final is true and the streak is "Chuỗi khi kết thúc theo dõi", read as of archived_on so it
+ * never decays with time but changes on the next read after a valid history edit.
  */
 final readonly class GetChallengeProgressSummaryQuery
 {
@@ -27,7 +29,9 @@ final readonly class GetChallengeProgressSummaryQuery
      * counted day (account-today, or archived_on when earlier) picks the unit: 1–6/7 counts
      * met weeks, 7/7 counts Done days. The history splits into unit segments
      * (ProgressEngine::streaks): the current streak runs in the current unit only, and
-     * longest_streak is the record of the current unit, also listed per unit.
+     * longest_streak is the record of the current unit, also listed per unit. final_week_status
+     * is met or tracking_ended for the archive week of a challenge archived in the week unit,
+     * and null otherwise.
      *
      * @return array{
      *     counting_from: string,
@@ -38,6 +42,8 @@ final readonly class GetChallengeProgressSummaryQuery
      *     current_target: int,
      *     pending_target: array{target_days: int, effective_from: string}|null,
      *     longest_streak_by_unit: array{week: ?int, day: ?int},
+     *     final: bool,
+     *     final_week_status: 'met'|'tracking_ended'|null,
      * }|null
      */
     public function execute(int $ownerId, string $challengeId): ?array
@@ -87,6 +93,8 @@ final readonly class GetChallengeProgressSummaryQuery
             'current_target' => $timeline->targetForWeek($context->weekStart),
             'pending_target' => $timeline->pendingAfter($context->accountDate),
             'longest_streak_by_unit' => $streaks['longest'],
+            'final' => $archivedOn !== null,
+            'final_week_status' => $streaks['final_week_status'],
         ];
     }
 }

@@ -24,7 +24,8 @@
     "tests/e2e/challenge-streak.spec.ts",
     "frontend/src/components/ChallengeTargetEditor.vue",
     "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
-    "tests/e2e/challenge-target.spec.ts"
+    "tests/e2e/challenge-target.spec.ts",
+    "tests/e2e/challenge-archive-streak.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeWeekHistory.vue": "84c61ff98768ffbcdfe5378b1a7f0deb8808d691",
@@ -47,6 +48,7 @@
     "tests/e2e/challenge-streak.spec.ts": "0b337a607fc686a015561363ecbad38b5a71d0dd",
     "frontend/src/components/ChallengeTargetEditor.vue": "b25583c42ff9381702661a236721dfe6e865f0c4",
     "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts": "61c7d9eb406d376ae09cd055a3928f7b18fe54a0",
-    "tests/e2e/challenge-target.spec.ts": "72e75d8b0d29c18793c8fc4c35cd57d08b3afa33"
+    "tests/e2e/challenge-target.spec.ts": "72e75d8b0d29c18793c8fc4c35cd57d08b3afa33",
+    "tests/e2e/challenge-archive-streak.spec.ts": "294ce8c344221fefe7a2256e156017a58bf65b40"
   }
 }

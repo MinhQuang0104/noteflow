@@ -6,7 +6,8 @@ namespace App\Modules\Challenges\Domain\Progress;
  * The result of one Monday-to-Sunday week: Done days counted by the engine, the target
  * in effect for that week and its status. Done days may exceed the target, up to seven.
  * A warm-up week (StreakAnchor) keeps its Done days and status but never counts toward
- * or breaks a streak.
+ * or breaks a streak. The week of archived_on that did not meet its target is
+ * tracking_ended (FR-042): it neither adds to nor breaks the streak, whenever it is read.
  */
 final readonly class WeekEvaluation
 {
@@ -16,7 +17,9 @@ final readonly class WeekEvaluation
 
     public const NOT_MET = 'not_met';
 
-    /** @param  self::IN_PROGRESS|self::MET|self::NOT_MET  $status */
+    public const TRACKING_ENDED = 'tracking_ended';
+
+    /** @param  self::IN_PROGRESS|self::MET|self::NOT_MET|self::TRACKING_ENDED  $status */
     public function __construct(
         public string $weekStart,
         public string $weekEnd,

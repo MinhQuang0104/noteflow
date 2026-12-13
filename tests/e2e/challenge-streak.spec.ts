@@ -117,6 +117,8 @@ async function installWarmUpFakeServer(
         current_target: 3,
         pending_target: null,
         longest_streak_by_unit: { week: 0, day: null },
+        final: false,
+        final_week_status: null,
       })
     }
 

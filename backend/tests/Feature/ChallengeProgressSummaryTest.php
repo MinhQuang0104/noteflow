@@ -52,7 +52,7 @@ function progressSummaryChallenge(User $owner, string $startDate, int $targetDay
 /**
  * The expected summary. A 1–6/7 target has the week unit; a 7/7 target has the day unit. By
  * default the current target is the 3/7 or 7/7 of the helpers, nothing is pending and only the
- * current unit has a record.
+ * current unit has a record. An archived challenge passes final and its archive week status.
  *
  * @param  array{target_days: int, effective_from: string}|null  $pending
  * @param  array{week: ?int, day: ?int}|null  $byUnit
@@ -67,6 +67,8 @@ function progressSummary(
     ?int $target = null,
     ?array $pending = null,
     ?array $byUnit = null,
+    bool $final = false,
+    ?string $finalWeek = null,
 ): array {
     return [
         'counting_from' => $countingFrom,
@@ -80,6 +82,8 @@ function progressSummary(
             'week' => $unit === 'week' ? $longest : null,
             'day' => $unit === 'day' ? $longest : null,
         ],
+        'final' => $final,
+        'final_week_status' => $finalWeek,
     ];
 }
 
@@ -162,8 +166,43 @@ test('an archived challenge keeps its anchor', function () {
     $id = progressSummaryChallenge($owner, '2026-09-15');
     DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-18']);
 
+    // Archived in the warm-up week with nothing Done: the streak is 0 and the week ended unmet.
     expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
-        ->toBe(progressSummary('2026-09-21', false));
+        ->toBe(progressSummary('2026-09-21', false, final: true, finalWeek: 'tracking_ended'));
+});
+
+test('an archived 1–6/7 challenge returns its final streak and archive week status, frozen as time passes', function () {
+    $owner = progressSummaryOwner();
+    $met = progressSummaryChallenge($owner, '2026-09-07');
+    $unmet = progressSummaryChallenge($owner, '2026-09-07');
+    $weeks = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-14', '2026-09-15', '2026-09-16'];
+    progressSummaryDone($owner, $met, [...$weeks, '2026-09-21', '2026-09-22', '2026-09-23']);
+    progressSummaryDone($owner, $unmet, [...$weeks, '2026-09-21']);
+    DB::table('challenges')->whereIn('id', [$met, $unmet])->update(['archived_on' => '2026-09-23']);
+    $query = app(GetChallengeProgressSummaryQuery::class);
+
+    // The archive day, the following Monday and two months later.
+    foreach (['2026-09-23T03:00:00+00:00', '2026-09-28T03:00:00+00:00', '2026-11-25T03:00:00+00:00'] as $instant) {
+        progressSummaryClock($instant);
+        expect($query->execute($owner->id, $met))->toBe(progressSummary('2026-09-07', false, 3, 3, final: true, finalWeek: 'met'))
+            ->and($query->execute($owner->id, $unmet))->toBe(progressSummary('2026-09-07', false, 2, 2, final: true, finalWeek: 'tracking_ended'))
+            ->and(app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $unmet, '2026-09-21')['evaluation'])
+            ->toBe(['done_days' => 1, 'target_days' => 3, 'status' => 'tracking_ended', 'warm_up' => false]);
+    }
+});
+
+test('an archived 7/7 challenge keeps the streak up to the day before an archive day not Done', function () {
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-07', 7);
+    progressSummaryDone($owner, $id, ['2026-09-07', '2026-09-08', '2026-09-10', '2026-09-11', '2026-09-12']);
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-13']);
+    $query = app(GetChallengeProgressSummaryQuery::class);
+
+    // The miss on 2026-09-09 still breaks it; the archive day 2026-09-13 does not.
+    foreach (['2026-09-13T03:00:00+00:00', '2026-10-20T03:00:00+00:00'] as $instant) {
+        progressSummaryClock($instant);
+        expect($query->execute($owner->id, $id))->toBe(progressSummary('2026-09-07', false, 3, 3, 'day', final: true));
+    }
 });
 
 test('another owner challenge and an unknown challenge are not found', function () {

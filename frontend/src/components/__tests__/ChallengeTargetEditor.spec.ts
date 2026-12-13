@@ -52,6 +52,8 @@ beforeEach(() => {
     current_target: 3,
     pending_target: serverPending,
     longest_streak_by_unit: { week: 1, day: null },
+    final: false,
+    final_week_status: null,
   }))
 })
 
