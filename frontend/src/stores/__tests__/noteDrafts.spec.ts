@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as authApi from '../../api/auth'
 import * as challengesApi from '../../api/challenges'
 import * as notesApi from '../../api/notes'
 import type { Note, NoteMutationResult } from '../../api/notes'
@@ -340,6 +341,270 @@ describe('useNoteDraftsStore', () => {
       expect(drafts.hasUnsavedNotes()).toBe(false)
       expect(drafts.discardDraft(clientId)).toBe(true)
       expect(drafts.getDraft(clientId)).toBeUndefined()
+    })
+  })
+
+  describe('defect D-1: a refetch while a brand-new note is unacknowledged', () => {
+    it('resolves the listed note to the in-flight brand-new draft and never creates a second draft for it', async () => {
+      const created = deferred<NoteMutationResult>()
+      const create = vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'first line, then more', 2)))
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+      const record = drafts.getDraft(clientId)!
+
+      // The server committed the create; a list refetch shows it before the acknowledgement arrives.
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      expect(Object.keys(drafts.drafts)).toHaveLength(1)
+      expect(drafts.getDraft('note-new')).toBe(record)
+      expect(record).toMatchObject({ noteId: null, status: 'saving', body: 'first line' })
+
+      // The user keeps typing through the list row's note ID.
+      drafts.editDraft('note-new', { body: 'first line, then more' })
+      drafts.hydrate(note('note-new', 'Plan', 'first line', 1))
+      expect(Object.keys(drafts.drafts)).toHaveLength(1)
+      expect(record.body).toBe('first line, then more')
+
+      created.resolve(mutation(note('note-new', 'Plan', 'first line', 1)))
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+
+      expect(create).toHaveBeenCalledOnce()
+      expect(update).toHaveBeenCalledExactlyOnceWith('note-new', expect.objectContaining({
+        base_version: 1,
+        body: 'first line, then more',
+      }))
+      expect(Object.values(drafts.drafts)).toEqual([record])
+      expect(drafts.getDraft('note-new')).toBe(record)
+      expect(drafts.getDraft(clientId)).toBe(record)
+      expect(record).toMatchObject({ noteId: 'note-new', clientId, status: 'saved', acknowledgedVersion: 2 })
+    })
+
+    it('resolves the listed note to a brand-new draft whose create failed with an unknown outcome and retries that create', async () => {
+      const create = vi.spyOn(notesApi, 'createNote')
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'first line', 1)))
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'first line edited', 2)))
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const record = drafts.getDraft(clientId)!
+      expect(record).toMatchObject({ status: 'error', error: { kind: 'network' }, pendingCommand: { kind: 'create' } })
+
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1), note('note-other', 'Other', 'other', 3)])
+      expect(Object.keys(drafts.drafts)).toHaveLength(2)
+      expect(drafts.getDraft('note-new')).toBe(record)
+      expect(drafts.getDraft('note-other')).not.toBe(record)
+
+      drafts.editDraft('note-new', { body: 'first line edited' })
+      drafts.flush('note-new')
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+
+      expect(create).toHaveBeenCalledTimes(2)
+      expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+      expect(update).toHaveBeenCalledExactlyOnceWith('note-new', expect.objectContaining({ base_version: 1, body: 'first line edited' }))
+      expect(Object.keys(drafts.drafts)).toHaveLength(2)
+      expect(drafts.getDraft('note-new')).toBe(record)
+      expect(record).toMatchObject({ noteId: 'note-new', status: 'saved', body: 'first line edited', acknowledgedVersion: 2 })
+    })
+
+    it('merges the create acknowledgement with a clean draft already under the note key', async () => {
+      const created = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const record = drafts.getDraft(clientId)!
+
+      // A listed copy that does not match the create request (changed elsewhere) gets its own clean draft.
+      drafts.hydrate(note('note-new', '', 'changed elsewhere', 2))
+      expect(Object.keys(drafts.drafts)).toHaveLength(2)
+
+      created.resolve(mutation(note('note-new', '', 'first line', 1)))
+      await settle()
+
+      expect(Object.values(drafts.drafts)).toEqual([record])
+      expect(drafts.getDraft('note-new')).toBe(record)
+      expect(record).toMatchObject({ noteId: 'note-new', status: 'saved', body: 'first line' })
+    })
+
+    it('never overwrites, drops or orphans the edits, timer or in-flight save of a draft already under the note key', async () => {
+      const created = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+      const updated = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockReturnValue(updated.promise)
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const brandNew = drafts.getDraft(clientId)!
+
+      drafts.hydrate(note('note-new', '', 'changed elsewhere', 2))
+      const occupant = drafts.getDraft('note-new')!
+      expect(occupant).not.toBe(brandNew)
+      drafts.editDraft('note-new', { body: 'changed elsewhere, edited here' })
+      expect(occupant.status).toBe('dirty')
+
+      // The acknowledgement arrives while the occupant's timer runs.
+      created.resolve(mutation(note('note-new', '', 'first line', 1)))
+      await settle()
+      expect(drafts.getDraft('note-new')).toBe(occupant)
+      expect(occupant).toMatchObject({ status: 'dirty', body: 'changed elsewhere, edited here' })
+      expect(drafts.getDraft(clientId)).toBe(brandNew)
+      expect(brandNew).toMatchObject({ status: 'quarantined', body: 'first line', pendingCommand: null })
+      expect(drafts.hasUnsavedNotes()).toBe(true)
+
+      // The occupant's timer still fires and its save is acknowledged on the occupant.
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+      expect(update).toHaveBeenCalledExactlyOnceWith('note-new', expect.objectContaining({
+        base_version: 2,
+        body: 'changed elsewhere, edited here',
+      }))
+      expect(occupant.status).toBe('saving')
+      updated.resolve(mutation(note('note-new', '', 'changed elsewhere, edited here', 3)))
+      await settle()
+      expect(drafts.getDraft('note-new')).toBe(occupant)
+      expect(occupant).toMatchObject({ status: 'saved', acknowledgedVersion: 3 })
+      expect(brandNew).toMatchObject({ status: 'quarantined', body: 'first line' })
+      expect(notesApi.createNote).toHaveBeenCalledOnce()
+    })
+
+    it('refuses the create acknowledgement when the draft under the note key has a save in flight', async () => {
+      const created = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+      const updated = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'updateNote').mockReturnValue(updated.promise)
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+
+      drafts.hydrate(note('note-new', '', 'changed elsewhere', 2))
+      const occupant = drafts.getDraft('note-new')!
+      drafts.editDraft('note-new', { body: 'in flight' })
+      drafts.flush('note-new')
+      await settle()
+      expect(occupant.status).toBe('saving')
+
+      created.resolve(mutation(note('note-new', '', 'first line', 1)))
+      await settle()
+      expect(drafts.getDraft('note-new')).toBe(occupant)
+      expect(drafts.getDraft(clientId)?.status).toBe('quarantined')
+
+      updated.resolve(mutation(note('note-new', '', 'in flight', 3)))
+      await settle()
+      expect(occupant).toMatchObject({ status: 'saved', body: 'in flight', acknowledgedVersion: 3 })
+    })
+  })
+
+  describe('defect D-2: a session refresh with the same owner and generation', () => {
+    function refreshWithPendingSession() {
+      const session = deferred<Awaited<ReturnType<typeof authApi.getSession>>>()
+      vi.spyOn(authApi, 'getSession').mockReturnValue(session.promise)
+      const refreshed = auth.refreshSession()
+      expect(auth.status).toBe('loading')
+      return { session, refreshed }
+    }
+
+    it('keeps edits made while the session refreshes and marks a same-generation acknowledgement saved', async () => {
+      const response = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockReturnValue(response.promise)
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      const { session, refreshed } = refreshWithPendingSession()
+
+      expect(drafts.getDraft('note-a')).toBeDefined()
+      drafts.editDraft('note-a', { body: 'typed while refreshing' })
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'dirty', body: 'typed while refreshing', clientRevision: 1 })
+      expect(drafts.isDirty('note-a')).toBe(true)
+
+      drafts.flush('note-a')
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+      response.resolve(mutation(note('note-a', 'A', 'typed while refreshing', 6)))
+      await settle()
+
+      expect(auth.status).toBe('loading')
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        status: 'saved',
+        acknowledgedVersion: 6,
+        acknowledgedClientRevision: 1,
+        requiresReconciliation: false,
+        error: null,
+      })
+
+      session.resolve({ owner: { id: 42, name: 'Owner', email: 'owner@example.test' } } as never)
+      await refreshed
+      expect(auth.status).toBe('authenticated')
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', requiresReconciliation: false })
+      expect(drafts.hasUnsavedNotes()).toBe(false)
+    })
+
+    it('still discards and quarantines a response when the refresh returns another owner', async () => {
+      const response = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'updateNote').mockReturnValue(response.promise)
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      const { session, refreshed } = refreshWithPendingSession()
+
+      drafts.editDraft('note-a', { body: 'typed while refreshing' })
+      drafts.flush('note-a')
+      await settle()
+
+      session.resolve({ owner: { id: 7, name: 'Other', email: 'other@example.test' } } as never)
+      await refreshed
+      response.resolve(mutation(note('note-a', 'A', 'typed while refreshing', 6)))
+      await settle()
+
+      const record = Object.values(drafts.drafts)[0]!
+      expect(record).toMatchObject({ status: 'quarantined', requiresReconciliation: true, acknowledgedVersion: 5 })
+      expect(record.acknowledgedClientRevision).toBe(0)
+      expect(sync.recordMutationAck).not.toHaveBeenCalled()
+    })
+
+    it('still discards and quarantines a response from another generation while the status is loading', async () => {
+      const response = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'updateNote').mockReturnValue(response.promise)
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      refreshWithPendingSession()
+
+      drafts.editDraft('note-a', { body: 'typed while refreshing' })
+      drafts.flush('note-a')
+      await settle()
+
+      auth.generation = 4
+      response.resolve(mutation(note('note-a', 'A', 'typed while refreshing', 6)))
+      await settle()
+
+      const record = Object.values(drafts.drafts)[0]!
+      expect(record).toMatchObject({ status: 'quarantined', requiresReconciliation: true, acknowledgedClientRevision: 0 })
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(sync.recordMutationAck).not.toHaveBeenCalled()
+    })
+
+    it('accepts no edit while the status is loading without an owner', () => {
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      auth.status = 'loading'
+      auth.owner = null
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      drafts.editDraft('note-a', { body: 'lost' })
+      auth.owner = { id: 42, name: 'Owner', email: 'owner@example.test' }
+      auth.status = 'authenticated'
+      expect(drafts.getDraft('note-a')).toMatchObject({ body: 'original', clientRevision: 0 })
     })
   })
 

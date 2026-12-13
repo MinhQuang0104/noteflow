@@ -122,7 +122,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const account = useAccountStore()
   const sync = useSyncStore()
   const drafts = ref<Record<string, NoteDraftRecord>>({})
-  /** Client-ID key of a created note → its server-ID key. */
+  /**
+   * Client-ID key of a created note → its server-ID key, and, until a create is
+   * acknowledged, the server-ID key of a listed note → the client-ID key of the
+   * brand-new draft whose create committed it.
+   */
   const aliases = new Map<string, string>()
   const inFlight = new Map<string, Promise<void>>()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -131,10 +135,40 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     return drafts.value[keyOf(record)] === record
   }
 
+  /**
+   * The owner whose drafts are open. A session refresh keeps the owner and the
+   * generation while auth.status is loading, so drafts stay usable then; the
+   * fence is the owner ID and the generation, never the status alone.
+   */
+  function sessionOwnerId(): number | null {
+    if (!auth.owner || (auth.status !== 'authenticated' && auth.status !== 'loading')) return null
+    return auth.owner.id
+  }
+
   function lookup(draftId: string): NoteDraftRecord | undefined {
-    if (auth.status !== 'authenticated' || !auth.owner) return undefined
-    const key = resourceKey(auth.owner.id, draftId)
+    const ownerId = sessionOwnerId()
+    if (ownerId === null) return undefined
+    const key = resourceKey(ownerId, draftId)
     return drafts.value[key] ?? drafts.value[aliases.get(key) ?? '']
+  }
+
+  /**
+   * The brand-new draft whose unacknowledged create committed a listed note:
+   * its pending create carries exactly the note's notebook, title and body.
+   * Ambiguous matches resolve to nothing.
+   */
+  function pendingCreateFor(ownerId: number, note: Note): NoteDraftRecord | 'ambiguous' | null {
+    const claimed = new Set(aliases.values())
+    const matches = Object.entries(drafts.value).filter(([key, record]) => {
+      const pending = record.pendingCommand
+      return record.ownerId === ownerId && record.noteId === null && !claimed.has(key) &&
+        pending?.kind === 'create' &&
+        pending.request.notebook_id === note.notebook_id &&
+        pending.request.title === note.title &&
+        pending.request.body === note.body
+    })
+    if (matches.length === 0) return null
+    return matches.length === 1 ? matches[0]![1] : 'ambiguous'
   }
 
   /** The current owner's draft for a note ID or a brand-new note's client ID. */
@@ -179,18 +213,27 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   /**
    * Seeds or refreshes the draft of a listed note. A refetch never replaces a
    * dirty, saving, failed, conflicting or quarantined draft, and never moves a
-   * saved draft back to an older row_version.
+   * saved draft back to an older row_version. A listed note that an
+   * unacknowledged create committed resolves to that brand-new draft, which is
+   * left alone, so a note never gets a second draft.
    */
   function hydrate(note: Note): NoteDraftRecord | null {
-    if (
-      auth.status !== 'authenticated' || !auth.owner || account.status !== 'ready' || !account.context ||
-      !notesApi.isNote(note)
-    ) return null
+    const ownerId = sessionOwnerId()
+    if (ownerId === null || account.status !== 'ready' || !account.context || !notesApi.isNote(note)) return null
 
-    const ownerId = auth.owner.id
     const dataEpoch = account.context.data_epoch
     const key = resourceKey(ownerId, note.id)
     const existing = drafts.value[key]
+    if (!existing) {
+      const aliased = drafts.value[aliases.get(key) ?? '']
+      if (aliased) return aliased
+      const creator = pendingCreateFor(ownerId, note)
+      if (creator === 'ambiguous') return null
+      if (creator) {
+        aliases.set(key, keyOf(creator))
+        return creator
+      }
+    }
     if (existing) {
       if (existing.requiresReconciliation || existing.authGeneration !== auth.generation) {
         if (needsAttention(existing)) {
@@ -245,15 +288,16 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
 
   /** Opens a brand-new note draft in a notebook and returns its client ID, or null without a ready session. */
   function createDraft(notebookId: string): string | null {
+    const ownerId = sessionOwnerId()
     if (
-      auth.status !== 'authenticated' || !auth.owner || account.status !== 'ready' || !account.context ||
+      ownerId === null || account.status !== 'ready' || !account.context ||
       typeof notebookId !== 'string' || notebookId.length === 0
     ) return null
 
     const clientId = `${CLIENT_ID_PREFIX}${challengesApi.generateCommandId()}`
     const record: NoteDraftRecord = {
       localId: nextLocalId(),
-      ownerId: auth.owner.id,
+      ownerId,
       clientId,
       noteId: null,
       notebookId,
@@ -391,18 +435,28 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   function sessionMatches(pending: PendingNoteCommand): boolean {
-    return auth.status === 'authenticated' &&
-      auth.generation === pending.authGeneration &&
-      auth.owner?.id === pending.ownerId
+    return sessionOwnerId() === pending.ownerId && auth.generation === pending.authGeneration
   }
 
   function applyAcknowledgement(record: NoteDraftRecord, pending: PendingNoteCommand, note: Note): void {
     if (pending.kind === 'create') {
       const clientKey = keyOf(record)
+      const noteKey = resourceKey(record.ownerId, note.id)
+      const occupant = drafts.value[noteKey]
+      if (occupant && occupant !== record) {
+        if (needsAttention(occupant) || timers.has(occupant.localId) || inFlight.has(occupant.localId)) {
+          // Another draft of this note holds edits or a save: never overwrite, drop or orphan it.
+          record.pendingCommand = null
+          quarantine(record, 'Ghi chú vừa tạo đã có một bản nháp khác đang sửa. Bản nháp này được giữ lại và không tự gửi.')
+          return
+        }
+        // A clean listed copy merges into the draft that created the note.
+        clearTimer(occupant)
+      }
       record.noteId = note.id
-      const noteKey = keyOf(record)
       delete drafts.value[clientKey]
       drafts.value[noteKey] = record
+      aliases.delete(noteKey)
       aliases.set(clientKey, noteKey)
     }
 
@@ -438,7 +492,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return
     }
 
-    if (auth.status !== 'authenticated' || auth.generation !== authGenerationAtStart || auth.owner?.id !== ownerIdAtStart) {
+    if (sessionOwnerId() !== ownerIdAtStart || auth.generation !== authGenerationAtStart) {
       record.requiresReconciliation = true
       quarantine(record, 'Phiên hoặc chủ tài khoản đã thay đổi. Bản nháp chưa được gửi trong phiên mới.')
       return
@@ -516,7 +570,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
         } catch {
           // A failed refresh is still a blocked write; the mutation is never retried here.
         }
-        if (!isLive(record) || record.requiresReconciliation || auth.status !== 'authenticated') return
+        if (!isLive(record) || record.requiresReconciliation || sessionOwnerId() === null) return
       }
       if (!sessionMatches(pending)) {
         record.requiresReconciliation = true
