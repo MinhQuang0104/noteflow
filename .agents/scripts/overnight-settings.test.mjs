@@ -76,6 +76,15 @@ test('interactive Lead settings deny the chain owner operations and the AI revie
   assert.equal(lead.allow.some(rule => /v4-ai-reviewer/.test(rule)), false)
 })
 
+// Pilot 2026-12-13: children were denied lead-payload.mjs and a `>` redirect of the prepare result.
+test('overnight child settings allow lead-payload implement|verify|review, keep the aiReviewer deny, and offer no redirect allowance', () => {
+  for (const op of ['implement', 'verify', 'review']) assert.ok(allow.includes(`Bash(node .agents/scripts/lead-payload.mjs ${op} *)`), op)
+  assert.equal(allow.includes('Bash(node .agents/scripts/lead-payload.mjs *)'), false)
+  assert.ok(deny.includes('Bash(*aiReviewer*)'))
+  assert.equal(allow.some(rule => />/.test(rule)), false)
+  for (const file of ['v4-overnight.mjs', 'v4-overnight-chain.mjs']) assert.match(read(`.agents/scripts/${file}`), /Never redirect output with > or >>/, file)
+})
+
 test('AGY contract move uses the K7 helper instead of inline node eval', () => {
   const executor = read('.agents/skills/v4-story-runner/references/agy-executor.md')
   assert.match(executor, /node \.agents\/scripts\/move-worker-contract\.mjs move <absolute worktree> <task-id> <n>/)
