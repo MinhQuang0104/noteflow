@@ -1,0 +1,222 @@
+{
+  "schema_version": 2,
+  "story_id": "4.6",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "b25baa7466bb6940864403049d411b8ab84c0c00",
+  "baseline_commit": "24da197af8438c820cca5293601cc1e6566f6ba1",
+  "subject_digest": "sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5",
+  "created_from_head": "b25baa7466bb6940864403049d411b8ab84c0c00",
+  "changed_paths_sha256": "sha256:f91627690469b4b5348239a5efa2c8a92799a19eacf053f6c41ae15f969d158b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-4-6 worktree at cb9fb6be (slice B checkpoint b25baa74), Windows 11 host, containers noteflow-test-f0b41c256d2b-*, Chromium 153 laptop and phone projects; 115 passed, 7 skipped; note-search.spec.ts AC-1..AC-4 passed on both projects, SEARCH_TIMING 94 ms laptop / 100 ms phone, target met"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 24da197af8438c820cca5293601cc1e6566f6ba1 --head b25baa7466bb6940864403049d411b8ab84c0c00 --path frontend/src/components/AppShell.vue --path frontend/src/components/NoteSearchOverlay.vue --path frontend/src/components/__tests__/AppShell.spec.ts --path frontend/src/components/__tests__/NoteSearchOverlay.spec.ts --path frontend/src/views/NotesView.vue --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/helpers/db-helper.php --path tests/e2e/note-search.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-6, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Independent Lead review of the Claude-worker slice B diff 24da197a..b25baa74 (8 paths, all in Plan scope). Canonical verification PASS; focused type-check, lint and 3 unit spec files (51 tests) PASS at the checkpoint commit. NoteSearchOverlay renders label, notebook and snippet via text interpolation only (no v-html); a sequence counter plus createLatestNoteSearch abort discard stale responses; Up/Down drive aria-activedescendant on a combobox, Enter/click emit open-result, Escape closes and refocuses the opener; focus is trapped in the modal. AppShell opens it from the header button and Ctrl/Cmd+K only on authenticated private routes, ignores the shortcut while open, and opens results on /notes?notebook=&note=. NotesView reloads cached notebook/note lists for a search result so a newer saved version or an uncached note/notebook is shown, keeps dirty drafts, and defers the unknown-note fallback until the reload ends. db-helper adds e2e-only seeds (named notebook, 1,000 short notes, a journal). Full e2e suite passed (115 passed, 7 skipped) including all note-search specs on laptop and phone; SEARCH_TIMING recorded 94 ms (laptop) and 100 ms (phone) on chromium 153, target met. No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/NoteSearchOverlay.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 18,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 19,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 20,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 21,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    },
+    {
+      "path": "tests/e2e/note-search.spec.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "91c192312d2daae97c78e217e4e603ce86c11f152ccdcad6753945e6213bdf8f"
+    }
+  ],
+  "scope_digest": "sha256:6d43fef466728ce00d56454aa6ea7874c8c9e44890bb2f6331a24739ddbb569a",
+  "risk_context_digest": "sha256:12e96ca9e4e09bf35c4bcbba3df0a43d7b28baae946d3de6a4f741e98ee6b03d",
+  "reviewed_commit": "b25baa7466bb6940864403049d411b8ab84c0c00",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/NoteSearchOverlay.spec.ts src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-search-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "NoteSearchOverlay.spec.ts proves opening focuses the query field labelled as searching every saved note, an empty query shows a prompt and sends no request, results show label, notebook and snippet as plain text, no match shows an empty state that offers no note creation, a slower earlier response arriving after a later one is discarded and the latest results stay, Up/Down move the active result with aria-activedescendant, Enter or click opens the active result, and Escape closes the overlay and returns focus to the control that opened it",
+      "evidence": [
+        {
+          "check": "frontend-search-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts proves the header search button and Ctrl/Cmd+K open the overlay from any private page, the shortcut is ignored while the overlay is already open, and opening a result navigates to the /notes deep link with the result's notebook and note",
+      "evidence": [
+        {
+          "check": "frontend-search-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the /notes deep link from a search result selects that notebook and note, shows the note's draft when one exists, otherwise its current saved version even when it is newer than the result's row_version, and falls back to the list for an unknown or foreign note",
+      "evidence": [
+        {
+          "check": "frontend-search-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts (accent and case-insensitive whole-token search finds title and body matches and not journal text, the keyboard flow opens the right note in the right notebook, Escape returns focus) and its 1,000 short-note fixture, which records the time from the last keystroke to visible results with the browser and device and marks the one-second target met or not met without failing on a miss",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

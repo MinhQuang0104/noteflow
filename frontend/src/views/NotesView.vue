@@ -15,6 +15,7 @@ import {
 } from '../api/notebooks'
 import { getNotebookNotes, type Note, type NoteListResult } from '../api/notes'
 import NoteEditor from '../components/NoteEditor.vue'
+import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
@@ -87,6 +88,42 @@ function writeLocation(method: 'push' | 'replace'): void {
   if (isNarrow.value) query.pane = pane.value
   void router[method]({ path: NOTES_PATH, query }).catch(() => {})
 }
+
+const searchOpenRequest = inject(SEARCH_OPEN_REQUEST, null)
+/** Reloads running for an opened search result; a note missing from a cached list is not judged until they end. */
+const searchReloads = ref(0)
+
+/**
+ * A search result can name a note or a notebook that the cached lists do not
+ * hold yet, or hold in an older version, so those lists are loaded again.
+ */
+async function reloadForSearchResult({ notebookId, noteId }: SearchOpenRequest): Promise<void> {
+  searchReloads.value += 1
+  try {
+    const listed = queryClient.getQueryData<NotebookListResult>(['notebooks'])
+    const unknownNotebook = listed !== undefined && !listed.notebooks.some((nb) => nb.id === notebookId)
+    if (unknownNotebook) await queryClient.refetchQueries({ queryKey: ['notebooks'], exact: true })
+    if (queryClient.getQueryData(['notes', notebookId]) !== undefined) {
+      await queryClient.refetchQueries({ queryKey: ['notes', notebookId], exact: true })
+    }
+    // The first pass over the location could not select a notebook it did not know.
+    if (unknownNotebook && route?.query.note === noteId) applyLocation(true)
+  } finally {
+    // Query observers are told on a timer; wait for it so the reloaded list is the one judged.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    searchReloads.value -= 1
+  }
+}
+
+watch(
+  () => searchOpenRequest?.value,
+  (request) => {
+    if (!searchOpenRequest || !request) return
+    searchOpenRequest.value = null
+    void reloadForSearchResult(request)
+  },
+  { immediate: true },
+)
 
 /** Saves the note being left without waiting; a brand-new note with nothing in it is dropped. */
 function flushOpen(): void {
@@ -179,7 +216,8 @@ const {
   refetch: refetchNotes,
 } = useQuery({
   queryKey: computed(() => ['notes', selectedId.value]),
-  queryFn: () => getNotebookNotes(selectedId.value!),
+  // The key, not the current selection: a cached list can be reloaded after another one is selected.
+  queryFn: ({ queryKey }) => getNotebookNotes(queryKey[1] as string),
   enabled: computed(() => Boolean(selectedId.value)),
 })
 
@@ -199,7 +237,7 @@ function reconcileSelection(): void {
     // A new or unsaved draft stays open even while the list does not show it.
     const held = record?.notebookId === notebookId && (record.clientId !== null || record.status !== 'saved')
     if (held || data.notes.some((n) => n.id === key)) return
-    if (isNotesFetching.value) return
+    if (isNotesFetching.value || searchReloads.value > 0) return
     // Unknown or foreign note: fall back to the list.
     noteKey.value = null
     if (isNarrow.value && pane.value === 'editor') pane.value = 'list'
@@ -211,7 +249,7 @@ function reconcileSelection(): void {
 }
 
 watch(
-  [selectedId, locationTick, notesData, isNotesFetching, () => account.status],
+  [selectedId, locationTick, notesData, isNotesFetching, searchReloads, () => account.status],
   reconcileSelection,
   { immediate: true },
 )

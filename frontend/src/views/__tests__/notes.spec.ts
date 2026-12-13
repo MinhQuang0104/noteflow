@@ -2,8 +2,10 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ref, type Ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../../components/NoteSearchOverlay.vue'
 import * as notebooksApi from '../../api/notebooks'
 import { NotebookApiError, type Notebook } from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
@@ -1276,7 +1278,7 @@ function mockViewport(narrow: boolean) {
   }
 }
 
-async function mountWorkspace(url = '/notes') {
+async function mountWorkspace(url = '/notes', provide: Record<symbol, unknown> = {}) {
   vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
   vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async (notebookId) => ({
     notes: notebookId === defaultNotebook.id ? [noteA, noteB] : [],
@@ -1291,7 +1293,7 @@ async function mountWorkspace(url = '/notes') {
   await router.push(url)
   const wrapper = mount(NotesView, {
     attachTo: document.body,
-    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router], provide },
   })
   await flushPromises()
 
@@ -1463,6 +1465,95 @@ test('the note list scroll is kept when returning from the editor', async () => 
   await view.click('editor-back-button')
 
   expect(list.scrollTop).toBe(140)
+  view.wrapper.unmount()
+})
+
+/** The workspace as the shell leaves it after a search result is opened. */
+async function openSearchResult(view: Awaited<ReturnType<typeof mountWorkspace>>, request: Ref<SearchOpenRequest | null>, notebookId: string, noteId: string) {
+  request.value = { notebookId, noteId }
+  await view.router.push({ path: '/notes', query: { notebook: notebookId, note: noteId } })
+  // The reload waits for one timer turn after the lists arrive.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  await flushPromises()
+}
+
+async function mountSearchable() {
+  const request = ref<SearchOpenRequest | null>(null)
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } })
+  const view = await mountWorkspace('/notes', { [SEARCH_OPEN_REQUEST as symbol]: request })
+  return { view, request }
+}
+
+test('a search deep link selects the notebook and note and reloads a newer saved version', async () => {
+  const { view, request } = await mountSearchable()
+  await view.click(`notebook-item-${regularNotebook.id}`)
+
+  const newer = serverNote(noteB.id, noteB.title, 'Bản mới hơn từ máy chủ', 3)
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (notebookId) => ({
+    notes: notebookId === defaultNotebook.id ? [newer, noteA] : [],
+  }))
+  await openSearchResult(view, request, defaultNotebook.id, noteB.id)
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe(defaultNotebook.name)
+  expect(view.title().value).toBe(noteB.title)
+  expect(view.body().value).toBe('Bản mới hơn từ máy chủ')
+  expect(request.value).toBeNull()
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link shows a note the cached list does not hold yet', async () => {
+  const { view, request } = await mountSearchable()
+
+  const added = serverNote('note-new', 'Ghi chú từ thiết bị khác', 'Nội dung mới')
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [added, noteA, noteB] }))
+  await openSearchResult(view, request, defaultNotebook.id, added.id)
+
+  expect(view.title().value).toBe(added.title)
+  expect(view.router.currentRoute.value.query.note).toBe(added.id)
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link reaches a notebook the cached list does not hold yet', async () => {
+  const { view, request } = await mountSearchable()
+
+  const other: Notebook = { ...regularNotebook, id: 'nb-other-device', name: 'Vở từ thiết bị khác' }
+  const remote: Note = { ...serverNote('note-remote', 'Ghi chú xa', 'Nội dung xa'), notebook_id: other.id }
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, other] })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (notebookId) => ({
+    notes: notebookId === other.id ? [remote] : [noteA, noteB],
+  }))
+  await openSearchResult(view, request, other.id, remote.id)
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe(other.name)
+  expect(view.title().value).toBe(remote.title)
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link shows the dirty draft of that note instead of the saved version', async () => {
+  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const { view, request } = await mountSearchable()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp chưa lưu')
+  await view.click(`notebook-item-${regularNotebook.id}`)
+
+  await openSearchResult(view, request, defaultNotebook.id, noteA.id)
+
+  expect(view.body().value).toBe('Bản nháp chưa lưu')
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link to an unknown or foreign note falls back to the list', async () => {
+  mockViewport(true)
+  const { view, request } = await mountSearchable()
+
+  await openSearchResult(view, request, defaultNotebook.id, 'someone-elses-note')
+
+  expect([view.hidden(LIST), view.hidden(EDITOR)]).toEqual([false, true])
+  expect(view.router.currentRoute.value.query).toEqual({ notebook: defaultNotebook.id, pane: 'list' })
+
   view.wrapper.unmount()
 })
 

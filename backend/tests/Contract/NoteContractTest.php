@@ -54,6 +54,71 @@ function noteContractCommand(array $overrides = []): array
 const NOTE_LIST_PATH = '/api/v1/notebooks/{id}/notes';
 const NOTE_CREATE_PATH = '/api/v1/notes';
 const NOTE_ITEM_PATH = '/api/v1/notes/{id}';
+const NOTE_SEARCH_PATH = '/api/v1/notes/search';
+
+test('search success responses, with and without results, satisfy the OpenAPI contract', function () {
+    $owner = noteContractOwner();
+    $notebookId = (string) DB::table('notebooks')->where('owner_id', $owner->id)->value('id');
+    $this->actingAs($owner)->postJson('/api/v1/notes', noteContractCommand([
+        'notebook_id' => $notebookId, 'title' => '', 'body' => "Học tiếng Anh\n".str_repeat('dài ', 100),
+    ]))->assertCreated();
+
+    $found = $this->actingAs($owner)->getJson('/api/v1/notes/search?q=HOC+TIENG+ANH');
+    assertNoteContract('GET', NOTE_SEARCH_PATH, $found, 200);
+    expect($found->json('results'))->toHaveCount(1)
+        ->and($found->json('results.0.label'))->toBe('Học tiếng Anh')
+        ->and(mb_strlen($found->json('results.0.snippet')))->toBe(161);
+
+    $none = $this->actingAs($owner)->getJson('/api/v1/notes/search?q=toan');
+    assertNoteContract('GET', NOTE_SEARCH_PATH, $none, 200);
+    expect($none->json('results'))->toBe([]);
+});
+
+test('search authentication and validation branches satisfy the OpenAPI contract', function () {
+    $owner = noteContractOwner();
+    $other = User::factory()->create(['is_owner' => false]);
+
+    assertNoteContract('GET', NOTE_SEARCH_PATH, $this->getJson('/api/v1/notes/search?q=hoc'), 401);
+    assertNoteContract('GET', NOTE_SEARCH_PATH, $this->actingAs($other)->getJson('/api/v1/notes/search?q=hoc'), 403);
+    $this->actingAsGuest('web');
+    $this->actingAsGuest('sanctum');
+
+    foreach ([
+        '',
+        '?q=',
+        '?q=%20%20',
+        '?q='.str_repeat('a', 201),
+        '?q=hoc&limit=5',
+        '?q[]=hoc',
+    ] as $query) {
+        assertNoteContract('GET', NOTE_SEARCH_PATH, $this->actingAs($owner)->getJson('/api/v1/notes/search'.$query), 422);
+    }
+    assertNoteContract('GET', NOTE_SEARCH_PATH, $this->actingAs($owner)->getJson('/api/v1/notes/search?q='.str_repeat('a', 200)), 200);
+});
+
+test('the search contract rejects a result with a missing or unknown key and more than 50 results', function () {
+    $validator = noteContractValidator();
+    $json = ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store'];
+    $result = [
+        'id' => (string) Str::uuid(), 'notebook_id' => (string) Str::uuid(), 'notebook_name' => 'Ghi chú nhanh',
+        'label' => 'Học', 'snippet' => '', 'row_version' => 1,
+    ];
+    $validator->validate('GET', NOTE_SEARCH_PATH, new Response(200, $json, json_encode(['results' => [$result]], JSON_THROW_ON_ERROR)));
+
+    $withoutSnippet = $result;
+    unset($withoutSnippet['snippet']);
+    foreach ([
+        ['results' => [$withoutSnippet]],
+        ['results' => [[...$result, 'body' => 'x']]],
+        ['results' => [[...$result, 'label' => '']]],
+        ['results' => [[...$result, 'row_version' => 0]]],
+        ['results' => array_fill(0, 51, $result)],
+        ['results' => [$result], 'total' => 1],
+    ] as $payload) {
+        expect(fn () => $validator->validate('GET', NOTE_SEARCH_PATH, new Response(200, $json, json_encode($payload, JSON_THROW_ON_ERROR))))
+            ->toThrow(ValidationFailed::class);
+    }
+});
 
 test('list, create and update success responses carry the label and satisfy the OpenAPI contract', function () {
     $owner = noteContractOwner();

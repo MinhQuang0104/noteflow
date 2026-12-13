@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "story_id": "4.6",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "371e3a9984fffd2096317bfaa5f01d003f476682",
+  "baseline_commit": "fbdf7c7e2299e87df511dce4b0dbba03324924d1",
+  "subject_digest": "sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5",
+  "created_from_head": "371e3a9984fffd2096317bfaa5f01d003f476682",
+  "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); full backend suite, 433 passed (3051 assertions), no warnings, including unchanged NoteUseCasesTest, NoteApiTest, NotePersistenceTest, NotebookPersistenceTest and ChallengeJournalTest"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-f0b41c256d2b-backend-test-1 php artisan test --filter=NoteSearch",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); NoteSearchApiTest and NoteSearchTest, 29 passed (112 assertions)"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-f0b41c256d2b-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); 168 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-f0b41c256d2b-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); no errors"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); openapi.yaml valid"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); schema.generated.ts matches the contract"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash; backend in container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17); 35 passed"
+    }
+  ]
+}

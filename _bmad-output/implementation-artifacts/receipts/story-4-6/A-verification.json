@@ -1,0 +1,2298 @@
+{
+  "schema_version": 1,
+  "story_id": "4.6",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "371e3a9984fffd2096317bfaa5f01d003f476682",
+  "baseline_commit": "fbdf7c7e2299e87df511dce4b0dbba03324924d1",
+  "subject_digest": "sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5",
+  "created_from_head": "371e3a9984fffd2096317bfaa5f01d003f476682",
+  "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+  "commands": [
+    {
+      "command": "check:backend-note-search",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:backend-note-contract",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:backend-pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:backend-analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    },
+    {
+      "command": "check:frontend-notes-api-unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend\":\"container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)\",\"checkout\":\"story-4-6 worktree\",\"os\":\"Windows 11 host\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "matchedPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "coveredPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:0e0b0674eb80885c9c1c14daa0dc26686f6366c4782fa7f355c72e3276f326b1"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:cd0ffa5b567b11a5e1efa0ffb0770c4c2a5dd227c91640e12aa25088958abc67"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:faa6a1571ff59f1104717c3f068128d3c06f5751c58e0dafd137f459e6b27544"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-f0b41c256d2b-backend-test-1  Healthy",
+            "evidence_ref": "sha256:497fba6b7c03da4917b1748aa55dd130ee511eb1e19676d1329c63bef6599d12"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3ddb40067aec5ec81afc61da64d15df4085b8f8f8b9f42b75a2c9a031cf191e4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b5f9ef2235484365fb75b73441f67b33e3aff88afab49bb467cef4dcbfc0c1d9"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:ca331c432ee30f1a4d94fee4fe5c339e60c6aec4c5ee58ecb424249c0c5f6918"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/app/Http/Controllers/NoteController.php",
+            "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+            "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+            "backend/routes/api.php",
+            "backend/tests/Contract/NoteContractTest.php",
+            "backend/tests/Feature/NoteSearchApiTest.php",
+            "backend/tests/Feature/NoteSearchTest.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:50049ab32140a5d166f0568463de415975e2e7d0c6155b89ecec07acc4e1238d"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-f0b41c256d2b-backend-test-1  Healthy",
+            "evidence_ref": "sha256:497fba6b7c03da4917b1748aa55dd130ee511eb1e19676d1329c63bef6599d12"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3ddb40067aec5ec81afc61da64d15df4085b8f8f8b9f42b75a2c9a031cf191e4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/notes.spec.ts",
+            "frontend/src/api/notes.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:bf3f28ffee8d5b11471a286c9187c4c842a4e084565da6df9daa18846a571fed"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:870ca0238b74dee078610f9a611541c4d04253ef5c79d9d65348b565ce63b363"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:4acb9127928c057b2edc2c977a016b4f7018ff98b647b3f7d786fd5c6582bf58"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-f0b41c256d2b-backend-test-1  Healthy",
+            "evidence_ref": "sha256:497fba6b7c03da4917b1748aa55dd130ee511eb1e19676d1329c63bef6599d12"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3ddb40067aec5ec81afc61da64d15df4085b8f8f8b9f42b75a2c9a031cf191e4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:81f145238ccef60c8e9bad1b0bdd6ce6f8fee3b78d34a3ba3af277a5e3cb7e1c"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:a8cc3d707f9e570c388d8417f13d8c06d96e9b7222741cd865f10ec9999c0834"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/notes.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/notes.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/notes.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b821c611bb464d8676894a5e1ecf2cc584092e4c9df3c2ba3d5af65a68e68799"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:4e47ab699e8330d52258ffeaa9285917a6b5cc01888d4424e8b90fac276b5317"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:53f67f08cfd60c274aaa01abe568d616fcf4c48afde69f6b41148a83b1b7bccc"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-f0b41c256d2b-backend-test-1  Healthy",
+            "evidence_ref": "sha256:497fba6b7c03da4917b1748aa55dd130ee511eb1e19676d1329c63bef6599d12"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3ddb40067aec5ec81afc61da64d15df4085b8f8f8b9f42b75a2c9a031cf191e4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:4f43028a019b4ae901de5c380ec675ab3ce7556a64711ed3ece2306ee2bd625b"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:0e0b0674eb80885c9c1c14daa0dc26686f6366c4782fa7f355c72e3276f326b1",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:0851cd9cebc63cf09396f2f9320ccc818195d0902be6e97646eb6785ab32169c",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "note-drafts",
+          "events-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:cd0ffa5b567b11a5e1efa0ffb0770c4c2a5dd227c91640e12aa25088958abc67",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:9cc15615d087302191a523aa967c9686f96966a82e16b54d30068ef504b19d92",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:faa6a1571ff59f1104717c3f068128d3c06f5751c58e0dafd137f459e6b27544",
+        "recipe_refs": [
+          "notebooks-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-f0b41c256d2b-backend-test-1  Healthy",
+        "evidence_ref": "sha256:497fba6b7c03da4917b1748aa55dd130ee511eb1e19676d1329c63bef6599d12",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:3ddb40067aec5ec81afc61da64d15df4085b8f8f8b9f42b75a2c9a031cf191e4",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b5f9ef2235484365fb75b73441f67b33e3aff88afab49bb467cef4dcbfc0c1d9",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:ca331c432ee30f1a4d94fee4fe5c339e60c6aec4c5ee58ecb424249c0c5f6918",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:50049ab32140a5d166f0568463de415975e2e7d0c6155b89ecec07acc4e1238d",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:bf3f28ffee8d5b11471a286c9187c4c842a4e084565da6df9daa18846a571fed",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:870ca0238b74dee078610f9a611541c4d04253ef5c79d9d65348b565ce63b363",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:4acb9127928c057b2edc2c977a016b4f7018ff98b647b3f7d786fd5c6582bf58",
+        "recipe_refs": [
+          "challenges-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:81f145238ccef60c8e9bad1b0bdd6ce6f8fee3b78d34a3ba3af277a5e3cb7e1c",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:a8cc3d707f9e570c388d8417f13d8c06d96e9b7222741cd865f10ec9999c0834",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b821c611bb464d8676894a5e1ecf2cc584092e4c9df3c2ba3d5af65a68e68799",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:4e47ab699e8330d52258ffeaa9285917a6b5cc01888d4424e8b90fac276b5317",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:53f67f08cfd60c274aaa01abe568d616fcf4c48afde69f6b41148a83b1b7bccc",
+        "recipe_refs": [
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:4f43028a019b4ae901de5c380ec675ab3ce7556a64711ed3ece2306ee2bd625b",
+        "recipe_refs": [
+          "events-client"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-search",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4923,
+      "command_digest": "sha256:1e8e4e63941bfb6d9217e085eb27ff816d2b3b6bc0a92d6aa2dd9689c6f175e8",
+      "output_digest": "sha256:2ec2913efc6f2c07211f92a32e3765d526b08c2619a1a0429a21171c863d7b2e",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteSearchApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest is unauthenticated and a non-owner is forbidden\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.58s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: the owner finds a saved note with an accent and case-insensit\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.14s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query without a match returns an empty list\u001b[39m\u001b[90m                       \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query of 200 characters is accepted and one of 201 characters is\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown query parameter is a 422 naming that parameter\u001b[39m\u001b[90m           \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch reads only and leaves the account revision and notes unchang\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3865ba750caf76c39d49e61059d72eba8227d69fe44ecea7efa470c5d0124561"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:19.648Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-4c3a712e8b6a4457611fb2ef872cac5360b283f20e0ec6a7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-4c3a712e8b6a4457611fb2ef872cac5360b283f20e0ec6a7.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-contract",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4112,
+      "command_digest": "sha256:ef1d4604f960ea2d10023f84d5a5b61213861796fa2e598886120bcf7f8e445a",
+      "output_digest": "sha256:9497180a06b162b89e3b2231274691ad72c6ce24bd88bce731cd62a5b06a6860",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Contract\\NoteContractTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch success responses, with and without results, satisfy the Ope\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.67s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch authentication and validation branches satisfy the OpenAPI c\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.34s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe search contract rejects a result with a missing or unknown key\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlist, create and update success responses carry the label and satis\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.20s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mauthentication, not-found and validation branches satisfy the OpenA\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.50s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery note problem code satisfies the OpenAPI contract\u001b[39m\u001b[90m              \u001b[39m \u001b[90m0.35s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe contract rejects a note without a label, with an unknown key or\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m7 passed\u001b[39;22m\u001b[90m (57 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m3.65s\u001b[39m",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Contract/NoteContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:edfbcd044fd82e01e238197e64342fdbef89fa8d3c2205d5aad22e6a792b6eb2"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:24.927Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-a149b97606ddf7bdce33cbf4cc542f306f9e7b2be18bafd8",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-a149b97606ddf7bdce33cbf4cc542f306f9e7b2be18bafd8.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1593,
+      "command_digest": "sha256:7048cc4e46cab9fdb994db175167272be5c04faa4ced7dc35514b620516169fb",
+      "output_digest": "sha256:b547e47a8c3d72b06c0380dca05a844753e4b529b59ea77adc160b51392663e9",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 168 files",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:1662c2638dbb0a73975a4d0f90dd5e6967bda1f2e7773d0e411b19e3557f6f60"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:29.372Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-26437fb31ba6c6bac32670b12e27481e51c72b0e40c397ee",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-26437fb31ba6c6bac32670b12e27481e51c72b0e40c397ee.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1843,
+      "command_digest": "sha256:ec825fe97b1e0e0ef9f0c5888a0b2adb0fe9f69e7f1dc336d5f8607fbd16c2ce",
+      "output_digest": "sha256:427076d1304e4c3f0190edbd2cfdbd6b59e64745166825d5cc9b16c9db110fb1",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/85 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 85/85 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f85f6945d08a4dab67ad8b4acd431fddb88aa41f9b3aed36d85c4edb967e81a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:31.314Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0d30e72a893a25d2a298bc9fde325ace38469caa9ffb2baf",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0d30e72a893a25d2a298bc9fde325ace38469caa9ffb2baf.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3180,
+      "command_digest": "sha256:ccaa6bec7dd1571414babc7b38aef85789409687015c4e0c1f1b166940357f97",
+      "output_digest": "sha256:9dd49587355b4ac8edd630f2f0b1cf10f8d50cba59b7409cf014d7e5c6ae553c",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.91.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 78ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:33.489Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6f2756406d58e970095cfae4529baf6ff20c479f967247e2",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-6f2756406d58e970095cfae4529baf6ff20c479f967247e2.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 742,
+      "command_digest": "sha256:0f758bd0baa584811287d8a7da0719eac62d93ae3efdc99e5afbb390ec93ea50",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:37.017Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-76161ede1a3203b2da232751e639abcb82d2e7a5dbcd519d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-76161ede1a3203b2da232751e639abcb82d2e7a5dbcd519d.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7984,
+      "command_digest": "sha256:737094f1a20cf4c81c0f54e1c7a4353f7ffeda3d8872cd131d83fd71146d881c",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:38.117Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6fcff9e40dd9688589ef2c31672aa9a430b5f73adf1208f3",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-6fcff9e40dd9688589ef2c31672aa9a430b5f73adf1208f3.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3862,
+      "command_digest": "sha256:e419c23bc5e8e400f4ede859a4378fad0646626dd943c2935a20ef4647a8f830",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:46.465Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-438173a0ba58ab0025f3cf7a70f0b9c530f9e41f3b09207e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-438173a0ba58ab0025f3cf7a70f0b9c530f9e41f3b09207e.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-notes-api-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2775,
+      "command_digest": "sha256:adccfe3f2e5561bef1389ff0782145a9420f118e8eb43bfcf5dc02b5f81e3f2b",
+      "output_digest": "sha256:29f44cf32b3242feb4858a3f37afeee4430666c935d87d42423e96c9883063ca",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/notes.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-6/frontend\n\n\n Test Files  1 passed (1)\n      Tests  35 passed (35)\n   Start at  20:58:51\n   Duration  1.72s (environment 90%, transform 6%, tests 2%, import 1%)",
+      "subject": {
+        "commit": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/notes.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:ed089e3b8f1cb98f94a4b9cb149d7d80ad23ac9220df9464841543836505ceac"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:50.654Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-a89f20d22c24e4ba7acddddddeee96872d14b7cd12494391",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-a89f20d22c24e4ba7acddddddeee96872d14b7cd12494391.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-search",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4923,
+      "command_digest": "sha256:1e8e4e63941bfb6d9217e085eb27ff816d2b3b6bc0a92d6aa2dd9689c6f175e8",
+      "output_digest": "sha256:2ec2913efc6f2c07211f92a32e3765d526b08c2619a1a0429a21171c863d7b2e",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteSearchApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest is unauthenticated and a non-owner is forbidden\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.58s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: the owner finds a saved note with an accent and case-insensit\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.14s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query without a match returns an empty list\u001b[39m\u001b[90m                       \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query of 200 characters is accepted and one of 201 characters is\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown query parameter is a 422 naming that parameter\u001b[39m\u001b[90m           \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-string, null-character or invalid UTF-8 query is a 422, never\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch reads only and leaves the account revision and notes unchang\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3865ba750caf76c39d49e61059d72eba8227d69fe44ecea7efa470c5d0124561"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:19.648Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-4c3a712e8b6a4457611fb2ef872cac5360b283f20e0ec6a7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-4c3a712e8b6a4457611fb2ef872cac5360b283f20e0ec6a7.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-contract",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4112,
+      "command_digest": "sha256:ef1d4604f960ea2d10023f84d5a5b61213861796fa2e598886120bcf7f8e445a",
+      "output_digest": "sha256:9497180a06b162b89e3b2231274691ad72c6ce24bd88bce731cd62a5b06a6860",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Contract\\NoteContractTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch success responses, with and without results, satisfy the Ope\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.67s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90msearch authentication and validation branches satisfy the OpenAPI c\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.34s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe search contract rejects a result with a missing or unknown key\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlist, create and update success responses carry the label and satis\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.20s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mauthentication, not-found and validation branches satisfy the OpenA\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.50s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery note problem code satisfies the OpenAPI contract\u001b[39m\u001b[90m              \u001b[39m \u001b[90m0.35s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe contract rejects a note without a label, with an unknown key or\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m7 passed\u001b[39;22m\u001b[90m (57 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m3.65s\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Contract/NoteContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:edfbcd044fd82e01e238197e64342fdbef89fa8d3c2205d5aad22e6a792b6eb2"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:24.927Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-a149b97606ddf7bdce33cbf4cc542f306f9e7b2be18bafd8",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-a149b97606ddf7bdce33cbf4cc542f306f9e7b2be18bafd8.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1593,
+      "command_digest": "sha256:7048cc4e46cab9fdb994db175167272be5c04faa4ced7dc35514b620516169fb",
+      "output_digest": "sha256:b547e47a8c3d72b06c0380dca05a844753e4b529b59ea77adc160b51392663e9",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 168 files",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:1662c2638dbb0a73975a4d0f90dd5e6967bda1f2e7773d0e411b19e3557f6f60"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:29.372Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-26437fb31ba6c6bac32670b12e27481e51c72b0e40c397ee",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-26437fb31ba6c6bac32670b12e27481e51c72b0e40c397ee.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1843,
+      "command_digest": "sha256:ec825fe97b1e0e0ef9f0c5888a0b2adb0fe9f69e7f1dc336d5f8607fbd16c2ce",
+      "output_digest": "sha256:427076d1304e4c3f0190edbd2cfdbd6b59e64745166825d5cc9b16c9db110fb1",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/85 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 85/85 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f85f6945d08a4dab67ad8b4acd431fddb88aa41f9b3aed36d85c4edb967e81a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:31.314Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0d30e72a893a25d2a298bc9fde325ace38469caa9ffb2baf",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-0d30e72a893a25d2a298bc9fde325ace38469caa9ffb2baf.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3180,
+      "command_digest": "sha256:ccaa6bec7dd1571414babc7b38aef85789409687015c4e0c1f1b166940357f97",
+      "output_digest": "sha256:9dd49587355b4ac8edd630f2f0b1cf10f8d50cba59b7409cf014d7e5c6ae553c",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.91.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 78ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:33.489Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6f2756406d58e970095cfae4529baf6ff20c479f967247e2",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-6f2756406d58e970095cfae4529baf6ff20c479f967247e2.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 742,
+      "command_digest": "sha256:0f758bd0baa584811287d8a7da0719eac62d93ae3efdc99e5afbb390ec93ea50",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:37.017Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-76161ede1a3203b2da232751e639abcb82d2e7a5dbcd519d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-76161ede1a3203b2da232751e639abcb82d2e7a5dbcd519d.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7984,
+      "command_digest": "sha256:737094f1a20cf4c81c0f54e1c7a4353f7ffeda3d8872cd131d83fd71146d881c",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:38.117Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-6fcff9e40dd9688589ef2c31672aa9a430b5f73adf1208f3",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-6fcff9e40dd9688589ef2c31672aa9a430b5f73adf1208f3.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3862,
+      "command_digest": "sha256:e419c23bc5e8e400f4ede859a4378fad0646626dd943c2935a20ef4647a8f830",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:46.465Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-438173a0ba58ab0025f3cf7a70f0b9c530f9e41f3b09207e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-438173a0ba58ab0025f3cf7a70f0b9c530f9e41f3b09207e.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-notes-api-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2775,
+      "command_digest": "sha256:adccfe3f2e5561bef1389ff0782145a9420f118e8eb43bfcf5dc02b5f81e3f2b",
+      "output_digest": "sha256:29f44cf32b3242feb4858a3f37afeee4430666c935d87d42423e96c9883063ca",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/notes.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-6/frontend\n\n\n Test Files  1 passed (1)\n      Tests  35 passed (35)\n   Start at  20:58:51\n   Duration  1.72s (environment 90%, transform 6%, tests 2%, import 1%)",
+      "subject": {
+        "kind": "commit",
+        "value": "371e3a9984fffd2096317bfaa5f01d003f476682"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend": "container noteflow-test-f0b41c256d2b-backend-test-1 (PHP 8.4, PostgreSQL 17)",
+        "checkout": "story-4-6 worktree",
+        "os": "Windows 11 host"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/notes.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:ed089e3b8f1cb98f94a4b9cb149d7d80ad23ac9220df9464841543836505ceac"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-13T13:58:50.654Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-a89f20d22c24e4ba7acddddddeee96872d14b7cd12494391",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-6\\.agent-state\\v4-observations\\events\\hook-check_finished-a89f20d22c24e4ba7acddddddeee96872d14b7cd12494391.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "backend-note-search",
+      "backend-note-contract",
+      "backend-pint",
+      "backend-analyse",
+      "contract-validate",
+      "contract-check",
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-notes-api-unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:670f76d39e949bd93595b608e8d0ebd40326f56c7d72e8f2f00419f20d66b466"
+}
