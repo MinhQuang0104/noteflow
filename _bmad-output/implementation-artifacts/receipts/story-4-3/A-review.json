@@ -1,0 +1,188 @@
+{
+  "schema_version": 2,
+  "story_id": "4.3",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+  "baseline_commit": "6a934ee73d74a0332c7fac5c6db8b7f6f5aa7bb4",
+  "subject_digest": "sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27",
+  "created_from_head": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 71210eb0 (checkpoint 0a9f60a9), Windows 11, Node v24.21.0 via Git Bash; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 71210eb0 (checkpoint 0a9f60a9), Windows 11, Node v24.21.0 via Git Bash; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 71210eb0 (checkpoint 0a9f60a9), Windows 11, Node v24.21.0 via Git Bash; vitest 5.0.1, 1 file, 16 passed of 16"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 6a934ee73d74a0332c7fac5c6db8b7f6f5aa7bb4 --head 0a9f60a9378e5ad0b50c98fc88c3face6dc74449 --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The checkpoint diff 6a934ee7..0a9f60a9 touches only the two scoped paths (frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts) and nothing under frontend changed between the checkpoint and HEAD 71210eb0. The store's dependencies (notesApi.isNote/NoteApiError/createNote/updateNote, sync.reconcileBeforeWrite/recordMutationAck, auth.registerPrivateStateReset/refreshSession, challengesApi.generateCommandId) exist with matching shapes. Tracing the logic confirms at most one save per note in flight (inFlight map keyed by stable localId), coalesced follow-up saves from the acknowledged version, 'saved' only when pending.revision equals clientRevision, identical-command retry for unknown outcomes (including contract-mismatch acknowledgements), conflict and quarantine fencing on auth generation, owner and data epoch, and hydrate skipping drafts that are dirty, saving, timed or need attention. Each verification obligation maps to a spec test that asserts the outcome. The reported PASS checks are unverified by me (read-only) but consistent with the code. AC-4 and the editor/focus parts of AC-2 and AC-3 belong to slice B. One SPEC_AMBIGUITY remains on how the older-acknowledgement obligation is evidenced."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "99e104909347ce485ce3e82d58ef34888b9e1c445f93e2a47e8c54fd61ce3a46"
+    }
+  ],
+  "scope_digest": "sha256:94ac8ae94bfafe35fdb9da83b12e912dcfe0157a858fba8aec0b7d285e6c3400",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "a02758c0-c994-47d4-86e4-80292984005b",
+    "prompt_digest": "sha256:e4be6406af060f2c4a2e40e87dffbaac1997d6258ce52c7f67e73a8f270cd0d3"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "Obligation 3 asks for proof that 'an older acknowledgement arriving after a newer one changes nothing'. The test named for it covers a late list refetch with an older row_version and a pre-logout save acknowledgement arriving after reset; it never exercises the row_version <= acknowledgedVersion guard in applyAcknowledgement. Within one session the one-save-per-note-in-flight invariant (inFlight keyed by localId) makes an older save acknowledgement after a newer one structurally impossible, so the reachable variants are tested.",
+      "paths": [
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "resolution": {
+        "decision": "Accept the late-refetch and late cross-session acknowledgement assertions in 'marks saved only for the latest revision and lets an older acknowledgement arriving later change nothing' as satisfying the older-acknowledgement part of obligation 3, given the single-in-flight invariant shown by the coalescing tests; optionally add a direct unit test of the applyAcknowledgement version guard in a later slice.",
+        "rationale": "AC-3 requires that only the latest revision is marked saved. The coalescing tests prove an older-revision acknowledgement never marks a newer revision saved, and the reachable late-acknowledgement paths (refetch, logout) are proven to change nothing, so the AC outcome is asserted without changing any acceptance criterion."
+      }
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        },
+        {
+          "check": "lint"
+        },
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 0
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts uses fake timers and proves an edit marks the note unsaved at once and bumps its client revision, a save is sent 800 ms after the last edit and not before, continued typing restarts the wait, and the request carries the note ID, the acknowledged row_version as base_version, the captured data epoch and a fresh command_id",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves an edit made while a save is in flight keeps the note unsaved after that acknowledgement and sends exactly one follow-up save from the acknowledged version, only an acknowledgement for the latest client revision marks the note saved, and an older acknowledgement arriving after a newer one changes nothing",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves flush sends a pending change at once without waiting for the timer, returns without blocking the caller, and a brand-new draft flushed, switched away from and edited again before its create returns sends one create followed by updates on the new note ID",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves two notes save concurrently and each acknowledgement, error or conflict changes only its own draft, a network failure keeps the draft and retries the identical command ID and payload before any newer save, a 409 version_conflict keeps the draft with the current snapshot as conflict and never marks it saved, and a list refetch or hydrate never replaces a dirty draft",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a response from another auth generation or data epoch is discarded and the draft quarantined, a closed write state or failed preflight blocks the save with the draft kept, logout clears drafts and hasUnsavedNotes reports dirty, saving, error and conflict drafts of the current owner",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts"
+        },
+        {
+          "command": 2
+        }
+      ]
+    }
+  ]
+}
