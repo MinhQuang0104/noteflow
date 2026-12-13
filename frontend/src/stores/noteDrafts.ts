@@ -122,12 +122,14 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const account = useAccountStore()
   const sync = useSyncStore()
   const drafts = ref<Record<string, NoteDraftRecord>>({})
-  /**
-   * Client-ID key of a created note → its server-ID key, and, until a create is
-   * acknowledged, the server-ID key of a listed note → the client-ID key of the
-   * brand-new draft whose create committed it.
-   */
+  /** Client-ID key of a created note → its server-ID key. */
   const aliases = new Map<string, string>()
+  /**
+   * Until a create is acknowledged: the server-ID key of a listed note → the
+   * client-ID key of the brand-new draft whose create committed it. A link is
+   * followed only while that draft still belongs to the current session.
+   */
+  const createLinks = new Map<string, string>()
   const inFlight = new Map<string, Promise<void>>()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -145,11 +147,34 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     return auth.owner.id
   }
 
+  /**
+   * A brand-new draft whose unacknowledged create may stand for a listed note:
+   * it belongs to the current owner and generation, is not awaiting
+   * reconciliation and is not quarantined. A stale or quarantined draft never
+   * claims a listed note, so the note gets a clean draft instead.
+   */
+  function isLinkableCreate(record: NoteDraftRecord, ownerId: number): boolean {
+    const pending = record.pendingCommand
+    return record.ownerId === ownerId && record.noteId === null &&
+      pending?.kind === 'create' &&
+      pending.ownerId === ownerId &&
+      pending.authGeneration === auth.generation &&
+      record.authGeneration === auth.generation &&
+      !record.requiresReconciliation &&
+      record.status !== 'quarantined'
+  }
+
+  /** The brand-new draft a listed note's key is linked to, while that link is still valid. */
+  function linkedCreate(key: string, ownerId: number): NoteDraftRecord | undefined {
+    const linked = drafts.value[createLinks.get(key) ?? '']
+    return linked && isLinkableCreate(linked, ownerId) ? linked : undefined
+  }
+
   function lookup(draftId: string): NoteDraftRecord | undefined {
     const ownerId = sessionOwnerId()
     if (ownerId === null) return undefined
     const key = resourceKey(ownerId, draftId)
-    return drafts.value[key] ?? drafts.value[aliases.get(key) ?? '']
+    return drafts.value[key] ?? drafts.value[aliases.get(key) ?? ''] ?? linkedCreate(key, ownerId)
   }
 
   /**
@@ -158,10 +183,10 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    * Ambiguous matches resolve to nothing.
    */
   function pendingCreateFor(ownerId: number, note: Note): NoteDraftRecord | 'ambiguous' | null {
-    const claimed = new Set(aliases.values())
+    const claimed = new Set(createLinks.values())
     const matches = Object.entries(drafts.value).filter(([key, record]) => {
       const pending = record.pendingCommand
-      return record.ownerId === ownerId && record.noteId === null && !claimed.has(key) &&
+      return isLinkableCreate(record, ownerId) && !claimed.has(key) &&
         pending?.kind === 'create' &&
         pending.request.notebook_id === note.notebook_id &&
         pending.request.title === note.title &&
@@ -225,12 +250,14 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     const key = resourceKey(ownerId, note.id)
     const existing = drafts.value[key]
     if (!existing) {
-      const aliased = drafts.value[aliases.get(key) ?? '']
-      if (aliased) return aliased
+      const linked = linkedCreate(key, ownerId)
+      if (linked) return linked
+      // A link to a draft of an earlier session, a quarantined draft or a vanished one is dropped.
+      createLinks.delete(key)
       const creator = pendingCreateFor(ownerId, note)
       if (creator === 'ambiguous') return null
       if (creator) {
-        aliases.set(key, keyOf(creator))
+        createLinks.set(key, keyOf(creator))
         return creator
       }
     }
@@ -456,7 +483,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.noteId = note.id
       delete drafts.value[clientKey]
       drafts.value[noteKey] = record
-      aliases.delete(noteKey)
+      for (const [linkKey, linkedKey] of createLinks) {
+        if (linkKey === noteKey || linkedKey === clientKey) createLinks.delete(linkKey)
+      }
       aliases.set(clientKey, noteKey)
     }
 
@@ -678,6 +707,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     inFlight.clear()
 
     if (reason === 'session_expired') {
+      // No brand-new draft of the expired session may claim a listed note in the next one.
+      createLinks.clear()
       for (const record of Object.values(drafts.value)) {
         record.requiresReconciliation = true
         if (needsAttention(record)) {
@@ -689,6 +720,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
 
     drafts.value = {}
     aliases.clear()
+    createLinks.clear()
   }
 
   /** True when the current owner has a dirty, saving, failed, conflicting, blocked or quarantined note draft. */

@@ -511,6 +511,124 @@ describe('useNoteDraftsStore', () => {
       await settle()
       expect(occupant).toMatchObject({ status: 'saved', body: 'in flight', acknowledgedVersion: 3 })
     })
+
+    it('gives a listed note a clean draft after a session expiry and re-login instead of the linked stale brand-new draft', async () => {
+      const created = deferred<NoteMutationResult>()
+      const create = vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'first line, edited after login', 2)))
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const stale = drafts.getDraft(clientId)!
+
+      // The refetch links the listed note to the brand-new draft while the create is in flight.
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      expect(drafts.getDraft('note-new')).toBe(stale)
+
+      // The session expires, then the same owner logs in again with a new generation.
+      drafts.reset('session_expired')
+      auth.generation = 4
+      expect(stale).toMatchObject({ status: 'quarantined', requiresReconciliation: true })
+
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      const fresh = drafts.getDraft('note-new')
+      expect(fresh).toBeDefined()
+      expect(fresh).not.toBe(stale)
+      expect(fresh).toMatchObject({ noteId: 'note-new', status: 'saved', body: 'first line', acknowledgedVersion: 1 })
+      expect(drafts.getDraft(clientId)).toBeUndefined()
+      expect(drafts.hasUnsavedNotes()).toBe(true)
+
+      // The old create's late acknowledgement changes neither draft.
+      created.resolve(mutation(note('note-new', 'Plan', 'first line', 1)))
+      await settle()
+      expect(drafts.getDraft('note-new')).toBe(fresh)
+      expect(stale).toMatchObject({ status: 'quarantined', noteId: null, requiresReconciliation: true })
+
+      // The clean draft edits and saves as an update of the listed note.
+      drafts.editDraft('note-new', { body: 'first line, edited after login' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+      expect(update).toHaveBeenCalledExactlyOnceWith('note-new', expect.objectContaining({ base_version: 1 }))
+      expect(fresh).toMatchObject({ status: 'saved', acknowledgedVersion: 2, body: 'first line, edited after login' })
+      expect(drafts.hydrate(note('note-new', 'Plan', 'first line, edited after login', 2))).toBe(fresh)
+    })
+
+    it('never resolves a listed note to a brand-new draft of an earlier generation whose create failed', async () => {
+      const create = vi.spyOn(notesApi, 'createNote').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const stale = drafts.getDraft(clientId)!
+      expect(stale).toMatchObject({ status: 'error', pendingCommand: { kind: 'create' } })
+
+      drafts.reset('session_expired')
+      auth.generation = 4
+
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      const fresh = drafts.getDraft('note-new')
+      expect(fresh).toBeDefined()
+      expect(fresh).not.toBe(stale)
+      expect(fresh).toMatchObject({ noteId: 'note-new', status: 'saved', acknowledgedVersion: 1 })
+      expect(stale).toMatchObject({ status: 'quarantined', pendingCommand: { kind: 'create' } })
+
+      drafts.flushAll()
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+    })
+
+    it('never resolves a listed note to a brand-new draft quarantined with its pending create', async () => {
+      const created = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const stale = drafts.getDraft(clientId)!
+
+      // The create's response arrives for another data epoch: the draft is quarantined and keeps its pending create.
+      created.resolve(mutation(note('note-new', 'Plan', 'first line', 1), 5))
+      await settle()
+      expect(stale).toMatchObject({ status: 'quarantined', noteId: null, pendingCommand: { kind: 'create' } })
+
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      const fresh = drafts.getDraft('note-new')
+      expect(fresh).toBeDefined()
+      expect(fresh).not.toBe(stale)
+      expect(fresh).toMatchObject({ noteId: 'note-new', status: 'saved' })
+      expect(drafts.getDraft(clientId)).toBe(stale)
+    })
+
+    it('drops the link of a listed note when its brand-new draft is quarantined by a response from another generation', async () => {
+      const created = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValue(created.promise)
+
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first line' })
+      drafts.flush(clientId)
+      await settle()
+      const stale = drafts.getDraft(clientId)!
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      expect(drafts.getDraft('note-new')).toBe(stale)
+
+      auth.generation = 4
+      created.resolve(mutation(note('note-new', 'Plan', 'first line', 1)))
+      await settle()
+      expect(stale).toMatchObject({ status: 'quarantined', requiresReconciliation: true, noteId: null })
+
+      drafts.hydrateList([note('note-new', 'Plan', 'first line', 1)])
+      const fresh = drafts.getDraft('note-new')
+      expect(fresh).toBeDefined()
+      expect(fresh).not.toBe(stale)
+      expect(fresh).toMatchObject({ noteId: 'note-new', status: 'saved', authGeneration: 4 })
+      expect(drafts.hydrate(note('note-new', 'Plan', 'first line', 1))).toBe(fresh)
+    })
   })
 
   describe('defect D-2: a session refresh with the same owner and generation', () => {
