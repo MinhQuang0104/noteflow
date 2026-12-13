@@ -47,7 +47,7 @@ slices:
     status: pending
     task_refs: [T-4, T-5]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -79,11 +79,11 @@ GET /v1/notes/search with the OpenAPI contract, regenerated types and
 searchNotes in the typed notes client. Slice A is HIGH, so its review stops for
 the owner.
 
-Slice B (AGY) adds the search overlay opened from the header button and
+Slice B (Claude worker) adds the search overlay opened from the header button and
 Ctrl/Cmd+K, current-results-only display, keyboard navigation, and opening a
 result through the Story 4.3 /notes deep link. Its e2e carries the 1,000
 short-note fixture that measures and reports the one-second target. Slice B is
-MEDIUM with an AGY executor, so it takes the independent Lead review path.
+MEDIUM with a Claude worker executor, so it takes the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: Story 4.3 is
 an added dependency because opening a result reuses its deep link and draft

@@ -45,7 +45,7 @@ slices:
     status: pending
     task_refs: [T-3, T-4, T-5]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -77,13 +77,13 @@ journalDrafts precedent. It changes no UI, backend or contract, so it can be
 proven by store unit tests alone. Slice A is HIGH (client-side concurrency on
 note writes), so its review stops for the owner.
 
-Slice B (AGY) moves NoteEditor and NotesView onto the store: switching note,
+Slice B (Claude worker) moves NoteEditor and NotesView onto the store: switching note,
 notebook or route flushes without waiting, acknowledgements touch only their
 own note, list rows mark unsaved, error and conflict notes, and the AppShell
 guard covers unsaved notes. It adds the narrow-viewport drill-down with the
 notebook, note and pane in the /notes query so browser back and forward move
 between panes, keeps the editor mounted across viewport changes and restores
-each note's caret, selection and scroll. Slice B is MEDIUM with an AGY
+each note's caret, selection and scroll. Slice B is MEDIUM with a Claude worker
 executor, so it takes the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: no backend or
