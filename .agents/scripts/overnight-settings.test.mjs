@@ -85,6 +85,20 @@ test('overnight child settings allow lead-payload implement|verify|review, keep 
   for (const file of ['v4-overnight.mjs', 'v4-overnight-chain.mjs']) assert.match(read(`.agents/scripts/${file}`), /Never redirect output with > or >>/, file)
 })
 
+// Pilot 2026-12-13: a child running finalize_story was denied finalize-story.mjs. Allow exactly the Lead command; owner operations stay denied.
+test('overnight child settings allow exactly the finalize helper command and still deny completion and approval', () => {
+  assert.ok(allow.includes('Bash(node .agents/scripts/finalize-story.mjs finalize *)'))
+  assert.equal(allow.some(rule => /finalize-story\.mjs/.test(rule) && rule !== 'Bash(node .agents/scripts/finalize-story.mjs finalize *)'), false)
+  const covered = command => deny.some(rule => { const m = /^Bash\(\*(.+)\*\)$/.exec(rule); return m && command.includes(m[1].replace(/\*/g, '')) })
+  const finalize = 'node .agents/scripts/finalize-story.mjs finalize 4.3 --expected-head ' + 'a'.repeat(40)
+  assert.equal(covered(finalize), false)
+  for (const rule of ['Bash(*complete_story*)', 'Bash(*complete-story.mjs*)', 'Bash(*--approve-exact-scope*)', 'Bash(*record-owner-review*)']) assert.ok(deny.includes(rule), rule)
+  assert.equal(covered('node .agents/scripts/complete-story.mjs complete 4.3'), true)
+  assert.equal(covered('node .agents/scripts/v4-story-runner.mjs run 4.3 --approve-exact-scope'), true)
+  // The helper's own usage is the command a Lead runs.
+  assert.match(read('.agents/scripts/finalize-story.mjs'), /USAGE: finalize <epic\.story> --expected-head <sha>/)
+})
+
 test('AGY contract move uses the K7 helper instead of inline node eval', () => {
   const executor = read('.agents/skills/v4-story-runner/references/agy-executor.md')
   assert.match(executor, /node \.agents\/scripts\/move-worker-contract\.mjs move <absolute worktree> <task-id> <n>/)

@@ -232,6 +232,13 @@ test('AI review: APPROVE continues the loop; CHANGES_REQUIRED applies the kernel
   assert.ok(w.reviewerCalls[0].args.includes('--lead-generation'))
   assert.equal(w.story('9.1').stats.reworkRounds, 1)
   assert.equal(w.story('9.1').stats.reviewSessions, 2)
+  // Durable review memory: both verdicts, the CHANGES_REQUIRED one included, are appended and the reviewer is pointed at the file.
+  const historyFile = w.reviewerCalls[0].args[w.reviewerCalls[0].args.indexOf('--history-file') + 1]
+  assert.match(historyFile.replaceAll('\\', '/'), /noteflow-v4-runs\/ai-reviews\/9\.1\.json$/)
+  const history = JSON.parse(readFileSync(historyFile, 'utf8'))
+  assert.deepEqual(history.entries.map(item => [item.seq, item.slice, item.verdict]), [[1, 'A', 'CHANGES_REQUIRED'], [2, 'A', 'APPROVE']])
+  assert.deepEqual(history.entries[0].findings.map(item => item.uid), ['R1-F-1', 'R1-F-2'])
+  assert.ok(history.entries.every(item => item.run_id && item.at))
 })
 
 test('AI review: an invalid verdict is retried once and then parks the Story; a needs-human finding parks at once', t => {

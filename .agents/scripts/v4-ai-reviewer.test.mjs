@@ -271,3 +271,124 @@ test('under a chain the kernel records an ai_reviewer approval with a resolved S
     assert.deepEqual(validateReceipt(f.root, frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8')), 'A', 'review'), [])
   } finally { f.cleanup() }
 })
+
+// ---------- review memory (pilot 2026-12-13: a CHANGES_REQUIRED verdict was forgotten by the next fresh review) ----------
+
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { appendReviewEntry, buildReviewEntry, openFindings, readReviewHistory } from './v4-ai-review-history.mjs'
+
+const VALID_X = { id: 'F-1', class: 'VALID', summary: 'X: retry drops the draft', paths: ['src/feature.txt'] }
+const FIXED_EVIDENCE = 'src/feature.txt:12 keeps the draft; src/feature.test.mjs "retry keeps the draft" proves it'
+const entryOf = (seq, slice, verdict, findings, priorFindings = []) => buildReviewEntry({ runId: `run-${seq}`, at: '2026-12-13T00:00:00Z', slice, verdict, reviewedCommit: 'c'.repeat(40), findings, priorFindings, seq })
+const withHistory = fn => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ai-history-'))
+  try { fn(path.join(dir, 'ai-reviews', '9.1.json')) } finally { rmSync(dir, { recursive: true, force: true }) }
+}
+
+test('the review history is append-only, keeps every entry and numbers findings uniquely across runs', () => {
+  withHistory(file => {
+    assert.deepEqual(readReviewHistory(file, '9.1').entries, [])
+    appendReviewEntry(file, '9.1', entryOf(1, 'A', 'CHANGES_REQUIRED', [VALID_X]))
+    const first = readReviewHistory(file, '9.1').entries
+    appendReviewEntry(file, '9.1', entryOf(2, 'A', 'CHANGES_REQUIRED', [{ ...VALID_X, summary: 'Y' }]))
+    const all = readReviewHistory(file, '9.1').entries
+    assert.equal(all.length, 2)
+    assert.deepEqual(all[0], first[0])
+    assert.deepEqual(all.map(item => item.findings[0].uid), ['R1-F-1', 'R2-F-1'])
+    assert.deepEqual(all.map(item => item.seq), [1, 2])
+    for (const key of ['run_id', 'at', 'slice', 'verdict', 'reviewed_commit', 'findings']) assert.ok(key in all[0], key)
+    writeFileSync(file, '{broken')
+    assert.throws(() => appendReviewEntry(file, '9.1', entryOf(3, 'A', 'APPROVE', [])))
+    assert.equal(readFileSync(file, 'utf8'), '{broken')
+  })
+})
+
+test('open earlier findings: VALID or NEEDS_HUMAN_DECISION, not FIXED, same slice or intersecting paths', () => {
+  withHistory(file => {
+    appendReviewEntry(file, '9.1', entryOf(1, 'A', 'CHANGES_REQUIRED', [VALID_X,
+      { id: 'F-2', class: 'FALSE_POSITIVE', summary: 'fp', paths: ['src/feature.txt'] },
+      { id: 'F-3', class: 'NEEDS_HUMAN_DECISION', summary: 'policy', paths: ['docs/x.md'] }]))
+    appendReviewEntry(file, '9.1', entryOf(2, 'B', 'CHANGES_REQUIRED', [{ id: 'F-1', class: 'VALID', summary: 'other slice', paths: ['lib/other'] }]))
+    const history = readReviewHistory(file, '9.1')
+    assert.deepEqual(openFindings(history, { slice: 'A', scope: [] }).map(item => item.id), ['R1-F-1', 'R1-F-3'])
+    assert.deepEqual(openFindings(history, { slice: 'C', scope: ['src'] }).map(item => item.id), ['R1-F-1'])
+    assert.deepEqual(openFindings(history, { slice: 'C', scope: ['lib/other/deep.txt'] }).map(item => item.id), ['R2-F-1'])
+    assert.deepEqual(openFindings(history, { slice: 'C', scope: ['elsewhere'] }), [])
+    // A later FIXED status stops the feed-forward; STILL_PRESENT does not.
+    appendReviewEntry(file, '9.1', entryOf(3, 'A', 'CHANGES_REQUIRED', [{ id: 'R1-F-3', class: 'VALID', summary: 'policy', paths: ['docs/x.md'], carried_from: 'R1-F-3' }],
+      [{ id: 'R1-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }, { id: 'R1-F-3', status: 'STILL_PRESENT', evidence: 'still' }]))
+    assert.deepEqual(openFindings(readReviewHistory(file, '9.1'), { slice: 'A', scope: [] }).map(item => item.id), ['R1-F-3'])
+  })
+})
+
+const priorPending = { review_questions: [], verification_obligations: [], changed_paths: ['a'], focused_evidence: [], baseline_commit: 'b', checkpoint_commit: 'c' }
+const PRIORS = [{ id: 'R1-F-1', class: 'VALID', slice: 'A', summary: 'X: retry drops the draft', paths: ['src/feature.txt'] }]
+const priorVerdict = (prior, extra = {}) => `AI_REVIEW_VERDICT ${JSON.stringify({ judgment: 'APPROVE', answers: {}, acceptance_criteria: [{ id: 'AC-1', test: 't', asserts_outcome: true, note: '' }],
+  obligation_evidence: [], findings: [], ...(prior ? { prior_findings: prior } : {}), ...extra })}`
+
+test('the review prompt lists the earlier findings and asks for a status of each', () => {
+  const base = { storyId: '9.1', sliceId: 'A', slice: { id: 'A' }, diff: 'D', storyText: 'S', commands: [], pending: priorPending }
+  assert.doesNotMatch(buildReviewPrompt(base), /Earlier findings/)
+  const prompt = buildReviewPrompt({ ...base, priorFindings: PRIORS })
+  assert.match(prompt, /Earlier findings/)
+  assert.ok(prompt.includes('R1-F-1') && prompt.includes('X: retry drops the draft'))
+  assert.match(prompt, /FIXED\|STILL_PRESENT\|NOT_APPLICABLE/)
+  assert.match(prompt, /name the code location .* AND the test/)
+})
+
+test('a verdict that omits a status for an earlier finding is invalid', () => {
+  assert.deepEqual(parseVerdict(priorVerdict(null), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
+  assert.deepEqual(parseVerdict(priorVerdict([]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
+  assert.deepEqual(parseVerdict(priorVerdict([{ id: 'R9-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
+  for (const bad of [{ status: 'MAYBE', evidence: 'x' }, { status: 'NOT_APPLICABLE', evidence: '' }, { status: 'FIXED', evidence: 'looks fine' }]) {
+    assert.deepEqual(parseVerdict(priorVerdict([{ id: 'R1-F-1', ...bad }]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_INVALID'], JSON.stringify(bad))
+  }
+  assert.equal(parseVerdict(priorVerdict([{ id: 'R1-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }]), priorPending, PRIORS).ok, true)
+  // Without earlier findings the field stays optional.
+  assert.equal(parseVerdict(priorVerdict(null), priorPending, []).ok, true)
+})
+
+test('an APPROVE with a STILL_PRESENT earlier finding becomes CHANGES_REQUIRED carrying it as VALID', () => {
+  const parsed = parseVerdict(priorVerdict([{ id: 'R1-F-1', status: 'STILL_PRESENT', evidence: 'src/feature.txt:12 still drops it' }]), priorPending, PRIORS)
+  assert.equal(parsed.ok, true, JSON.stringify(parsed))
+  assert.equal(parsed.verdict.judgment, 'CHANGES_REQUIRED')
+  assert.deepEqual(parsed.verdict.findings, [{ id: 'R1-F-1', class: 'VALID', summary: 'X: retry drops the draft', paths: ['src/feature.txt'], carried_from: 'R1-F-1' }])
+})
+
+test('the launcher feeds earlier findings from the history, returns the carried finding and stops feeding a FIXED one', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    withHistory(file => {
+      appendReviewEntry(file, '9.1', entryOf(1, 'A', 'CHANGES_REQUIRED', [VALID_X]))
+      const missing = fakeDeps(f)
+      assert.deepEqual(runAiReview({ ...options(f), historyFile: file }, missing).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
+      assert.match(missing.calls[0].input, /Earlier findings[\s\S]*R1-F-1[\s\S]*X: retry drops the draft/)
+      const still = fakeDeps(f, { text: verdictLine(f.result.pending, { prior_findings: [{ id: 'R1-F-1', status: 'STILL_PRESENT', evidence: 'src/feature.txt:3 unchanged' }] }) })
+      const result = runAiReview({ ...options(f), historyFile: file }, still)
+      assert.equal(result.status, 'CHANGES_REQUIRED', JSON.stringify(result))
+      assert.deepEqual(result.findings.map(item => [item.id, item.class]), [['R1-F-1', 'VALID']])
+      assert.equal(result.recorded, false)
+      assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+      assert.deepEqual(result.prior_findings.map(item => item.status), ['STILL_PRESENT'])
+      // The driver stores the statuses; after FIXED the next review is no longer asked about the finding.
+      appendReviewEntry(file, '9.1', entryOf(2, 'A', 'CHANGES_REQUIRED', result.findings, [{ id: 'R1-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }]))
+      const clean = fakeDeps(f)
+      assert.equal(runAiReview({ ...options(f), historyFile: file }, clean).status, 'RECORDED')
+      assert.doesNotMatch(clean.calls[0].input, /Earlier findings/)
+    })
+  } finally { f.cleanup() }
+})
+
+test('an unreadable review history stops the launcher instead of reviewing blind', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    withHistory(file => {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, '{broken')
+      const deps = fakeDeps(f)
+      assert.deepEqual(runAiReview({ ...options(f), historyFile: file }, deps).reasons, ['AI_REVIEW_HISTORY_UNREADABLE'])
+      assert.equal(deps.calls.length, 0)
+    })
+  } finally { f.cleanup() }
+})
