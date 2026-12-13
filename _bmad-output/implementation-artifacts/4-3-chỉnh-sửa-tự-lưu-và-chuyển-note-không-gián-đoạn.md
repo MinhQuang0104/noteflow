@@ -1,7 +1,7 @@
 ---
 story_id: "4.3"
 title: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 4.3: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
