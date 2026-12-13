@@ -183,6 +183,19 @@ test('overnight child prompt spells the allowlisted orca forms for AGY slices', 
   for (const rule of ['Bash(orca orchestration *)', 'Bash(orca terminal *)']) assert.ok(allow.includes(rule), rule)
 })
 
+test('overnight human evidence ignores an empty human_approval slot written by finalize', () => {
+  const f = fixture()
+  try {
+    const file = '_bmad-output/implementation-artifacts/story-9-1-plan.md'
+    const before = humanEvidence(f.worktree, '9.1')
+    // Epic 4 pilot run 9: finalize adds `human_approval: null`, which is not an approval.
+    f.write(f.worktree, file, planText('human_approval: null\n'))
+    assert.equal(humanEvidence(f.worktree, '9.1'), before)
+    f.write(f.worktree, file, planText('human_approval:\n  decision: APPROVED\n'))
+    assert.notEqual(humanEvidence(f.worktree, '9.1'), before)
+  } finally { f.cleanup() }
+})
+
 test('overnight human evidence changes only when human, approval or autopilot records change', () => {
   const f = fixture()
   try {
