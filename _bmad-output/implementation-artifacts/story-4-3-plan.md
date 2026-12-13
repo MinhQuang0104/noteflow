@@ -136,7 +136,7 @@ slices:
       - noteDrafts.spec.ts proves defect D-1 is fixed, a list refetch or hydrate while a brand-new draft is unacknowledged, in flight or failed resolves the note ID to that draft and never creates a second draft for the note, and the create acknowledgement never overwrites, drops or orphans edits, timer or in-flight save of a draft already under the note key
       - noteDrafts.spec.ts proves defect D-2 is fixed, edits made while auth.refreshSession() has auth.status loading with the same owner and generation are kept and not dropped, and a successful acknowledgement from that same generation marks the draft saved and does not set requiresReconciliation or quarantine it, while a response from another owner or generation is still discarded and quarantined
       - the slice B AppShell.spec.ts and notes.spec.ts regression specs still pass unchanged (npm run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend)
-    status: checkpointed
+    status: reviewed
     attempt_history:
       - attempt_id: 1
         status: checkpointed
@@ -165,11 +165,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-implementation-attempt-2.json
         digest: sha256:54cd16735a3c610901da2d6d0a430d8431201eaacc758b38ffbf9184a33f30c7
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-verification-attempt-2.json
+        digest: sha256:c93f9afb9305a080fd9da50a73b29582330566230969bc63764863d35f364010
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-review-attempt-2.json
+        digest: sha256:902222526223c549de5dbe7a96a301049ead5d3e722b3141584e463fc4946774
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: fbe7b7739c17fd53e7a466dbc9b09a08afeb382f
+      risk_context_digest: sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: C
+  kind: finalize_story
+  target: story
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-13T10:15:31.923Z"
