@@ -9,7 +9,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
-import { buildReworkPlanTemplate, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
+import { buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
 
 // Night chain C4b: the chain driver with real git and every external (claude, orca, docker, the registry, the Runner and the
 // AI reviewer) replaced by a scripted double.
@@ -634,6 +634,53 @@ test('the rework template the driver builds is accepted by the real kernel prepa
     const prepared = prepareRework(f.root, { ...f.request, plan_template: template })
     assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
     assert.deepEqual(frontmatter(prepared.preview.plan_template).slices[1], { id: 'E', status: 'pending', task_refs: ['T-7'], depends_on: ['D'] })
+  } finally { f.cleanup() }
+})
+
+test('missing recipe coverage parks the Story before any worktree is created', t => {
+  const uncover = { after: ({ chainRoot, write, sh: git }) => {
+    write(chainRoot, '.agents/features/f.json', `${JSON.stringify({ schema_version: 2, id: 'f', covered_paths: [], anchor_blobs: {} }, null, 2)}\n`)
+    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'drop coverage')
+  } }
+  const w = world(t, { stories: [DEFAULT_STORIES[0]], develop: uncover })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['RECIPE_COVERAGE_MISSING'])
+  assert.equal(w.calls.some(call => call.command === 'orca'), false)
+  assert.equal(existsSync(w.wt('9.1')), false)
+  assert.equal(sh(w.root, 'worktree', 'list').includes('story-9-1'), false)
+})
+
+test('the rework request the driver builds runs through the real kernel prepare-rework and apply-rework', async () => {
+  const { fixture } = await import('./v4-rework-fixture.mjs')
+  const { prepareRework, applyRework } = await import('./v4-action-kernel.mjs')
+  const f = fixture()
+  try {
+    const driverRequest = fx => {
+      const text = readFileSync(path.join(fx.root, '_bmad-output/implementation-artifacts/story-9-1-plan.md'), 'utf8')
+      const plan = frontmatter(text)
+      const reviewer = { type: 'ai_reviewer', vendor: 'claude', independent: true, model: 'm', session_id: 's-1', prompt_digest: 'sha256:' + 'a'.repeat(64) }
+      const verdict = { reviewer, findings: [{ id: 'F-1', class: 'VALID', summary: 'D mapping is incomplete.', paths: ['src/sync.ts'] }] }
+      return buildReworkRequest({ story: { id: '9.1' }, slice: 'D', current: plan.slices.find(item => item.id === 'D'), planText: text, plan, verdict, head: fx.head, paths: fx.changedPaths })
+    }
+    const request = driverRequest(f)
+    assert.match(request.transaction_id, /^chain-rework-/)
+    assert.equal(request.policy.decision, 'REWORK')
+    const prepared = prepareRework(f.root, { ...request, operation: 'prepare-rework' })
+    assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
+    const applied = applyRework(f.root, { ...request, operation: 'apply-rework', preview: prepared.preview })
+    assert.equal(applied.status, 'APPLIED', JSON.stringify(applied))
+    // Regression: without a transaction_id the same apply is refused by the scope lock it holds itself.
+    const g = fixture()
+    try {
+      const bare = driverRequest(g)
+      delete bare.transaction_id
+      const p2 = prepareRework(g.root, { ...bare, operation: 'prepare-rework' })
+      assert.equal(p2.status, 'READY', JSON.stringify(p2))
+      const a2 = applyRework(g.root, { ...bare, operation: 'apply-rework', preview: p2.preview })
+      assert.notEqual(a2.status, 'APPLIED')
+      assert.match(JSON.stringify(a2), /TRANSACTION_SCOPE_LOCKED/)
+    } finally { g.cleanup() }
   } finally { f.cleanup() }
 })
 

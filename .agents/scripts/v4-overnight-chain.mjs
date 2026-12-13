@@ -305,9 +305,19 @@ function reviewPrepPrompt(story, status, head, slice) {
     `Leave the exact verify payload at ${paths.payload} and the unchanged verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree).`,
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
     'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
-    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find.',
+    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>: the runner prints JSON, so save a result file with the Write tool (the exact stdout, unchanged) into .agent-state/v4-scratch/.',
     'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
   ].join('\n')
+}
+
+// One request for both prepare-rework and apply-rework. The transaction_id must be identical in both calls: the kernel
+// re-validates inside apply-rework while apply holds the scope lock named by that id, so a missing id is TRANSACTION_SCOPE_LOCKED.
+export function buildReworkRequest({ story, slice, current, planText, plan, verdict, head, paths }) {
+  const findings = (verdict.findings ?? []).filter(item => item.class !== 'FALSE_POSITIVE')
+  return { action: 'rework_slice', story_id: story.id, slice_id: slice, expected_head: head, transaction_id: `chain-rework-${randomUUID()}`, maintenance_authorization: 'V4_LITE_REWORK',
+    old_checkpoint_commit: current.checkpoint_commit, old_receipt_digest: current.receipt_refs.implementation.digest, findings, reviewer: verdict.reviewer,
+    policy: { decision: 'REWORK', reasons: ['VALID_FINDINGS_CORRECTION_ALLOWED'] },
+    rework_paths: paths, plan_template: buildReworkPlanTemplate(planText, plan, slice) }
 }
 
 function reworkWith(ctx, story, slice, verdict, head) {
@@ -319,10 +329,7 @@ function reworkWith(ctx, story, slice, verdict, head) {
   if (!current?.checkpoint_commit || !current.receipt_refs?.implementation?.digest) return { status: 'BLOCKED', reasons: ['REWORK_SLICE_NOT_CHECKPOINTED'] }
   const diff = gitOk(ctx, worktree, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${current.baseline_commit}..${current.checkpoint_commit}`, '--'])
   if (diff === null) return { status: 'BLOCKED', reasons: ['REWORK_CHECKPOINT_DIFF_FAILED'] }
-  const findings = (verdict.findings ?? []).filter(item => item.class !== 'FALSE_POSITIVE')
-  const request = { action: 'rework_slice', story_id: story.id, slice_id: slice, expected_head: head, maintenance_authorization: 'V4_LITE_REWORK',
-    old_checkpoint_commit: current.checkpoint_commit, old_receipt_digest: current.receipt_refs.implementation.digest, findings, reviewer: verdict.reviewer,
-    rework_paths: canonicalPaths(diff.split(/\r?\n/)), plan_template: buildReworkPlanTemplate(planText, plan, slice) }
+  const request = buildReworkRequest({ story, slice, current, planText, plan, verdict, head, paths: canonicalPaths(diff.split(/\r?\n/)) })
   const scratch = path.join(worktree, '.agent-state/v4-scratch')
   mkdirSync(scratch, { recursive: true })
   const stem = path.join(scratch, `rework-${story.id.replace('.', '-')}-${slice}`)
@@ -512,11 +519,12 @@ function startStory(ctx, run, entry, session, state) {
   const stopped = (reasons, extra = {}) => { log.stop = { kind: 'PARKED', reasons, ownerAction: ownerAction(ctx, { id: entry.id, worktree: extra.worktree ?? '(none)', generation: extra.generation ?? '?' }, { reasons }), ...extra }; return { log } }
   const tipPlan = frontmatter(readFileSync(path.join(ctx.chain.root, planRelative(entry.id)), 'utf8'))
   if (findStoryWorktree(ctx, ctx.root, entry.id)) return stopped(['STORY_WORKTREE_EXISTS'])
+  // Recipes and feature maps are identical at the chain tip and in the worktree made from it, so check before creating one.
+  const uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
+  if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered })
   const made = createStoryWorktree(ctx, entry.id, ctx.chain.branch)
   if (made.status !== 'CREATED') return stopped(made.reasons, made.detail ? { detail: made.detail } : {})
   const { worktree } = made
-  const uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(worktree))
-  if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { worktree, uncovered })
   const claim = node(ctx, worktree, 'story-registry.mjs', ['claim', entry.id, '--worktree', worktree, '--lead-vendor', 'claude', '--session', session, '--chain'])
   const generation = claim.record?.generation
   if (!Number.isInteger(generation)) return stopped(['CLAIM_FAILED', ...(claim.reasons ?? [])], { worktree })
