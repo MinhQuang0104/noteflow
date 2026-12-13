@@ -1,0 +1,355 @@
+# V4 night chain: design proposal
+
+## Status
+
+**BUILT (phases C1-C5 on `arch/night-chain`: C1 9ff8ac4a, C2 068b9735, C3 be3ab240, C4a 928df020, C4b d131a47b, C5 see git log; develop merged at 16e26b56). Live pilot pending.** This record is a design
+rationale. It is not loaded by the router or by any Runner action, and it grants
+no authority. Root `AGENTS.md`, the router and the Runner contracts stay
+authoritative. Each build phase (§12) goes through the V4 Lite migration lane
+and needs the full `npm run test:v4` suite on its exact commit.
+
+When accepted, this design replaces `v4-auto-lane-stage2-deferred.md` as the
+next step after the overnight MVP (`v4-overnight-runner-design.md`). It reuses
+the MVP driver, the deny rules and the night baseline, and it takes over three
+stage 2 ideas in simpler form: a long-lived branch the Stories stack on, a
+driver-spawned reviewer, and moving the Human Gate out of the run. It drops the
+overlay `O`, the owner proxy and the decision tiers.
+
+## Objective
+
+Run an ordered chain of Stories unattended, in one go, including Stories that
+depend on each other. No Story waits for the owner inside the run:
+
+- HIGH slices are reviewed by an independent AI reviewer, not by the owner;
+- the per-Story Human Gate is taken later, from a report, while the chain goes
+  on;
+- a Story that needs a human is parked, and only the Stories that depend on it
+  are skipped.
+
+The owner approves the chain before it runs and approves each Story's Human
+Gate afterwards. Approved Stories reach `develop` one by one, in chain order,
+through ordinary pull requests that the owner merges.
+
+## Why the MVP cannot do this
+
+- `start-story.mjs` refuses a Story whose `dependency_sprint_keys` are not
+  `done` in `sprint-status.yaml` (`DEPENDENCIES_NOT_DONE`). `done` needs the
+  Human Gate and integration into `develop`, so a dependent Story waits for the
+  owner.
+- `v4-review-policy.mjs` answers `HUMAN_REVIEW_REQUIRED`
+  (`HIGH_RISK_REQUIRES_HUMAN_REVIEW`) for every HIGH slice. With most remaining
+  Stories HIGH, a night run advances about one slice per Story (MVP §10.4).
+- Each Story is started and authorized one by one by the owner (`prepare`), and
+  feature-map anchors are refreshed by a separate pull request after each
+  Story.
+
+## Owner decisions (2026-12-12)
+
+| # | Decision |
+|---|---|
+| NC-1 | One long-lived, rolling branch `chain`. Stories run in queue order, each created from the current tip of `chain`, and each finished Story is merged into `chain`. The chain keeps running Stories; approved Stories are promoted into `develop` sequentially and flexibly, one or several at a time (§7). |
+| NC-2 | HIGH slices are approved by an independent AI reviewer, not by the owner (§4). |
+| NC-3 | The per-Story Human Gate leaves the run. A Story ends the run as `PROVISIONAL_DONE` on `chain`; it becomes `done` only with the existing human approval (§2, §7). |
+| NC-4 | The Lead gets broad Plan maintenance authority on the chain: scope, slices, executors, verification and tests, without asking. Every change is recorded and listed in the report (§5). |
+| NC-5 | No limit on the number of Stories in one run. |
+| NC-6 | The cost of a rejected Story (everything stacked on it is redone) is accepted while the lane is an experiment; the owner currently approves every Story. |
+| NC-7 | Hitting the Claude usage limit is a pause, not a stop: the run resumes when the limit resets (§8). |
+| NC-8 | Same-OS-account risk accepted, as for Story Canvas (SC decisions). Anchors in §9 still hold. |
+| NC-9 | `forbidden_review_flags` defaults to empty: the AI reviewer may approve every HIGH slice, including `SECURITY`, `AUTH`, `MIGRATION` and `DESTRUCTIVE` flags. Every such approval is listed in the report. |
+| NC-10 | A `SPEC_AMBIGUITY` finding is resolved by the Lead, recorded and listed in the report. Only a change to an acceptance criterion parks the Story. |
+
+Unchanged:
+
+- agents never push or merge `develop`, `main` or `prod`, and never merge a
+  pull request;
+- no agent ever records `human` evidence (review, approval, authorization);
+- `done` still needs `HUMAN_GATE` approval of the exact scope (AGENTS.md
+  Deterministic Done Gate);
+- product intent stays owned by BMAD (`docs/product/epics.md` and the Story
+  files' acceptance criteria).
+
+## 1. Topology and flow
+
+```text
+canonical checkout   D:/.../New_Project_My_Note   stays clean on develop; pointer lives here
+chain worktree       .../chain   (branch chain)   driver home, merge target of Stories
+story worktrees      .../story-<id>               one per Story, created from the chain tip
+
+develop ──●──────────●─────────────●──────────────▶   owner merges promote PRs
+           \ sync     ▲ promote 4.3 ▲ promote 4.6,4.4
+chain ──────●── 4.3 ─a─┴── 4.6 ─a── 4.4 ─a── 4.5 ─a──▶   (a = anchor refresh commit)
+               ▲          ▲         ▲         ▲
+            story/4.3  story/4.6  story/4.4  story/4.5
+```
+
+**Evening, owner present (once per chain, not per Story).**
+
+1. The owner reviews the queue: Story order, budgets, forbidden review flags
+   (§4), and confirms the Plans.
+2. The owner runs one owner operation, `authorize-chain`, which commits the
+   chain authorization on `chain` (§6). It replaces the per-Story `prepare`
+   start plus `--authorize-autopilot` of the MVP.
+
+**Run, unattended.**
+
+```text
+preflight: pointer IDLE · canonical clean on develop · chain worktree clean
+           · sync develop → chain (§6) · Docker/test DB ready · record baseline (§9)
+for each queued Story, in order:
+  dependencies all done or PROVISIONAL_DONE on this chain?  no → SKIPPED (lists the blocker)
+  story worktree from chain tip → claim → start-story (chain readiness, §3)
+  loop autopilot-status:
+    CONTINUE implement/verify → one child per action (as MVP)
+    review needed (MEDIUM same-Lead, HIGH)  → driver spawns AI reviewer (§4)
+    Plan gap found by the Lead              → Lead Plan maintenance (§5), continue
+    usage limit                             → wait for reset, rerun the action (§8)
+    human needed (§4 forbidden flag, NEEDS_HUMAN_DECISION, product AC change,
+                  rework exhausted, merge conflict, env failure) → PARKED
+  all slices approved → finalize → PROVISIONAL_DONE
+  driver merges story branch into chain · anchor refresh commit · release claim
+write report (§10)
+```
+
+**Later, owner (whenever convenient, while the chain may still be running).**
+
+Read the report, approve Human Gates in chain order, open or let the tool open
+the promote pull request, merge it on GitHub (§7).
+
+## 2. Lifecycle: `PROVISIONAL_DONE`
+
+- New registry and lifecycle state between "all slices approved and Story
+  finalized" and `done`. It means: every AC evidenced, deterministic checks
+  green, every slice approved by an allowed reviewer, Story branch merged into
+  `chain`, Human Gate not yet given.
+- `sprint-status.yaml` on `chain` marks such a Story `review` (existing value;
+  no new sprint status). The registry record carries `PROVISIONAL_DONE`, the
+  chain merge commit and the Story's final commit.
+- `check-story-completion.mjs` is unchanged: `done` still needs
+  `approver_type: 'human'`. Completion runs later, on the Story branch, after
+  the owner's approval (§7).
+- The claim and its resources (`e2e-db`) are released at `PROVISIONAL_DONE`, so
+  the next Story can claim them.
+
+## 3. Readiness on the chain
+
+`start-story` gains a chain mode, enabled only by a valid chain authorization
+that lists the Story:
+
+- the Story worktree is created from the chain tip, and the readiness check
+  accepts `chain` as base instead of `develop` (`CANONICAL_NOT_ON_INTEGRATION`
+  and policy drift checks compare against the chain commit);
+- a dependency in `dependency_sprint_keys` is satisfied by `done`, **or** by
+  `review` when the registry says `PROVISIONAL_DONE` on this chain and the
+  dependency's chain merge commit is an ancestor of `HEAD`;
+- `controlPlaneCommit` is pinned to the chain commit the Story starts from.
+  Control-plane changes reach the chain only through sync (§6), so a running
+  Story keeps its pin.
+
+## 4. AI reviewer
+
+- **Who launches it.** The driver, not the Lead, so the Lead cannot pick its
+  reviewer or its verdict. This is the stage 2 §14 gap 1 fix: the driver runs
+  `verify` itself for a slice that needs review, keeps the pending review in
+  memory, and passes it to the reviewer.
+- **Who it is.** A fresh `claude -p` session, model Opus, read-only tools, no
+  memory of the implementation session. Input: the verify handoff (pending
+  review, checkpoint, exact diff, Plan obligations, check logs). Output: a
+  structured verdict (`APPROVE`, `CHANGES_REQUIRED` with classified findings).
+  Its prompt is adversarial: for every acceptance criterion it must name a test
+  that asserts the outcome, not only that a check ran (the 4.1 run 6 and
+  F-42B-3 misses).
+- **What it may approve.** New reviewer type `ai_reviewer` (vendor, model,
+  session id, transcript path, prompt digest recorded in the receipt). The
+  review policy allows `APPROVE_ALLOWED` for HIGH, and for MEDIUM same-Lead
+  slices, only when a valid chain authorization covers the Story and the
+  slice's flags are not in the authorization's `forbidden_review_flags`.
+  Default: empty (NC-9); the owner may list flags that still need a human.
+- **Findings.** `VALID` → existing rework loop (attempts 1–3, rework receipts).
+  `FALSE_POSITIVE` → recorded. `SPEC_AMBIGUITY` → the Lead resolves it (NC-10),
+  recorded for the report; a change to an acceptance criterion → `PARKED`. `NEEDS_HUMAN_DECISION` → `PARKED`.
+- **Independence.** A worker-executed slice keeps the existing independent Lead
+  review; the AI reviewer is added only where the policy today requires the
+  owner. A Claude worker slice still takes a Lead review because the worker and
+  the Lead differ; an Opus-Lead slice takes a fresh Opus reviewer session.
+
+## 5. Lead Plan maintenance on the chain (NC-4)
+
+Today Plan maintenance after start is owner-approved in chat, and the claim's
+`declaredScope` can only be widened by the owner-only `refresh-scope`. On a
+chain-authorized Story:
+
+- The Lead may commit Plan maintenance without asking: add or move scope paths,
+  split or reorder slices, change executors (for example `agy` → `claude`),
+  change verification commands and test obligations, adjust design notes.
+- Each maintenance commit carries a structured record (reason, before/after
+  Plan digest, paths added) under the Story's artifacts; the report lists all
+  of them.
+- The driver, not the Lead, runs the scope refresh for the claim after a
+  maintenance commit, so `check-slice` keeps working for worker slices.
+- Limit: a change to an acceptance criterion, to `docs/product/epics.md` or to
+  the Story file's ACs is product intent (BMAD) → `PARKED` with the proposed
+  change in the report.
+- Plans written before their dependencies existed (4.4, 4.5 on 4.3's store) are
+  re-checked by the Lead against the chain at start, as part of this authority,
+  instead of by the owner.
+
+## 6. Chain branch, authorization, sync and anchors
+
+- **Branch.** `chain` is a new branch kind in `branching.json` /
+  `branching.md`. Agents may commit to `chain` and merge Story branches into it
+  locally; they may push it (backup and pull request source); they never force
+  push it.
+- **Authorization.** `authorize-chain` (owner operation, denied to the Lead and
+  to children like the other owner operations) commits
+  `_bmad-output/implementation-artifacts/chain-authorization.json` on `chain`:
+  queue order with each Plan's normative digest, budgets per Story,
+  `forbidden_review_flags`, a chain id, an expiry. The driver reads its digest
+  at preflight and re-checks it after every child (§9). Adding Stories later is
+  a new `authorize-chain` commit.
+- **Sync.** At every run start the driver merges `develop` into `chain`. A
+  conflict stops the run for the owner (never resolved automatically), as
+  `MERGE_CONFLICT` today.
+- **Anchors.** After each Story merge the driver commits a feature-map anchor
+  refresh on `chain` (`chore(chain): refresh anchors after <id>`). This replaces
+  the separate anchor pull request per Story.
+
+## 7. Promotion into `develop` and rejection
+
+- **Approve.** In the morning, for each `PROVISIONAL_DONE` Story in chain
+  order, the owner gives the existing Human Gate approval of the exact scope.
+  The Lead then runs `complete_story` on the Story branch and the driver merges
+  that completion commit into `chain` again.
+- **Promote.** `promote-chain --through <story>` creates branch
+  `promote/<story>` at the chain commit right after that Story's completion
+  merge and opens a pull request into `develop`. It is allowed only when every
+  Story up to that point on `chain` is `done`. The owner merges it on GitHub;
+  then the Stories are integrated. Several Stories can be promoted at once, or
+  one at a time.
+- **Reject.** `reject-story <id>` (owner operation) reverts the Story's merge on
+  `chain`, marks Stories that depend on it `NEEDS_REDO` and re-queues them for
+  the next run. Independent Stories stacked after it stay valid but are promoted
+  only after the revert (chain order). Accepted cost (NC-6).
+
+## 8. Usage limit (NC-7)
+
+Headless children end when the account hits its usage limit; today the driver
+stops that Story with `CHILD_ENDED:<reason>`. In chain mode the driver
+recognizes the limit result, waits until the reset time it reports (or polls
+rarely with backoff when none is given), and reruns the same action with a
+fresh child. Partial uncommitted work from the ended child is kept only if the
+resume guidance (MVP §11.4 item 4) accepts it; otherwise the run parks the
+Story with the inventory listed.
+
+## 9. Safety model
+
+The driver and all children run under one OS account (NC-8). What is anchored:
+
+- refs `develop`, `main`, `prod` unchanged during the run (MVP baseline);
+- no new `human` evidence anywhere during the run (MVP baseline; any is forged);
+- chain authorization digest unchanged (new tripwire);
+- registry, settings, hooks hashes unchanged (MVP baseline);
+- `chain` only moves through driver merges and anchor commits, checked by the
+  driver after each child (each child works only in its Story worktree);
+- reviewer verdicts come from the driver-spawned session, recorded by the
+  driver.
+
+Any violation stops the whole run, as in the MVP.
+
+## 10. Report
+
+```text
+# Chain <id> run <date> — N Stories: x PROVISIONAL_DONE, y PARKED, z SKIPPED
+## Ready for your Human Gate   per Story in chain order: AC evidence, diff link, AI-approved slices
+## Decisions the agents made   AI reviews (verdict, findings), Plan maintenance commits, resolved SPEC_AMBIGUITY
+## Needs you                    PARKED Stories with reason and the exact owner action; SKIPPED dependents
+## Run events                   usage-limit pauses, sync result, baseline stops
+## Stats                        per Story: slices, rework rounds, review sessions, minutes, cost
+```
+
+Story Canvas reads the same `report.json`.
+
+## 11. Impact on existing components
+
+| Component | Change | Size |
+|---|---|---|
+| `v4-review-policy.mjs` | `ai_reviewer` branch for HIGH and MEDIUM same-Lead, gated by chain authorization and forbidden flags | Medium |
+| `check-artifact-contract.mjs`, receipts | Reviewer type `ai_reviewer` with session evidence; new receipt schema version, old receipts stay valid | Medium |
+| `v4-action-kernel.mjs`, `v4-story-runner.mjs` | `autopilot-status` returns a review step instead of `HUMAN_REVIEW_REQUIRED` under a chain; `record-review` accepts driver-recorded AI verdicts; `PROVISIONAL_DONE` | Large |
+| `start-story.mjs`, readiness | Chain mode: chain base, provisional dependencies, pin to chain | Medium |
+| `story-registry.mjs` | `PROVISIONAL_DONE`, chain merge commit, driver scope refresh | Medium |
+| `v4-overnight.mjs` | Chain mode: authorization, sync, per-Story start, reviewer spawn, merge, anchors, park/skip graph, usage-limit wait, report | Large |
+| New owner operations | `authorize-chain`, `reject-story`; `promote-chain` (driver or Lead, opens a pull request only) | Medium |
+| `branching.json`, `.agents/context/branching.md` | `chain` and `promote/*` branch kinds and push rules | Small |
+| `AGENTS.md`, `references/autopilot.md`, `v4-artifact-contract.md` | Chain lane rules: AI review, provisional completion, Lead Plan maintenance; "automatic approval stays disabled" becomes "outside a chain authorization" | Required |
+| `overnight-settings.json` | Deny `authorize-chain`, `reject-story`, merges into `develop`/`main`/`prod` | Small |
+| Story Canvas (tool repo) | Chain view, `PROVISIONAL_DONE` / `PARKED` / `SKIPPED` states | Small |
+| Feature-map anchor pull requests | Replaced by chain anchor commits | Removed |
+
+## 12. Build phases
+
+Each phase lands on `develop` through the migration lane with full `test:v4` on
+its exact commit (new tests need `v4-test-inventory.mjs --write`).
+
+| Phase | Content |
+|---|---|
+| C1 | AI reviewer: policy table, reviewer type and receipt, driver reviewer spawn, `record-review` path. Testable alone on a normal Story under autopilot with a new authorization flag. |
+| C2 | `PROVISIONAL_DONE`, chain readiness in `start-story`, branching config. |
+| C3 | Lead Plan maintenance records and driver scope refresh. |
+| C4 | Driver chain mode: `authorize-chain`, sync, sequencing, merge, anchors, park/skip, usage-limit wait, report. |
+| C5 | `promote-chain`, `reject-story`. |
+| Pilot | A two-Story chain with a real dependency (4.3 → 4.6), then the remaining Epic 4 and Epic 5 Plans. |
+
+The seven approved Plans that still declare `executor: agy` (4.3, 4.4, 4.5,
+4.6, 5.1, 5.2, 5.4) are switched by the Lead under NC-4 at chain start; no
+separate owner-approved maintenance commit is needed. Story 3.6 finishes on the
+current rules.
+
+## 13. Open items
+
+1. ~~`forbidden_review_flags` default~~: decided, empty (NC-9).
+2. ~~`SPEC_AMBIGUITY` handling~~: decided, Lead resolves and reports (NC-10).
+3. Reviewer model for Claude worker slices: the existing independent Lead
+   review only, or an AI reviewer in addition for HIGH?
+4. Does stage 2 §14 gap 1 still hold on the current kernel (`REVIEW_REQUIRED`
+   not persisted; `record-review` trusting the caller's `pending`)? Check at C1.
+5. A feature-map anchor refresh helper: reuse what produced PR #34, or add a
+   script.
+
+## 14. Relation to the stage 2 design
+
+| Stage 2 | Night chain |
+|---|---|
+| `auto` branch + overlay `O` restored on every sync | `chain` branch; authority is a committed authorization file plus kernel capabilities on `develop`, no overlay |
+| Owner proxy records approvals as `owner-proxy` | No proxy; the Human Gate stays human and is taken later |
+| One promote of the whole branch | Promotion Story by Story, in chain order |
+| Only independent Stories | Dependent Stories allowed through `PROVISIONAL_DONE` |
+| Decision tiers 1–3 | Park / skip, plus recorded Lead decisions |
+| §14 gap 2 (AGY recording `human` evidence) | AGY retired; baseline forbids new `human` evidence during a run |
+
+## 15. As built (C1-C5)
+
+Deviations from the sections above, as built:
+
+- Operations live in one script, `v4-chain.mjs`: `authorize` (was `authorize-chain`), `reject` (was `reject-story`), `promote --through`
+  (was `promote-chain`), plus `revoke [<id>]` (kill switch) and `record-complete <id>` (morning completion merge). The chain driver is
+  `v4-overnight-chain.mjs`, started as `v4-overnight.mjs run --chain`; anchors are `v4-chain-anchors.mjs`, Plan maintenance is
+  `v4-plan-maintenance.mjs`.
+- The authorization is trusted at the commit a Story started from in chain mode (`claim --chain` records `chainBaseCommit`), and the
+  worktree copy must stay byte-identical to it. Revocations are the exception: `chain-revocations.json` is read from the `chain` tip,
+  so a revocation made later still stops a running Story (`CHAIN_REVOKED`, `autopilot-status` `REVOKED`); a newer `authorize`
+  supersedes older revocations.
+- Control-file guard: before merging a finished Story the driver diffs it against its chain base, and a branch that adds, edits or deletes
+  `chain-authorization.json` or `chain-revocations.json` is parked as `CHAIN_CONTROL_FILE_TOUCHED` and not merged; after every merge and
+  anchor commit the `chain-revocations.json` blob at the chain tip must be unchanged, else the run stops (`CHAIN_REVOCATIONS_CHANGED`).
+- `PROVISIONAL_DONE` records live in `<git-common-dir>/noteflow-v4-runs/provisional/<id>.json` (not committed) and keep a `history`;
+  states are `PROVISIONAL_DONE`, `COMPLETED`, `REJECTED`, `NEEDS_REDO`.
+- `promote` branches at the completion merge commit itself and refuses while any Story that is only `PROVISIONAL_DONE` sits below it
+  on the linear chain. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories
+  are merged, or all earlier Stories are completed.
+- `reject` is all or nothing and refuses a Story that is already `COMPLETED`; it leaves the old Story worktrees and branches in place
+  and lists them (`cleanup`), because the driver parks a Story whose worktree still exists.
+- Phase boundaries (PR #36) apply to chain Stories: the driver passes `--session` and resumes a fresh driver session at
+  `PHASE_BOUNDARY`; it never uses the owner waiver.
+- Review-prep for AI review is a restricted child that only runs the verify half and leaves the handoff plus a `...-review-commands.json`.
+
+Pilot (two Stories with a real dependency, then the rest of Epic 4 and 5) is not yet run.

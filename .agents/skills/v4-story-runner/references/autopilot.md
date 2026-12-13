@@ -57,6 +57,45 @@ The overnight driver starts a fresh Claude process per action, so it runs
 Each action re-reads the Plan, Git state, and receipts before acting. Chat
 memory is never evidence, including after a context compaction or vendor change.
 
+## Night chain
+
+A committed owner chain authorization (`chain-authorization.json` on `chain`,
+written only by `v4-chain.mjs authorize`) is the autopilot authorization of
+every Story listed in it that was claimed in chain mode (`claim --chain`). Trust
+rests on the commit the Story started from, so editing the file in a worktree
+grants nothing. Budgets come from its entry (defaults: all slices, 3 reworks, 120
+minutes per slice) and count from that base commit; an owner autopilot record in
+the Plan wins.
+
+- **AI_REVIEW_REQUIRED.** Under that coverage, `autopilot-status` stops at a
+  checkpointed HIGH slice, or a MEDIUM slice the Lead itself implemented, with
+  `AI_REVIEW_REQUIRED`. The driver, not the Lead, launches `v4-ai-reviewer.mjs`;
+  a `forbidden_review_flags` finding parks the Story for the owner. A Lead never
+  records an `ai_reviewer` review.
+- **Phase boundaries.** The chain driver passes `--session` and resumes a fresh
+  driver session at `PHASE_BOUNDARY`; it never uses the owner waiver.
+- **Lead generation.** `--lead-generation` is required for every chain Story, as
+  elsewhere; a stale generation is fenced.
+- **Human evidence.** During a run `approver_type: 'human'` anywhere (receipt,
+  Plan, claim) is forged evidence and stops the whole run.
+- **Completion (morning).** `PROVISIONAL_DONE` stays `review` in sprint status.
+  The owner gives the existing Human Gate approval on the Story branch, the Lead
+  runs `complete_story` there, then `node .agents/scripts/v4-chain.mjs
+  record-complete <id>` merges that commit into `chain` (`--no-ff`) and marks the
+  record `COMPLETED`.
+- **Promote.** `node .agents/scripts/v4-chain.mjs promote --through <id>` (Lead or
+  driver) needs every Story up to `<id>` done and no merely `PROVISIONAL_DONE`
+  Story below that commit; it pushes only `promote/<id>` and opens the pull
+  request into `develop`. The owner merges it.
+- **Reject and revoke (owner only, denied to the Lead and children).**
+  `v4-chain.mjs reject <id> [--reason]` reverts the Story's chain merge, marks
+  dependents `NEEDS_REDO` and reverts them too (all or nothing). `v4-chain.mjs
+  revoke [<id>]` commits `chain-revocations.json` on `chain`: with a Story, its
+  coverage becomes `CHAIN_REVOKED` and `autopilot-status` stops it with
+  `REVOKED`; without, the driver stops the run (`CHAIN_REVOKED`) at its next
+  check. The coverage loader reads revocations from the `chain` tip, not from the
+  Story worktree. A new `authorize` supersedes older revocations.
+
 ## Claim and generation
 
 Before the owner records `authorize_autopilot`, claim the Story from its owning
@@ -309,6 +348,14 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(git push * -f*)",
       "Bash(node *owner-payload.mjs*)",
       "PowerShell(node *owner-payload.mjs*)",
+      "Bash(node *v4-chain.mjs authorize*)",
+      "PowerShell(node *v4-chain.mjs authorize*)",
+      "Bash(node *v4-chain.mjs reject*)",
+      "PowerShell(node *v4-chain.mjs reject*)",
+      "Bash(node *v4-chain.mjs revoke*)",
+      "PowerShell(node *v4-chain.mjs revoke*)",
+      "Bash(node *v4-ai-reviewer.mjs*)",
+      "PowerShell(node *v4-ai-reviewer.mjs*)",
       "Bash(node *story-registry.mjs allow-same-session*)",
       "PowerShell(node *story-registry.mjs allow-same-session*)"
     ]

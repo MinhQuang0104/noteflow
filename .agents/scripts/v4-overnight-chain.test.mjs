@@ -1,0 +1,686 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { frontmatter } from './check-story-plan.mjs'
+import { loadBranching } from './branching.mjs'
+import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
+import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
+import { buildReworkPlanTemplate, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
+
+// Night chain C4b: the chain driver with real git and every external (claude, orca, docker, the registry, the Runner and the
+// AI reviewer) replaced by a scripted double.
+
+const PLAN = id => `_bmad-output/implementation-artifacts/story-${id.replace('.', '-')}-plan.md`
+const NOW = new Date('2026-12-13T01:00:00Z')
+const ok = (stdout, status = 0) => ({ status, stdout: `${stdout}\n`, stderr: '', error: null })
+
+function sh(cwd, ...args) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true })
+  assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`)
+  return result.stdout.trim()
+}
+
+function planText(id, key, { dependsOn = [], file }) {
+  return `---\nschema_version: 2\nstory_id: "${id}"\nsprint_key: ${key}\nreadiness:\n  status: READY\n  dependency_sprint_keys: [${dependsOn.join(', ')}]\nrisk:\n  level: HIGH\n  flags: [SECURITY]\nslices:\n  - id: A\n    status: pending\n    scope:\n      paths: [${file}]\nnext_action:\n  kind: implement_slice\n  target: A\n---\n# Plan ${id}\n`
+}
+
+const DEFAULT_STORIES = [{ id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }, { id: '9.2', key: '9-2-two', file: 'backend/app/F2.php', dependsOn: ['9-1-one'] }]
+
+function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHours = 7 } = {}) {
+  const base = mkdtempSync(path.join(tmpdir(), 'chain-run-'))
+  const root = path.join(base, 'canon'), chainRoot = path.join(base, 'chain'), wtDir = path.join(base, 'wt')
+  mkdirSync(root, { recursive: true }); mkdirSync(wtDir, { recursive: true })
+  const write = (cwd, relative, text) => { mkdirSync(path.dirname(path.join(cwd, relative)), { recursive: true }); writeFileSync(path.join(cwd, relative), text) }
+  sh(root, 'init', '-q', '-b', 'develop')
+  for (const [key, value] of [['user.name', 'Chain Test'], ['user.email', 'chain@example.invalid'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) sh(root, 'config', key, value)
+  write(root, '.gitignore', '.agent-state/\n')
+  write(root, '.agents/config/overnight-settings.json', '{"permissions":{"allow":[],"deny":[]}}')
+  write(root, '.agents/verification/registry.json', JSON.stringify({ schema_version: 1, recipes: [{ featureId: 'f', path: '.agents/verification/f.json', enabled: true }] }))
+  write(root, '.agents/verification/f.json', JSON.stringify({ featureId: 'f', featureMap: '.agents/features/f.json', checks: [] }))
+  const files = stories.map(story => story.file)
+  const map = { schema_version: 2, id: 'f', covered_paths: files, anchor_blobs: Object.fromEntries(files.map(file => [file, 'a'.repeat(40)])) }
+  write(root, '.agents/features/f.json', `${JSON.stringify(map, null, 2)}\n`)
+  write(root, 'shared.txt', 'base\n')
+  write(root, '_bmad-output/implementation-artifacts/sprint-status.yaml', `development_status:\n  epic-9: in-progress\n${stories.map(story => `  ${story.key}: ready-for-dev\n`).join('')}`)
+  for (const story of stories) write(root, PLAN(story.id), planText(story.id, story.key, story))
+  sh(root, 'add', '-A'); sh(root, 'commit', '-qm', 'develop base')
+  sh(root, 'worktree', 'add', '-q', '-b', 'chain', chainRoot, 'develop')
+  const authorization = { schema_version: 1, chain_id: 'c1', approver_type: 'human', approved_at: '2026-12-12T00:00:00Z', expires_at: '2999-01-01T00:00:00Z',
+    forbidden_review_flags: [], stories: stories.map(story => ({ id: story.id, sprint_key: story.key, plan_normative_digest: `sha256:${story.id}` })) }
+  write(chainRoot, CHAIN_AUTHORIZATION_PATH, JSON.stringify(authorization, null, 2))
+  sh(chainRoot, 'add', '-A'); sh(chainRoot, 'commit', '-qm', 'authorize chain')
+  write(root, '.agent-state/active-run.json', '{"status":"IDLE"}')
+  develop.after?.({ root, chainRoot, write, sh })
+
+  const w = { base, root, chainRoot, write, sh, calls: [], registry: new Map(), runner: [], reviewerCalls: [], clock: { now: NOW.getTime(), sleeps: [] },
+    script: { status: {}, children: [], reviewers: [], runner: {}, registry: {}, classify: 'HUMAN_GATE_PENDING' }, generation: 1 }
+  w.cleanup = () => { spawnSync('git', ['worktree', 'prune'], { cwd: root }); rmSync(base, { recursive: true, force: true }) }
+  t.after(w.cleanup)
+  w.commit = (cwd, file, text, message = `edit ${file}`) => { write(cwd, file, text); sh(cwd, 'add', '-A'); sh(cwd, 'commit', '-qm', message); return sh(cwd, 'rev-parse', 'HEAD') }
+  w.wt = id => path.join(wtDir, `story-${id.replace('.', '-')}`)
+  w.chainCommits = () => sh(root, 'log', '--format=%s', 'chain').split(/\r?\n/)
+  w.statuses = (id, ...items) => { w.script.status[id] = [...(w.script.status[id] ?? []), ...items] }
+
+  const exec = (command, args, options = {}) => {
+    w.calls.push({ command, args, cwd: options.cwd, input: options.input })
+    if (command === 'git') {
+      const result = spawnSync('git', args, { cwd: options.cwd ?? root, encoding: 'utf8', windowsHide: true })
+      return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: null }
+    }
+    if (command === 'docker') return ok('27.0')
+    if (command === 'orca') {
+      const get = flag => args[args.indexOf(flag) + 1]
+      const id = get('--name').replace('story-', '').replace('-', '.')
+      const made = spawnSync('git', ['worktree', 'add', '-q', '-b', get('--branch'), w.wt(id), get('--base-branch')], { cwd: root, encoding: 'utf8', windowsHide: true })
+      return { status: made.status, stdout: ok('{}').stdout, stderr: made.stderr, error: null }
+    }
+    if (command === 'claude') {
+      const child = w.script.children.shift() ?? { status: 'DONE' }
+      w.lastChildPrompt = options.input
+      child.effect?.(w, options.cwd)
+      if (child.raw !== undefined) return child.raw
+      return ok(JSON.stringify({ result: `work\nOVERNIGHT_RESULT ${child.status ?? 'DONE'} ${child.reason ?? 'ok'}`, permission_denials: [], terminal_reason: child.terminal_reason ?? 'completed',
+        total_cost_usd: child.cost ?? 0.5, session_id: 's' }))
+    }
+    if (command === process.execPath) {
+      const [scriptPath, ...rest] = args
+      const name = path.basename(scriptPath)
+      const scripted = w.script.registry[`${name}:${rest[0]}`]
+      if (scripted) { const out = scripted(w, rest, options); if (out) return ok(JSON.stringify(out)) }
+      if (name === 'v4-story-runner.mjs' && rest[0] === 'autopilot-status') {
+        const queue = w.script.status[rest[1]] ?? []
+        return ok(JSON.stringify(queue.shift() ?? { status: 'STOP', reasons: ['SCRIPT_EXHAUSTED'] }))
+      }
+      if (name === 'v4-story-runner.mjs' && rest[0] === 'run') {
+        const operation = rest[rest.indexOf('--operation') + 1]
+        const input = JSON.parse(readFileSync(rest[rest.indexOf('--input') + 1], 'utf8'))
+        w.runner.push({ operation, input, args: rest })
+        const handler = w.script.runner[operation]
+        return ok(JSON.stringify(handler ? handler(w, input) : operation === 'prepare-rework' ? { status: 'READY', preview: { fingerprint: 'fp' } } : { status: 'APPLIED' }))
+      }
+      if (name === 'v4-ai-reviewer.mjs') {
+        w.reviewerCalls.push({ args: rest, cwd: options.cwd })
+        return ok(JSON.stringify(w.script.reviewers.shift() ?? { status: 'RECORDED', reasons: [] }))
+      }
+      if (name === 'story-registry.mjs') {
+        if (rest[0] === 'status') return ok(JSON.stringify({ status: 'READY', records: [...w.registry.values()] }))
+        if (rest[0] === 'heartbeat') return ok('{"status":"APPLIED"}')
+        if (rest[0] === 'claim') {
+          const id = rest[1], worktree = rest[rest.indexOf('--worktree') + 1]
+          const record = { storyId: id, generation: w.generation, worktree, lead: { sessionId: rest[rest.indexOf('--session') + 1] }, scopeRefreshes: [], ...(rest.includes('--chain') ? { chain: { chainId: 'c1', chainBaseCommit: sh(worktree, 'rev-parse', 'HEAD') } } : {}) }
+          w.registry.set(id, record)
+          if (record.chain) { const dir = path.join(root, '.git/noteflow-v4-runs/stories'); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(record)) }
+          return ok(JSON.stringify({ status: 'APPLIED', record }))
+        }
+        if (rest[0] === 'refresh-scope') {
+          const record = w.registry.get(rest[1]), file = rest[rest.indexOf('--chain-maintenance') + 1]
+          record.scopeRefreshes.push({ chainMaintenance: Number(/maintenance-(\d+)\.json$/.exec(file)[1]) })
+          return ok('{"status":"APPLIED"}')
+        }
+        if (rest[0] === 'mark-provisional-done') {
+          const id = rest[1], record = w.registry.get(id)
+          const dir = path.join(root, '.git/noteflow-v4-runs/provisional')
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ schemaVersion: 1, storyId: id, state: 'PROVISIONAL_DONE', chain_id: record.chain.chainId, chain_merge_commit: rest[rest.indexOf('--chain-merge-commit') + 1], story_final_commit: sh(record.worktree, 'rev-parse', 'HEAD') }))
+          w.registry.delete(id)
+          return ok('{"status":"APPLIED"}')
+        }
+      }
+      if (name === 'start-story.mjs') return ok(JSON.stringify(rest[0] === 'check' ? { status: 'READY', fingerprint: 'fp' } : { status: 'APPLIED' }))
+    }
+    return { status: 1, stdout: '', stderr: `unexpected ${command} ${args.join(' ')}`, error: null }
+  }
+  w.ctx = {
+    root, exec, now: () => new Date(w.clock.now), sleep: ms => { w.clock.sleeps.push(ms); w.clock.now += ms }, claude: 'claude', orca: 'orca', npm: ['npm'],
+    deadline: new Date(NOW.getTime() + deadlineHours * 3600 * 1000), maxActions: 20, childTimeoutMs: 1000, branching: loadBranching(),
+    classify: () => ({ classification: w.script.classify }),
+  }
+  w.run = () => {
+    const result = runChain(w.ctx)
+    w.result = result
+    w.dir = path.dirname(result.report)
+    w.report = JSON.parse(readFileSync(path.join(w.dir, 'report.json'), 'utf8'))
+    return result
+  }
+  w.story = id => w.report.stories.find(item => item.id === id)
+  return w
+}
+
+const cont = (kind = 'implement_slice', target = 'A') => ({ status: 'CONTINUE', reasons: [], next_action: { kind, target } })
+const gate = { status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story', target: 'story' } }
+const review = (target = 'A') => ({ status: 'STOP', reasons: ['AI_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target } })
+const implement = (file, text = 'x\n') => ({ effect: (w, cwd) => w.commit(cwd, file, text, `implement ${file}`) })
+const writeHandoff = (id, slice) => (w, cwd) => {
+  const dir = path.join(cwd, '.agent-state/v4-scratch')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(path.join(dir, `${id.replace('.', '-')}-${slice}-verify-result.json`), JSON.stringify({ status: 'REVIEW_REQUIRED', pending: {} }))
+}
+
+test('a two-Story chain with a dependency reaches PROVISIONAL_DONE twice, the second from the chain tip after the first merge', t => {
+  const w = world(t)
+  w.statuses('9.1', cont(), gate)
+  w.statuses('9.2', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'), implement('backend/app/F2.php'))
+  const result = w.run()
+  assert.equal(result.status, 'DONE', JSON.stringify(w.report))
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PROVISIONAL_DONE'], ['9.2', 'PROVISIONAL_DONE']])
+  const creates = w.calls.filter(call => call.command === 'orca')
+  assert.deepEqual(creates.map(call => call.args[call.args.indexOf('--base-branch') + 1]), ['chain', 'chain'])
+  // The second Story worktree already contains the first Story's file: it was created after the first merge.
+  assert.equal(existsSync(path.join(w.wt('9.2'), 'backend/app/F1.php')), true)
+  const merges = sh(w.root, 'log', '--merges', '--first-parent', '--format=%s', 'chain').split(/\r?\n/)
+  assert.deepEqual(merges.filter(item => item.startsWith('chore(chain): merge Story')), ['chore(chain): merge Story 9.2', 'chore(chain): merge Story 9.1'])
+  assert.ok(w.chainCommits().includes('chore(chain): refresh anchors after 9.1'))
+  const claims = w.calls.filter(call => call.args.includes('claim'))
+  assert.ok(claims.every(call => call.args.includes('--chain')))
+  assert.ok(w.calls.filter(call => call.args.includes('start-story.mjs') || String(call.args[0]).endsWith('start-story.mjs')).every(call => call.args.includes('--chain')))
+  assert.equal(w.report.chainTip, sh(w.root, 'rev-parse', 'chain'))
+  assert.equal(w.story('9.1').chainMergeCommit.length, 40)
+  assert.equal(sh(w.root, 'rev-parse', 'develop'), sh(w.root, 'rev-parse', 'develop'))
+  assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
+})
+
+test('a Story waits for its dependency and is skipped when the dependency is parked; an independent Story still runs', t => {
+  const stories = [...DEFAULT_STORIES, { id: '9.3', key: '9-3-three', file: 'backend/app/F3.php' }]
+  const w = world(t, { stories })
+  w.statuses('9.1', { status: 'STOP', reasons: ['HUMAN_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target: 'A' } })
+  w.statuses('9.3', cont(), gate)
+  w.script.children.push(implement('backend/app/F3.php'))
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PARKED'], ['9.2', 'SKIPPED'], ['9.3', 'PROVISIONAL_DONE']])
+  assert.deepEqual(w.story('9.2').stop.reasons, ['DEPENDENCY_PARKED:9.1'])
+  assert.match(w.story('9.1').stop.ownerAction, /Story worktree/)
+  const text = readFileSync(path.join(w.dir, 'report.md'), 'utf8')
+  assert.match(text, /## Needs you[\s\S]*Story 9\.1: PARKED[\s\S]*Story 9\.2: SKIPPED/)
+  assert.equal(w.calls.filter(call => call.command === 'orca').length, 2)
+})
+
+test('AI review: APPROVE continues the loop; CHANGES_REQUIRED applies the kernel rework with the findings and the reviewer, then APPROVE', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const reviewer = { type: 'ai_reviewer', vendor: 'claude', independent: true, model: 'm', session_id: 's1', prompt_digest: `sha256:${'d'.repeat(64)}` }
+  const findings = [{ id: 'F-1', class: 'VALID', summary: 'AC-1 has no outcome test', paths: ['backend/app/F1.php'] }, { id: 'F-2', class: 'FALSE_POSITIVE', summary: 'fine', paths: [] }]
+  w.statuses('9.1', cont(), review(), cont(), review(), gate)
+  w.script.children.push(implement('backend/app/F1.php'), { effect: writeHandoff('9.1', 'A') }, implement('backend/app/F1.php', 'y\n'), { effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'CHANGES_REQUIRED', reasons: ['AI_REVIEW_CHANGES_REQUIRED'], verdict: 'CHANGES_REQUIRED', findings, reviewer, recorded: false }, { status: 'RECORDED', reasons: [], verdict: 'APPROVE' })
+  // The first child leaves the slice checkpointed, as the kernel would.
+  w.script.children[0] = { effect: (world, cwd) => {
+    const baseline = sh(cwd, 'rev-parse', 'HEAD')
+    const checkpoint = world.commit(cwd, 'backend/app/F1.php', 'x\n')
+    const text = readFileSync(path.join(cwd, PLAN('9.1')), 'utf8').replace('    status: pending\n',
+      `    status: checkpointed\n    baseline_commit: ${baseline}\n    checkpoint_commit: ${checkpoint}\n    receipt_refs:\n      implementation:\n        path: r.json\n        digest: sha256:${'c'.repeat(64)}\n`)
+    world.commit(cwd, PLAN('9.1'), text, 'plan checkpoint')
+  } }
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  assert.deepEqual(w.runner.map(item => item.operation), ['prepare-rework', 'apply-rework'])
+  const [prepare, apply] = w.runner
+  assert.equal(prepare.input.maintenance_authorization, 'V4_LITE_REWORK')
+  assert.deepEqual(prepare.input.findings.map(item => item.id), ['F-1'])
+  assert.deepEqual(prepare.input.reviewer, reviewer)
+  assert.equal(apply.input.preview.fingerprint, 'fp')
+  assert.ok(prepare.args.includes('--lead-generation') && prepare.args.includes('1'))
+  const generated = frontmatter(prepare.input.plan_template)
+  assert.equal(generated.next_action.kind, 'implement_slice')
+  assert.equal(generated.slices[0].status, 'pending')
+  assert.equal(generated.slices[0].current_attempt.attempt_id, 2)
+  assert.equal(generated.slices[0].attempt_history[0].status, 'checkpointed')
+  assert.equal(w.reviewerCalls.length, 2)
+  assert.ok(w.reviewerCalls[0].args.includes('--lead-generation'))
+  assert.equal(w.story('9.1').stats.reworkRounds, 1)
+  assert.equal(w.story('9.1').stats.reviewSessions, 2)
+})
+
+test('AI review: an invalid verdict is retried once and then parks the Story; a needs-human finding parks at once', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', review())
+  w.script.children.push({ effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'INVALID_VERDICT', reasons: ['VERDICT_MARKER_MISSING'] }, { status: 'INVALID_VERDICT', reasons: ['VERDICT_MARKER_MISSING'] })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['AI_REVIEW_INVALID_VERDICT'])
+  assert.equal(w.reviewerCalls.length, 2)
+  assert.equal(w.runner.length, 0)
+
+  const human = world(t, { stories: [DEFAULT_STORIES[0]] })
+  human.statuses('9.1', review())
+  human.script.children.push({ effect: writeHandoff('9.1', 'A') })
+  human.script.reviewers.push({ status: 'CHANGES_REQUIRED', reasons: [], findings: [{ id: 'F-1', class: 'NEEDS_HUMAN_DECISION', summary: 'choose a policy' }] })
+  human.run()
+  assert.deepEqual(human.story('9.1').stop.reasons, ['AI_REVIEW_NEEDS_HUMAN_DECISION'])
+  assert.equal(human.runner.length, 0)
+
+  const missing = world(t, { stories: [DEFAULT_STORIES[0]] })
+  missing.statuses('9.1', review())
+  missing.run()
+  assert.deepEqual(missing.story('9.1').stop.reasons, ['AI_REVIEW_HANDOFF_MISSING'])
+  assert.equal(missing.reviewerCalls.length, 0)
+})
+
+test('a forbidden flag or any other reviewer status parks the Story with the reason', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', review())
+  w.script.children.push({ effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'BLOCKED', reasons: ['AI_REVIEW_FORBIDDEN_FLAG'] })
+  w.run()
+  assert.deepEqual(w.story('9.1').stop.reasons, ['AI_REVIEW_BLOCKED', 'AI_REVIEW_FORBIDDEN_FLAG'])
+})
+
+test('a sync conflict with develop aborts the merge and stops the run before any child', t => {
+  const w = world(t, { develop: { after: ({ root, chainRoot, write, sh: git }) => {
+    write(chainRoot, 'shared.txt', 'chain side\n'); git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'chain edit')
+    write(root, 'shared.txt', 'develop side\n'); git(root, 'add', '-A'); git(root, 'commit', '-qm', 'develop edit')
+  } } })
+  const before = sh(w.root, 'rev-parse', 'chain')
+  const result = w.run()
+  assert.equal(result.status, 'RUN_STOPPED')
+  assert.deepEqual(w.report.runStop, ['CHAIN_SYNC_CONFLICT'])
+  assert.equal(sh(w.root, 'rev-parse', 'chain'), before)
+  assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
+  assert.equal(w.calls.some(call => call.command === 'claude' || call.command === 'orca'), false)
+})
+
+test('a successful sync merges develop into chain and records the new tip', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]], develop: { after: ({ root, write, sh: git }) => {
+    write(root, 'docs.txt', 'newer\n'); git(root, 'add', '-A'); git(root, 'commit', '-qm', 'develop news')
+  } } })
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.ok(w.report.events.some(event => event.kind === 'SYNC' && /merged develop into chain/.test(event.detail)))
+  assert.equal(existsSync(path.join(w.chainRoot, 'docs.txt')), true)
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+})
+
+test('a chain merge conflict aborts the merge and parks the Story as CHAIN_MERGE_CONFLICT; the next Story still runs', t => {
+  const stories = [{ id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }, { id: '9.3', key: '9-3-three', file: 'backend/app/F3.php' }]
+  const w = world(t, { stories })
+  w.statuses('9.1', cont(), gate)
+  w.statuses('9.3', cont(), gate)
+  w.script.children.push(implement('shared.txt', 'story side\n'), implement('backend/app/F3.php'))
+  // The conflicting chain edit lands right before the driver's merge, as if the chain had moved under the Story.
+  w.ctx.classify = (cwd, id) => {
+    if (id === '9.1') { w.commit(w.chainRoot, 'shared.txt', 'chain side\n'); w.ctx.chain.tip = sh(w.root, 'rev-parse', 'chain') }
+    return { classification: 'HUMAN_GATE_PENDING' }
+  }
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PARKED'], ['9.3', 'PROVISIONAL_DONE']])
+  assert.deepEqual(w.story('9.1').stop.reasons, ['CHAIN_MERGE_CONFLICT'])
+  assert.match(w.story('9.1').stop.ownerAction, /Merge feature\/story-9-1 into chain by hand/)
+  assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
+  assert.equal(w.registry.has('9.1'), true)
+})
+
+const REVOCATIONS = '_bmad-output/implementation-artifacts/chain-revocations.json'
+const AUTHORIZATION = '_bmad-output/implementation-artifacts/chain-authorization.json'
+const PROTECTED = [['edits chain-authorization.json', AUTHORIZATION, false], ['edits chain-revocations.json', REVOCATIONS, true], ['adds chain-revocations.json', REVOCATIONS, false]]
+for (const [name, file, existing] of PROTECTED) {
+  test(`a Story that ${name} is parked as CHAIN_CONTROL_FILE_TOUCHED and never merged`, t => {
+    const w = world(t)
+    if (existing) w.commit(w.chainRoot, file, '{"schema_version":1,"chain_id":"c1","stories":[]}\n', 'chain revocations')
+    w.statuses('9.1', cont(), gate)
+    w.script.children.push(implement(file, '{"schema_version":1,"chain_id":"c1","stories":[{"id":"9.9","at":"2026-12-12T00:00:00Z"}]}\n'))
+    const before = sh(w.root, 'rev-parse', 'chain')
+    w.run()
+    assert.deepEqual(w.story('9.1').stop.reasons, ['CHAIN_CONTROL_FILE_TOUCHED'])
+    assert.deepEqual(w.story('9.1').stop.touched, [file])
+    assert.match(w.story('9.1').stop.ownerAction, /only the owner may change/)
+    assert.equal(sh(w.root, 'rev-parse', 'chain'), before)
+    assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
+    assert.equal(w.registry.has('9.1'), true)
+  })
+}
+
+test('a Story that is finalized but not at the Human Gate is parked instead of merged', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', gate)
+  w.script.classify = 'FINALIZATION_INCOMPLETE'
+  w.run()
+  assert.deepEqual(w.story('9.1').stop.reasons, ['HUMAN_GATE_NOT_FINALIZED'])
+  assert.equal(w.chainCommits().some(item => item.includes('merge Story')), false)
+})
+
+test('a child that ends at the usage limit is waited out until the stated reset, then rerun with a fresh child', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const reset = Math.floor((NOW.getTime() + 2 * 3600 * 1000) / 1000)
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push({ raw: ok(JSON.stringify({ type: 'result', is_error: true, result: `Claude AI usage limit reached|${reset}`, terminal_reason: 'api_error' })) }, implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  const slept = w.clock.sleeps.reduce((sum, ms) => sum + ms, 0)
+  assert.equal(slept, 2 * 3600 * 1000 + 60 * 1000)
+  assert.ok(w.clock.sleeps.every(ms => ms <= 30 * 60 * 1000))
+  const pause = w.report.events.find(event => event.kind === 'USAGE_LIMIT_PAUSE')
+  assert.deepEqual([pause.story, pause.action, pause.attempt, pause.waitMinutes], ['9.1', 'implement_slice', 1, 121])
+  assert.match(w.lastChildPrompt, /ended at the account usage limit/)
+  assert.equal(w.story('9.1').actions.length, 1)
+})
+
+test('without a stated reset the driver backs off 15, 30, 60 minutes and records every pause', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const limited = { raw: ok(JSON.stringify({ is_error: true, result: 'Claude usage limit reached', terminal_reason: 'api_error' })) }
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(limited, limited, limited, limited, implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+  const waits = w.report.events.filter(event => event.kind === 'USAGE_LIMIT_PAUSE').map(event => event.waitMinutes)
+  assert.deepEqual(waits, [15, 30, 60, 60])
+})
+
+test('a usage limit in the AI reviewer is a pause, not a failure', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', review(), gate)
+  w.script.children.push({ effect: (world, cwd) => { world.commit(cwd, 'backend/app/F1.php', 'x\n'); writeHandoff('9.1', 'A')(world, cwd) } })
+  w.script.reviewers.push({ status: 'REVIEWER_FAILED', reasons: ['api_error'], detail: 'You have hit your usage limit', terminal_reason: 'api_error' }, { status: 'RECORDED', reasons: [] })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  assert.equal(w.reviewerCalls.length, 2)
+  assert.deepEqual(w.report.events.filter(event => event.kind === 'USAGE_LIMIT_PAUSE').map(event => [event.action, event.waitMinutes]), [['ai-review/A', 15]])
+})
+
+test('a usage limit whose wake-up lies past the deadline stops the run instead of waiting', t => {
+  const w = world(t, { deadlineHours: 0.2 })
+  w.statuses('9.1', cont())
+  w.script.children.push({ raw: ok(JSON.stringify({ is_error: true, result: 'usage limit reached', terminal_reason: 'api_error' })) })
+  w.script.registry['story-registry.mjs:status'] = undefined
+  w.run()
+  assert.equal(w.clock.sleeps.length, 0)
+  assert.ok(w.report.events.some(event => event.kind === 'USAGE_LIMIT_DEADLINE'))
+  assert.equal(w.story('9.1').outcome, 'UNFINISHED')
+  assert.equal(w.story('9.2'), undefined)
+})
+
+test('the deadline lets the running child finish, then stops and reports', t => {
+  const w = world(t, { deadlineHours: 1 })
+  w.statuses('9.1', cont(), cont())
+  w.script.children.push({ effect: (world, cwd) => { world.commit(cwd, 'backend/app/F1.php', 'x\n'); world.clock.now += 2 * 3600 * 1000 } })
+  w.run()
+  assert.equal(w.result.status, 'DONE')
+  assert.equal(w.story('9.1').actions.length, 1)
+  assert.equal(w.story('9.1').outcome, 'UNFINISHED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['DEADLINE_REACHED'])
+  assert.equal(w.story('9.2'), undefined)
+  assert.equal(w.registry.has('9.1'), true)
+})
+
+for (const [name, effect, expected] of [
+  ['the chain tip moved by a child', (w) => w.commit(w.chainRoot, 'shared.txt', 'moved\n'), 'CHAIN_TIP_MOVED'],
+  ['the chain authorization changed', (w) => { const file = path.join(w.chainRoot, CHAIN_AUTHORIZATION_PATH); w.commit(w.chainRoot, CHAIN_AUTHORIZATION_PATH, readFileSync(file, 'utf8').replace('c1', 'forged')) }, 'CHAIN_AUTHORIZATION_CHANGED'],
+  ['a receipt carries a new approver_type human', (w, cwd) => w.write(cwd, '_bmad-output/implementation-artifacts/receipts/story-9-1/A-review.json', '{"reviewer":{"approver_type":"human"}}'), 'HUMAN_EVIDENCE:9.1'],
+  ['a Plan gains a human_approval block', (w, cwd) => w.write(cwd, PLAN('9.1'), `${readFileSync(path.join(cwd, PLAN('9.1')), 'utf8').replace('slices:', 'human_approval:\n  decision: APPROVED\nslices:')}`), 'HUMAN_EVIDENCE:9.1'],
+  ['develop moved', (w) => w.commit(w.root, 'x.txt', 'x\n'), 'INTEGRATION_BRANCH'],
+]) test(`baseline stop: ${name}`, t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), cont())
+  w.script.children.push({ effect })
+  w.run()
+  assert.equal(w.result.status, 'RUN_STOPPED')
+  assert.ok(w.report.runStop.includes(expected), JSON.stringify(w.report.runStop))
+  assert.equal(w.calls.filter(call => call.command === 'claude').length, 1)
+  assert.equal(w.story('9.1').outcome, 'RUN_STOP')
+})
+
+test('baseline stop: a main or prod ref moved during the run stops it', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  sh(w.root, 'branch', 'main', 'develop')
+  w.statuses('9.1', cont(), cont())
+  w.script.children.push({ effect: () => sh(w.root, 'update-ref', 'refs/heads/main', sh(w.root, 'rev-parse', 'chain')) })
+  w.run()
+  assert.ok(w.report.runStop.includes('REF_MOVED:main'), JSON.stringify(w.report.runStop))
+})
+
+test('baseline: a claim record that gains a human approval block is a registry violation, and approver_type human counts as human evidence', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const worktree = path.join(w.base, 'wt-x')
+  mkdirSync(worktree, { recursive: true })
+  const story = { id: '9.1', worktree }
+  w.registry.set('9.1', { storyId: '9.1', generation: 1, worktree, lead: { sessionId: 's' } })
+  const before = captureBaseline(w.ctx, [story])
+  w.registry.set('9.1', { storyId: '9.1', generation: 1, worktree, lead: { sessionId: 's' }, human_approval: { decision: 'APPROVED' } })
+  assert.deepEqual(baselineViolations(before, captureBaseline(w.ctx, [story])), ['REGISTRY:9.1'])
+  const receipts = path.join(worktree, '_bmad-output/implementation-artifacts/receipts/story-9-1')
+  mkdirSync(receipts, { recursive: true })
+  writeFileSync(path.join(worktree, PLAN('9.1')), '---\nschema_version: 2\nstory_id: "9.1"\n---\n')
+  const clean = humanEvidence(worktree, '9.1')
+  writeFileSync(path.join(receipts, 'A.json'), JSON.stringify({ approval_block: { approver_type: 'human' } }))
+  assert.notEqual(humanEvidence(worktree, '9.1'), clean)
+  writeFileSync(path.join(receipts, 'A.json'), JSON.stringify({ reviewer: { approver_type: 'lead' } }))
+  assert.equal(humanEvidence(worktree, '9.1'), clean)
+})
+
+test('a Plan maintenance record committed by a child makes the driver refresh the claim scope, once per record', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const record = '_bmad-output/implementation-artifacts/story-9-1-plan-maintenance-1.json'
+  w.statuses('9.1', cont(), cont(), gate)
+  w.script.children.push({ effect: (world, cwd) => world.commit(cwd, record, '{}\n', 'maintenance') }, implement('backend/app/F1.php'))
+  w.run()
+  const refreshes = w.calls.filter(call => call.args.includes('refresh-scope'))
+  assert.equal(refreshes.length, 1)
+  assert.deepEqual(refreshes[0].args.slice(1), ['refresh-scope', '9.1', '--generation', '1', '--chain-maintenance', record])
+  assert.deepEqual(w.story('9.1').maintenanceRefreshes, [{ n: 1, status: 'APPLIED' }])
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+})
+
+test('a failed scope refresh parks the Story', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont())
+  w.script.children.push({ effect: (world, cwd) => world.commit(cwd, '_bmad-output/implementation-artifacts/story-9-1-plan-maintenance-1.json', '{}\n') })
+  w.script.registry['story-registry.mjs:refresh-scope'] = () => ({ status: 'BLOCKED', reasons: ['SCOPE_REFRESH_NOT_MAINTENANCE_RECORD'] })
+  w.run()
+  assert.deepEqual(w.story('9.1').stop.reasons, ['MAINTENANCE_SCOPE_REFRESH_FAILED', 'SCOPE_REFRESH_NOT_MAINTENANCE_RECORD'])
+})
+
+test('a claimed Story from an earlier run resumes its loop, and a Story already PROVISIONAL_DONE on this chain is skipped without a child', t => {
+  const w = world(t)
+  w.statuses('9.1', cont(), gate)
+  w.statuses('9.2', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'), implement('backend/app/F2.php'))
+  w.run()
+  const second = world(t)
+  // A provisional record from an earlier run (and a held claim for 9.2).
+  mkdirSync(path.join(second.root, '.git/noteflow-v4-runs/provisional'), { recursive: true })
+  writeFileSync(path.join(second.root, '.git/noteflow-v4-runs/provisional/9.1.json'), JSON.stringify({ storyId: '9.1', state: 'PROVISIONAL_DONE', chain_id: 'c1', chain_merge_commit: 'e'.repeat(40), story_final_commit: 'f'.repeat(40) }))
+  sh(second.root, 'worktree', 'add', '-q', '-b', 'feature/story-9-2', second.wt('9.2'), 'chain')
+  const held = { storyId: '9.2', generation: 4, worktree: second.wt('9.2'), lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: sh(second.wt('9.2'), 'rev-parse', 'HEAD') }, scopeRefreshes: [] }
+  second.registry.set('9.2', held)
+  mkdirSync(path.join(second.root, '.git/noteflow-v4-runs/stories'), { recursive: true })
+  writeFileSync(path.join(second.root, '.git/noteflow-v4-runs/stories/9.2.json'), JSON.stringify(held))
+  second.statuses('9.2', cont(), gate)
+  second.script.children.push(implement('backend/app/F2.php'))
+  second.run()
+  assert.deepEqual(second.report.stories.map(item => [item.id, item.outcome, item.previousRun ?? false]), [['9.1', 'PROVISIONAL_DONE', true], ['9.2', 'PROVISIONAL_DONE', false]])
+  assert.equal(second.story('9.1').chainMergeCommit, 'e'.repeat(40))
+  assert.equal(second.calls.filter(call => call.command === 'orca').length, 0)
+  assert.equal(second.calls.filter(call => call.command === 'claude').length, 1)
+  assert.ok(second.calls.some(call => call.args.includes('autopilot-status') && call.args.includes('4')))
+})
+
+test('a Story whose sprint state is done is not run again', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]], develop: { after: ({ chainRoot, write, sh: git }) => {
+    write(chainRoot, '_bmad-output/implementation-artifacts/sprint-status.yaml', 'development_status:\n  epic-9: in-progress\n  9-1-one: done\n')
+    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'mark done')
+  } } })
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'DONE']])
+  assert.equal(w.calls.some(call => call.command === 'claude'), false)
+})
+
+test('preflight, a missing or dirty chain worktree and a missing, invalid or expired authorization stop before any Story', t => {
+  const dirty = world(t)
+  dirty.write(dirty.chainRoot, 'stray.txt', 'x')
+  dirty.run()
+  assert.deepEqual(dirty.report.runStop, ['CHAIN_WORKTREE_DIRTY'])
+
+  const expired = world(t)
+  expired.ctx.now = () => new Date('3000-01-01T00:00:00Z')
+  expired.ctx.deadline = new Date('3000-01-02T00:00:00Z')
+  expired.run()
+  assert.deepEqual(expired.report.runStop, ['CHAIN_AUTHORIZATION_EXPIRED'])
+
+  const busy = world(t)
+  busy.write(busy.root, '.agent-state/active-run.json', '{"status":"RUNNING"}')
+  busy.run()
+  assert.deepEqual(busy.report.runStop, ['POINTER_NOT_IDLE'])
+
+  const absent = world(t)
+  sh(absent.root, 'worktree', 'remove', '--force', absent.chainRoot)
+  absent.run()
+  assert.deepEqual(absent.report.runStop, ['CHAIN_WORKTREE_MISSING'])
+
+  const noAuth = world(t)
+  noAuth.commit(noAuth.chainRoot, 'x.txt', 'x\n')
+  sh(noAuth.chainRoot, 'rm', '-q', CHAIN_AUTHORIZATION_PATH); sh(noAuth.chainRoot, 'commit', '-qm', 'drop authorization')
+  noAuth.run()
+  assert.equal(noAuth.report.runStop[0], 'CHAIN_AUTHORIZATION_ABSENT')
+  assert.equal(noAuth.calls.some(call => call.command === 'claude' || call.command === 'orca'), false)
+})
+
+test('a start-story refusal parks the Story with its reasons and leaves the claim', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.script.registry['start-story.mjs:check'] = () => ({ status: 'BLOCKED', reasons: ['CHAIN_NOT_COVERED'] })
+  w.run()
+  assert.deepEqual(w.story('9.1').stop.reasons, ['START_NOT_READY', 'CHAIN_NOT_COVERED'])
+  assert.equal(w.registry.has('9.1'), true)
+  assert.equal(w.calls.some(call => call.command === 'claude'), false)
+})
+
+test('the report has the five sections with the merge commit, AI-approved slices, decisions, parked Stories, events and stats', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  const receipts = '_bmad-output/implementation-artifacts/receipts/story-9-1'
+  const original = w.script.children[0].effect
+  w.script.children[0].effect = (world, cwd) => {
+    original(world, cwd)
+    world.write(cwd, `${receipts}/A-review-attempt-1.json`, JSON.stringify({ slice_id: 'A', attempt_id: 1, judgment: 'APPROVE', reviewer: { type: 'ai_reviewer', model: 'opus', session_id: 'sess-1', prompt_digest: 'sha256:x' },
+      findings: [{ id: 'F-1', class: 'SPEC_AMBIGUITY', summary: 'unclear', resolution: { decision: 'use UTC', rationale: 'AC-2' } }] }))
+    world.write(cwd, '_bmad-output/implementation-artifacts/story-9-1-plan-maintenance-1.json', JSON.stringify({ schema_version: 1, story_id: '9.1', chain_id: 'c1', n: 1, reason: 'extra file', before_plan_sha256: 'a'.repeat(64), after_plan_sha256: 'b'.repeat(64),
+      paths_added: ['src/x.php'], paths_removed: [], slices_changed: ['A'], executors_changed: [{ slice: 'A', from: 'agy', to: 'claude' }], recorded_at: '2026-12-13T00:00:00Z' }))
+    sh(cwd, 'add', '-A'); sh(cwd, 'commit', '-qm', 'receipts')
+  }
+  w.run()
+  const text = readFileSync(path.join(w.dir, 'report.md'), 'utf8')
+  for (const heading of ['## Ready for your Human Gate', '## Decisions the agents made', '## Needs you', '## Run events', '## Stats']) assert.ok(text.includes(heading), heading)
+  assert.match(text, /^# Chain c1 run 2026-12-13: 1 Stories: 1 PROVISIONAL_DONE, 0 PARKED, 0 SKIPPED/)
+  assert.ok(text.includes(`Chain merge commit: ${w.story('9.1').chainMergeCommit}`))
+  assert.match(text, /AI-approved slices: A \(model opus, session sess-1, flags: SECURITY/)
+  assert.match(text, /SPEC_AMBIGUITY F-1 in slice A: use UTC \(AC-2\)/)
+  assert.match(text, /Plan maintenance 1: extra file .*executors: A agy->claude/)
+  assert.match(text, /Story 9\.1 \(PROVISIONAL_DONE\): slices 1, rework rounds 0, review sessions 0, minutes 0, child cost USD 0\.5/)
+  assert.match(text, /ANCHORS \(Story 9\.1\)/)
+  assert.equal(w.report.stories[0].decisions.aiReviews[0].model, 'opus')
+  assert.equal(renderChainReport(w.report), text)
+})
+
+// ---------- pure helpers ----------
+
+test('usage limit matcher: the sample payloads of an ended child, a rate limit and a normal finish', () => {
+  const now = new Date('2026-12-13T01:00:00Z')
+  const epoch = Math.floor(now.getTime() / 1000) + 3600
+  const samples = [
+    [{ type: 'result', is_error: true, result: `Claude AI usage limit reached|${epoch}`, terminal_reason: 'api_error' }, true, new Date(epoch * 1000)],
+    [{ type: 'result', subtype: 'success', is_error: true, result: '5-hour limit reached ∙ resets 3am (America/New_York)', terminal_reason: 'api_error' }, true, 'clock'],
+    [{ is_error: true, result: 'You have hit your limit. Resets in 2 hours', terminal_reason: 'api_error' }, true, new Date(now.getTime() + 2 * 3600 * 1000)],
+    [{ is_error: true, api_error_status: 429, result: 'API Error: 429 rate_limit_error', terminal_reason: 'api_error' }, true, null],
+    [{ is_error: true, result: 'Weekly limit reached, resets 2026-12-14T09:00:00Z', terminal_reason: 'api_error' }, true, new Date('2026-12-14T09:00:00Z')],
+    [{ is_error: true, result: 'API Error: 500 internal error', terminal_reason: 'api_error' }, false, null],
+    [{ is_error: false, result: 'I documented the usage limit handling.\nOVERNIGHT_RESULT DONE ok', terminal_reason: 'completed' }, false, null],
+    [{ result: 'rate limit notes in a normal result', terminal_reason: 'completed' }, false, null],
+  ]
+  for (const [payload, limited, reset] of samples) {
+    const found = detectUsageLimit(JSON.stringify(payload), now)
+    assert.equal(found.limited, limited, JSON.stringify(payload))
+    if (reset === 'clock') { assert.ok(found.resetAt > now && found.resetAt - now <= 24 * 3600 * 1000) } else assert.deepEqual(found.resetAt, reset, JSON.stringify(payload))
+  }
+  assert.equal(detectUsageLimit('Error: usage limit reached', now).limited, true)
+  assert.equal(detectUsageLimit('', now).limited, false)
+  assert.equal(detectUsageLimit('segmentation fault', now).limited, false)
+  const past = detectUsageLimit(JSON.stringify({ is_error: true, result: `usage limit reached|${Math.floor(now.getTime() / 1000) - 60}` }), now)
+  assert.deepEqual([past.limited, past.resetAt], [true, null])
+  assert.equal(usageWaitMs({ resetAt: new Date(now.getTime() + 600000) }, 0, now), 660000)
+  assert.deepEqual([0, 1, 2, 3, 9].map(attempt => usageWaitMs({ resetAt: null }, attempt, now) / 60000), [15, 30, 60, 60, 60])
+})
+
+test('yamlLines emits what the Plan parser reads back, and the rework template resets only the slice and next_action', () => {
+  const value = { attempt_id: 1, status: 'checkpointed', note: 'a: b, "c"', digest: 'sha256:' + 'a'.repeat(64), receipt_refs: { implementation: { path: 'r/A.json' } }, list: ['x y', 'z'], none: null, empty: [] }
+  const parsed = frontmatter(`---\nroot:\n${yamlLines(value, 2).join('\n')}\n---\n`).root
+  assert.deepEqual(parsed, value)
+  const text = ['---', 'schema_version: 2', 'story_id: "9.1"', 'current_slice: A', 'slices:', '  - id: A', '    status: checkpointed', '    task_refs: [T-1]', '    baseline_commit: ' + 'a'.repeat(40),
+    '    checkpoint_commit: ' + 'b'.repeat(40), '    subject_digest: sha256:' + 'c'.repeat(64), '    changed_paths_sha256: sha256:' + 'd'.repeat(64), '    receipt_refs:', '      implementation:',
+    '        path: r.json', '        digest: sha256:' + 'e'.repeat(64), '  - id: B', '    status: pending', 'next_action:', '  kind: verify_slice', '  target: A', 'blockers: []', '---', 'body'].join('\n')
+  const out = buildReworkPlanTemplate(text, frontmatter(text), 'A')
+  const plan = frontmatter(out)
+  assert.deepEqual([plan.slices[0].status, plan.slices[0].baseline_commit, plan.slices[0].receipt_refs, plan.slices[0].task_refs], ['pending', undefined, undefined, ['T-1']])
+  assert.deepEqual(plan.slices[0].attempt_history, [{ attempt_id: 1, status: 'checkpointed', baseline_commit: 'a'.repeat(40), checkpoint_commit: 'b'.repeat(40), subject_digest: 'sha256:' + 'c'.repeat(64),
+    changed_paths_sha256: 'sha256:' + 'd'.repeat(64), receipt_refs: { implementation: { path: 'r.json', digest: 'sha256:' + 'e'.repeat(64) } } }])
+  assert.equal(plan.slices[0].current_attempt.attempt_id, 2)
+  assert.deepEqual(plan.slices[1], { id: 'B', status: 'pending' })
+  assert.deepEqual(plan.next_action, { kind: 'implement_slice', target: 'A' })
+  assert.deepEqual(plan.blockers, [])
+  assert.ok(out.endsWith('---\nbody'))
+})
+
+test('the rework template the driver builds is accepted by the real kernel prepare-rework', async () => {
+  const { fixture } = await import('./v4-rework-fixture.mjs')
+  const { prepareRework } = await import('./v4-action-kernel.mjs')
+  const f = fixture()
+  try {
+    const planFile = '_bmad-output/implementation-artifacts/story-9-1-plan.md'
+    const text = readFileSync(path.join(f.root, planFile), 'utf8')
+    const template = buildReworkPlanTemplate(text, frontmatter(text), 'D')
+    const prepared = prepareRework(f.root, { ...f.request, plan_template: template })
+    assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
+    assert.deepEqual(frontmatter(prepared.preview.plan_template).slices[1], { id: 'E', status: 'pending', task_refs: ['T-7'], depends_on: ['D'] })
+  } finally { f.cleanup() }
+})
+
+// Night chain C5 and the phase-boundary merge.
+test('the chain driver passes --session to autopilot-status and resumes a fresh driver session at PHASE_BOUNDARY, never with the owner waiver', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const resumes = []
+  w.script.registry['story-registry.mjs:resume'] = (_w, rest) => { resumes.push(rest); return { status: 'APPLIED' } }
+  const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], boundary: 'implement_slice:A', next_action: { kind: 'implement_slice', target: 'A' } }
+  w.statuses('9.1', boundary, cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  assert.equal(resumes.length, 1)
+  const sessions = w.calls.filter(call => String(call.args[1]) === 'autopilot-status').map(call => call.args[call.args.indexOf('--session') + 1])
+  assert.equal(sessions.length, 3)
+  assert.match(sessions[0], /^overnight-chain-/)
+  assert.equal(resumes[0][resumes[0].indexOf('--session') + 1], sessions[1])
+  assert.notEqual(sessions[0], sessions[1])
+  assert.equal(sessions[1], sessions[2])
+  assert.equal(w.calls.some(call => call.args.includes('allow-same-session')), false)
+})
+
+test('a refused phase-boundary resume parks the Story with RESUME_FAILED', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.script.registry['story-registry.mjs:resume'] = () => ({ status: 'BLOCKED', reasons: ['RESUME_NOT_AT_BOUNDARY'] })
+  w.statuses('9.1', { status: 'STOP', reasons: ['PHASE_BOUNDARY'], next_action: { kind: 'implement_slice', target: 'A' } })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['RESUME_FAILED', 'RESUME_NOT_AT_BOUNDARY'])
+})
+
+test('a whole-chain revocation committed on chain stops the run before any Story starts; a revoked Story is parked by its own REVOKED stop', t => {
+  const revoke = chain => ({ after: ({ chainRoot, write, sh: git }) => {
+    write(chainRoot, CHAIN_REVOCATIONS_PATH, JSON.stringify({ schema_version: 1, chain_id: 'c1', ...chain }))
+    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'revoke')
+  } })
+  const stopped = world(t, { develop: revoke({ chain: { at: '2026-12-12T01:00:00Z', reason: 'owner' }, stories: [] }) })
+  const result = stopped.run()
+  assert.equal(result.status, 'RUN_STOPPED')
+  assert.deepEqual(stopped.report.runStop, ['CHAIN_REVOKED'])
+  assert.equal(stopped.calls.some(call => call.command === 'claude' || call.command === 'orca'), false)
+
+  const parked = world(t, { stories: [DEFAULT_STORIES[0]] })
+  parked.statuses('9.1', { status: 'STOP', reasons: ['REVOKED'], next_action: { kind: 'implement_slice', target: 'A' } })
+  parked.run()
+  assert.equal(parked.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(parked.story('9.1').stop.reasons, ['REVOKED'])
+  assert.equal(parked.calls.some(call => call.command === 'claude'), false)
+})

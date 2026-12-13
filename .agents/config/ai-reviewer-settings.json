@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files *)"
+    ],
+    "deny": [
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash(*git push*)",
+      "Bash(*git reset*)",
+      "Bash(*git checkout*)",
+      "Bash(*git commit*)",
+      "Bash(*git add*)",
+      "Bash(*git config*)",
+      "Bash(*git update-ref*)",
+      "Bash(node *)",
+      "Bash(npm *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/deploy/local/.env)"
+    ]
+  }
+}

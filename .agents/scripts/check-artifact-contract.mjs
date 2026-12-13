@@ -146,14 +146,30 @@ function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
   }
 }
 
-export function validateReviewPayload(review, executor = 'lead') {
+const AI_REVIEWER_DIGEST = /^(sha256:)?[0-9a-f]{64}$/
+const nonEmpty = value => typeof value === 'string' && value.trim() !== ''
+
+// An ai_reviewer is a fresh, driver-launched Claude session (night chain, v4-night-chain-design.md §4).
+function validAiReviewer(reviewer) {
+  return reviewer.vendor === 'claude' && reviewer.independent === true && nonEmpty(reviewer.model) &&
+    nonEmpty(reviewer.session_id) && AI_REVIEWER_DIGEST.test(reviewer.prompt_digest ?? '')
+}
+
+// NC-10: a SPEC_AMBIGUITY finding resolved by the Lead carries `resolution: { decision, rationale }`. It is required
+// under a covered chain (`options.chain`), and its shape is checked wherever it is present.
+function validResolution(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
+    nonEmpty(value.decision) && nonEmpty(value.rationale)
+}
+
+export function validateReviewPayload(review, executor = 'lead', { chain = false } = {}) {
   const errors = []
   const reviewer = review?.reviewer
   if (reviewer !== undefined && typeof reviewer !== 'string') {
     if (!reviewer || typeof reviewer !== 'object' || Array.isArray(reviewer) ||
-        !['lead', 'human'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
-        typeof reviewer.independent !== 'boolean') errors.push('REVIEWER_INVALID')
-    else if (reviewer.independent !== (reviewer.type === 'lead' && isWorkerExecutor(executor))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
+        !['lead', 'human', 'ai_reviewer'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
+        typeof reviewer.independent !== 'boolean' || (reviewer.type === 'ai_reviewer' && !validAiReviewer(reviewer))) errors.push('REVIEWER_INVALID')
+    else if (reviewer.independent !== (reviewer.type === 'ai_reviewer' || (reviewer.type === 'lead' && isWorkerExecutor(executor)))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
   }
   if (Object.hasOwn(review ?? {}, 'findings')) {
     const findings = review.findings
@@ -162,12 +178,13 @@ export function validateReviewPayload(review, executor = 'lead') {
         !['VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION'].includes(item.class) ||
         typeof item.summary !== 'string' || !item.summary.trim() || !Array.isArray(item.paths) ||
         item.paths.some(value => typeof value !== 'string' || !value || path.isAbsolute(value) || path.win32.isAbsolute(value) ||
-          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..'))) ||
+          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..')) ||
+        ((Object.hasOwn(item, 'resolution') || (chain && item.class === 'SPEC_AMBIGUITY')) && !validResolution(item.resolution))) ||
         new Set(findings?.map?.(item => item?.id)).size !== findings?.length) errors.push('REVIEW_FINDINGS_INVALID')
     else {
       const decision = reviewDecision(review)
       if (decision.error) errors.push(decision.error)
-      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE')) errors.push('REVIEW_FINDINGS_OPEN')
+      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE' && !(reviewer?.type === 'ai_reviewer' && item.class === 'SPEC_AMBIGUITY'))) errors.push('REVIEW_FINDINGS_OPEN')
     }
   }
   return errors

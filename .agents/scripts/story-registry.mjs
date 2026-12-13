@@ -9,6 +9,10 @@ import { autopilotStatus, exitCodeForStatus, phaseBoundary, sessionEnvMismatch }
 import { declaredScope, declaredResources, heldHotPaths, resourceConflicts, scopeConflicts } from './story-scope.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
+import { classifyFinalizationRecovery } from './check-story-finalization.mjs'
+import { loadChainCoverage } from './v4-chain-authorization.mjs'
+import { readCommittedMaintenanceRecord, showAt } from './v4-plan-maintenance.mjs'
+import { createHash } from 'node:crypto'
 
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
@@ -21,6 +25,7 @@ const applied = record => ({ status: 'APPLIED', reasons: [], record })
 const text = value => typeof value === 'string' && value.trim().length > 0
 const validDetours = value => value === undefined || (Array.isArray(value) && value.every(item => text(item?.branch) &&
   Number.isSafeInteger(item.pr) && item.pr > 0 && timestamp(item.linkedAt)))
+const validChain = value => value === undefined || (text(value?.chainId) && SHA.test(value.chainBaseCommit ?? ''))
 const timestamp = value => text(value) && Number.isFinite(Date.parse(value))
 // Phase-boundary fields (PB-1..PB-3) are optional, so earlier v2 records stay valid.
 const validPhaseFields = record => (record.lead.boundary === undefined || record.lead.boundary === null || text(record.lead.boundary)) &&
@@ -72,7 +77,7 @@ export const REGISTRY_READERS = Object.freeze({
   2: (record, storyId) => validRecordV1({ ...record, schemaVersion: 1, overlapOverride: null }, storyId) &&
     record?.schemaVersion === 2 && (record.resources === undefined || (Array.isArray(record.resources) &&
       record.resources.every(text) && new Set(record.resources).size === record.resources.length)) &&
-    validDetours(record.detours) && validPhaseFields(record) && (record.overlapOverride === null ||
+    validDetours(record.detours) && validPhaseFields(record) && validChain(record.chain) && (record.overlapOverride === null ||
       (text(record.overlapOverride?.reason) && timestamp(record.overlapOverride?.at) &&
         Array.isArray(record.overlapOverride?.conflicts) && record.overlapOverride.conflicts.every(item =>
           STORY_ID.test(item.storyId ?? '') && Array.isArray(item.paths) && item.paths.every(text) &&
@@ -209,12 +214,19 @@ export function claimStory(root, storyId, options = {}) {
     if (!checked.valid || checked.status !== 'READY') return { status: checked.status, reasons: checked.reasons }
     const plan = frontmatter(readFileSync(path.join(worktree, planRelative(storyId)), 'utf8'))
     const head = git(worktree, ['rev-parse', 'HEAD']), now = new Date().toISOString()
+    // Chain mode (night chain): only a valid committed authorization at the commit the Story starts from may enable it.
+    let chain
+    if (options.chain) {
+      const covered = loadChainCoverage(worktree, storyId, plan.story?.normative_digest, { chainBaseCommit: head })
+      if (!covered.covered) return failure('BLOCKED', 'CHAIN_NOT_COVERED', { detail: covered.reasons })
+      chain = { chainId: covered.chainId, chainBaseCommit: head }
+    }
     const record = { schemaVersion: REGISTRY_SCHEMA_VERSION, storyId, generation: 1, worktree,
       branch: git(worktree, ['branch', '--show-current']), controlPlaneCommit: head,
       lead: { vendor: options.leadVendor, sessionId: options.session, claimedAt: now },
       orca: { runId: options.orcaRun ?? null, leadTerminal: options.leadTerminal ?? null, agyTerminal: options.agyTerminal ?? null },
       state: 'IMPLEMENTING', declaredScope: declaredScope(plan), resources: declaredResources(plan),
-      overlapOverride: null, heartbeatAt: now, planHead: head }
+      overlapOverride: null, heartbeatAt: now, planHead: head, ...(chain ? { chain } : {}) }
     if (!validRecord(record, storyId)) return failure('INVALID', 'CLAIM_INPUT_INVALID')
     return withClaimLock(locations, () => {
       if (existsSync(locations.record)) {
@@ -244,8 +256,12 @@ export function claimStory(root, storyId, options = {}) {
  * committed Plan after an owner-approved Plan maintenance commit. Additive only,
  * keeps the generation (an autopilot authorization stays bound to it), and
  * refuses new paths or resources that another active claim holds.
+ *
+ * Night chain: `options.chainMaintenance` is the repo-relative path of a Lead Plan maintenance record (NC-4). It is allowed
+ * only for a Story started in chain mode, the record must be committed at the Story HEAD and describe the current Plan,
+ * and the new scope must equal the old scope plus the record's paths_added minus its paths_removed.
  */
-export function refreshStoryScope(root, storyId, generation) {
+export function refreshStoryScope(root, storyId, generation, options = {}) {
   try {
     if (!STORY_ID.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1) return failure('INVALID', 'REFRESH_INPUT_INVALID')
     const loaded = readRegistryRecord(root, storyId)
@@ -260,12 +276,28 @@ export function refreshStoryScope(root, storyId, generation) {
       if (!checked.valid || checked.status !== 'READY') return { status: checked.status, reasons: checked.reasons }
       const plan = frontmatter(readFileSync(path.join(record.worktree, planRelative(storyId)), 'utf8'))
       const scope = declaredScope(plan), resources = declaredResources(plan), held = record.resources ?? []
-      if (record.declaredScope.some(entry => !scope.includes(entry)) || held.some(name => !resources.includes(name))) {
+      let maintenance = null
+      if (options.chainMaintenance !== undefined) {
+        if (!record.chain) return failure('BLOCKED', 'CHAIN_NOT_COVERED')
+        const loaded = readCommittedMaintenanceRecord(record.worktree, storyId, options.chainMaintenance)
+        if (loaded.status !== 'READY') return loaded
+        maintenance = loaded.record
+        const covered = loadChainCoverage(record.worktree, storyId, plan.story?.normative_digest, { chainBaseCommit: record.chain.chainBaseCommit })
+        if (!covered.covered) return failure('BLOCKED', 'CHAIN_NOT_COVERED', { detail: covered.reasons })
+        const committedPlan = showAt(record.worktree, 'HEAD', planRelative(storyId))
+        if (maintenance.chain_id !== record.chain.chainId ||
+            maintenance.after_plan_sha256 !== createHash('sha256').update(committedPlan ?? '').digest('hex')) return failure('BLOCKED', 'MAINTENANCE_RECORD_NOT_CURRENT')
+        const expected = [...new Set([...record.declaredScope, ...maintenance.paths_added])].filter(entry => !maintenance.paths_removed.includes(entry)).sort()
+        if (expected.length !== scope.length || expected.some((entry, index) => entry !== scope[index]) || held.some(name => !resources.includes(name))) {
+          return failure('BLOCKED', 'SCOPE_REFRESH_NOT_MAINTENANCE_RECORD')
+        }
+      } else if (record.declaredScope.some(entry => !scope.includes(entry)) || held.some(name => !resources.includes(name))) {
         return failure('BLOCKED', 'SCOPE_REFRESH_NOT_ADDITIVE')
       }
       const addedPaths = scope.filter(entry => !record.declaredScope.includes(entry))
       const addedResources = resources.filter(name => !held.includes(name))
-      if (!addedPaths.length && !addedResources.length) return failure('NONE', 'SCOPE_CURRENT')
+      const removedPaths = record.declaredScope.filter(entry => !scope.includes(entry))
+      if (!addedPaths.length && !addedResources.length && !removedPaths.length) return failure('NONE', 'SCOPE_CURRENT')
       const active = activeRegistryRecords(root)
       if (active.status !== 'READY') return active
       const resourceResult = resourceConflicts(storyId, addedResources, active.records)
@@ -274,7 +306,8 @@ export function refreshStoryScope(root, storyId, generation) {
         const conflicts = scopeConflicts(storyId, addedPaths, active.records)
         if (conflicts.status !== 'READY') return conflicts
       }
-      const refresh = { at: new Date().toISOString(), planHead: git(record.worktree, ['rev-parse', 'HEAD']), addedPaths, addedResources }
+      const refresh = { at: new Date().toISOString(), planHead: git(record.worktree, ['rev-parse', 'HEAD']), addedPaths, addedResources,
+        ...(maintenance ? { chainMaintenance: maintenance.n, removedPaths } : {}) }
       return applied({ ...record, declaredScope: scope, resources,
         scopeRefreshes: [...(Array.isArray(record.scopeRefreshes) ? record.scopeRefreshes : []), refresh] })
     }))
@@ -297,6 +330,46 @@ export function linkDetour(root, storyId, generation, branch, pr) {
       if (detours.some(item => item.branch === branch && item.pr === pr)) return failure('NONE', 'DETOUR_ALREADY_LINKED', { record })
       if (detours.some(item => item.pr === pr)) return failure('CONFLICT', 'DETOUR_PR_LINKED_TO_OTHER_BRANCH')
       return applied({ ...record, detours: [...detours, { branch, pr, linkedAt: new Date().toISOString() }] })
+    })
+  } catch (error) { return failure('ERROR', error.message) }
+}
+
+/**
+ * Night chain: a Story started in chain mode, finalized and merged into the chain becomes PROVISIONAL_DONE.
+ * The claim and its resources are released; the durable record under provisional/ lets later Stories on the
+ * same chain depend on it. sprint-status stays `review`; `done` still needs the human approval path.
+ * `options.classify` exists for tests only.
+ */
+export function markProvisionalDone(root, storyId, generation, chainMergeCommit, options = {}) {
+  try {
+    if (!STORY_ID.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 || !SHA.test(chainMergeCommit ?? '')) return failure('INVALID', 'PROVISIONAL_INPUT_INVALID')
+    return withMutationLock(root, storyId, locations => {
+      const loaded = readRegistryRecord(root, storyId)
+      if (loaded.status !== 'READY') return loaded
+      const record = loaded.record
+      if (record.generation !== generation) return failure('STALE', 'GENERATION_FENCED')
+      if (!record.chain) return failure('BLOCKED', 'NOT_STARTED_IN_CHAIN_MODE')
+      if (!pointerIdle(record.worktree)) return failure('BLOCKED', 'V3_POINTER_NOT_IDLE')
+      const checkout = storyCheckoutState(record.worktree, storyId)
+      if (checkout.status !== 'READY') return checkout
+      const storyFinalCommit = git(record.worktree, ['rev-parse', 'HEAD'])
+      const finalization = (options.classify ?? classifyFinalizationRecovery)(record.worktree, storyId, storyFinalCommit)
+      if (finalization.classification !== 'HUMAN_GATE_PENDING') return failure('BLOCKED', 'STORY_NOT_FINALIZED', { classification: finalization.classification })
+      const contains = (ancestor, descendant) => spawnSync('git', ['--no-optional-locks', 'merge-base', '--is-ancestor', ancestor, descendant],
+        { cwd: record.worktree, encoding: 'utf8', windowsHide: true, timeout: 10000 }).status === 0
+      if (spawnSync('git', ['--no-optional-locks', 'cat-file', '-e', `${chainMergeCommit}^{commit}`], { cwd: record.worktree, windowsHide: true, timeout: 10000 }).status !== 0 ||
+          !contains(storyFinalCommit, chainMergeCommit) || !contains(record.chain.chainBaseCommit, chainMergeCommit)) return failure('BLOCKED', 'CHAIN_MERGE_COMMIT_INVALID')
+      // The merge must be on the chain branch itself, not on a side branch that merely contains the Story.
+      const chainBranch = loadBranching().chainBranch
+      const tip = chainBranch ? spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', '--quiet', `refs/heads/${chainBranch}^{commit}`], { cwd: record.worktree, encoding: 'utf8', windowsHide: true, timeout: 10000 }) : null
+      if (!tip || tip.status !== 0 || !contains(chainMergeCommit, tip.stdout.trim())) return failure('BLOCKED', 'CHAIN_MERGE_NOT_ON_CHAIN')
+      mkdirSync(path.join(locations.directory, 'provisional'), { recursive: true })
+      const provisional = { schemaVersion: 1, storyId, state: 'PROVISIONAL_DONE', chain_id: record.chain.chainId, chainBaseCommit: record.chain.chainBaseCommit,
+        chain_merge_commit: chainMergeCommit, story_final_commit: storyFinalCommit, branch: record.branch, markedAt: new Date().toISOString() }
+      atomicRecord(path.join(locations.directory, 'provisional', `${storyId}.json`), provisional)
+      unlinkSync(locations.record)
+      if (existsSync(locations.record)) return failure('STALE', 'GENERATION_FENCED')
+      return { status: 'APPLIED', reasons: [], storyId, state: 'PROVISIONAL_DONE', record: provisional }
     })
   } catch (error) { return failure('ERROR', error.message) }
 }
@@ -450,7 +523,9 @@ export function policyDrift(root, storyId) {
     if (loaded.status !== 'READY') return loaded
     const controlPlaneCommit = loaded.record.controlPlaneCommit
     git(root, ['cat-file', '-e', `${controlPlaneCommit}^{commit}`])
-    const { integrationBranch } = loadBranching()
+    const branching = loadBranching()
+    // A chain Story pins to the chain branch, so drift is measured against it instead of develop.
+    const integrationBranch = loaded.record.chain && branching.chainBranch ? branching.chainBranch : branching.integrationBranch
     const canonicalMain = git(root, ['rev-parse', '--verify', `refs/heads/${integrationBranch}`])
     const blob = (commit, relative) => {
       const result = spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', `${commit}:${relative}`], {
@@ -469,14 +544,15 @@ function parseArguments(argv) {
   const [command, ...tail] = argv
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
   if (command === 'policy-drift') return tail.length === 1 && STORY_ID.test(tail[0]) ? { command, storyId: tail[0] } : null
-  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
+  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session', 'mark-provisional-done'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
-  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver' }
-  const allowedByCommand = { heartbeat: ['generation', 'state'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'] }
+  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance' }
+  const allowedByCommand = { heartbeat: ['generation', 'state'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'], 'mark-provisional-done': ['generation', 'chainMergeCommit'], 'refresh-scope': ['generation', 'chainMaintenance'] }
   const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(allowedByCommand[command] ?? ['generation'])
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], name = names[flag]
     if (command === 'claim' && flag === '--takeover' && !result.takeover) result.takeover = true
+    else if (command === 'claim' && flag === '--chain' && !result.chain) result.chain = true
     else if (command === 'release' && ['--merged', '--abort', '--orphaned'].includes(flag) && !result.disposition) result.disposition = flag.slice(2)
     else if (name && allowed.has(name) && result[name] === undefined && text(tail[index + 1]) && !tail[index + 1].startsWith('--')) result[name] = tail[++index]
     else return null
@@ -486,6 +562,7 @@ function parseArguments(argv) {
     if (!/^[1-9]\d*$/.test(result[name]) || !Number.isSafeInteger(Number(result[name]))) return null
     result[name] = Number(result[name])
   }
+  if (result.takeover && result.chain) return null
   if (result.takeover && ['worktree', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap'].some(key => result[key] !== undefined)) return null
   return result
 }
@@ -496,7 +573,11 @@ function main() {
   const root = path.resolve(git(process.cwd(), ['rev-parse', '--show-toplevel']))
   if (args.command === 'claim') return claimStory(root, args.storyId, args)
   if (args.command === 'refresh-scope') {
-    return args.generation === undefined ? failure('INVALID', 'REGISTRY_USAGE') : refreshStoryScope(root, args.storyId, args.generation)
+    return args.generation === undefined ? failure('INVALID', 'REGISTRY_USAGE') : refreshStoryScope(root, args.storyId, args.generation, args.chainMaintenance === undefined ? {} : { chainMaintenance: args.chainMaintenance })
+  }
+  if (args.command === 'mark-provisional-done') {
+    return [args.generation, args.chainMergeCommit].includes(undefined) ? failure('INVALID', 'REGISTRY_USAGE')
+      : markProvisionalDone(root, args.storyId, args.generation, args.chainMergeCommit)
   }
   if (args.command === 'link-detour') {
     return [args.generation, args.branch, args.pr].includes(undefined) ? failure('INVALID', 'REGISTRY_USAGE')

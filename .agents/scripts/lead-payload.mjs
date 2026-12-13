@@ -181,7 +181,9 @@ function review(context, storyId, input) {
   if (input.disclosure !== undefined && !text(input.disclosure)) refuse('INVALID', 'DISCLOSURE_INVALID')
   const { request, pending } = verifyHandoff(context, storyId, input)
   const { executor, sliceId, slice } = context
-  const reviewer = { type: 'lead', vendor: input.vendor, independent: isWorkerExecutor(executor) }
+  // aiReviewer comes only from the driver-launched reviewer (v4-ai-reviewer.mjs); the kernel still demands a chain authorization.
+  const reviewer = isObject(input.aiReviewer) ? { ...input.aiReviewer, type: 'ai_reviewer', vendor: input.vendor }
+    : { type: 'lead', vendor: input.vendor, independent: isWorkerExecutor(executor) }
   const findings = input.findings ?? []
   const errors = validateReviewPayload({ judgment: input.judgment, reviewer, findings }, executor)
   if (errors.length) refuse(errors[0] === 'REVIEW_FINDINGS_OPEN' ? 'BLOCKED' : 'INVALID', errors[0])
@@ -203,7 +205,7 @@ function review(context, storyId, input) {
     const ledgerErrors = validateObligationEvidence(ledger, slice.verification_obligations, { checks: pending.focused_evidence ?? [], commands })
     if (ledgerErrors.length) refuse(ledgerErrors[0] === 'PLAN_OBLIGATION_EVIDENCE_INVALID' ? 'INVALID' : 'BLOCKED', ledgerErrors[0])
     if (ledger.length) body.obligation_evidence = ledger
-    const author = isWorkerExecutor(executor) ? `independent Lead review of the ${workerDisplayName(executor)}-authored` : 'same-Lead review of the Lead-authored'
+    const author = reviewer.type === 'ai_reviewer' ? 'independent AI review of the' : isWorkerExecutor(executor) ? `independent Lead review of the ${workerDisplayName(executor)}-authored` : 'same-Lead review of the Lead-authored'
     const disclosure = input.disclosure ?? `${author} ${pending.risk} slice, ${pending.changed_paths.length} changed paths`
     // One line without template braces; the kernel refuses any token left in the Plan.
     payload.plan_template = reviewPlanTemplate(context.source, sliceId, disclosure.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim())

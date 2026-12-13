@@ -164,6 +164,22 @@ review `plan_template`:
 `reviewer` (`REWORK_REVIEWER_INVALID` otherwise); the metadata commit adds
 `receipts/story-<id>/<slice>-rework-attempt-<n>.json` with them.
 
+The driver-launched AI reviewer (night chain, `v4-ai-reviewer.mjs`) records with
+`reviewer: { type: 'ai_reviewer', vendor: 'claude', independent: true, model,
+session_id, prompt_digest }`; only the kernel accepts it, and only under a
+covering chain authorization (`AI_REVIEW_NOT_AUTHORIZED` otherwise). A Lead
+payload never carries it. Under a covered chain a `SPEC_AMBIGUITY` finding the
+Lead resolves carries `resolution: { decision, rationale }` (exactly those two
+non-empty strings); the resolution is reported to the owner in the morning.
+
+Review-prep child (chain driver, `AI_REVIEW_REQUIRED`): the child does only the
+verify half. It leaves the exact verify payload and the unchanged verify result at
+the paths `handoffPaths` gives (`.agent-state/v4-scratch/<story>-<slice>-verify.json`
+and `-verify-result.json`) and the commands it ran for the Plan verification
+obligations as `.agent-state/v4-scratch/<story>-<slice>-review-commands.json`
+(`[{ command, exit_code, tool, environment }]`). It never records a review and
+never runs `autopilot-status` itself.
+
 A Lead uses `record-review` and may not claim `reviewer.type: human`. A HIGH
 slice, or a MEDIUM slice the Lead implemented, waits for the owner's
 `record-owner-review`, whose payload `owner-payload.mjs` builds from the verify

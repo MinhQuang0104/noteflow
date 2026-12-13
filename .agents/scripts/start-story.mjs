@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { frontmatter, validate } from './check-story-plan.mjs'
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
+import { loadBranching } from './branching.mjs'
+import { loadChainCoverage, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
@@ -90,8 +92,31 @@ function inspect(root, id, expectedHead, options, ownedToken) {
     const entries = [...sprintSection[1].matchAll(/^  ([^\s:#]+):\s*([^\s#]+)\s*$/gm)]
     const state = key => { const matches = entries.filter(e => e[1] === key); return matches.length === 1 ? matches[0][2] : null }
     const dependencies = readiness?.dependency_sprint_keys ?? []
+    // Night chain mode: enabled only by the Story's claim (chain recorded when it was claimed at this commit) plus a valid
+    // committed authorization at that commit covering this Story and Plan. It never applies without options.chain.
+    let chainId = null
+    if (options.chain) {
+      const claimed = storyChainStart(root, id)
+      const coverage = claimed?.chainBaseCommit === head ? loadChainCoverage(root, id, plan.story.normative_digest, { chainBaseCommit: head }) : null
+      if (!coverage?.covered) reasons.push('CHAIN_NOT_COVERED')
+      else {
+        chainId = coverage.chainId
+        // The chain branch replaces develop as the base: the Story must be created from the current chain tip.
+        const chainBranch = loadBranching().chainBranch
+        const tip = chainBranch ? spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${chainBranch}^{commit}`], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 }) : null
+        if (!tip || tip.status !== 0) reasons.push('CHAIN_BRANCH_MISSING')
+        else if (spawnSync('git', ['merge-base', '--is-ancestor', tip.stdout.trim(), head], { cwd: root, windowsHide: true, timeout: 10000 }).status !== 0) reasons.push('CHAIN_BASE_NOT_CHAIN_TIP')
+      }
+    }
+    // PROVISIONAL_DONE on the same chain (merge commit already in HEAD) satisfies a dependency that is only `review`.
+    const provisionalDone = key => {
+      if (!chainId || state(key) !== 'review') return false
+      const record = readProvisionalRecord(root, key.split('-').slice(0, 2).join('.'))
+      return Boolean(record) && record.chain_id === chainId && SHA.test(record.chain_merge_commit ?? '') &&
+        spawnSync('git', ['merge-base', '--is-ancestor', record.chain_merge_commit, head], { cwd: root, windowsHide: true, timeout: 10000 }).status === 0
+    }
     if (Array.isArray(dependencies)) {
-      if (new Set(dependencies).size !== dependencies.length || dependencies.some(key => typeof key !== 'string' || !/^\d+-\d+-\S+$/.test(key) || key === plan.sprint_key || state(key) !== 'done')) reasons.push('DEPENDENCIES_NOT_DONE')
+      if (new Set(dependencies).size !== dependencies.length || dependencies.some(key => typeof key !== 'string' || !/^\d+-\d+-\S+$/.test(key) || key === plan.sprint_key || (state(key) !== 'done' && !provisionalDone(key)))) reasons.push('DEPENDENCIES_NOT_DONE')
     }
     const epicKey = 'epic-' + id.split('.')[0]
     if (!['backlog', 'in-progress'].includes(state(epicKey))) reasons.push('PARENT_EPIC_NOT_STARTABLE')
@@ -120,7 +145,7 @@ function inspect(root, id, expectedHead, options, ownedToken) {
       }
     }
     if (reasons.length) return result('BLOCKED', [...new Set(reasons)], { head, paths, dirty, untracked })
-    const fingerprint = hash(JSON.stringify({ head, paths, story: hash(storyText), plan: hash(planText), sprint: hash(sprintText), epic: hash(epicText), pointer: hash(pointerBytes), excludes: excludedUntracked }))
+    const fingerprint = hash(JSON.stringify({ head, paths, story: hash(storyText), plan: hash(planText), sprint: hash(sprintText), epic: hash(epicText), pointer: hash(pointerBytes), excludes: excludedUntracked, ...(chainId ? { chain: chainId } : {}) }))
     return result('READY', [], { head, fingerprint, paths, lifecycle, current_slice: plan.current_slice,
       next_action: { kind: 'implement_slice', target: plan.current_slice },
       preview: { storyPath, planPath, sprintKey: plan.sprint_key, epicKey, epicState: state(epicKey), storyText, planText, sprintText, pointerBytes, storyDigest: plan.story.normative_digest, excludedUntracked } })
@@ -208,7 +233,9 @@ function main() {
   const [verb, id, ...tail] = process.argv.slice(2)
   let expectedHead, fingerprint
   const excludeUnrelated = []
-  if (!['check', 'apply'].includes(verb) || tail.length % 2) return result('INVALID', ['USAGE: check|apply <id> --expected-head <sha> [--fingerprint <digest>] [--exclude-unrelated <exact-path>]'])
+  const chain = tail.includes('--chain')
+  if (chain) tail.splice(tail.indexOf('--chain'), 1)
+  if (!['check', 'apply'].includes(verb) || tail.length % 2) return result('INVALID', ['USAGE: check|apply <id> --expected-head <sha> [--fingerprint <digest>] [--exclude-unrelated <exact-path>] [--chain]'])
   for (let i = 0; i < tail.length; i += 2) {
     if (tail[i] === '--expected-head' && expectedHead === undefined) expectedHead = tail[i + 1]
     else if (tail[i] === '--fingerprint' && fingerprint === undefined) fingerprint = tail[i + 1]
@@ -216,7 +243,7 @@ function main() {
     else return result('INVALID', ['INVALID_ARGUMENT'])
   }
   const root = path.resolve(git(process.cwd(), ['rev-parse', '--show-toplevel']).stdout.trim())
-  return verb === 'check' ? inspectStart(root, id, expectedHead, { excludeUnrelated }) : applyStart(root, id, expectedHead, fingerprint, { excludeUnrelated })
+  return verb === 'check' ? inspectStart(root, id, expectedHead, { excludeUnrelated, chain }) : applyStart(root, id, expectedHead, fingerprint, { excludeUnrelated, chain })
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   let output
