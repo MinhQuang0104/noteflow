@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:44580d72cbadd01a1cc6ad222d9d62a596ee74193158405286db40a84b6cc0f5
 sprint_key: 4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -190,8 +190,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-4-3/finalization.json
+  receipt_digest: sha256:beaa44f0baa82f76f1ff3b0f9d4316f363f89e80f113b7bf19e386cc1b469d27
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:706a4f2b0ec6437f8ecb0eeefc36f780c95159a7e7cf4085fd2c3a85f05c8d11
+  implementation_commit_set_digest: sha256:42db05c767b4bc90b1a2c7e083fa8c49723d4e8b993bc84f0a9bcf362db63d73
+  final_scoped_tree_digest: sha256:622c32492a6be8f63a5952708fcb41a24914c0e8844c11a58463e69456ceab1b
+  prepared_from_head: a1bc7fb667d13b3f2b6bd941c4bed76189b55a23
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 autopilot:
   schema_version: 1
