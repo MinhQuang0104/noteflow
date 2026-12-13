@@ -256,6 +256,44 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'count' => $count]);
         break;
 
+    case 'seed-note':
+        // A saved note in the default notebook; a larger age sorts it further down the note list.
+        $title = $argv[2] ?? '';
+        $body = $argv[3] ?? '';
+        $minutesAgo = (int) ($argv[4] ?? 0);
+        if (trim($title) === '' || $minutesAgo < 0) {
+            fwrite(STDERR, "Invalid note seed\n");
+            exit(1);
+        }
+        $data = random_bytes(16);
+        $data[6] = chr(ord($data[6]) & 0x0F | 0x40);
+        $data[8] = chr(ord($data[8]) & 0x3F | 0x80);
+        $noteId = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+        $stmt = $pdo->prepare("
+            INSERT INTO notes (id, owner_id, notebook_id, title, body, row_version, created_at, updated_at)
+            SELECT :id, u.id, n.id, :title, :body, 1,
+                   NOW() - make_interval(mins => CAST(:created_age AS integer)),
+                   NOW() - make_interval(mins => CAST(:updated_age AS integer))
+            FROM users u
+            JOIN notebooks n ON n.owner_id = u.id AND n.is_default
+            WHERE u.email = 'owner@example.test'
+            RETURNING notebook_id
+        ");
+        $stmt->execute([
+            'id' => $noteId,
+            'title' => $title,
+            'body' => $body,
+            'created_age' => $minutesAgo,
+            'updated_age' => $minutesAgo,
+        ]);
+        $notebookId = $stmt->fetchColumn();
+        if ($notebookId === false) {
+            fwrite(STDERR, "No default notebook to seed into\n");
+            exit(1);
+        }
+        echo json_encode(['status' => 'ok', 'id' => $noteId, 'notebook_id' => $notebookId], JSON_THROW_ON_ERROR);
+        break;
+
     case 'seed-target-period':
         $challengeId = $argv[2] ?? '';
         $effectiveFrom = $argv[3] ?? '';

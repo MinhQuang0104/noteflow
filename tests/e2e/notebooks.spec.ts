@@ -105,7 +105,7 @@ test.describe('Story 4.1 — Quản lý vở và vở mặc định', () => {
     await expect(secondItem.getByTestId('default-badge')).toBeHidden()
   })
 
-  test('AC-2: Given tên hợp lệ When tạo/đổi tên vở Then vở xuất hiện đúng một cấp', async ({ page }) => {
+  test('AC-2: Given tên hợp lệ When tạo/đổi tên vở Then vở xuất hiện đúng một cấp', async ({ page, isMobile }) => {
     let currentNotebooks = [defaultNotebook]
     const createdNotebook = {
       id: 'nb-new-004',
@@ -174,6 +174,14 @@ test.describe('Story 4.1 — Quản lý vở và vở mặc định', () => {
     await expect(list.locator(':scope > li')).toHaveCount(2)
     await expect(list).toContainText('Vở công việc')
     expect(await list.locator('ul').count()).toBe(0)
+
+    // A narrow viewport opens the new notebook's note list; go back to the notebooks
+    await expect(page.getByTestId('selected-notebook-title')).toHaveText('Vở công việc')
+    if (isMobile) {
+      await expect(list).toBeHidden()
+      await page.getByTestId('list-back-button').click()
+      await expect(list).toBeVisible()
+    }
 
     // 2. Rename the created notebook
     await page.getByTestId(`rename-notebook-button-${createdNotebook.id}`).click()
