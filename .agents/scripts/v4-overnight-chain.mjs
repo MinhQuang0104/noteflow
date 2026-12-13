@@ -279,6 +279,14 @@ function listMaintenance(ctx, story) {
   return listing.split(/\r?\n/).map(file => ({ file, n: Number(pattern.exec(file)?.[1]) })).filter(item => item.n > 0).sort((a, b) => a.n - b.n)
 }
 
+function maintenancePaths(ctx, story, file) {
+  try {
+    const body = JSON.parse(gitOk(ctx, story.worktree, ['show', `HEAD:${file}`]) ?? '')
+    if (!Array.isArray(body.paths_added) || !Array.isArray(body.paths_removed)) return null
+    return { added: body.paths_added, removed: body.paths_removed }
+  } catch { return null }
+}
+
 // After a child, the driver (never the Lead) widens the claim for every committed maintenance record that is not yet applied.
 function refreshMaintenance(ctx, story, log) {
   const status = node(ctx, story.worktree, 'story-registry.mjs', ['status', '--json'])
@@ -286,6 +294,16 @@ function refreshMaintenance(ctx, story, log) {
   const applied = new Set([...(record?.scopeRefreshes ?? []).map(item => item.chainMaintenance), ...story.maintenanceDone])
   for (const { file, n } of listMaintenance(ctx, story)) {
     if (applied.has(n)) continue
+    // A record that moves no path, or whose paths the claim already reflects, needs no refresh (and a later Plan move would make the registry reject it as stale).
+    const change = maintenancePaths(ctx, story, file)
+    const declared = record?.declaredScope
+    const skip = !change ? null : !change.added.length && !change.removed.length ? 'NO_SCOPE_CHANGE'
+      : Array.isArray(declared) && change.added.every(entry => declared.includes(entry)) && !change.removed.some(entry => declared.includes(entry)) ? 'ALREADY_APPLIED' : null
+    if (skip) {
+      story.maintenanceDone.add(n)
+      log.maintenanceRefreshes.push({ n, status: skip })
+      continue
+    }
     const result = node(ctx, story.worktree, 'story-registry.mjs', ['refresh-scope', story.id, '--generation', String(story.generation), '--chain-maintenance', file])
     if (!['APPLIED', 'NONE'].includes(result.status)) return { reasons: ['MAINTENANCE_SCOPE_REFRESH_FAILED', ...(result.reasons ?? [])] }
     story.maintenanceDone.add(n)
