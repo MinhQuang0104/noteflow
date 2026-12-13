@@ -577,15 +577,26 @@ function sliceScope(slice) {
   return []
 }
 
-function firstSliceCommit(root, authorizedHead, slice) {
+export function firstSliceCommit(root, authorizedHead, slice) {
   const end = SHA.test(slice?.checkpoint_commit ?? '') ? slice.checkpoint_commit : 'HEAD'
   if (!isAncestor(root, authorizedHead, end) || authorizedHead === end) return null
-  const args = ['log', '--format=%H%x09%ct', '--reverse', `${authorizedHead}..${end}`]
+  // A slice that records where it started owns its own window: a later slice
+  // sharing scope paths with an earlier one must not inherit the earlier
+  // slice's first commit. Only a baseline between the authorization and the
+  // end is usable; anything else keeps the authorization-wide window.
+  const baseline = slice?.baseline_commit
+  const own = SHA.test(baseline ?? '') && isAncestor(root, authorizedHead, baseline) && isAncestor(root, baseline, end)
+  const from = own ? baseline : authorizedHead
+  if (from === end) return null
   const paths = sliceScope(slice)
-  if (paths.length) args.push('--', ...paths)
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error('SLICE_COMMIT_HISTORY_UNAVAILABLE')
-  const line = result.stdout.trim().split(/\r?\n/).find(Boolean)
+  const read = withPaths => {
+    const args = ['log', '--format=%H%x09%ct', '--reverse', `${from}..${end}`]
+    if (withPaths && paths.length) args.push('--', ...paths)
+    const result = git(root, args)
+    if (result.status !== 0) throw new Error('SLICE_COMMIT_HISTORY_UNAVAILABLE')
+    return result.stdout.trim().split(/\r?\n/).find(Boolean)
+  }
+  const line = read(true) ?? (own ? read(false) : undefined)
   if (!line) return null
   const match = /^([0-9a-f]{40,64})\t(\d+)$/.exec(line.trim())
   if (!match) throw new Error('SLICE_COMMIT_TIMESTAMP_INVALID')
