@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -41,6 +41,14 @@ slices:
       - noteDrafts.spec.ts proves flush sends a pending change at once without waiting for the timer, returns without blocking the caller, and a brand-new draft flushed, switched away from and edited again before its create returns sends one create followed by updates on the new note ID
       - noteDrafts.spec.ts proves two notes save concurrently and each acknowledgement, error or conflict changes only its own draft, a network failure keeps the draft and retries the identical command ID and payload before any newer save, a 409 version_conflict keeps the draft with the current snapshot as conflict and never marks it saved, and a list refetch or hydrate never replaces a dirty draft
       - noteDrafts.spec.ts proves a response from another auth generation or data epoch is discarded and the draft quarantined, a closed write state or failed preflight blocks the save with the draft kept, logout clears drafts and hasUnsavedNotes reports dirty, saving, error and conflict drafts of the current owner
+    baseline_commit: 6a934ee73d74a0332c7fac5c6db8b7f6f5aa7bb4
+    checkpoint_commit: 0a9f60a9378e5ad0b50c98fc88c3face6dc74449
+    subject_digest: sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27
+    changed_paths_sha256: sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/A-implementation.json
+        digest: sha256:442b406a1e4d6d4b11f649de81477a4e9e46a813e5e5d10904d18ba3aaf6bee2
   - id: B
     status: pending
     task_refs: [T-3, T-4, T-5]
@@ -62,7 +70,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
