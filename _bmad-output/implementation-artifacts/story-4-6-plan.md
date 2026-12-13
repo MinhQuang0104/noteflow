@@ -25,7 +25,7 @@ risk:
   flags: [security, migration, public_contract, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -43,6 +43,14 @@ slices:
       - NoteSearchTest proves the migration keeps existing notes searchable without a backfill step, the normalization routine is immutable and used by both the index and the query, and the GIN index exists on the search vector
       - NoteSearchApiTest and NoteContractTest cover guest 401, a blank or whitespace-only query 422, a query of 200 characters accepted and of 201 characters 422, an unknown query parameter 422 and every success and problem response against the OpenAPI schemas
       - notes.spec.ts proves searchNotes sends the trimmed query, aborts a superseded request through its signal and validates the response shape
+    baseline_commit: fbdf7c7e2299e87df511dce4b0dbba03324924d1
+    checkpoint_commit: 371e3a9984fffd2096317bfaa5f01d003f476682
+    subject_digest: sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5
+    changed_paths_sha256: sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/A-implementation.json
+        digest: sha256:4d25a293502f57683af07d92b85fa8c0cd333164a3d7b0a1da02a1e21c06256b
   - id: B
     status: pending
     task_refs: [T-4, T-5]
@@ -64,7 +72,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
