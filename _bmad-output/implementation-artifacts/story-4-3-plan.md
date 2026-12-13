@@ -73,7 +73,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-3, T-4, T-5]
     depends_on: [A]
     executor: claude
@@ -91,10 +91,18 @@ slices:
       - AppShell.spec.ts proves beforeunload warns and logout asks for confirmation when a note draft or a journal draft is unsaved, and neither warns when all drafts are saved
       - AppShell.spec.ts proves that when the browser comes back online or the write state reopens, every unsaved note draft that is not in conflict, remote-deleted or quarantined is flushed once without waiting, and nothing is sent while offline or while the write state is closed
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (type in A, switch to B before A's save returns, A becomes saved while B keeps focus and text, reload shows A's saved text, a narrow-viewport drill-down with browser back and forward keeps the draft) and the updated quick-note.spec.ts and notebooks.spec.ts
+    baseline_commit: b428c7f9200b6b625e1bee55533e788eecd2ff52
+    checkpoint_commit: 9826e321699f5a6e9486d80da41171e2b3614808
+    subject_digest: sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27
+    changed_paths_sha256: sha256:657f7cbdaf76e82b5fa9062c8eadc398c121d497addafc6c2836f08c07ceba28
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/B-implementation.json
+        digest: sha256:a1c28ebfb982e291470d818a08e3af85453b0eed40d4789f22d54881fc4340e6
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
