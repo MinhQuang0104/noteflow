@@ -66,6 +66,7 @@ slices:
       - notes.spec.ts proves selecting B while A has a pending or in-flight save opens B at once without waiting, A's acknowledgement then updates A's list row and leaves B's text, focus and caret unchanged, returning to A shows A's latest text, an unsaved, error or conflict note is marked in the list, a failed save of a note that is not open is announced in a live region, and creating a note, changing notebook and leaving the route also never wait for a save
       - notes.spec.ts proves the /notes query carries the notebook, the open note and the narrow-viewport pane, back and forward move between panes without remounting the editor, a viewport change keeps the same editor instance with its text, caret and scroll, a reopened note restores its caret, selection and scroll clamped to the text, the note list scroll is kept when returning from the editor, an unknown or foreign note ID falls back to the list, and the Today "Ghi chú mới" entry (?new=1) still opens a new editor in the default notebook
       - AppShell.spec.ts proves beforeunload warns and logout asks for confirmation when a note draft or a journal draft is unsaved, and neither warns when all drafts are saved
+      - AppShell.spec.ts proves that when the browser comes back online or the write state reopens, every unsaved note draft that is not in conflict, remote-deleted or quarantined is flushed once without waiting, and nothing is sent while offline or while the write state is closed
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (type in A, switch to B before A's save returns, A becomes saved while B keeps focus and text, reload shows A's saved text, a narrow-viewport drill-down with browser back and forward keeps the draft) and the updated quick-note.spec.ts and notebooks.spec.ts
 blockers: []
 unresolved_questions: []
@@ -93,6 +94,14 @@ notebook, note and pane in the /notes query so browser back and forward move
 between panes, keeps the editor mounted across viewport changes and restores
 each note's caret, selection and scroll. Slice B is MEDIUM with a Claude worker
 executor, so it takes the independent Lead review path.
+
+Decision (owner, 2026-12-13, finding F-3 of the slice A AI review): after a
+network failure, a failed preflight or a closed write state the store does not
+retry on a timer. Recovery is a flush of every unsaved note draft when the
+browser comes back online or the write state reopens, wired by slice B in
+AppShell; an edit or a note switch still flushes as before. Recovering a draft
+quarantined for a changed data epoch is out of scope here and belongs to
+Story 4.5 (conflict and remote delete).
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: no backend or
 contract change (the client revision stays in memory); a version conflict only
