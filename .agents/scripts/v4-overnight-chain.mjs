@@ -18,7 +18,7 @@ import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
   STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
-  getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
+  driverNode, getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
 } from './v4-overnight.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
@@ -397,7 +397,8 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
       log.reviewSessions += 1
-      const result = node(ctx, story.worktree, 'v4-ai-reviewer.mjs', args, REVIEWER_TIMEOUT_MS)
+      // Driver tool: the driver's own reviewer copy, not the one pinned in an older Story worktree (it records through the Story's pinned kernel).
+      const result = driverNode(ctx, story.worktree, 'v4-ai-reviewer.mjs', args, REVIEWER_TIMEOUT_MS)
       const violations = safetyViolations(ctx, state)
       return violations.length ? { stopRun: violations } : { result, limit: limitOf(result) }
     })

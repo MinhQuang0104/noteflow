@@ -65,8 +65,17 @@ function driverEnv() {
   return env
 }
 
+// Rule: driver tools come from the driver, kernel commands from the Story pin. Kernel commands (story-registry, v4-story-runner,
+// check-*) run the copy pinned in the Story worktree, because that kernel owns the Story's claim and Plan state. Tools the driver
+// itself launches (the AI reviewer) run the driver's own copy, so a Story started before a driver change cannot reject the
+// driver's newer flags. Both run with cwd = the Story worktree.
 export function node(ctx, cwd, script, args, timeoutMs) {
   return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+}
+
+export function driverNode(ctx, cwd, script, args, timeoutMs) {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), script)
+  return json(ctx.exec(process.execPath, [file, ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
 }
 
 export function readJson(file) {
