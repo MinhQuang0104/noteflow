@@ -10,8 +10,8 @@ Story action should. Root `AGENTS.md`, `.agents/routing/task-router.md` and
 the Runner contracts stay authoritative; if this file disagrees with them, they
 win and this file is stale.
 
-**Last verified:** 2026-11-28 against branch `feature/gitflow-migration` (`npm run test:v4`
-inventory: 902 test names).
+**Last verified:** 2026-12-13 against branch `arch/night-chain` (`npm run test:v4`
+inventory: 1136 test names).
 
 **Maintenance rule.** Any V4 Lite migration-lane change that adds, removes or
 re-scopes a component, gate, state store or decision updates this file in the
@@ -92,6 +92,15 @@ branch: `INTEGRATION_BRANCH` and `CANONICAL_NOT_ON_INTEGRATION`). Every human
 stop, the Human Gate, `complete_story` and `integrate-story` stay with the owner
 in the morning.
 
+Night chain variant (`v4-overnight.mjs run --chain`, design in
+`v4-night-chain-design.md`): the owner commits one chain authorization
+(`v4-chain.mjs authorize`); the driver then runs the listed Stories in order, each
+from the `chain` tip, lets a fresh AI reviewer approve HIGH and same-Lead MEDIUM
+slices, and merges each finished Story into `chain` as `PROVISIONAL_DONE`. The
+Human Gate moves to the morning (`complete_story`, `record-complete`), and
+`promote --through <id>` opens the pull request into `develop`. `reject` and
+`revoke` are the owner's undo and kill switch.
+
 ## 3. Components
 
 ### Entry and routing
@@ -161,6 +170,13 @@ in the morning.
 | File | Role |
 |---|---|
 | `v4-overnight.mjs` | Driver. `prepare` (owner present): per queued Story refuse a missing Plan, uncovered recipe paths or an existing worktree, then Orca worktree → claim → `start-story` → `npm ci` where needed → print the authorize command. `run` (unattended): preflight (exited `noteflow-test-*` containers of a prepared Story stop the run with `TEST_CONTAINERS_STOPPED:<story>` and the `docker start` command), sequential per-Story loop on `autopilot-status`, one child per action, heartbeat, baseline check, `NO_PROGRESS` stop, `CHILD_ENDED:<reason>` stop for a child whose `terminal_reason` is not `completed` (both stops list the worktree's uncommitted paths), deadline, report |
+| `v4-overnight-chain.mjs` | Chain driver (`run --chain`): preflight and sync of `develop` into `chain`, sequential Stories from the chain tip, AI review steps, usage-limit waits, merge into `chain`, anchor refresh, PARKED/SKIPPED graph, whole-chain revocation stop, report. Passes `--session` to `autopilot-status` and resumes a fresh session at `PHASE_BOUNDARY` |
+| `v4-chain.mjs` | Chain operations: `authorize`, `reject`, `revoke` (owner only, denied to the Lead and children) and `record-complete`, `promote --through` (Lead or driver; promote only creates `promote/<id>` and the pull request) |
+| `v4-chain-authorization.mjs` | Validates and reads the committed chain authorization (trusted at the Story's chain base), revocations from the chain tip, and the provisional records |
+| `v4-ai-reviewer.mjs` | Launches the fresh read-only AI reviewer session and records its verdict through `record-review` as `ai_reviewer`; settings in `.agents/config/ai-reviewer-settings.json` |
+| `.agents/config/ai-reviewer-settings.json` | Read-only permission allowlist of the AI reviewer session |
+| `v4-plan-maintenance.mjs` | Lead Plan maintenance records (NC-4) and the report of maintenance, SPEC_AMBIGUITY resolutions and AI reviews |
+| `v4-chain-anchors.mjs` | Feature-map anchor refresh commit on `chain` after each Story merge |
 | `.agents/config/overnight-settings.json` | Child permission allowlist and deny list (owner operations incl. `--extend-autopilot`, `refresh-scope`, destructive git, `node -e`, network installs, `.env` reads, Edit of `.agents/**`, `.claude/**`, `_bmad-output/**`). Used with `claude -p --restricted --permission-prompts none`; its hash is part of the night baseline |
 | `move-worker-contract.mjs` | K7, the only kernel addition for the runner (see Worker path) |
 

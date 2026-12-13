@@ -81,8 +81,12 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
     'Bash(git push * -f*)',
     'Bash(node *owner-payload.mjs*)',
     'PowerShell(node *owner-payload.mjs*)',
-    'Bash(node *v4-chain.mjs*)',
-    'PowerShell(node *v4-chain.mjs*)',
+    'Bash(node *v4-chain.mjs authorize*)',
+    'PowerShell(node *v4-chain.mjs authorize*)',
+    'Bash(node *v4-chain.mjs reject*)',
+    'PowerShell(node *v4-chain.mjs reject*)',
+    'Bash(node *v4-chain.mjs revoke*)',
+    'PowerShell(node *v4-chain.mjs revoke*)',
     'Bash(node *v4-ai-reviewer.mjs*)',
     'PowerShell(node *v4-ai-reviewer.mjs*)',
     // PB-3 (2026-12-12): the phase-boundary waiver is an owner operation.
@@ -90,4 +94,20 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
     'PowerShell(node *story-registry.mjs allow-same-session*)'
   ]
   assert.deepEqual(settings.permissions.deny, expectedDeny)
+})
+
+// Night chain C5: the chain lane prose that the kernel and the settings rely on.
+test('AGENTS.md and the references state the night chain lane without weakening the Human Gate', () => {
+  const agents = read('AGENTS.md')
+  assert.match(agents, /automatic approval, generic continuation, automatic review-to-done, and automatic V3 fallback stay disabled outside a chain authorization/)
+  assert.match(agents, /Night chain lane: under a valid owner chain authorization/)
+  assert.match(agents, /the Human Gate moves to `PROVISIONAL_DONE`, then the owner's approval later, and is never skipped/)
+  assert.match(agents, /never push or merge `develop`, `main` or `prod`, and never record `human` evidence/)
+  const autopilot = read('.agents/skills/v4-story-runner/references/autopilot.md')
+  for (const pattern of [/## Night chain/, /`AI_REVIEW_REQUIRED`/, /v4-chain\.mjs\s+record-complete <id>/, /promote --through <id>/, /`REVOKED`/, /`approver_type: 'human'` anywhere/, /never uses the owner waiver/]) assert.match(autopilot, pattern)
+  const payloads = read('.agents/skills/v4-story-runner/references/runner-payloads.md')
+  for (const pattern of [/type: 'ai_reviewer'/, /resolution: \{ decision, rationale \}/, /review-commands\.json/]) assert.match(payloads, pattern)
+  assert.match(read('.agents/context/branching.md'), /Promote flow/)
+  const architecture = read('.agents/docs/ARCHITECTURE.md')
+  for (const file of ['v4-chain.mjs', 'v4-chain-authorization.mjs', 'v4-ai-reviewer.mjs', 'v4-plan-maintenance.mjs', 'v4-chain-anchors.mjs', 'v4-overnight-chain.mjs', 'ai-reviewer-settings.json']) assert.ok(architecture.includes(file), file)
 })

@@ -7,7 +7,7 @@ import path from 'node:path'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
-import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
+import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
 import { buildReworkPlanTemplate, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
 
@@ -611,4 +611,52 @@ test('the rework template the driver builds is accepted by the real kernel prepa
     assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
     assert.deepEqual(frontmatter(prepared.preview.plan_template).slices[1], { id: 'E', status: 'pending', task_refs: ['T-7'], depends_on: ['D'] })
   } finally { f.cleanup() }
+})
+
+// Night chain C5 and the phase-boundary merge.
+test('the chain driver passes --session to autopilot-status and resumes a fresh driver session at PHASE_BOUNDARY, never with the owner waiver', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const resumes = []
+  w.script.registry['story-registry.mjs:resume'] = (_w, rest) => { resumes.push(rest); return { status: 'APPLIED' } }
+  const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], boundary: 'implement_slice:A', next_action: { kind: 'implement_slice', target: 'A' } }
+  w.statuses('9.1', boundary, cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  assert.equal(resumes.length, 1)
+  const sessions = w.calls.filter(call => String(call.args[1]) === 'autopilot-status').map(call => call.args[call.args.indexOf('--session') + 1])
+  assert.equal(sessions.length, 3)
+  assert.match(sessions[0], /^overnight-chain-/)
+  assert.equal(resumes[0][resumes[0].indexOf('--session') + 1], sessions[1])
+  assert.notEqual(sessions[0], sessions[1])
+  assert.equal(sessions[1], sessions[2])
+  assert.equal(w.calls.some(call => call.args.includes('allow-same-session')), false)
+})
+
+test('a refused phase-boundary resume parks the Story with RESUME_FAILED', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.script.registry['story-registry.mjs:resume'] = () => ({ status: 'BLOCKED', reasons: ['RESUME_NOT_AT_BOUNDARY'] })
+  w.statuses('9.1', { status: 'STOP', reasons: ['PHASE_BOUNDARY'], next_action: { kind: 'implement_slice', target: 'A' } })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['RESUME_FAILED', 'RESUME_NOT_AT_BOUNDARY'])
+})
+
+test('a whole-chain revocation committed on chain stops the run before any Story starts; a revoked Story is parked by its own REVOKED stop', t => {
+  const revoke = chain => ({ after: ({ chainRoot, write, sh: git }) => {
+    write(chainRoot, CHAIN_REVOCATIONS_PATH, JSON.stringify({ schema_version: 1, chain_id: 'c1', ...chain }))
+    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'revoke')
+  } })
+  const stopped = world(t, { develop: revoke({ chain: { at: '2026-12-12T01:00:00Z', reason: 'owner' }, stories: [] }) })
+  const result = stopped.run()
+  assert.equal(result.status, 'RUN_STOPPED')
+  assert.deepEqual(stopped.report.runStop, ['CHAIN_REVOKED'])
+  assert.equal(stopped.calls.some(call => call.command === 'claude' || call.command === 'orca'), false)
+
+  const parked = world(t, { stories: [DEFAULT_STORIES[0]] })
+  parked.statuses('9.1', { status: 'STOP', reasons: ['REVOKED'], next_action: { kind: 'implement_slice', target: 'A' } })
+  parked.run()
+  assert.equal(parked.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(parked.story('9.1').stop.reasons, ['REVOKED'])
+  assert.equal(parked.calls.some(call => call.command === 'claude'), false)
 })

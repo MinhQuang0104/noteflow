@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { loadBranching } from './branching.mjs'
 
 // Night chain authorization (design: .agents/docs/v4-night-chain-design.md §6). The file is
 // committed by the owner and is read only from a COMMITTED tree, never from the working tree,
@@ -8,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 // I/O; the loader only runs read-only git.
 
 export const CHAIN_AUTHORIZATION_PATH = '_bmad-output/implementation-artifacts/chain-authorization.json'
+export const CHAIN_REVOCATIONS_PATH = '_bmad-output/implementation-artifacts/chain-revocations.json'
 const TOP_KEYS = Object.freeze(['schema_version', 'chain_id', 'approver_type', 'approved_at', 'expires_at', 'forbidden_review_flags', 'stories'])
 const STORY_KEYS = Object.freeze(['id', 'sprint_key', 'plan_normative_digest', 'budgets'])
 const STORY_ID = /^\d+\.\d+$/
@@ -113,7 +115,46 @@ export function loadChainCoverage(root, storyId, planNormativeDigest, { chainBas
   const current = readAuthorizationText(root, head, exec)
   const base = readAuthorizationText(root, chainBaseCommit, exec)
   if (current.status !== 'PRESENT' || current.text !== base.text) return uncovered(['CHAIN_AUTHORIZATION_TAMPERED'])
-  return chainCoverage(trusted.authorization, { storyId, planNormativeDigest, now })
+  const coverage = chainCoverage(trusted.authorization, { storyId, planNormativeDigest, now })
+  const revoked = chainRevocation(root, trusted.authorization, storyId, exec)
+  return revoked.length ? { ...coverage, covered: false, reasons: [...coverage.reasons, 'CHAIN_REVOKED', ...revoked] } : coverage
+}
+
+/**
+ * Revocations (night chain C5). The owner commits `chain-revocations.json` on the chain branch (`v4-chain.mjs revoke`); it is
+ * read from the chain branch TIP, not from the Story worktree, so a revocation made after a Story started still stops it,
+ * while the authorization itself stays pinned to the Story's chain base. Children cannot Edit or Write the file. An entry only
+ * applies to the chain it names and only when it is not older than the authorization (a fresh `authorize` supersedes it).
+ * An unreadable file revokes everything (fail closed).
+ */
+export function validateChainRevocations(value) {
+  const entry = item => isObject(item) && Object.keys(item).every(key => ['id', 'at', 'reason'].includes(key)) && Number.isFinite(Date.parse(item.at))
+  return isObject(value) && value.schema_version === 1 && text(value.chain_id) && Object.keys(value).every(key => ['schema_version', 'chain_id', 'chain', 'stories'].includes(key)) &&
+    (value.chain === undefined || value.chain === null || entry({ id: 'x', ...value.chain })) &&
+    Array.isArray(value.stories) && value.stories.every(item => entry(item) && STORY_ID.test(item.id ?? ''))
+}
+
+export function readChainRevocations(root, { exec = defaultExec } = {}) {
+  let branch
+  try { branch = loadBranching().chainBranch } catch { return { status: 'NONE', revocations: null } }
+  if (!branch) return { status: 'NONE', revocations: null }
+  const shown = exec('git', ['-C', root, 'show', `refs/heads/${branch}:${CHAIN_REVOCATIONS_PATH}`])
+  if (shown.status !== 0) return { status: 'NONE', revocations: null }
+  let value
+  try { value = JSON.parse(shown.stdout) } catch { return { status: 'INVALID', revocations: null } }
+  return validateChainRevocations(value) ? { status: 'VALID', revocations: value } : { status: 'INVALID', revocations: null }
+}
+
+/** Reasons why the chain (storyId omitted) or one Story is revoked on the chain tip; empty when it is not. */
+export function chainRevocation(root, auth, storyId, exec = defaultExec) {
+  const read = readChainRevocations(root, { exec })
+  if (read.status === 'NONE') return []
+  if (read.status === 'INVALID') return ['CHAIN_REVOCATIONS_INVALID']
+  const { revocations } = read
+  if (revocations.chain_id !== auth.chain_id) return []
+  const live = item => item && Date.parse(item.at) >= Date.parse(auth.approved_at)
+  if (live(revocations.chain)) return ['CHAIN_REVOKED_WHOLE']
+  return storyId !== undefined && revocations.stories.some(item => item.id === storyId && live(item)) ? ['CHAIN_STORY_REVOKED'] : []
 }
 
 function runsDirectory(root, exec) {
@@ -136,6 +177,19 @@ export function storyChainStart(root, storyId, { exec = defaultExec } = {}) {
 export function storyChainCoverage(root, storyId, planNormativeDigest, { now, exec } = {}) {
   const start = storyChainStart(root, storyId, exec ? { exec } : undefined)
   return loadChainCoverage(root, storyId, planNormativeDigest, { chainBaseCommit: start?.chainBaseCommit, ...(now ? { now } : {}), ...(exec ? { exec } : {}) })
+}
+
+/** Absolute path of a Story's provisional record (any state), or null. */
+export function provisionalRecordPath(root, storyId, { exec = defaultExec } = {}) {
+  const directory = runsDirectory(root, exec)
+  return directory ? path.join(directory, 'provisional', `${storyId}.json`) : null
+}
+
+/** The provisional record in whatever state it is (PROVISIONAL_DONE, COMPLETED, REJECTED, NEEDS_REDO), or null. */
+export function readAnyProvisionalRecord(root, storyId, { exec = defaultExec } = {}) {
+  const file = provisionalRecordPath(root, storyId, { exec })
+  const record = file ? readJson(file) : null
+  return record?.storyId === storyId && typeof record.state === 'string' ? record : null
 }
 
 /** The PROVISIONAL_DONE record kept after a chain Story's claim is released, or null. */

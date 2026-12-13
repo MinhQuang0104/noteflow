@@ -14,7 +14,7 @@ import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel
 import { handoffPaths } from './v4-plan-template.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
-import { CHAIN_AUTHORIZATION_PATH, loadChainAuthorization, readProvisionalRecord } from './v4-chain-authorization.mjs'
+import { CHAIN_AUTHORIZATION_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord } from './v4-chain-authorization.mjs'
 import {
   STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
   getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
@@ -426,12 +426,20 @@ function finishStory(ctx, run, story, state, log) {
   return log
 }
 
+// Kill switch (C5): the owner's revocation lives on the chain tip; a whole-chain revocation stops the run at the next check.
+// A single revoked Story is stopped by its own autopilot-status (REVOKED) and parked like any other stop.
+function wholeChainRevoked(ctx) {
+  const loaded = loadChainAuthorization(ctx.chain.root, 'HEAD', { exec: adapter(ctx) })
+  return loaded.status === 'VALID' && chainRevocation(ctx.chain.root, loaded.authorization, undefined, adapter(ctx)).length > 0
+}
+
 function storyLoop(ctx, run, story, state) {
   const log = story.log
   let previous = null
   let resumedAt = null
   for (let step = 0; step < ctx.chainMaxActions; step++) {
     if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
+    if (wholeChainRevoked(ctx)) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_REVOKED'] }; return log }
     const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
     const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--session', story.session, '--lead-generation', String(story.generation)])
     const reasons = status.reasons ?? []
@@ -668,6 +676,7 @@ export function runChain(ctx) {
   const session = `overnight-chain-${runId}`
   for (const entry of loaded.authorization.stories) {
     if (ctx.now() >= ctx.deadline) { report.events.push({ at: ctx.now().toISOString(), kind: 'DEADLINE', detail: `stopped before Story ${entry.id}` }); break }
+    if (wholeChainRevoked(ctx)) return stop('CHAIN_REVOKED')
     const planFile = path.join(root, planRelative(entry.id))
     if (!existsSync(planFile)) { report.stories.push({ id: entry.id, outcome: 'SKIPPED', stop: { kind: 'SKIPPED', reasons: ['PLAN_MISSING'], blocker: 'PLAN_MISSING' }, stats: {} }); continue }
     const plan = frontmatter(readFileSync(planFile, 'utf8'))

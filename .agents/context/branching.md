@@ -17,6 +17,7 @@ GitFlow Lite branch model (`.agents/config/branching.json`):
 
 - **Who may push what:** Agents may only push their own `feature/*`, `docs/*`, `chore/*`, `arch/*`, `fix/*` work branch, the `chain` branch and `promote/*` branches. Agents never push `develop`, `main` or `prod`, and never force push (`chain` included).
 - **Chain branch:** Agents may commit to `chain`, merge Story branches into it locally and push it without force (backup and pull request source). `promote/*` branches are pull request sources into `develop` that the owner merges; agents never merge them, nor `develop`, `main` or `prod`.
+- **Promote flow:** After the owner's Human Gate approval and `complete_story` on the Story branch, `v4-chain.mjs record-complete <id>` merges it into `chain`. `v4-chain.mjs promote --through <id>` (Lead or driver) creates `promote/<id>` at that completion merge, pushes only that branch (never force) and opens a pull request into `develop` (`chain: promote through <id>`). It is allowed only when every Story up to `<id>` is `done` on `chain`. The owner merges the pull request; agents never do.
 - **Who merges:** Repository owner only, merge commit only (`--no-ff`). Squash and rebase merges are strictly forbidden.
 - **Destination:** Every doc, plan and BMAD artifact goes to `develop`.
 - **Browser smoke:** CI skips it by default. Add the label `run-browser-smoke` to a PR (or run `gh workflow run browser-smoke.yml --ref <branch>`) when the change needs it.

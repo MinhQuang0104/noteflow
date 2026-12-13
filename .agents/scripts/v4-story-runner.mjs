@@ -704,7 +704,7 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration, ses
     if (!authority) {
       const start = storyChainStart(root, storyId)
       const coverage = start ? storyChainCoverage(root, storyId, plan.story?.normative_digest) : null
-      if (!coverage?.covered) return autopilotStatusStop(nextAction, ['NO_AUTHORIZATION'])
+      if (!coverage?.covered) return autopilotStatusStop(nextAction, coverage?.reasons?.includes('CHAIN_REVOKED') ? ['REVOKED'] : ['NO_AUTHORIZATION'])
       const budgets = normalizeChainBudgets(coverage.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
       if (!budgets) return autopilotStatusStop(nextAction, ['CHAIN_BUDGETS_INVALID'])
       authority = { budgets, authorized_head: start.chainBaseCommit, revoked: false }

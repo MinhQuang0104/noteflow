@@ -2,7 +2,7 @@
 
 ## Status
 
-**PROPOSED (owner brainstorm, 2026-12-12). Not built.** This record is a design
+**BUILT (phases C1-C5 on `arch/night-chain`: C1 9ff8ac4a, C2 068b9735, C3 be3ab240, C4a 928df020, C4b d131a47b, C5 see git log; develop merged at 16e26b56). Live pilot pending.** This record is a design
 rationale. It is not loaded by the router or by any Runner action, and it grants
 no authority. Root `AGENTS.md`, the router and the Runner contracts stay
 authoritative. Each build phase (§12) goes through the V4 Lite migration lane
@@ -325,3 +325,28 @@ current rules.
 | Only independent Stories | Dependent Stories allowed through `PROVISIONAL_DONE` |
 | Decision tiers 1–3 | Park / skip, plus recorded Lead decisions |
 | §14 gap 2 (AGY recording `human` evidence) | AGY retired; baseline forbids new `human` evidence during a run |
+
+## 15. As built (C1-C5)
+
+Deviations from the sections above, as built:
+
+- Operations live in one script, `v4-chain.mjs`: `authorize` (was `authorize-chain`), `reject` (was `reject-story`), `promote --through`
+  (was `promote-chain`), plus `revoke [<id>]` (kill switch) and `record-complete <id>` (morning completion merge). The chain driver is
+  `v4-overnight-chain.mjs`, started as `v4-overnight.mjs run --chain`; anchors are `v4-chain-anchors.mjs`, Plan maintenance is
+  `v4-plan-maintenance.mjs`.
+- The authorization is trusted at the commit a Story started from in chain mode (`claim --chain` records `chainBaseCommit`), and the
+  worktree copy must stay byte-identical to it. Revocations are the exception: `chain-revocations.json` is read from the `chain` tip,
+  so a revocation made later still stops a running Story (`CHAIN_REVOKED`, `autopilot-status` `REVOKED`); a newer `authorize`
+  supersedes older revocations.
+- `PROVISIONAL_DONE` records live in `<git-common-dir>/noteflow-v4-runs/provisional/<id>.json` (not committed) and keep a `history`;
+  states are `PROVISIONAL_DONE`, `COMPLETED`, `REJECTED`, `NEEDS_REDO`.
+- `promote` branches at the completion merge commit itself and refuses while any Story that is only `PROVISIONAL_DONE` sits below it
+  on the linear chain. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories
+  are merged, or all earlier Stories are completed.
+- `reject` is all or nothing and refuses a Story that is already `COMPLETED`; it leaves the old Story worktrees and branches in place
+  and lists them (`cleanup`), because the driver parks a Story whose worktree still exists.
+- Phase boundaries (PR #36) apply to chain Stories: the driver passes `--session` and resumes a fresh driver session at
+  `PHASE_BOUNDARY`; it never uses the owner waiver.
+- Review-prep for AI review is a restricted child that only runs the verify half and leaves the handoff plus a `...-review-commands.json`.
+
+Pilot (two Stories with a real dependency, then the rest of Epic 4 and 5) is not yet run.

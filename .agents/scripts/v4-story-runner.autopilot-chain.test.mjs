@@ -8,7 +8,7 @@ import path from 'node:path'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { claimStory } from './story-registry.mjs'
-import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
+import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH, storyChainCoverage } from './v4-chain-authorization.mjs'
 
 // Night chain C1: where a review would wait for the owner, a chain-covered Story asks for the AI reviewer.
 const status = f => JSON.parse(runCli(f.root, ['autopilot-status', '9.1', '--expected-head', git(f.root, 'rev-parse', 'HEAD')]).stdout)
@@ -145,5 +145,25 @@ test('a Story that was not started in chain mode and has no owner autopilot reco
     write(f.root, '.agent-state/fence-input.json', '{}')
     const result = JSON.parse(runCli(f.root, ['run', '9.1', '--expected-head', head, '--operation', 'verify', '--input', path.join(f.root, '.agent-state/fence-input.json')]).stdout)
     assert.ok(!['REGISTRY_CLAIM_REQUIRED', 'GENERATION_FENCED'].some(reason => (result.reasons ?? []).includes(reason)), JSON.stringify(result))
+  } finally { f.cleanup() }
+})
+
+// Night chain C5: the owner's revocation, committed on the chain branch, stops a running Story and ends its coverage.
+test('a revocation on the chain tip ends coverage with CHAIN_REVOKED and autopilot-status stops with REVOKED', () => {
+  const f = chainOnly('LOW')
+  try {
+    assert.equal(status(f).status, 'CONTINUE')
+    const branch = git(f.root, 'branch', '--show-current')
+    git(f.root, 'checkout', '-q', '-b', 'chain')
+    write(f.root, CHAIN_REVOCATIONS_PATH, JSON.stringify({ schema_version: 1, chain_id: 'c', chain: null, stories: [{ id: '9.1', at: '2026-06-01T00:00:00Z' }] }))
+    git(f.root, 'add', '-A'); git(f.root, 'commit', '-qm', 'revoke Story 9.1')
+    git(f.root, 'checkout', '-q', branch)
+    const plan = frontmatter(readFileSync(path.join(f.root, PLAN), 'utf8'))
+    const coverage = storyChainCoverage(f.root, '9.1', plan.story.normative_digest)
+    assert.equal(coverage.covered, false)
+    assert.ok(coverage.reasons.includes('CHAIN_REVOKED'))
+    const result = status(f)
+    assert.equal(result.status, 'STOP', JSON.stringify(result))
+    assert.deepEqual(result.reasons, ['REVOKED'])
   } finally { f.cleanup() }
 })

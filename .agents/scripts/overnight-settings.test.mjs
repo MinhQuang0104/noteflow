@@ -47,10 +47,10 @@ test('overnight child settings let the Lead maintain Plans but deny chain owner 
     'Edit(_bmad-output/implementation-artifacts/story-*-plan-maintenance-*.json)', 'Write(_bmad-output/implementation-artifacts/story-*-plan-maintenance-*.json)',
   ]) assert.ok(allow.includes(rule), rule)
   for (const rule of [
-    'Bash(*v4-chain.mjs*)', 'Bash(*v4-ai-reviewer.mjs*)', 'Bash(*aiReviewer*)', 'Bash(*mark-provisional-done*)', 'Bash(*refresh-scope*)',
+    'Bash(*v4-chain.mjs*)', 'Bash(*v4-chain-anchors.mjs*)', 'Bash(*v4-overnight*.mjs*)', 'Bash(*v4-ai-reviewer.mjs*)', 'Bash(*aiReviewer*)', 'Bash(*mark-provisional-done*)', 'Bash(*refresh-scope*)',
     'Bash(*git merge *)', 'Bash(*git push*)', 'Bash(*git checkout*)', 'Bash(*git switch*)', 'Bash(*git branch -f*)', 'Bash(*git branch --force*)', 'Bash(*git update-ref*)',
   ]) assert.ok(deny.includes(rule), rule)
-  for (const target of ['_bmad-output/implementation-artifacts/chain-authorization.json', '_bmad-output/implementation-artifacts/sprint-status.yaml',
+  for (const target of ['_bmad-output/implementation-artifacts/chain-authorization.json', '_bmad-output/implementation-artifacts/chain-revocations.json', '_bmad-output/implementation-artifacts/sprint-status.yaml',
     '_bmad-output/implementation-artifacts/[0-9]*.md', '_bmad-output/implementation-artifacts/receipts/**', '_bmad-output/planning-artifacts/**', 'docs/product/**']) {
     for (const tool of ['Edit', 'Write']) assert.ok(deny.includes(`${tool}(${target})`), `${tool}(${target})`)
   }
@@ -60,11 +60,20 @@ test('overnight child settings let the Lead maintain Plans but deny chain owner 
   assert.equal(allow.some(rule => /v4-chain|v4-ai-reviewer|mark-provisional-done|refresh-scope/.test(rule)), false)
 })
 
-test('interactive Lead settings deny the chain owner operations and the AI reviewer next to owner-payload', () => {
+test('interactive Lead settings deny the chain owner operations and the AI reviewer but may run promote and record-complete', () => {
   const lead = JSON.parse(read('.claude/settings.json')).permissions
-  for (const rule of ['Bash(node *v4-chain.mjs*)', 'PowerShell(node *v4-chain.mjs*)', 'Bash(node *v4-ai-reviewer.mjs*)', 'PowerShell(node *v4-ai-reviewer.mjs*)',
-    'Bash(node *owner-payload.mjs*)']) assert.ok(lead.deny.includes(rule), rule)
-  assert.equal(lead.allow.some(rule => /v4-chain|v4-ai-reviewer/.test(rule)), false)
+  for (const op of ['authorize', 'reject', 'revoke']) {
+    for (const rule of [`Bash(node *v4-chain.mjs ${op}*)`, `PowerShell(node *v4-chain.mjs ${op}*)`]) assert.ok(lead.deny.includes(rule), rule)
+  }
+  for (const rule of ['Bash(node *v4-ai-reviewer.mjs*)', 'PowerShell(node *v4-ai-reviewer.mjs*)', 'Bash(node *owner-payload.mjs*)']) assert.ok(lead.deny.includes(rule), rule)
+  // The blanket v4-chain deny is gone, so promote and record-complete fall under the Lead's `node .agents/scripts/*` allow.
+  assert.equal(lead.deny.some(rule => /v4-chain\.mjs\*\)$/.test(rule)), false)
+  assert.ok(lead.allow.includes('Bash(node .agents/scripts/*)'))
+  const covered = command => lead.deny.some(rule => { const m = /^Bash\(node \*(.+)\*\)$/.exec(rule); return m && command.includes(m[1].replace(/\*/g, '')) })
+  assert.equal(covered('node .agents/scripts/v4-chain.mjs promote --through 4.3'), false)
+  assert.equal(covered('node .agents/scripts/v4-chain.mjs record-complete 4.3'), false)
+  for (const op of ['authorize --queue q.json', 'reject 4.3', 'revoke', 'revoke 4.3']) assert.equal(covered(`node .agents/scripts/v4-chain.mjs ${op}`), true, op)
+  assert.equal(lead.allow.some(rule => /v4-ai-reviewer/.test(rule)), false)
 })
 
 test('AGY contract move uses the K7 helper instead of inline node eval', () => {
