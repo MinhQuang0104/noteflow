@@ -664,6 +664,7 @@
   "overnight driver resumes a fresh session at a phase boundary and passes the registry session to autopilot-status",
   "overnight driver stops BLOCKED when a phase-boundary resume is refused",
   "overnight human evidence changes only when human, approval or autopilot records change",
+  "overnight human evidence ignores an empty human_approval slot written by finalize",
   "overnight preflight on a canonical checkout that is on main yields CANONICAL_NOT_ON_INTEGRATION and on develop it does not",
   "overnight prepare refuses a Story whose slice scope is not covered by a recipe without creating a worktree",
   "overnight queue validation rejects malformed, duplicate and unknown-key entries",

@@ -228,13 +228,19 @@ function fileDigest(file) {
   return existsSync(file) && statSync(file).isFile() ? sha256(readFileSync(file)) : null
 }
 
+function emptyValue(value) {
+  return value === null || value === undefined || value === '' ||
+    (typeof value === 'object' && Object.keys(value).length === 0)
+}
+
 export function humanNodes(value, trail = '') {
   if (!value || typeof value !== 'object') return []
   const found = []
   for (const [key, child] of Object.entries(value)) {
     const where = `${trail}/${key}`
     if (key === 'approver_type' && child === 'human') found.push([where, child])
-    else if (/human|approval|autopilot|owner/i.test(key)) found.push([where, child])
+    // An empty slot (finalize writes `human_approval: null`) is not evidence: only a value can be forged (Epic 4 pilot run 9).
+    else if (/human|approval|autopilot|owner/i.test(key)) { if (!emptyValue(child)) found.push([where, child]) }
     else if (child && typeof child === 'object' && child.type === 'human') found.push([where, child])
     else found.push(...humanNodes(child, where))
   }
