@@ -136,7 +136,7 @@ slices:
       - noteDrafts.spec.ts proves defect D-1 is fixed, a list refetch or hydrate while a brand-new draft is unacknowledged, in flight or failed resolves the note ID to that draft and never creates a second draft for the note, and the create acknowledgement never overwrites, drops or orphans edits, timer or in-flight save of a draft already under the note key
       - noteDrafts.spec.ts proves defect D-2 is fixed, edits made while auth.refreshSession() has auth.status loading with the same owner and generation are kept and not dropped, and a successful acknowledgement from that same generation marks the draft saved and does not set requiresReconciliation or quarantine it, while a response from another owner or generation is still discarded and quarantined
       - the slice B AppShell.spec.ts and notes.spec.ts regression specs still pass unchanged (npm run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend)
-    status: pending
+    status: checkpointed
     attempt_history:
       - attempt_id: 1
         status: checkpointed
@@ -157,10 +157,18 @@ slices:
           path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-verification-attempt-2.json
         review:
           path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-review-attempt-2.json
+    baseline_commit: 18f4c2621843d2a1846d00b1a46828baa286b1f0
+    checkpoint_commit: fbe7b7739c17fd53e7a466dbc9b09a08afeb382f
+    subject_digest: sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27
+    changed_paths_sha256: sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-implementation-attempt-2.json
+        digest: sha256:54cd16735a3c610901da2d6d0a430d8431201eaacc758b38ffbf9184a33f30c7
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: C
 autopilot:
   schema_version: 1
