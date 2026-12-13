@@ -75,7 +75,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-4, T-5]
     depends_on: [A]
     executor: claude
@@ -92,10 +92,18 @@ slices:
       - AppShell.spec.ts proves the header search button and Ctrl/Cmd+K open the overlay from any private page, the shortcut is ignored while the overlay is already open, and opening a result navigates to the /notes deep link with the result's notebook and note
       - notes.spec.ts proves the /notes deep link from a search result selects that notebook and note, shows the note's draft when one exists, otherwise its current saved version even when it is newer than the result's row_version, and falls back to the list for an unknown or foreign note
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts (accent and case-insensitive whole-token search finds title and body matches and not journal text, the keyboard flow opens the right note in the right notebook, Escape returns focus) and its 1,000 short-note fixture, which records the time from the last keystroke to visible results with the browser and device and marks the one-second target met or not met without failing on a miss
+    baseline_commit: 24da197af8438c820cca5293601cc1e6566f6ba1
+    checkpoint_commit: b25baa7466bb6940864403049d411b8ab84c0c00
+    subject_digest: sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5
+    changed_paths_sha256: sha256:f91627690469b4b5348239a5efa2c8a92799a19eacf053f6c41ae15f969d158b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/B-implementation.json
+        digest: sha256:6acf1c7603cb7ac2b1b9f41e9bf3791c6ba0a563d44e6047217ae142e059a9d8
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
