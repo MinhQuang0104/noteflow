@@ -350,6 +350,8 @@ Deviations from the sections above, as built:
   and lists them (`cleanup`), because the driver parks a Story whose worktree still exists.
 - Phase boundaries (PR #36) apply to chain Stories: the driver passes `--session` and resumes a fresh driver session at
   `PHASE_BOUNDARY`; it never uses the owner waiver.
+- Children may finalize: the overnight child settings allow exactly `node .agents/scripts/finalize-story.mjs finalize <epic.story> --expected-head <sha>` (pilot 2026-12-13 denied it). `complete_story`, Human Gate approval and every other owner operation stay denied.
+- AI review memory: the driver appends every parsed AI verdict (any verdict) to `<git-common-dir>/noteflow-v4-runs/ai-reviews/<story-id>.json` as `{seq, run_id, at, slice, verdict, reviewed_commit, findings[], prior_findings[]}` (atomic temp+rename, append-only; an unreadable file stops the review, never overwritten). Findings get a unique id `R<seq>-<id>`. `v4-ai-reviewer.mjs --history-file` feeds the still-open earlier findings (VALID or NEEDS_HUMAN_DECISION, not later FIXED, same slice or paths intersecting the slice scope) in an "Earlier findings" prompt section and requires `prior_findings: [{id, status: FIXED|STILL_PRESENT|NOT_APPLICABLE, evidence}]` for each; a missing status is `VERDICT_PRIOR_FINDINGS_MISSING`, a bad one `VERDICT_PRIOR_FINDINGS_INVALID` (FIXED evidence must name the code location and the test). Any STILL_PRESENT turns an APPROVE into CHANGES_REQUIRED and is carried as a VALID finding, so the rework request includes it.
 - Review-prep for AI review is a restricted child that only runs the verify half and leaves the handoff plus a `...-review-commands.json`.
 
 Pilot (two Stories with a real dependency, then the rest of Epic 4 and 5) is not yet run.

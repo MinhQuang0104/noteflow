@@ -1,0 +1,69 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+
+// Durable AI review history (night chain, .agents/docs/v4-night-chain-design.md section 15). The kernel records only an
+// APPROVE, so a CHANGES_REQUIRED verdict would be forgotten and the next fresh reviewer would start blind. The chain driver
+// appends one entry per parsed AI verdict to <git-common-dir>/noteflow-v4-runs/ai-reviews/<story-id>.json; the reviewer
+// reads the findings that are still open from it. The file is append-only: entries are never rewritten or dropped.
+
+export const REVIEW_STATUSES = ['FIXED', 'STILL_PRESENT', 'NOT_APPLICABLE']
+const OPEN_CLASSES = ['VALID', 'NEEDS_HUMAN_DECISION']
+
+/** Absolute history file of a Story, or null when the git common directory is unavailable. */
+export function reviewHistoryPath(worktree, storyId) {
+  const result = spawnSync('git', ['-C', worktree, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', windowsHide: true })
+  if (result.status !== 0) return null
+  return path.join(path.resolve(worktree, result.stdout.trim()), 'noteflow-v4-runs', 'ai-reviews', `${storyId}.json`)
+}
+
+/** Reads the history; a missing file is empty, an unreadable or malformed one throws (never overwrite it). */
+export function readReviewHistory(file, storyId) {
+  if (!existsSync(file)) return { schema_version: 1, story_id: storyId, entries: [] }
+  const history = JSON.parse(readFileSync(file, 'utf8'))
+  if (!history || typeof history !== 'object' || !Array.isArray(history.entries)) throw new Error('AI_REVIEW_HISTORY_INVALID')
+  return history
+}
+
+/** Appends one entry atomically (temp file + rename) and refuses any write that would shrink the entry list. */
+export function appendReviewEntry(file, storyId, entry) {
+  const history = readReviewHistory(file, storyId)
+  const next = { ...history, entries: [...history.entries, { seq: history.entries.length + 1, ...entry }] }
+  mkdirSync(path.dirname(file), { recursive: true })
+  const temp = `${file}.${process.pid}.tmp`
+  writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`)
+  try { renameSync(temp, file) } catch (error) { rmSync(temp, { force: true }); throw error }
+  return next.entries.length
+}
+
+/** Stable id of a finding in the history: unique across runs, as a fresh reviewer numbers its findings F-1 again. */
+export const findingUid = (seq, id) => `R${seq}-${id}`
+
+/** Entry of a driver result: one record per parsed verdict, findings given a history uid. */
+export function buildReviewEntry({ runId, at, slice, verdict, reviewedCommit, findings, priorFindings, seq }) {
+  return { run_id: runId, at, slice, verdict, reviewed_commit: reviewedCommit ?? null,
+    findings: (findings ?? []).map(item => item.carried_from ? { ...item, uid: item.id } : { ...item, uid: findingUid(seq, item.id) }),
+    prior_findings: priorFindings ?? [] }
+}
+
+const covers = (scope, file) => scope === file || file.startsWith(`${scope.replace(/\/+$/, '')}/`) || scope.startsWith(`${file.replace(/\/+$/, '')}/`)
+const intersects = (left, right) => left.some(a => right.some(b => covers(a, b)))
+
+/**
+ * Earlier findings still open for a slice: VALID or NEEDS_HUMAN_DECISION findings of this Story that no later entry marked
+ * FIXED, and that belong to the same slice or whose paths intersect the slice scope. Carried copies are skipped; their
+ * original is the finding.
+ */
+export function openFindings(history, { slice, scope = [] }) {
+  const fixed = new Set()
+  for (const entry of history.entries) for (const status of entry.prior_findings ?? []) if (status.status === 'FIXED') fixed.add(status.id)
+  const open = []
+  for (const entry of history.entries) {
+    for (const finding of entry.findings ?? []) {
+      if (finding.carried_from || !OPEN_CLASSES.includes(finding.class) || fixed.has(finding.uid)) continue
+      if (entry.slice !== slice && !intersects(finding.paths ?? [], scope)) continue
+      open.push({ id: finding.uid, class: finding.class, slice: entry.slice, summary: finding.summary, paths: finding.paths ?? [] })
+    }
+  }
+  return open
+}

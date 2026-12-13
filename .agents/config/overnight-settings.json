@@ -15,6 +15,7 @@
       "Bash(node .agents/scripts/check-slice-implementation.mjs *)",
       "Bash(node .agents/scripts/check-slice-verification.mjs *)",
       "Bash(node .agents/scripts/check-story-finalization.mjs *)",
+      "Bash(node .agents/scripts/finalize-story.mjs finalize *)",
       "Bash(node .agents/scripts/prepare-change-evidence.mjs *)",
       "Bash(node .agents/scripts/build-worker-contract.mjs *)",
       "Bash(node .agents/scripts/check-worker-scope.mjs *)",
