@@ -738,3 +738,44 @@ test('a whole-chain revocation committed on chain stops the run before any Story
   assert.deepEqual(parked.story('9.1').stop.reasons, ['REVOKED'])
   assert.equal(parked.calls.some(call => call.command === 'claude'), false)
 })
+
+const MAINTENANCE_FILE = '_bmad-output/implementation-artifacts/story-9-1-plan-maintenance-1.json'
+const staleRefresh = () => ({ status: 'BLOCKED', reasons: ['MAINTENANCE_RECORD_NOT_CURRENT'] })
+
+test('a no-path maintenance record from an earlier run with a moved Plan is skipped, so the Story is not parked', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), cont(), gate)
+  w.script.children.push({ effect: (world, cwd) => world.commit(cwd, MAINTENANCE_FILE, JSON.stringify({ paths_added: [], paths_removed: [] }), 'maintenance') }, implement('backend/app/F1.php'))
+  w.script.registry['story-registry.mjs:refresh-scope'] = staleRefresh
+  w.run()
+  assert.equal(w.calls.filter(call => call.args.includes('refresh-scope')).length, 0)
+  assert.deepEqual(w.story('9.1').maintenanceRefreshes, [{ n: 1, status: 'NO_SCOPE_CHANGE' }])
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+})
+
+test('a maintenance record whose paths the claim already reflects is skipped as ALREADY_APPLIED', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), cont(), gate)
+  w.script.children.push({ effect: (world, cwd) => {
+    world.registry.get('9.1').declaredScope = ['backend/app/New.php', 'backend/app/Keep.php']
+    world.commit(cwd, MAINTENANCE_FILE, JSON.stringify({ paths_added: ['backend/app/New.php'], paths_removed: ['backend/app/Gone.php'] }), 'maintenance')
+  } }, implement('backend/app/F1.php'))
+  w.script.registry['story-registry.mjs:refresh-scope'] = staleRefresh
+  w.run()
+  assert.equal(w.calls.filter(call => call.args.includes('refresh-scope')).length, 0)
+  assert.deepEqual(w.story('9.1').maintenanceRefreshes, [{ n: 1, status: 'ALREADY_APPLIED' }])
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+})
+
+test('a stale maintenance record whose paths are not reflected in the claim still parks the Story', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont())
+  w.script.children.push({ effect: (world, cwd) => {
+    world.registry.get('9.1').declaredScope = ['backend/app/Keep.php']
+    world.commit(cwd, MAINTENANCE_FILE, JSON.stringify({ paths_added: ['backend/app/New.php'], paths_removed: [] }), 'maintenance')
+  } })
+  w.script.registry['story-registry.mjs:refresh-scope'] = staleRefresh
+  w.run()
+  assert.equal(w.calls.filter(call => call.args.includes('refresh-scope')).length, 1)
+  assert.deepEqual(w.story('9.1').stop.reasons, ['MAINTENANCE_SCOPE_REFRESH_FAILED', 'MAINTENANCE_RECORD_NOT_CURRENT'])
+})
