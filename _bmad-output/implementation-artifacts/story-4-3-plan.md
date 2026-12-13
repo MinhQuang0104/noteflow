@@ -123,7 +123,7 @@ slices:
         vendor: claude
         independent: true
   - id: C
-    status: pending
+    status: checkpointed
     task_refs: [T-2]
     depends_on: [B]
     executor: lead
@@ -137,10 +137,18 @@ slices:
       - noteDrafts.spec.ts proves defect D-1 is fixed, a list refetch or hydrate while a brand-new draft is unacknowledged, in flight or failed resolves the note ID to that draft and never creates a second draft for the note, and the create acknowledgement never overwrites, drops or orphans edits, timer or in-flight save of a draft already under the note key
       - noteDrafts.spec.ts proves defect D-2 is fixed, edits made while auth.refreshSession() has auth.status loading with the same owner and generation are kept and not dropped, and a successful acknowledgement from that same generation marks the draft saved and does not set requiresReconciliation or quarantine it, while a response from another owner or generation is still discarded and quarantined
       - the slice B AppShell.spec.ts and notes.spec.ts regression specs still pass unchanged (npm run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend)
+    baseline_commit: 3bf89e68c3bb5b9826905ee5fe4d483e37228dbf
+    checkpoint_commit: 918d18ab2e52aacee88b990934ecf8e2186a3724
+    subject_digest: sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27
+    changed_paths_sha256: sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-3/C-implementation.json
+        digest: sha256:d8ebbf504f442016fed0b183e50ff075799d76232fa9b0e237dddd8d44f338ac
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: C
 ---
 
