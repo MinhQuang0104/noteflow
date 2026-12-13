@@ -20,19 +20,19 @@
     "tests/e2e/note-search.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/NotesView.vue": "df9603743d45fce3ed784a7d49dd98f4ce02da5d",
+    "frontend/src/views/NotesView.vue": "c2b1dde94b34e1166ac25376f7d4a2f86e479836",
     "frontend/src/router/index.ts": "d4df883c5f46625c230cc52a7ad510ca04453450",
-    "frontend/src/views/__tests__/notes.spec.ts": "b9767571d47603fa0f613f9676f9691c15433be2",
+    "frontend/src/views/__tests__/notes.spec.ts": "f9bf559b33ce4ef71cab078810ee73152edd2867",
     "frontend/src/router/__tests__/router.spec.ts": "26249e05bea2620d96092caa902c4a12bc17f716",
     "tests/e2e/notebooks.spec.ts": "80b465deb641ce317a9c27453c4103c84f790225",
-    "tests/e2e/helpers/db-helper.php": "24da9f15ff362f1fedd01782d98c89e0a815faeb",
+    "tests/e2e/helpers/db-helper.php": "c0315835dd1de39034268b420f6b8f57e08aaaeb",
     "frontend/src/components/NoteEditor.vue": "f4fdbf7acbce4cb31694366dd6801aed90952887",
     "tests/e2e/quick-note.spec.ts": "0ac6836a1204045330761f30766bef5978694a96",
-    "frontend/src/components/AppShell.vue": "de313d29ee019ad53afd3b77a44e8d3f24b6a264",
-    "frontend/src/components/__tests__/AppShell.spec.ts": "7395de70859363e20819392d10fd9a2c8b83dda4",
+    "frontend/src/components/AppShell.vue": "2a4ffd2aef97d0b7fd315855f6dde0ab3607da1d",
+    "frontend/src/components/__tests__/AppShell.spec.ts": "b5d77b308cee28c5f83db12563f41889511c7518",
     "tests/e2e/note-autosave.spec.ts": "cabd9dfa981eff02a6c96135796d480abdf445f3",
-    "frontend/src/components/NoteSearchOverlay.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
-    "tests/e2e/note-search.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    "frontend/src/components/NoteSearchOverlay.vue": "73ddcc14c7e479a0bb43b5fc5735df1b691d357d",
+    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "bba554fbf0c223cd1942f962783f79d3b9b54c74",
+    "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7"
   }
 }
