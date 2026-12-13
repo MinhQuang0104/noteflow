@@ -134,7 +134,9 @@ export function runAiReview(options, deps = {}) {
 
     const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.timeoutMs ?? 1800000)
     writeFileSync(`${stem}-output.json`, result.stdout || result.stderr || '')
-    if (!parsed || parsed.is_error === true) return stop('REVIEWER_FAILED', result.error ?? parsed?.subtype ?? 'NO_JSON_OUTPUT')
+    // The detail lets the night chain driver tell an account usage limit (a pause) from a real failure.
+    if (!parsed || parsed.is_error === true) return stop('REVIEWER_FAILED', result.error ?? parsed?.subtype ?? 'NO_JSON_OUTPUT',
+      { transcript: `${stem}-output.json`, terminal_reason: parsed?.terminal_reason ?? null, detail: String(parsed?.result ?? result.stderr ?? '').slice(0, 500) })
     if (!text(parsed.session_id)) return stop('REVIEWER_FAILED', 'SESSION_ID_MISSING')
     const checked = parseVerdict(parsed.result, pending)
     if (!checked.ok) return stop('INVALID_VERDICT', checked.reasons)

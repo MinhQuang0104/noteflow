@@ -1,0 +1,698 @@
+// Night chain driver (C4b): `v4-overnight.mjs run --chain`. Design: .agents/docs/v4-night-chain-design.md §1, §8, §9, §10.
+// It runs the Stories of a committed chain authorization in order, each from the current chain tip, and merges every finished
+// Story into the chain as PROVISIONAL_DONE. The driver never runs owner operations, never records `human` evidence, never
+// touches develop, main or prod and never pushes. Everything outside the Story worktrees and the chain worktree is anchored
+// by the baseline, and any violation stops the whole run.
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { frontmatter } from './check-story-plan.mjs'
+import { classifyFinalizationRecovery } from './check-story-finalization.mjs'
+import { canonicalPaths } from './v4-finalization-contract.mjs'
+import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel.mjs'
+import { handoffPaths } from './v4-plan-template.mjs'
+import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
+import { refreshChainAnchors } from './v4-chain-anchors.mjs'
+import { CHAIN_AUTHORIZATION_PATH, loadChainAuthorization, readProvisionalRecord } from './v4-chain-authorization.mjs'
+import {
+  STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
+  getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
+} from './v4-overnight.mjs'
+
+const SHA = /^[0-9a-f]{40,64}$/
+const BACKOFF_MINUTES = [15, 30, 60]
+const MARGIN_MS = 60 * 1000
+const REVIEWER_TIMEOUT_MS = 40 * 60 * 1000
+const MINUTE = 60 * 1000
+
+// ---------- usage limit (NC-7) ----------
+
+const LIMIT_PATTERNS = [/usage limit/i, /limit reached/i, /hit your (?:usage )?limit/i, /(?:5-hour|five-hour|weekly|daily|session|opus|sonnet) limit/i,
+  /rate[\s_-]?limit/i, /out of (?:extra )?usage/i, /too many requests/i, /quota (?:exceeded|exhausted)/i]
+
+function textsOf(parsed) {
+  const pick = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? [value.message, value.type, value.error?.message].filter(item => typeof item === 'string') : []
+  return [parsed.result, parsed.error, parsed.message, parsed.subtype, parsed.terminal_reason, parsed.api_error_status].flatMap(pick).concat(parsed.api_error_status === 429 ? ['429'] : [])
+}
+
+function parseReset(text, now) {
+  const epoch = /\|\s*(\d{10}|\d{13})\b/.exec(text)
+  if (epoch) { const value = Number(epoch[1]); return new Date(epoch[1].length === 10 ? value * 1000 : value) }
+  const iso = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/.exec(text)
+  if (iso && Number.isFinite(Date.parse(iso[0]))) return new Date(iso[0])
+  const relative = /\bin\s+(\d+)\s*(hour|hr|minute|min)s?\b/i.exec(text)
+  if (relative) return new Date(now.getTime() + Number(relative[1]) * (/^h/i.test(relative[2]) ? 60 : 1) * MINUTE)
+  // "resets 3am (America/New_York)": the clock time is read in the driver's local time zone; a wrong zone only makes the wait
+  // wrong, and the next attempt then meets the limit again and waits again.
+  const clock = /resets?(?:\s+at)?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text)
+  if (clock) {
+    let hour = Number(clock[1]) % 12
+    if (/pm/i.test(clock[3])) hour += 12
+    const at = new Date(now)
+    at.setHours(hour, Number(clock[2] ?? 0), 0, 0)
+    if (at.getTime() <= now.getTime()) at.setDate(at.getDate() + 1)
+    return at
+  }
+  return null
+}
+
+/**
+ * Did a child or reviewer end because of the account usage or rate limit? `raw` is its stdout/stderr (JSON from `claude -p`, or
+ * text). A normally completed run that merely mentions a limit is not one. Returns `{ limited, resetAt }`; `resetAt` is a Date
+ * in the future when the output states a reset time, else null.
+ */
+export function detectUsageLimit(raw, now = new Date()) {
+  let parsed = null
+  try { parsed = JSON.parse(String(raw ?? '')) } catch {}
+  let texts, failed
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    texts = textsOf(parsed)
+    failed = parsed.is_error === true || (typeof parsed.terminal_reason === 'string' && parsed.terminal_reason !== 'completed') ||
+      (typeof parsed.subtype === 'string' && parsed.subtype.startsWith('error')) || parsed.api_error_status === 429
+  } else { texts = [String(raw ?? '')]; failed = true }
+  const joined = texts.join('\n')
+  if (!failed || !(LIMIT_PATTERNS.some(pattern => pattern.test(joined)) || /\b429\b/.test(joined))) return { limited: false, resetAt: null }
+  const reset = parseReset(joined, now)
+  return { limited: true, resetAt: reset && reset.getTime() > now.getTime() ? reset : null }
+}
+
+export function usageWaitMs(limit, attempt, now) {
+  const wait = limit.resetAt ? limit.resetAt.getTime() - now.getTime() + MARGIN_MS : BACKOFF_MINUTES[Math.min(attempt, BACKOFF_MINUTES.length - 1)] * MINUTE
+  return Math.max(wait, MARGIN_MS)
+}
+
+function blockingSleep(ms) {
+  const cell = new Int32Array(new SharedArrayBuffer(4))
+  for (let left = ms; left > 0; left -= 2 ** 30) Atomics.wait(cell, 0, 0, Math.min(left, 2 ** 30))
+}
+
+// ---------- rework plan template ----------
+
+const scalarText = value => {
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  const text = String(value)
+  return /^[A-Za-z0-9_./-][A-Za-z0-9_./:-]*$/.test(text) && !/^\d+$/.test(text) && !['true', 'false', 'null'].includes(text) ? text : JSON.stringify(text)
+}
+
+/** Block YAML (the subset `check-story-plan.mjs` parses) for plain JSON values, one string per line. */
+export function yamlLines(value, indent) {
+  const pad = ' '.repeat(indent)
+  if (Array.isArray(value)) {
+    return value.flatMap(item => {
+      if (item && typeof item === 'object' && !Array.isArray(item) && Object.keys(item).length) {
+        const [first, ...rest] = yamlLines(item, indent + 2)
+        return [`${pad}- ${first.slice(indent + 2)}`, ...rest]
+      }
+      return [`${pad}- ${scalarText(item)}`]
+    })
+  }
+  return Object.entries(value).flatMap(([key, child]) => {
+    if (Array.isArray(child) && !child.length) return [`${pad}${key}: []`]
+    if (child && typeof child === 'object' && Object.keys(child).length) return [`${pad}${key}:`, ...yamlLines(child, indent + 2)]
+    return [`${pad}${key}: ${child && typeof child === 'object' ? 'null' : scalarText(child)}`]
+  })
+}
+
+const SLICE_ATTEMPT_KEYS = ['status', 'baseline_commit', 'checkpoint_commit', 'subject_digest', 'changed_paths_sha256', 'receipt_refs', 'verification', 'review', 'attempt_history', 'current_attempt']
+
+/**
+ * The `plan_template` of a rework: the Plan text with the slice reset to `pending`, its attempt moved to `attempt_history`, a new
+ * `current_attempt`, and `next_action` back to `implement_slice`. Only that slice block and `next_action` change. The kernel
+ * validates the projection, so a Plan shape this cannot handle comes back as a refusal, never as a wrong commit.
+ */
+export function buildReworkPlanTemplate(planText, plan, sliceId) {
+  const lines = planText.replace(/\r\n/g, '\n').split('\n')
+  const slice = (plan.slices ?? []).find(item => item?.id === sliceId)
+  if (!slice) throw new Error('REWORK_SLICE_MISSING')
+  const start = lines.findIndex(line => new RegExp(`^\\s*- id: ${sliceId}\\s*$`).test(line))
+  if (start < 0) throw new Error('REWORK_SLICE_BLOCK_UNREADABLE')
+  const itemIndent = lines[start].search(/\S/), keyIndent = itemIndent + 2
+  let end = start + 1
+  while (end < lines.length && (!lines[end].trim() || lines[end].search(/\S/) >= keyIndent)) end++
+  while (end > start + 1 && !lines[end - 1].trim()) end--
+  const kept = []
+  for (let index = start + 1; index < end; index++) {
+    const line = lines[index]
+    const indent = line.search(/\S/)
+    const key = indent === keyIndent ? /^([A-Za-z_][\w-]*):/.exec(line.trim())?.[1] : null
+    if (key && SLICE_ATTEMPT_KEYS.includes(key)) {
+      while (index + 1 < end && (!lines[index + 1].trim() || lines[index + 1].search(/\S/) > keyIndent)) index++
+      continue
+    }
+    kept.push(line)
+  }
+  const attempt = Number.isInteger(slice.current_attempt?.attempt_id) ? slice.current_attempt.attempt_id : 1
+  const storyId = plan.story_id
+  const history = [...(slice.attempt_history ?? []), reworkAttemptSnapshot(slice)]
+  const block = [`${' '.repeat(keyIndent)}status: pending`, ...yamlLines({ attempt_history: history, current_attempt: expectedReworkAttempt(storyId, sliceId, attempt + 1) }, keyIndent)]
+  const merged = [...lines.slice(0, start + 1), ...kept, ...block, ...lines.slice(end)]
+  const action = merged.findIndex(line => /^next_action:\s*$/.test(line))
+  if (action < 0) throw new Error('REWORK_NEXT_ACTION_UNREADABLE')
+  let after = action + 1
+  while (after < merged.length && (!merged[after].trim() || merged[after].search(/\S/) > 0)) after++
+  merged.splice(action, after - action, 'next_action:', '  kind: implement_slice', `  target: ${sliceId}`)
+  return merged.join('\n')
+}
+
+// ---------- helpers ----------
+
+const adapter = ctx => (command, args) => { const result = ctx.exec(command, args, { timeoutMs: 30000 }); return { status: result.status ?? 1, stdout: result.stdout ?? '' } }
+const gitRaw = (ctx, cwd, args) => ctx.exec('git', ['--no-optional-locks', ...args], { cwd, timeoutMs: 300000 })
+const gitOk = (ctx, cwd, args) => { const result = gitRaw(ctx, cwd, args); return result.status === 0 ? result.stdout.trim() : null }
+const minutes = (from, to) => Math.max(0, Math.round((to.getTime() - from.getTime()) / MINUTE))
+
+function chainTip(ctx) { return gitOk(ctx, ctx.root, ['rev-parse', `refs/heads/${ctx.chain.branch}`]) }
+function authBlob(ctx, tip) { return gitOk(ctx, ctx.root, ['rev-parse', `${tip}:${CHAIN_AUTHORIZATION_PATH}`]) }
+function otherRefs(ctx) {
+  const { candidateBranch, releaseBranch } = getBranching(ctx)
+  return Object.fromEntries([candidateBranch, releaseBranch].map(name => [name, gitOk(ctx, ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])]))
+}
+
+function chainWorktree(ctx) {
+  const blocks = (gitOk(ctx, ctx.root, ['worktree', 'list', '--porcelain']) ?? '').split(/\r?\n\r?\n/)
+  for (const block of blocks) {
+    const worktree = /^worktree (.+)$/m.exec(block)?.[1]
+    if (worktree && new RegExp(`^branch refs/heads/${ctx.chain.branch}$`, 'm').test(block)) return path.resolve(worktree)
+  }
+  return null
+}
+
+function sprintState(chainRoot, key) {
+  const file = path.join(chainRoot, '_bmad-output/implementation-artifacts/sprint-status.yaml')
+  if (!existsSync(file)) return null
+  const section = readFileSync(file, 'utf8').replaceAll('\r\n', '\n').split(/^development_status:\s*$/m)[1] ?? ''
+  const matches = [...section.matchAll(/^ {2}([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(item => item[1] === key)
+  return matches.length === 1 ? matches[0][2] : null
+}
+
+const storyOfKey = key => key.split('-').slice(0, 2).join('.')
+
+function ownerAction(ctx, story, stop) {
+  const reason = stop.reasons?.[0] ?? ''
+  const where = `Story worktree ${story.worktree}`
+  const abort = `story-registry.mjs release ${story.id} --generation ${story.generation} --abort`
+  if (reason === 'CHAIN_MERGE_CONFLICT') return `Merge ${stop.branch ?? 'the Story branch'} into ${ctx.chain.branch} by hand in the chain worktree and resolve the conflict, or rework the Story on a fresh base; then rerun the chain.`
+  if (reason.startsWith('BUDGET_')) return `Raise the budget of Story ${story.id} with a new authorize-chain commit (v4-chain.mjs authorize), then rerun the chain.`
+  if (['NO_AUTHORIZATION', 'REVOKED'].includes(reason) || reason.startsWith('CHAIN_') && reason !== 'CHAIN_MERGE_CONFLICT') return `Check the chain authorization for Story ${story.id} (expiry, Plan digest, budgets); re-run authorize-chain if it changed, then rerun the chain.`
+  if (reason.startsWith('AI_REVIEW_NEEDS_HUMAN') || reason === 'AI_REVIEW_FORBIDDEN_FLAG') return `Review the slice yourself in the ${where} (owner review), then rerun the chain.`
+  if (reason.startsWith('PLAN_MAINTENANCE_')) return `Decide the proposed Plan or product-intent change in the ${where} (the Lead may not make it), then rerun the chain.`
+  if (reason === 'HUMAN_GATE_NOT_FINALIZED') return `Inspect the ${where}: the Plan asks for the Human Gate but finalization is not proven. Fix it, then rerun the chain.`
+  return `Open the ${where}, read the stop reasons, fix the cause and rerun the chain, or abandon the Story with ${abort}.`
+}
+
+// ---------- safety (§9) ----------
+
+function safetyViolations(ctx, state) {
+  const violations = baselineViolations(state.baseline, captureBaseline(ctx, ctx.stories))
+  const tip = chainTip(ctx)
+  if (tip !== ctx.chain.tip) violations.push('CHAIN_TIP_MOVED')
+  if ((tip && authBlob(ctx, tip)) !== ctx.chain.authBlob) violations.push('CHAIN_AUTHORIZATION_CHANGED')
+  const refs = otherRefs(ctx)
+  for (const [name, value] of Object.entries(state.refs)) if (refs[name] !== value) violations.push(`REF_MOVED:${name}`)
+  if (gitOk(ctx, ctx.chain.root, ['status', '--porcelain', '--untracked-files=all'])) violations.push('CHAIN_WORKTREE_DIRTY')
+  return violations
+}
+
+const rebaseline = (ctx, state) => { state.baseline = captureBaseline(ctx, ctx.stories) }
+
+// ---------- one action with usage limit handling ----------
+
+const timeLeft = ctx => ctx.deadline.getTime() - ctx.now().getTime()
+
+/**
+ * Runs `attempt(resumed)` until it ends without the account usage limit. Each pause is recorded as a run event. When the wake-up
+ * time lies past the deadline the run stops instead of waiting (`deadline: true`).
+ */
+function withUsageLimit(ctx, run, story, label, state, attempt) {
+  for (let pause = 0; ; pause++) {
+    const result = attempt(pause > 0)
+    if (result.stopRun || !result.limit) return result
+    const wait = usageWaitMs(result.limit, pause, ctx.now())
+    if (wait >= timeLeft(ctx)) {
+      run.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_DEADLINE', story: story.id, action: label, waitMinutes: Math.round(wait / MINUTE) })
+      return { ...result, deadline: true }
+    }
+    run.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_PAUSE', story: story.id, action: label, attempt: pause + 1,
+      waitMinutes: Math.round(wait / MINUTE), resetAt: result.limit.resetAt?.toISOString() ?? null })
+    for (let left = wait; left > 0; left -= 30 * MINUTE) {
+      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'BLOCKED'])
+      ctx.sleep(Math.min(left, 30 * MINUTE))
+    }
+  }
+}
+
+function runChild(ctx, run, story, label, prompt, state) {
+  return withUsageLimit(ctx, run, story, label, state, resumed => {
+    run.counter += 1
+    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter)
+    const cost = Number(out.parsed?.total_cost_usd)
+    if (Number.isFinite(cost)) story.log.costUsd = Math.round((story.log.costUsd + cost) * 10000) / 10000
+    const violations = safetyViolations(ctx, state)
+    if (violations.length) return { ...out, stopRun: violations }
+    const ended = out.summary.terminal_reason !== 'completed' || out.parsed?.is_error === true
+    const limit = ended ? detectUsageLimit(out.output, ctx.now()) : { limited: false }
+    return { ...out, limit: limit.limited ? limit : null }
+  })
+}
+
+// ---------- Story loop ----------
+
+function park(ctx, story, log, reasons, extra = {}) {
+  const human = extra.human ?? true
+  node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', human ? 'WAITING_HUMAN' : 'BLOCKED'])
+  const stop = { kind: 'PARKED', reasons: [].concat(reasons), ...extra }
+  delete stop.human
+  stop.ownerAction = ownerAction(ctx, story, stop)
+  log.stop = stop
+  return log
+}
+
+function listMaintenance(ctx, story) {
+  const listing = gitOk(ctx, story.worktree, ['ls-tree', '-r', '--name-only', 'HEAD', '--', '_bmad-output/implementation-artifacts']) ?? ''
+  const pattern = new RegExp(`/${storyToken(story.id)}-plan-maintenance-(\\d+)\\.json$`)
+  return listing.split(/\r?\n/).map(file => ({ file, n: Number(pattern.exec(file)?.[1]) })).filter(item => item.n > 0).sort((a, b) => a.n - b.n)
+}
+
+// After a child, the driver (never the Lead) widens the claim for every committed maintenance record that is not yet applied.
+function refreshMaintenance(ctx, story, log) {
+  const status = node(ctx, story.worktree, 'story-registry.mjs', ['status', '--json'])
+  const record = (status.records ?? []).find(item => item.storyId === story.id)
+  const applied = new Set([...(record?.scopeRefreshes ?? []).map(item => item.chainMaintenance), ...story.maintenanceDone])
+  for (const { file, n } of listMaintenance(ctx, story)) {
+    if (applied.has(n)) continue
+    const result = node(ctx, story.worktree, 'story-registry.mjs', ['refresh-scope', story.id, '--generation', String(story.generation), '--chain-maintenance', file])
+    if (!['APPLIED', 'NONE'].includes(result.status)) return { reasons: ['MAINTENANCE_SCOPE_REFRESH_FAILED', ...(result.reasons ?? [])] }
+    story.maintenanceDone.add(n)
+    log.maintenanceRefreshes.push({ n, status: result.status })
+  }
+  return null
+}
+
+function reviewPrepPrompt(story, status, head, slice) {
+  const token = storyToken(story.id).replace('story-', '')
+  const paths = handoffPaths(story.id, slice)
+  return [
+    `Overnight chain child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
+    `The driver, not you, reviews slice ${slice}: an independent AI reviewer reads the handoff you leave. Your task is only the verify half of verify_slice, and you must NOT record a review.`,
+    'This step is the exception to the one-action rule above: autopilot-status returns STOP AI_REVIEW_REQUIRED, not CONTINUE. Follow only the instructions below.',
+    'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual. Run: ' +
+      `node .agents/scripts/v4-story-runner.mjs autopilot-status ${story.id} --expected-head ${head} --lead-generation ${story.generation}`,
+    `It stops with AI_REVIEW_REQUIRED for slice ${slice}. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
+    `Leave the exact verify payload at ${paths.payload} and the unchanged verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree).`,
+    `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
+    'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
+    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find.',
+    'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
+  ].join('\n')
+}
+
+function reworkWith(ctx, story, slice, verdict, head) {
+  const worktree = story.worktree
+  const planFile = path.join(worktree, planRelative(story.id))
+  const planText = readFileSync(planFile, 'utf8')
+  const plan = frontmatter(planText)
+  const current = (plan.slices ?? []).find(item => item?.id === slice)
+  if (!current?.checkpoint_commit || !current.receipt_refs?.implementation?.digest) return { status: 'BLOCKED', reasons: ['REWORK_SLICE_NOT_CHECKPOINTED'] }
+  const diff = gitOk(ctx, worktree, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${current.baseline_commit}..${current.checkpoint_commit}`, '--'])
+  if (diff === null) return { status: 'BLOCKED', reasons: ['REWORK_CHECKPOINT_DIFF_FAILED'] }
+  const findings = (verdict.findings ?? []).filter(item => item.class !== 'FALSE_POSITIVE')
+  const request = { action: 'rework_slice', story_id: story.id, slice_id: slice, expected_head: head, maintenance_authorization: 'V4_LITE_REWORK',
+    old_checkpoint_commit: current.checkpoint_commit, old_receipt_digest: current.receipt_refs.implementation.digest, findings, reviewer: verdict.reviewer,
+    rework_paths: canonicalPaths(diff.split(/\r?\n/)), plan_template: buildReworkPlanTemplate(planText, plan, slice) }
+  const scratch = path.join(worktree, '.agent-state/v4-scratch')
+  mkdirSync(scratch, { recursive: true })
+  const stem = path.join(scratch, `rework-${story.id.replace('.', '-')}-${slice}`)
+  const call = (operation, body) => {
+    writeFileSync(`${stem}-${operation}.json`, JSON.stringify(body, null, 2))
+    return node(ctx, worktree, 'v4-story-runner.mjs', ['run', story.id, '--expected-head', head, '--operation', operation, '--input', `${stem}-${operation}.json`, '--lead-generation', String(story.generation)])
+  }
+  const prepared = call('prepare-rework', { ...request, operation: 'prepare-rework' })
+  if (prepared.status !== 'READY' || !prepared.preview) return { status: prepared.status ?? 'ERROR', reasons: ['PREPARE_REWORK_FAILED', ...(prepared.reasons ?? [])] }
+  const applied = call('apply-rework', { ...request, operation: 'apply-rework', preview: prepared.preview })
+  return ['APPLIED', 'NOOP'].includes(applied.status) ? { status: 'APPLIED', reasons: [] } : { status: applied.status ?? 'ERROR', reasons: ['APPLY_REWORK_FAILED', ...(applied.reasons ?? [])] }
+}
+
+function limitOf(result) {
+  if (result.status !== 'REVIEWER_FAILED') return null
+  const found = detectUsageLimit(JSON.stringify({ is_error: true, result: result.detail ?? '', terminal_reason: result.terminal_reason ?? 'error' }), new Date(0))
+  return found.limited ? found : null
+}
+
+// Runs the verify half through a child, then the driver-launched AI reviewer. Returns null to continue the Story loop, or a stop.
+function reviewStep(ctx, run, story, status, head, state, log) {
+  const slice = status.next_action?.target ?? status.next_action?.slice_id
+  const paths = handoffPaths(story.id, slice)
+  const resultFile = path.join(story.worktree, paths.result)
+  rmSync(resultFile, { force: true })
+  const label = `verify_slice/${slice}`
+  const prep = runChild(ctx, run, story, label, resumed => childPrompt(story, status, head, { resume: resumed }) + '\n' + reviewPrepPrompt(story, status, head, slice), state)
+  log.actions.push({ kind: 'verify_slice', slice, head, ...prep.summary })
+  if (prep.stopRun) return { kind: 'RUN_STOP', reasons: prep.stopRun }
+  if (prep.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
+  if (prep.summary.terminal_reason && prep.summary.terminal_reason !== 'completed') return { kind: 'BLOCKED', reasons: [`CHILD_ENDED:${prep.summary.terminal_reason}`], detail: prep.summary.reason, dirty: dirtyInventory(ctx, story.worktree) }
+  if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(prep.summary.status)) return { kind: 'BLOCKED', reasons: [prep.summary.status], detail: prep.summary.reason }
+  const maintenance = refreshMaintenance(ctx, story, log)
+  if (maintenance) return { kind: 'BLOCKED', ...maintenance }
+  let handoff = null
+  try { handoff = readJson(resultFile) } catch {}
+  if (handoff?.status !== 'REVIEW_REQUIRED') return { kind: 'BLOCKED', reasons: ['AI_REVIEW_HANDOFF_MISSING'], detail: 'the child did not leave a REVIEW_REQUIRED verify result' }
+
+  const commandsFile = path.join(story.worktree, `.agent-state/v4-scratch/${story.id.replace('.', '-')}-${slice}-review-commands.json`)
+  const args = [story.id, slice, '--worktree', story.worktree, '--lead-generation', String(story.generation), ...(existsSync(commandsFile) ? ['--commands-file', commandsFile] : [])]
+  let invalid = 0
+  for (;;) {
+    const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
+      log.reviewSessions += 1
+      const result = node(ctx, story.worktree, 'v4-ai-reviewer.mjs', args, REVIEWER_TIMEOUT_MS)
+      const violations = safetyViolations(ctx, state)
+      return violations.length ? { stopRun: violations } : { result, limit: limitOf(result) }
+    })
+    if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
+    if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
+    const result = verdict.result
+    log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
+    if (result.status === 'RECORDED') return null
+    if (result.status === 'INVALID_VERDICT') {
+      if (++invalid < 2) continue
+      return { kind: 'BLOCKED', reasons: ['AI_REVIEW_INVALID_VERDICT'], detail: (result.reasons ?? []).join(', ') }
+    }
+    if (result.status === 'CHANGES_REQUIRED') {
+      if ((result.findings ?? []).some(item => item.class === 'NEEDS_HUMAN_DECISION')) return { kind: 'BLOCKED', reasons: ['AI_REVIEW_NEEDS_HUMAN_DECISION'], detail: (result.findings ?? []).filter(item => item.class === 'NEEDS_HUMAN_DECISION').map(item => item.summary).join(' | ') }
+      const reworked = reworkWith(ctx, story, slice, result, git(ctx, story.worktree, ['rev-parse', 'HEAD']))
+      if (reworked.status !== 'APPLIED') return { kind: 'BLOCKED', reasons: reworked.reasons }
+      log.reworkRounds += 1
+      return null
+    }
+    return { kind: 'BLOCKED', reasons: [result.status === 'REVIEWER_FAILED' ? 'AI_REVIEWER_FAILED' : `AI_REVIEW_${result.status}`, ...(result.reasons ?? [])], detail: result.detail }
+  }
+}
+
+// Story finalized and waiting for the Human Gate: merge it into the chain, mark it PROVISIONAL_DONE, refresh the anchors.
+function finishStory(ctx, run, story, state, log) {
+  const finalHead = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
+  const classified = (ctx.classify ?? classifyFinalizationRecovery)(story.worktree, story.id, finalHead)
+  if (classified.classification !== 'HUMAN_GATE_PENDING') return park(ctx, story, log, ['HUMAN_GATE_NOT_FINALIZED'], { detail: classified.classification })
+  const chainRoot = ctx.chain.root
+  if (gitOk(ctx, chainRoot, ['status', '--porcelain', '--untracked-files=all'])) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_WORKTREE_DIRTY'] }; return log }
+  const branch = git(ctx, story.worktree, ['branch', '--show-current'])
+  let mergeCommit
+  if (gitRaw(ctx, chainRoot, ['merge-base', '--is-ancestor', finalHead, ctx.chain.tip]).status === 0) {
+    // An earlier run merged it but stopped before marking it: reuse that merge.
+    const merges = (gitOk(ctx, chainRoot, ['log', '--first-parent', '--merges', '--format=%H %P', ctx.chain.tip]) ?? '').split(/\r?\n/).map(line => line.split(' '))
+    mergeCommit = merges.find(([, ...parents]) => parents.includes(finalHead))?.[0]
+    if (!mergeCommit) return park(ctx, story, log, ['CHAIN_MERGE_NOT_FOUND'], { detail: 'the Story is already contained in the chain without a merge commit of its own' })
+  } else {
+    const merged = gitRaw(ctx, chainRoot, ['merge', '--no-ff', '-m', `chore(chain): merge Story ${story.id}`, branch])
+    if (merged.status !== 0) {
+      gitRaw(ctx, chainRoot, ['merge', '--abort'])
+      log.chainMerge = 'CONFLICT'
+      return park(ctx, story, log, ['CHAIN_MERGE_CONFLICT'], { branch, detail: (merged.stdout + merged.stderr).trim().split(/\r?\n/).slice(0, 3).join(' | ') })
+    }
+    mergeCommit = git(ctx, chainRoot, ['rev-parse', 'HEAD'])
+    ctx.chain.tip = mergeCommit
+  }
+  log.chainMergeCommit = mergeCommit
+  log.finalCommit = finalHead
+  const marked = node(ctx, story.worktree, 'story-registry.mjs', ['mark-provisional-done', story.id, '--generation', String(story.generation), '--chain-merge-commit', mergeCommit])
+  if (marked.status !== 'APPLIED') return park(ctx, story, log, ['PROVISIONAL_MARK_FAILED', ...(marked.reasons ?? [])], { detail: `the Story is merged into ${ctx.chain.branch} at ${mergeCommit} but not marked` })
+  const anchors = refreshChainAnchors(chainRoot, story.id)
+  if (!['COMMITTED', 'NONE'].includes(anchors.status)) { log.stop = { kind: 'RUN_STOP', reasons: ['ANCHOR_REFRESH_FAILED', ...(anchors.reasons ?? [])] }; return log }
+  if (anchors.status === 'COMMITTED') ctx.chain.tip = anchors.commit
+  run.events.push({ at: ctx.now().toISOString(), kind: 'ANCHORS', story: story.id, status: anchors.status, changed: anchors.changed ?? [], stale: anchors.staleAfter ?? [] })
+  log.anchors = { status: anchors.status, commit: anchors.commit ?? null, stale: anchors.staleAfter ?? [] }
+  log.stop = { kind: 'PROVISIONAL_DONE', reasons: [] }
+  rebaseline(ctx, state)
+  return log
+}
+
+function storyLoop(ctx, run, story, state) {
+  const log = story.log
+  let previous = null
+  for (let step = 0; step < ctx.chainMaxActions; step++) {
+    if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
+    const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
+    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--lead-generation', String(story.generation)])
+    const reasons = status.reasons ?? []
+    const kind = status.next_action?.kind
+    if (status.status === 'STOP' && reasons.includes('HUMAN_GATE') && kind === 'complete_story') return finishStory(ctx, run, story, state, log)
+    const marker = `${head}:${status.status}:${kind}:${status.next_action?.target ?? status.next_action?.slice_id ?? ''}`
+    if (status.status === 'STOP' && reasons.includes('AI_REVIEW_REQUIRED')) {
+      if (marker === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree) })
+      previous = marker
+      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'REVIEWING'])
+      const stop = reviewStep(ctx, run, story, status, head, state, log)
+      if (!stop) continue
+      if (stop.kind === 'RUN_STOP' || stop.kind === 'DEADLINE') { log.stop = stop; return log }
+      return park(ctx, story, log, stop.reasons, { detail: stop.detail, dirty: stop.dirty, next_action: status.next_action, human: false })
+    }
+    if (status.status !== 'CONTINUE') {
+      return park(ctx, story, log, reasons.length ? reasons : ['STOPPED'], { next_action: status.next_action ?? null, budgets: status.budgets_remaining ?? null })
+    }
+    if (marker === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
+    previous = marker
+    node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING'])
+    const child = runChild(ctx, run, story, kind, resumed => childPrompt(story, status, head, { resume: resumed }), state)
+    log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...child.summary })
+    if (child.stopRun) { log.stop = { kind: 'RUN_STOP', reasons: child.stopRun }; return log }
+    if (child.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
+    const maintenance = refreshMaintenance(ctx, story, log)
+    if (maintenance) return park(ctx, story, log, maintenance.reasons, { human: false })
+    const ended = child.summary.terminal_reason
+    if (ended && ended !== 'completed') return park(ctx, story, log, [`CHILD_ENDED:${ended}`], { detail: child.summary.reason, next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
+    if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(child.summary.status)) {
+      const human = !['BLOCKED', 'FAILED'].includes(child.summary.status)
+      return park(ctx, story, log, [child.summary.status], { detail: child.summary.reason, next_action: status.next_action, human })
+    }
+  }
+  return park(ctx, story, log, ['MAX_ACTIONS'], { human: false })
+}
+
+// ---------- starting a Story ----------
+
+function newLog(ctx, id) {
+  return { id, actions: [], stop: null, startedAt: ctx.now().toISOString(), costUsd: 0, reviews: [], reviewSessions: 0, reworkRounds: 0, maintenanceRefreshes: [] }
+}
+
+function startStory(ctx, run, entry, session, state) {
+  const log = newLog(ctx, entry.id)
+  const stopped = (reasons, extra = {}) => { log.stop = { kind: 'PARKED', reasons, ownerAction: ownerAction(ctx, { id: entry.id, worktree: extra.worktree ?? '(none)', generation: extra.generation ?? '?' }, { reasons }), ...extra }; return { log } }
+  const tipPlan = frontmatter(readFileSync(path.join(ctx.chain.root, planRelative(entry.id)), 'utf8'))
+  if (findStoryWorktree(ctx, ctx.root, entry.id)) return stopped(['STORY_WORKTREE_EXISTS'])
+  const made = createStoryWorktree(ctx, entry.id, ctx.chain.branch)
+  if (made.status !== 'CREATED') return stopped(made.reasons, made.detail ? { detail: made.detail } : {})
+  const { worktree } = made
+  const uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(worktree))
+  if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { worktree, uncovered })
+  const claim = node(ctx, worktree, 'story-registry.mjs', ['claim', entry.id, '--worktree', worktree, '--lead-vendor', 'claude', '--session', session, '--chain'])
+  const generation = claim.record?.generation
+  if (!Number.isInteger(generation)) return stopped(['CLAIM_FAILED', ...(claim.reasons ?? [])], { worktree })
+  const story = { id: entry.id, worktree, generation, session, checks: [], log, maintenanceDone: new Set() }
+  ctx.stories.push(story)
+  const started = readyStory(ctx, story, tipPlan)
+  if (started) { rebaseline(ctx, state); return stopped(started, { worktree, generation }) }
+  rebaseline(ctx, state)
+  return { story }
+}
+
+// start-story check -> apply in chain mode, then npm ci; returns failure reasons or null.
+function readyStory(ctx, story, plan) {
+  const baseHead = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
+  const check = node(ctx, story.worktree, 'start-story.mjs', ['check', story.id, '--expected-head', baseHead, '--chain'])
+  if (check.status !== 'READY') return ['START_NOT_READY', ...(check.reasons ?? [])]
+  const apply = node(ctx, story.worktree, 'start-story.mjs', ['apply', story.id, '--expected-head', baseHead, '--fingerprint', check.fingerprint, '--chain'])
+  if (!['STARTED', 'APPLIED'].includes(apply.status)) return ['START_APPLY_FAILED', ...(apply.reasons ?? [])]
+  const installed = installDependencies(ctx, story.worktree, plan)
+  return installed ? [installed] : null
+}
+
+function dependencyBlocker(ctx, run, plan) {
+  for (const key of plan.readiness?.dependency_sprint_keys ?? []) {
+    const id = storyOfKey(key)
+    if (sprintState(ctx.chain.root, key) === 'done') continue
+    if (readProvisionalRecord(ctx.root, id, { exec: adapter(ctx) })?.chain_id === ctx.chain.id) continue
+    const earlier = run.report.stories.find(item => item.id === id)
+    return earlier ? `DEPENDENCY_${earlier.outcome}:${id}` : `DEPENDENCY_NOT_DONE:${key}`
+  }
+  return null
+}
+
+// ---------- report (§10) ----------
+
+function storyEntry(ctx, log, extra = {}) {
+  const outcome = log.stop?.kind === 'PROVISIONAL_DONE' ? 'PROVISIONAL_DONE' : log.stop?.kind === 'PARKED' ? 'PARKED' : log.stop?.kind === 'DEADLINE' ? 'UNFINISHED' : log.stop?.kind ?? 'NOT_RUN'
+  return { id: log.id, outcome, stop: log.stop, ...extra, actions: log.actions, reviews: log.reviews, maintenanceRefreshes: log.maintenanceRefreshes,
+    chainMergeCommit: log.chainMergeCommit ?? null, finalCommit: log.finalCommit ?? null, anchors: log.anchors ?? null,
+    stats: { slices: extra.slices ?? null, reworkRounds: log.reworkRounds, reviewSessions: log.reviewSessions, minutes: minutes(new Date(log.startedAt), ctx.now()), costUsd: log.costUsd } }
+}
+
+function decisionsFor(worktree, id) {
+  try { return worktree && existsSync(worktree) ? loadChainDecisionReport(worktree, id) : { maintenance: [], specAmbiguityResolutions: [], aiReviews: [] } } catch { return { maintenance: [], specAmbiguityResolutions: [], aiReviews: [] } }
+}
+
+function sliceInfo(worktree, id) {
+  try {
+    const plan = frontmatter(readFileSync(path.join(worktree, planRelative(id)), 'utf8'))
+    const flags = new Set((plan.risk?.flags ?? []).map(String))
+    return { slices: (plan.slices ?? []).length, flagsOf: sliceId => [...new Set([...flags, ...((plan.slices ?? []).find(item => item.id === sliceId)?.risk?.flags ?? []).map(String)])] }
+  } catch { return { slices: null, flagsOf: () => [] } }
+}
+
+function reworkCount(worktree, id) {
+  try {
+    const dir = path.join(worktree, '_bmad-output/implementation-artifacts/receipts', storyToken(id))
+    return readdirSync(dir).filter(name => /-rework-attempt-\d+\.json$/.test(name)).length
+  } catch { return 0 }
+}
+
+export function renderChainReport(report) {
+  const count = outcome => report.stories.filter(item => item.outcome === outcome).length
+  const lines = [`# Chain ${report.chainId ?? '?'} run ${report.startedAt.slice(0, 10)}: ${report.stories.length} Stories: ${count('PROVISIONAL_DONE')} PROVISIONAL_DONE, ${count('PARKED')} PARKED, ${count('SKIPPED')} SKIPPED`, '',
+    `Run ${report.runId}, started ${report.startedAt}, finished ${report.finishedAt}.`, '']
+  if (report.runStop) lines.push('## Run stopped', '', `- ${report.runStop.join(', ')}`, ...(report.hints ?? []).map(hint => `- ${hint}`), '')
+  lines.push('## Ready for your Human Gate', '')
+  const ready = report.stories.filter(item => item.outcome === 'PROVISIONAL_DONE')
+  if (!ready.length) lines.push('Nothing yet.', '')
+  for (const story of ready) {
+    lines.push(`### Story ${story.id}`, '', `- Chain merge commit: ${story.chainMergeCommit}`, `- Final commit of the Story branch: ${story.finalCommit}`)
+    const approved = (story.decisions?.aiReviews ?? []).filter(item => item.judgment === 'APPROVE')
+    lines.push(`- AI-approved slices: ${approved.length ? approved.map(item => `${item.slice_id} (model ${item.model}, session ${item.session_id}, flags: ${(story.flags?.[item.slice_id] ?? []).join(',') || 'none'}, receipt ${item.receipt})`).join('; ') : 'none'}`, '')
+  }
+  lines.push('## Decisions the agents made', '')
+  let any = false
+  for (const story of report.stories) {
+    const d = story.decisions
+    if (!d || !(d.aiReviews.length || d.maintenance.length || d.specAmbiguityResolutions.length)) continue
+    any = true
+    lines.push(`### Story ${story.id}`, '')
+    for (const item of d.aiReviews) lines.push(`- AI review of slice ${item.slice_id} (attempt ${item.attempt_id}): ${item.judgment}; findings: ${item.findings.map(finding => `${finding.id}=${finding.class}`).join(', ') || 'none'}`)
+    for (const item of d.maintenance) lines.push(`- Plan maintenance ${item.n}: ${item.reason} (paths added: ${item.paths_added.join(', ') || 'none'}; slices: ${item.slices_changed.join(', ') || 'none'}; executors: ${item.executors_changed.map(change => `${change.slice} ${change.from}->${change.to}`).join(', ') || 'none'})`)
+    for (const item of d.specAmbiguityResolutions) lines.push(`- SPEC_AMBIGUITY ${item.finding_id} in slice ${item.slice_id}: ${item.resolution.decision} (${item.resolution.rationale})`)
+    lines.push('')
+  }
+  if (!any) lines.push('None.', '')
+  lines.push('## Needs you', '')
+  const needs = report.stories.filter(item => ['PARKED', 'SKIPPED', 'UNFINISHED', 'RUN_STOP'].includes(item.outcome))
+  if (!needs.length) lines.push('Nothing.', '')
+  for (const story of needs) {
+    lines.push(`### Story ${story.id}: ${story.outcome}`, '', `- Reasons: ${(story.stop?.reasons ?? []).join(', ') || 'none'}`)
+    if (story.stop?.detail) lines.push(`- Detail: ${story.stop.detail}`)
+    if (story.stop?.blocker) lines.push(`- Blocked by: ${story.stop.blocker}`)
+    if (story.stop?.dirty?.length) lines.push(`- Uncommitted in the worktree: ${story.stop.dirty.join(' | ')}`)
+    if (story.stop?.ownerAction) lines.push(`- What to do: ${story.stop.ownerAction}`)
+    if (story.worktree) lines.push(`- Worktree: ${story.worktree}`)
+    lines.push('')
+  }
+  lines.push('## Run events', '')
+  if (!report.events.length) lines.push('None.')
+  for (const event of report.events) lines.push(`- ${event.at} ${event.kind}${event.story ? ` (Story ${event.story})` : ''}${event.detail ? `: ${event.detail}` : ''}${event.waitMinutes !== undefined ? `: waited ${event.waitMinutes} min${event.resetAt ? `, reset ${event.resetAt}` : ''}` : ''}${event.stale?.length ? `: still stale ${event.stale.join(', ')}` : ''}`)
+  lines.push('', '## Stats', '')
+  for (const story of report.stories) {
+    const s = story.stats
+    lines.push(`- Story ${story.id} (${story.outcome}): slices ${s?.slices ?? '?'}, rework rounds ${s?.reworkRounds ?? 0}, review sessions ${s?.reviewSessions ?? 0}, minutes ${s?.minutes ?? 0}, child cost ${s?.costUsd ? `USD ${s.costUsd}` : 'n/a'}`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
+// ---------- run ----------
+
+export function runChain(ctx) {
+  const runId = ctx.now().toISOString().replace(/[:.]/g, '-')
+  const runDir = path.join(ctx.root, STATE_DIR, runId)
+  mkdirSync(runDir, { recursive: true })
+  ctx.sleep ??= blockingSleep
+  ctx.chainMaxActions ??= Math.max(ctx.maxActions, 80)
+  const { chainBranch } = getBranching(ctx)
+  const report = { kind: 'chain', runId, chainId: null, startedAt: ctx.now().toISOString(), finishedAt: null, summary: '', runStop: null, hints: [], stories: [], events: [] }
+  const run = { dir: runDir, counter: 0, events: report.events, report }
+  const finish = () => {
+    report.finishedAt = ctx.now().toISOString()
+    const count = outcome => report.stories.filter(item => item.outcome === outcome).length
+    report.summary = `${report.stories.length} Stories: ${count('PROVISIONAL_DONE')} PROVISIONAL_DONE, ${count('PARKED')} PARKED, ${count('SKIPPED')} SKIPPED${report.runStop ? ', run stopped early' : ''}.`
+    report.chainTip = ctx.chain?.tip ?? null
+    writeJson(path.join(runDir, 'report.json'), report)
+    writeFileSync(path.join(runDir, 'report.md'), renderChainReport(report))
+    return { status: report.runStop ? 'RUN_STOPPED' : 'DONE', report: path.join(runDir, 'report.md') }
+  }
+  const stop = (...reasons) => { report.runStop = reasons; report.events.push({ at: ctx.now().toISOString(), kind: 'RUN_STOP', detail: reasons.join(', ') }); return finish() }
+
+  if (!chainBranch) return stop('CHAIN_BRANCH_NOT_CONFIGURED')
+  ctx.chain = { branch: chainBranch, root: null, tip: null, authBlob: null, id: null }
+  ctx.stories = []
+  const reasons = preflight(ctx)
+  if (reasons.length) return stop(...reasons)
+  const root = chainWorktree(ctx)
+  if (!root) return stop('CHAIN_WORKTREE_MISSING')
+  ctx.chain.root = root
+  if (gitOk(ctx, root, ['status', '--porcelain', '--untracked-files=all'])) return stop('CHAIN_WORKTREE_DIRTY')
+  const loaded = loadChainAuthorization(root, 'HEAD', { exec: adapter(ctx) })
+  if (loaded.status !== 'VALID') return stop(`CHAIN_AUTHORIZATION_${loaded.status}`, ...loaded.reasons)
+  if (Date.parse(loaded.authorization.expires_at) <= ctx.now().getTime()) return stop('CHAIN_AUTHORIZATION_EXPIRED')
+  ctx.chain.id = loaded.authorization.chain_id
+  report.chainId = ctx.chain.id
+  ctx.chain.tip = chainTip(ctx)
+  ctx.chain.authBlob = ctx.chain.tip && authBlob(ctx, ctx.chain.tip)
+  const registry = node(ctx, ctx.root, 'story-registry.mjs', ['status', '--json'])
+  const claimed = new Map((registry.records ?? []).filter(record => record.chain).map(record => [record.storyId, record]))
+  const resumable = new Map()
+  for (const record of claimed.values()) ctx.stories.push(resumable.set(record.storyId, { id: record.storyId, worktree: record.worktree, generation: record.generation, session: record.lead?.sessionId ?? null, checks: [], maintenanceDone: new Set(), log: newLog(ctx, record.storyId) }).get(record.storyId))
+  const state = { baseline: captureBaseline(ctx, ctx.stories), refs: otherRefs(ctx) }
+
+  // Sync (§6): develop into chain; a conflict is never resolved by the driver.
+  const { integrationBranch } = getBranching(ctx)
+  const synced = gitRaw(ctx, root, ['merge', '--no-edit', integrationBranch])
+  if (synced.status !== 0) {
+    gitRaw(ctx, root, ['merge', '--abort'])
+    report.events.push({ at: ctx.now().toISOString(), kind: 'CHAIN_SYNC_CONFLICT', detail: `merging ${integrationBranch} into ${chainBranch} conflicted and was aborted` })
+    return stop('CHAIN_SYNC_CONFLICT')
+  }
+  const syncedTip = chainTip(ctx)
+  report.events.push({ at: ctx.now().toISOString(), kind: 'SYNC', detail: syncedTip === ctx.chain.tip ? `${chainBranch} already contains ${integrationBranch}` : `merged ${integrationBranch} into ${chainBranch}` })
+  const syncedAuth = syncedTip && authBlob(ctx, syncedTip)
+  if (syncedAuth !== ctx.chain.authBlob) return stop('CHAIN_AUTHORIZATION_CHANGED')
+  ctx.chain.tip = syncedTip
+
+  const session = `overnight-chain-${runId}`
+  for (const entry of loaded.authorization.stories) {
+    if (ctx.now() >= ctx.deadline) { report.events.push({ at: ctx.now().toISOString(), kind: 'DEADLINE', detail: `stopped before Story ${entry.id}` }); break }
+    const planFile = path.join(root, planRelative(entry.id))
+    if (!existsSync(planFile)) { report.stories.push({ id: entry.id, outcome: 'SKIPPED', stop: { kind: 'SKIPPED', reasons: ['PLAN_MISSING'], blocker: 'PLAN_MISSING' }, stats: {} }); continue }
+    const plan = frontmatter(readFileSync(planFile, 'utf8'))
+    if (sprintState(root, plan.sprint_key) === 'done') { report.stories.push({ id: entry.id, outcome: 'DONE', stop: { kind: 'DONE', reasons: [] }, stats: {} }); continue }
+    const earlier = readProvisionalRecord(ctx.root, entry.id, { exec: adapter(ctx) })
+    if (earlier && earlier.chain_id === ctx.chain.id) {
+      const info = decisionsFor(findStoryWorktree(ctx, ctx.root, entry.id)?.worktree, entry.id)
+      report.stories.push({ id: entry.id, outcome: 'PROVISIONAL_DONE', previousRun: true, chainMergeCommit: earlier.chain_merge_commit, finalCommit: earlier.story_final_commit, stop: { kind: 'PROVISIONAL_DONE', reasons: [] }, decisions: info, stats: {} })
+      continue
+    }
+    let story, log
+    const existing = claimed.get(entry.id)
+    if (existing) {
+      story = resumable.get(entry.id)
+      const planNow = frontmatter(readFileSync(path.join(story.worktree, planRelative(entry.id)), 'utf8'))
+      const notStarted = planNow.next_action?.kind === 'start_story' ? readyStory(ctx, story, planNow) : null
+      rebaseline(ctx, state)
+      if (notStarted) { story.log.stop = { kind: 'PARKED', reasons: notStarted, ownerAction: ownerAction(ctx, story, { reasons: notStarted }) }; log = story.log; story = null }
+    } else {
+      const blocker = dependencyBlocker(ctx, run, plan)
+      if (blocker) {
+        report.stories.push({ id: entry.id, outcome: 'SKIPPED', stop: { kind: 'SKIPPED', reasons: [blocker], blocker, ownerAction: `Resolve the blocking Story first (${blocker}); Story ${entry.id} runs in the next chain run.` }, stats: {} })
+        continue
+      }
+      const started = startStory(ctx, run, entry, session, state)
+      story = started.story
+      log = started.log ?? story?.log
+      if (!story) { report.stories.push({ ...storyEntry(ctx, log), worktree: log.stop?.worktree }); continue }
+    }
+    if (story) storyLoop(ctx, run, story, state)
+    log = story?.log ?? log
+    const info = story ? sliceInfo(story.worktree, story.id) : { slices: null, flagsOf: () => [] }
+    const decisions = decisionsFor(story?.worktree, entry.id)
+    log.reworkRounds = Math.max(log.reworkRounds, story ? reworkCount(story.worktree, story.id) : 0)
+    report.stories.push({ ...storyEntry(ctx, log, { slices: info.slices }), worktree: story?.worktree ?? null, generation: story?.generation ?? null, decisions,
+      flags: Object.fromEntries(decisions.aiReviews.map(item => [item.slice_id, info.flagsOf(item.slice_id)])) })
+    if (log.stop?.kind === 'RUN_STOP') { report.runStop = log.stop.reasons; report.stories.at(-1).outcome = 'RUN_STOP'; break }
+    if (log.stop?.kind === 'DEADLINE') break
+  }
+  return finish()
+}

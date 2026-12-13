@@ -41,6 +41,9 @@ export function showAt(root, commit, relative) {
   return shown.status === 0 ? shown.stdout : null
 }
 
+const AUTHORITY_BLOCKS = Object.freeze(['human_approval', 'planning_approval', 'autopilot', 'readiness'])
+const stableJson = value => JSON.stringify(value ?? null, (key, item) => isObject(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : 1)) : item)
+
 const sliceExecutor = slice => slice?.executor ?? 'lead'
 // Slice progress is not maintenance, so `status` is left out of the comparison.
 const sliceShape = ({ status, ...rest }) => JSON.stringify(rest, (key, value) => isObject(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value)
@@ -109,6 +112,10 @@ export function recordPlanMaintenance(root, storyId, { reason, beforeCommit, now
     const storyFile = afterPlan.story?.path
     const acs = commit => { const source = text(storyFile) ? showAt(root, commit, storyFile) : null; return source === null ? null : JSON.stringify(inspectStory(source).ac) }
     if (acs(start.chainBaseCommit) !== acs('HEAD')) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['STORY_ACCEPTANCE_CRITERIA_CHANGED'] })
+
+    // Authority blocks are owner evidence or kernel-owned state: maintenance may never rewrite them.
+    const touched = AUTHORITY_BLOCKS.filter(key => stableJson(beforePlan[key]) !== stableJson(afterPlan[key]))
+    if (touched.length) return refuse('BLOCKED', 'PLAN_MAINTENANCE_TOUCHES_AUTHORITY', { detail: touched })
 
     const coverage = storyChainCoverage(root, storyId, afterPlan.story?.normative_digest)
     if (!coverage.covered) return refuse('BLOCKED', 'CHAIN_NOT_COVERED', { detail: coverage.reasons })

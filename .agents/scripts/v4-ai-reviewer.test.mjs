@@ -10,6 +10,7 @@ import { validateReceipt } from './check-artifact-contract.mjs'
 import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
+import { claimStory } from './story-registry.mjs'
 import { checkpointImplementation, prepareAction, recordSliceReview, verifySlice } from './v4-action-kernel.mjs'
 import { PLAN, REVIEW_RECEIPT, fixture } from './v4-verification-fixture.mjs'
 import { git, write } from './v4-test-helpers.mjs'
@@ -38,11 +39,15 @@ function pendingReview({ authorization = null } = {}) {
     write(f.root, CHAIN_AUTHORIZATION_PATH, JSON.stringify(auth))
     git(f.root, 'add', CHAIN_AUTHORIZATION_PATH); git(f.root, 'commit', '-q', '-m', 'authorize chain')
     // The kernel trusts only the authorization at the chain base recorded in the Story's claim (here: the authorize commit).
-    const runs = path.join(path.resolve(f.root, git(f.root, 'rev-parse', '--git-common-dir')), 'noteflow-v4-runs/stories')
-    mkdirSync(runs, { recursive: true })
-    writeFileSync(path.join(runs, '9.1.json'), JSON.stringify({ chain: { chainId: 'night-1', chainBaseCommit: git(f.root, 'rev-parse', 'HEAD') } }))
+    // A real claim keeps the Lead-generation fence of a chain Story working; the chain start is patched in, as claim --chain
+    // would refuse the deliberately invalid authorizations of some tests.
+    const claimed = claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'claude', session: 'fixture' })
+    assert.equal(claimed.status, 'APPLIED', JSON.stringify(claimed))
+    const file = path.join(path.resolve(f.root, git(f.root, 'rev-parse', '--git-common-dir')), 'noteflow-v4-runs/stories/9.1.json')
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), chain: { chainId: 'night-1', chainBaseCommit: git(f.root, 'rev-parse', 'HEAD') } }))
+    f.leadGeneration = claimed.record.generation
   }
-  const fields = runnerFields(f.verifyRequest)
+  const fields = { ...runnerFields(f.verifyRequest), ...(f.leadGeneration ? { lead_generation: f.leadGeneration } : {}) }
   const built = buildLeadPayload(f.root, 'verify', '9.1', VERIFY)
   assert.equal(built.status, 'READY', JSON.stringify(built))
   const prepared = run(f.root, 'prepare', built.out, fields)
@@ -114,7 +119,7 @@ test('the Runner refuses to turn an ai_reviewer into the owner review', () => {
       const file = path.join(f.root, '.agent-state/runner-input.json')
       writeFileSync(file, JSON.stringify({ ...body, ...f.fields }))
       return JSON.parse(spawnSync(process.execPath, [RUNNER, 'run', '9.1', '--expected-head', git(f.root, 'rev-parse', 'HEAD'),
-        '--operation', operation, '--input', file], { cwd: f.root, encoding: 'utf8', windowsHide: true }).stdout)
+        '--operation', operation, '--input', file, '--lead-generation', String(f.leadGeneration)], { cwd: f.root, encoding: 'utf8', windowsHide: true }).stdout)
     }
     const owner = cli('record-owner-review', payload)
     assert.equal(owner.status, 'INVALID', JSON.stringify(owner))

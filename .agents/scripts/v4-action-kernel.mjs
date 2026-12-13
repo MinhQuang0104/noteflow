@@ -14,7 +14,7 @@ import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
 import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
-import { storyChainCoverage } from './v4-chain-authorization.mjs'
+import { storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
@@ -355,7 +355,8 @@ function requestFence(root, request, operation) {
   const storyId = request.story_id ?? request.preview?.story_id
   if (!STORY_ID.test(storyId ?? '')) return undefined
   const file = path.join(root, `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`)
-  if (!existsSync(file) || !autopilotActive(frontmatter(readText(root, path.relative(root, file))))) return undefined
+  // A Story started in chain mode is fenced like one under an owner autopilot record (night chain C4b), expired or not.
+  if (!existsSync(file) || !(autopilotActive(frontmatter(readText(root, path.relative(root, file)))) || storyChainStart(root, storyId))) return undefined
   return freshRoot => assertLeadGeneration(freshRoot, storyId, request.lead_generation)
 }
 

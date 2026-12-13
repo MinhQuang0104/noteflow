@@ -435,7 +435,7 @@ export function runV4Story(root, storyId, options = {}) {
     if (explicitKernelOperation !== undefined) {
       let input = options.input ?? options.kernel?.input
       if (!input || typeof input !== 'object' || Array.isArray(input)) return invalidResult('KERNEL_INPUT_REQUIRED')
-      if (plan.autopilot?.revoked === false && FENCED_OPERATIONS.has(explicitKernelOperation) &&
+      if ((plan.autopilot?.revoked === false || storyChainStart(root, storyId)) && FENCED_OPERATIONS.has(explicitKernelOperation) &&
           input.recovery_authorized !== true && input.recovery?.authorized !== true) {
         const fence = checkLeadGeneration(root, storyId, options.leadGeneration)
         if (fence.status !== 'READY') return { ...fence, authorized: false }
@@ -524,7 +524,7 @@ export function runV4Story(root, storyId, options = {}) {
     }
     if (plan.next_action?.kind === 'finalize_story') {
       let assertFence
-      if (plan.autopilot?.revoked === false) {
+      if (plan.autopilot?.revoked === false || storyChainStart(root, storyId)) {
         const fence = checkLeadGeneration(root, storyId, options.leadGeneration)
         if (fence.status !== 'READY') return { ...fence, authorized: false }
         assertFence = freshRoot => assertLeadGeneration(freshRoot, storyId, options.leadGeneration)

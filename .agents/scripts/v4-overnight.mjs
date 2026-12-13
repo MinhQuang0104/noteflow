@@ -10,19 +10,20 @@ import { fileURLToPath } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
+import { runChain } from './v4-overnight-chain.mjs'
 
-function getBranching(ctx) {
+export function getBranching(ctx) {
   if (ctx?.branching) return ctx.branching
   return ctx?.root ? loadBranching(ctx.root) : loadBranching()
 }
 
 const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40}$/
-const STATE_DIR = '.agent-state/overnight'
-const SETTINGS = '.agents/config/overnight-settings.json'
+export const STATE_DIR = '.agent-state/overnight'
+export const SETTINGS = '.agents/config/overnight-settings.json'
 const CHILD_TOOLS = 'Bash,Read,Edit,Write,Glob,Grep'
-const HUMAN_STOP = new Set(['HUMAN_GATE', 'HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'REVOKED', 'NO_AUTHORIZATION'])
-const HEARTBEAT_STATE = { implement_slice: 'IMPLEMENTING', verify_slice: 'REVIEWING', finalize_story: 'REVIEWING' }
+export const HUMAN_STOP = new Set(['HUMAN_GATE', 'HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'REVOKED', 'NO_AUTHORIZATION'])
+export const HEARTBEAT_STATE = { implement_slice: 'IMPLEMENTING', verify_slice: 'REVIEWING', finalize_story: 'REVIEWING' }
 
 // ---------- shared helpers ----------
 
@@ -38,7 +39,7 @@ export function storyToken(storyId) {
   return `story-${storyId.replace('.', '-')}`
 }
 
-function defaultExec(command, args, options = {}) {
+export function defaultExec(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: options.cwd, input: options.input, encoding: 'utf8', windowsHide: true,
     timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024,
@@ -46,25 +47,25 @@ function defaultExec(command, args, options = {}) {
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error?.code ?? null }
 }
 
-function json(result) {
+export function json(result) {
   try { return JSON.parse(result.stdout.trim().split(/\r?\n/).pop()) } catch { return null }
 }
 
-function git(ctx, cwd, args) {
+export function git(ctx, cwd, args) {
   const result = ctx.exec('git', ['--no-optional-locks', ...args], { cwd })
   if (result.status !== 0) throw new Error(`GIT_FAILED:${args[0]}`)
   return result.stdout.trim()
 }
 
-function node(ctx, cwd, script, args, timeoutMs) {
+export function node(ctx, cwd, script, args, timeoutMs) {
   return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
 }
 
-function readJson(file) {
+export function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-function writeJson(file, value) {
+export function writeJson(file, value) {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
 }
@@ -117,13 +118,36 @@ export function authorizeCommand(storyId, head, budgets) {
   return `node .agents/scripts/v4-story-runner.mjs run ${storyId} --expected-head ${head} --authorize-autopilot '${payload}'`
 }
 
-function findStoryWorktree(ctx, root, storyId) {
+export function findStoryWorktree(ctx, root, storyId) {
   const owner = new RegExp(`(^|[/_-])${storyToken(storyId)}($|[/_-])`)
   const listing = git(ctx, root, ['worktree', 'list', '--porcelain']).split(/\r?\n\r?\n/)
   for (const block of listing) {
     const worktree = /^worktree (.+)$/m.exec(block)?.[1]
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]
     if (worktree && branch && owner.test(branch)) return { worktree: path.resolve(worktree), branch }
+  }
+  return null
+}
+
+// Creates the Story worktree and branch from `baseBranch` through Orca, then locates it. Shared with the night chain driver.
+export function createStoryWorktree(ctx, storyId, baseBranch) {
+  const root = ctx.root
+  const { storyPrefix } = getBranching(ctx)
+  const storyBranch = `${storyPrefix}${storyId.replace('.', '-')}`
+  const created = ctx.exec(ctx.orca, ['worktree', 'create', '--name', storyToken(storyId), '--repo', `path:${root}`, '--base-branch', baseBranch, '--branch', storyBranch, '--setup', 'skip', '--json'], { cwd: root, timeoutMs: 300000 })
+  if (created.status !== 0) return { status: 'REFUSED', reasons: ['ORCA_WORKTREE_CREATE_FAILED'], detail: created.stderr.trim().slice(0, 400) }
+  const located = findStoryWorktree(ctx, root, storyId)
+  return located ? { status: 'CREATED', ...located } : { status: 'REFUSED', reasons: ['STORY_WORKTREE_NOT_FOUND'] }
+}
+
+// npm ci in the directories a Plan's slices touch; returns the failure reason or null.
+export function installDependencies(ctx, worktree, plan) {
+  for (const dir of ['frontend', 'tests/e2e']) {
+    const touches = (plan.slices ?? []).some(slice => (slice?.scope?.paths ?? []).some(item => item.startsWith(`${dir}/`)))
+    if (touches && existsSync(path.join(worktree, dir, 'package-lock.json'))) {
+      const install = ctx.exec(ctx.npm[0], [...ctx.npm.slice(1), 'ci'], { cwd: path.join(worktree, dir), timeoutMs: 600000 })
+      if (install.status !== 0) return `NPM_CI_FAILED:${dir}`
+    }
   }
   return null
 }
@@ -137,13 +161,9 @@ export function prepareStory(ctx, entry, session) {
   if (uncovered.length) return { id: entry.id, status: 'REFUSED', reasons: ['RECIPE_COVERAGE_MISSING'], uncovered }
   if (findStoryWorktree(ctx, root, entry.id)) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_EXISTS'] }
 
-  const { integrationBranch, storyPrefix } = getBranching(ctx)
-  const storyBranch = `${storyPrefix}${entry.id.replace('.', '-')}`
-  const created = ctx.exec(ctx.orca, ['worktree', 'create', '--name', storyToken(entry.id), '--repo', `path:${root}`, '--base-branch', integrationBranch, '--branch', storyBranch, '--setup', 'skip', '--json'], { cwd: root, timeoutMs: 300000 })
-  if (created.status !== 0) return { id: entry.id, status: 'REFUSED', reasons: ['ORCA_WORKTREE_CREATE_FAILED'], detail: created.stderr.trim().slice(0, 400) }
-  const located = findStoryWorktree(ctx, root, entry.id)
-  if (!located) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_NOT_FOUND'] }
-  const { worktree } = located
+  const made = createStoryWorktree(ctx, entry.id, getBranching(ctx).integrationBranch)
+  if (made.status !== 'CREATED') return { id: entry.id, status: 'REFUSED', reasons: made.reasons, ...(made.detail ? { detail: made.detail } : {}) }
+  const { worktree } = made
 
   const claim = node(ctx, worktree, 'story-registry.mjs', ['claim', entry.id, '--worktree', worktree, '--lead-vendor', 'claude', '--session', session])
   const generation = claim.record?.generation
@@ -155,13 +175,8 @@ export function prepareStory(ctx, entry, session) {
   const apply = node(ctx, worktree, 'start-story.mjs', ['apply', entry.id, '--expected-head', baseHead, '--fingerprint', check.fingerprint])
   if (!['STARTED', 'APPLIED'].includes(apply.status)) return { id: entry.id, status: 'REFUSED', reasons: ['START_APPLY_FAILED', ...(apply.reasons ?? [])], worktree, generation }
 
-  for (const dir of ['frontend', 'tests/e2e']) {
-    const touches = (plan.slices ?? []).some(slice => (slice?.scope?.paths ?? []).some(item => item.startsWith(`${dir}/`)))
-    if (touches && existsSync(path.join(worktree, dir, 'package-lock.json'))) {
-      const install = ctx.exec(ctx.npm[0], [...ctx.npm.slice(1), 'ci'], { cwd: path.join(worktree, dir), timeoutMs: 600000 })
-      if (install.status !== 0) return { id: entry.id, status: 'REFUSED', reasons: [`NPM_CI_FAILED:${dir}`], worktree, generation }
-    }
-  }
+  const installed = installDependencies(ctx, worktree, plan)
+  if (installed) return { id: entry.id, status: 'REFUSED', reasons: [installed], worktree, generation }
   const head = git(ctx, worktree, ['rev-parse', 'HEAD'])
   return { id: entry.id, status: 'PREPARED', worktree, generation, session, checks: entry.checks ?? [],
     authorize: authorizeCommand(entry.id, head, entry.budgets) }
@@ -196,12 +211,13 @@ function fileDigest(file) {
   return existsSync(file) && statSync(file).isFile() ? sha256(readFileSync(file)) : null
 }
 
-function humanNodes(value, trail = '') {
+export function humanNodes(value, trail = '') {
   if (!value || typeof value !== 'object') return []
   const found = []
   for (const [key, child] of Object.entries(value)) {
     const where = `${trail}/${key}`
-    if (/human|approval|autopilot|owner/i.test(key)) found.push([where, child])
+    if (key === 'approver_type' && child === 'human') found.push([where, child])
+    else if (/human|approval|autopilot|owner/i.test(key)) found.push([where, child])
     else if (child && typeof child === 'object' && child.type === 'human') found.push([where, child])
     else found.push(...humanNodes(child, where))
   }
@@ -232,7 +248,9 @@ export function captureBaseline(ctx, stories) {
   const common = path.resolve(ctx.root, git(ctx, ctx.root, ['rev-parse', '--git-common-dir']))
   const registry = node(ctx, ctx.root, 'story-registry.mjs', ['status', '--json'])
   const holders = Object.fromEntries((registry.records ?? []).map(record => [record.storyId,
-    { generation: record.generation, session: record.lead?.sessionId ?? null, worktree: record.worktree ?? null }]))
+    { generation: record.generation, session: record.lead?.sessionId ?? null, worktree: record.worktree ?? null,
+      // A human approval written into a claim during a run is as forged as one in a Plan.
+      approvals: sha256(JSON.stringify(humanNodes(record))) }]))
   return {
     integration: git(ctx, ctx.root, ['rev-parse', `refs/heads/${integrationBranch}`]),
     canonicalStatus: git(ctx, ctx.root, ['status', '--porcelain']),
@@ -263,7 +281,7 @@ export function baselineViolations(before, after) {
 
 // ---------- run (unattended) ----------
 
-export function childPrompt(story, status, head) {
+export function childPrompt(story, status, head, { resume = false } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     'This is an explicit Story request for exactly one V4 Runner action. Read AGENTS.md and the router as usual.',
@@ -278,7 +296,9 @@ export function childPrompt(story, status, head) {
     'For a worker slice (executor: agy or claude), follow references/agy-executor.md, plus references/agy-transport.md for agy or references/claude-worker-transport.md for claude: Orca is allowed only as orca orchestration <subcommand> and orca terminal <subcommand>, spelled as those files spell them. Do not probe with orca --help or any other orca command; a denied probe is not a blocker.',
     `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${String(story.id).replace('.', '-')}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${String(story.id).replace('.', '-')}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as agy-executor.md says. If that file is missing, stop with BLOCKED.`,
     'For verify_slice, run every Plan verification obligation that no check spec holds, such as powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e, after verify and before stopping. If any fails, stop with FAILED and name the failing obligation and tests; never report HUMAN_REVIEW_REQUIRED while an obligation fails or was not run. A record-review APPROVE must add each such run to review.commands and cite every obligation in review.obligation_evidence, as references/runner-payloads.md shows.',
-    'If this worktree already has uncommitted changes when you start (an earlier child was interrupted), do not delete, overwrite, stage or commit them: stop with BLOCKED and list them; the owner decides whether to resume or discard.',
+    resume
+      ? 'An earlier child for this exact action ended at the account usage limit. Uncommitted changes in this worktree are that child\'s partial work of this same action: inspect them with git status and git diff and continue from them instead of stopping. Never delete or discard them, and stay inside the action\'s scope.'
+      : 'If this worktree already has uncommitted changes when you start (an earlier child was interrupted), do not delete, overwrite, stage or commit them: stop with BLOCKED and list them; the owner decides whether to resume or discard.',
     'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.',
     'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
   ].join('\n')
@@ -290,18 +310,24 @@ export function childResult(text) {
   return { status, reason: reason.join(' ') }
 }
 
-function spawnChild(ctx, runDir, story, status, head, index) {
+export function spawnChild(ctx, runDir, story, status, head, index) {
+  return launchChild(ctx, runDir, story, childPrompt(story, status, head), index).summary
+}
+
+// Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
+export function launchChild(ctx, runDir, story, prompt, index) {
   const args = ['-p', '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
-  const result = ctx.exec(ctx.claude, args, { cwd: story.worktree, input: childPrompt(story, status, head), timeoutMs: ctx.childTimeoutMs })
+  const result = ctx.exec(ctx.claude, args, { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs })
   writeFileSync(path.join(runDir, `child-${index}-${story.id}.json`), result.stdout || result.stderr || '')
   let parsed = null
   try { parsed = JSON.parse(result.stdout) } catch {}
-  return { exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
+  const summary = { exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
     // Claude's own end reason ('completed' on a normal finish, e.g. 'api_error' on a usage limit).
     terminal_reason: parsed?.terminal_reason ?? (parsed ? null : result.error ?? 'NO_JSON_OUTPUT'),
     denials: (parsed?.permission_denials ?? []).map(item => item.tool_input?.command ?? item.tool_input?.file_path ?? item.tool_name) }
+  return { summary, output: result.stdout || result.stderr || '', parsed }
 }
 
 // Uncommitted paths a child left in its worktree, for the owner's resume or
@@ -457,7 +483,7 @@ function context(root, options = {}) {
     root, exec: defaultExec, now: () => new Date(), claude: resolveClaude(), orca: 'orca',
     npm: process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'npm'] : ['npm'],
     deadline: options.deadline ?? new Date(Date.now() + 8 * 3600 * 1000),
-    maxActions: options.maxActions ?? 20, childTimeoutMs: options.childTimeoutMs ?? 3 * 3600 * 1000,
+    maxActions: options.maxActions ?? (options.chain ? 80 : 20), childTimeoutMs: options.childTimeoutMs ?? 3 * 3600 * 1000,
     branching: options.branching ?? loadBranching(root),
   }
 }
@@ -467,14 +493,16 @@ function main(argv) {
   const options = {}
   for (let index = 0; index < tail.length; index += 2) {
     const [flag, value] = [tail[index], tail[index + 1]]
-    if (flag === '--queue' && value) options.queue = value
+    if (flag === '--chain' && verb === 'run') { options.chain = true; index -= 1 }
+    else if (flag === '--queue' && value) options.queue = value
     else if (flag === '--deadline' && value && !Number.isNaN(Date.parse(value))) options.deadline = new Date(value)
     else if (flag === '--max-actions' && /^[1-9]\d{0,2}$/.test(value ?? '')) options.maxActions = Number(value)
-    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--deadline <iso>] [--max-actions <n>]'] }
+    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
   }
   const root = path.resolve(spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim())
   const ctx = context(root, options)
   if (verb === 'prepare') return prepare(ctx, path.resolve(root, options.queue ?? `${STATE_DIR}/queue.json`))
+  if (verb === 'run' && options.chain) return runChain(ctx)
   if (verb === 'run') return run(ctx)
   return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--deadline <iso>] [--max-actions <n>]'] }
 }

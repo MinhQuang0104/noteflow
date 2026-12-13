@@ -121,3 +121,29 @@ function reviewStepWithoutAuthorization() {
   assert.equal(claimStory(f.root, '9.1', { worktree: f.root, leadVendor: 'codex', session: 'fixture' }).status, 'APPLIED')
   return f
 }
+
+// Night chain C4b: a chain-covered Story is fenced by its claim generation like a Story under an owner autopilot record.
+test('kernel operations on a chain-covered Story need the matching lead generation', () => {
+  const f = chainOnly('LOW')
+  try {
+    const head = git(f.root, 'rev-parse', 'HEAD')
+    write(f.root, '.agent-state/fence-input.json', '{}')
+    const input = path.join(f.root, '.agent-state/fence-input.json')
+    const run = (operation, ...extra) => JSON.parse(runCli(f.root, ['run', '9.1', '--expected-head', head, '--operation', operation, '--input', input, ...extra]).stdout)
+    for (const operation of ['checkpoint', 'verify', 'record-review', 'prepare-rework', 'apply-rework']) {
+      assert.deepEqual(run(operation).reasons, ['REGISTRY_CLAIM_REQUIRED'], operation)
+      assert.deepEqual(run(operation, '--lead-generation', '2').reasons, ['GENERATION_FENCED'], operation)
+      assert.ok(!['REGISTRY_CLAIM_REQUIRED', 'GENERATION_FENCED'].some(reason => (run(operation, '--lead-generation', '1').reasons ?? []).includes(reason)), operation)
+    }
+  } finally { f.cleanup() }
+})
+
+test('a Story that was not started in chain mode and has no owner autopilot record is not fenced', () => {
+  const f = reviewStepWithoutAuthorization()
+  try {
+    const head = git(f.root, 'rev-parse', 'HEAD')
+    write(f.root, '.agent-state/fence-input.json', '{}')
+    const result = JSON.parse(runCli(f.root, ['run', '9.1', '--expected-head', head, '--operation', 'verify', '--input', path.join(f.root, '.agent-state/fence-input.json')]).stdout)
+    assert.ok(!['REGISTRY_CLAIM_REQUIRED', 'GENERATION_FENCED'].some(reason => (result.reasons ?? []).includes(reason)), JSON.stringify(result))
+  } finally { f.cleanup() }
+})

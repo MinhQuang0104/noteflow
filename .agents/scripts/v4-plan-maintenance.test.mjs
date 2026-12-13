@@ -233,3 +233,17 @@ test('loadChainDecisionReport reads records and review receipts from a Story che
     assert.equal(report.aiReviews.length, 1)
   } finally { f.cleanup() }
 })
+
+for (const block of ['human_approval', 'planning_approval', 'autopilot', 'readiness']) test(`maintenance refuses with PLAN_MAINTENANCE_TOUCHES_AUTHORITY when the ${block} block differs`, () => {
+  const f = chainFixture()
+  try {
+    const before = f.git(['rev-parse', 'HEAD'])
+    f.maintain()
+    f.rewritePlan(text => /^slices:/m.test(text) ? text.replace(/^slices:/m, `${block}:\n  note: changed by maintenance\nslices:`) : text)
+    f.commitAll('plan and authority')
+    const result = recordPlanMaintenance(f.root, '9.1', { reason: 'r', beforeCommit: before })
+    assert.deepEqual([result.status, result.reasons], ['BLOCKED', ['PLAN_MAINTENANCE_TOUCHES_AUTHORITY']], JSON.stringify(result))
+    assert.ok(result.detail.includes(block), result.detail.join())
+    assert.equal(existsSync(path.join(f.root, maintenanceRecordPath('9.1', 1))), false)
+  } finally { f.cleanup() }
+})
