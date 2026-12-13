@@ -195,6 +195,8 @@
   "a reviewed slice path changed again after its review stays unexplained drift",
   "a revocation older than the authorization or for another chain does not apply, and an unreadable file revokes everything",
   "a revocation on the chain tip ends coverage with CHAIN_REVOKED and autopilot-status stops with REVOKED",
+  "a slice with its own baseline_commit counts time from its own commits, not an earlier slice sharing its scope",
+  "a slice without a usable baseline_commit keeps the authorization-wide time window",
   "a snapshot holds changed and new files but not ignored ones, and leaves the checkout untouched",
   "a snapshot of a linked worktree uses that worktree and not the main checkout",
   "a stale maintenance record whose paths are not reflected in the claim still parks the Story",
