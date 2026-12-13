@@ -168,6 +168,7 @@
   "a failed scope refresh parks the Story",
   "a failing suite keeps its own exit code and is not a queue stop",
   "a feature-map commit of the Story does not block owner operations",
+  "a finalize child that reports HUMAN_REVIEW_REQUIRED leads to the chain merge, not a park",
   "a forbidden flag or any other reviewer status parks the Story with the reason",
   "a forbidden risk flag in the authorization sends the slice back to a human",
   "a green container run passes and receives the snapshot taken before queueing",

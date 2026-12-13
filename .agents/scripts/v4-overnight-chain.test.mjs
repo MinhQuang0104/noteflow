@@ -185,6 +185,16 @@ test('a two-Story chain with a dependency reaches PROVISIONAL_DONE twice, the se
   assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
 })
 
+test('a finalize child that reports HUMAN_REVIEW_REQUIRED leads to the chain merge, not a park', t => {
+  // Epic 4 pilot run 14: Story 4.6 finalized cleanly and was parked HUMAN_REVIEW_REQUIRED instead of merged.
+  const w = world(t)
+  w.statuses('9.1', cont('finalize_story', 'story'), gate)
+  w.statuses('9.2', cont(), gate)
+  w.script.children.push({ ...implement('backend/app/F1.php'), status: 'HUMAN_REVIEW_REQUIRED', reason: 'finalized to review' }, implement('backend/app/F2.php'))
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PROVISIONAL_DONE'], ['9.2', 'PROVISIONAL_DONE']], JSON.stringify(w.report))
+})
+
 test('a Story waits for its dependency and is skipped when the dependency is parked; an independent Story still runs', t => {
   const stories = [...DEFAULT_STORIES, { id: '9.3', key: '9-3-three', file: 'backend/app/F3.php' }]
   const w = world(t, { stories })

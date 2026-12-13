@@ -531,6 +531,9 @@ function storyLoop(ctx, run, story, state) {
     if (maintenance) return park(ctx, story, log, maintenance.reasons, { human: false })
     const ended = child.summary.terminal_reason
     if (ended && ended !== 'completed') return park(ctx, story, log, [`CHILD_ENDED:${ended}`], { detail: child.summary.reason, next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
+    // A finalize child reports HUMAN_REVIEW_REQUIRED by design: the Story now waits on the Human Gate, which the chain merges
+    // as PROVISIONAL_DONE. Loop to autopilot-status (STOP HUMAN_GATE complete_story) instead of parking (Epic 4 pilot run 14).
+    if (kind === 'finalize_story' && child.summary.status === 'HUMAN_REVIEW_REQUIRED') continue
     if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(child.summary.status)) {
       const human = !['BLOCKED', 'FAILED'].includes(child.summary.status)
       return park(ctx, story, log, [child.summary.status], { detail: child.summary.reason, next_action: status.next_action, human })
