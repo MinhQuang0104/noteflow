@@ -30,12 +30,19 @@ Delivery recipe, one attempt:
 
 1. Dry-run every verification command once in the worker worktree at the
    dispatch base, as for AGY (`agy-transport.md`, step 2), and create the Orca
-   Task from the bounded contract if absent.
+   Run and Task if absent, with exactly these commands:
+   - `orca orchestration run-create --objective "Story <id> slice <slice>: <one-line slice goal> (Claude worker)" --json`
+     returns the Run ID (`run_…`) and binds it to this Lead session;
+   - `orca orchestration task-create --run <run-id> --task-title "claude-worker <id>-<slice>" --spec "Story <id> slice <slice>: follow .orca-contract/contract.md in the Story worktree" --json`
+     returns the Task ID (`task_…`).
+   A correction attempt reuses both IDs (`orca orchestration task-list --json`
+   finds the Task by its title). The worktree selector for every `orca`
+   command below is `path:<absolute Story worktree path>`.
 2. Build the contract (`agy-executor.md`, step 3). Its result carries
    `launch.command`, for example
    `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings .agent-state/v4-auto/workers/<task-id>/claude-settings-attempt-<n>.json`.
    Use that command verbatim; never add flags or edit the settings file.
-3. Start the worker in the worktree:
+3. Start the worker in the worktree (selector `path:<absolute Story worktree path>`):
    `orca terminal create --worktree <explicit selector> --title claude-worker-<task-id> --command "<launch.command>" --json`,
    then `orca terminal wait --for tui-idle`.
 4. `orca orchestration dispatch --task <id> --to <handle> --return-preamble`
