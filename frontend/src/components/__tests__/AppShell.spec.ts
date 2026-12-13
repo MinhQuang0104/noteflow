@@ -51,16 +51,17 @@ describe('AppShell unsaved drafts', () => {
     wrapper = null
   })
 
-  async function mountShell() {
+  async function mountShell(start = '/notes') {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/notes', component: page },
+        { path: '/today', component: page },
         { path: '/sign-in', component: page, meta: { public: true } },
       ],
     })
-    await router.push('/notes')
-    wrapper = mount(AppShell, { global: { plugins: [router] } })
+    await router.push(start)
+    wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router] } })
     await flushPromises()
     return wrapper
   }
@@ -81,6 +82,68 @@ describe('AppShell unsaved drafts', () => {
     await wrapper!.findAll('button').find((button) => button.text() === 'Đăng xuất')!.trigger('click')
     await flushPromises()
   }
+
+  const overlay = () => wrapper!.find('[data-testid="note-search-overlay"]')
+
+  function pressShortcut(modifier: 'ctrlKey' | 'metaKey' = 'ctrlKey'): boolean {
+    const event = new KeyboardEvent('keydown', { key: 'k', [modifier]: true, bubbles: true, cancelable: true })
+    ;(document.activeElement ?? document.body).dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it.each(['/notes', '/today'])('opens the search overlay from the header button on %s', async (path) => {
+    await mountShell(path)
+    expect(overlay().exists()).toBe(false)
+
+    await wrapper!.get('[data-testid="search-button"]').trigger('click')
+
+    expect(overlay().exists()).toBe(true)
+  })
+
+  it.each(['ctrlKey', 'metaKey'] as const)('opens the search overlay with %s+K and ignores it while open', async (modifier) => {
+    await mountShell('/today')
+
+    expect(pressShortcut(modifier)).toBe(true)
+    await flushPromises()
+    await wrapper!.get('[data-testid="note-search-input"]').setValue(' ')
+    const field = wrapper!.get('[data-testid="note-search-input"]').element
+
+    pressShortcut(modifier)
+    await flushPromises()
+
+    expect(wrapper!.findAll('[data-testid="note-search-overlay"]')).toHaveLength(1)
+    expect(wrapper!.get('[data-testid="note-search-input"]').element).toBe(field)
+  })
+
+  it('has no search on a public page', async () => {
+    useAuthStore().status = 'guest'
+    await mountShell('/sign-in')
+
+    expect(pressShortcut()).toBe(false)
+    await flushPromises()
+
+    expect(wrapper!.find('[data-testid="search-button"]').exists()).toBe(false)
+    expect(overlay().exists()).toBe(false)
+  })
+
+  it('opens a result on the /notes deep link of its notebook and note', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      results: [{ id: 'note-9', notebook_id: 'nb-7', notebook_name: 'Vở', label: 'Nhãn', snippet: '', row_version: 3 }],
+    }))))
+    await mountShell('/today')
+    await wrapper!.get('[data-testid="search-button"]').trigger('click')
+    await wrapper!.get('[data-testid="note-search-input"]').setValue('nhãn')
+    await flushPromises()
+
+    await wrapper!.get('[data-testid="note-search-result"]').trigger('click')
+    await flushPromises()
+
+    const route = wrapper!.vm.$router.currentRoute.value
+    expect(route.path).toBe('/notes')
+    expect(route.query).toEqual({ notebook: 'nb-7', note: 'note-9' })
+    expect(overlay().exists()).toBe(false)
+    vi.unstubAllGlobals()
+  })
 
   it.each(['note', 'journal'])('warns before unload and asks before logout with an unsaved %s draft', async (kind) => {
     await mountShell()
