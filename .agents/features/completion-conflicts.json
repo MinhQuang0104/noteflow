@@ -13,6 +13,6 @@
   "anchor_blobs": {
     "frontend/src/stores/completionConflicts.ts": "6f25441c95b7a93c4f4e61c54079719ce2a4848e",
     "frontend/src/stores/__tests__/completionConflicts.spec.ts": "41ee4944bcaec834f789e8b9a3c7b936601759cf",
-    "frontend/src/api/challenges.ts": "9a8f755c204e468b103441546e7fb181a79abb37"
+    "frontend/src/api/challenges.ts": "47488b86b6a8c73f4fd20c0792579ad93f49aab1"
   }
 }
