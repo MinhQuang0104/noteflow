@@ -12,6 +12,7 @@ import { classifyFinalizationRecovery } from './check-story-finalization.mjs'
 import { canonicalPaths } from './v4-finalization-contract.mjs'
 import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
+import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
@@ -370,6 +371,10 @@ function reviewStep(ctx, run, story, status, head, state, log) {
 
   const commandsFile = path.join(story.worktree, `.agent-state/v4-scratch/${story.id.replace('.', '-')}-${slice}-review-commands.json`)
   const args = [story.id, slice, '--worktree', story.worktree, '--lead-generation', String(story.generation), ...(existsSync(commandsFile) ? ['--commands-file', commandsFile] : [])]
+  // Durable memory of every AI verdict of this Story: the reviewer reads the open findings from it, the driver appends to it.
+  const common = git(ctx, story.worktree, ['rev-parse', '--git-common-dir'])
+  const historyFile = path.join(path.resolve(story.worktree, common), 'noteflow-v4-runs', 'ai-reviews', `${story.id}.json`)
+  args.push('--history-file', historyFile)
   let invalid = 0
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
@@ -382,6 +387,13 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
     const result = verdict.result
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
+    if (result.verdict) {
+      try {
+        const seq = readReviewHistory(historyFile, story.id).entries.length + 1
+        appendReviewEntry(historyFile, story.id, buildReviewEntry({ runId: randomUUID(), at: ctx.now().toISOString(), slice, verdict: result.verdict, reviewedCommit: result.reviewed_commit,
+          findings: result.findings, priorFindings: result.prior_findings, seq }))
+      } catch (error) { return { kind: 'BLOCKED', reasons: ['AI_REVIEW_HISTORY_WRITE_FAILED'], detail: error.message } }
+    }
     if (result.status === 'RECORDED') return null
     if (result.status === 'INVALID_VERDICT') {
       if (++invalid < 2) continue
