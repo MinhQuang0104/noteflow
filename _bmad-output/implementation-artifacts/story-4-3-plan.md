@@ -19,7 +19,7 @@ readiness:
   status: READY
   story_normative_digest: sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e
   dependency_sprint_keys: [4-2-tạo-quick-note-với-title-tùy-chọn]
-current_slice: B
+current_slice: C
 risk:
   level: HIGH
   flags: [concurrency, shared_boundary]
@@ -122,11 +122,26 @@ slices:
         type: lead
         vendor: claude
         independent: true
+  - id: C
+    status: pending
+    task_refs: [T-2]
+    depends_on: [B]
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, shared_boundary]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts]
+    verification_obligations:
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts in frontend
+      - noteDrafts.spec.ts proves defect D-1 is fixed, a list refetch or hydrate while a brand-new draft is unacknowledged, in flight or failed resolves the note ID to that draft and never creates a second draft for the note, and the create acknowledgement never overwrites, drops or orphans edits, timer or in-flight save of a draft already under the note key
+      - noteDrafts.spec.ts proves defect D-2 is fixed, edits made while auth.refreshSession() has auth.status loading with the same owner and generation are kept and not dropped, and a successful acknowledgement from that same generation marks the draft saved and does not set requiresReconciliation or quarantine it, while a response from another owner or generation is still discarded and quarantined
+      - the slice B AppShell.spec.ts and notes.spec.ts regression specs still pass unchanged (npm run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend)
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: finalize_story
-  target: story
+  kind: implement_slice
+  target: C
 ---
 
 # Story 4.3 execution plan
@@ -169,3 +184,5 @@ recipe; anchors of files that do not exist yet use the empty-blob placeholder,
 so the slice must create every listed path. A path that turns out to be
 unnecessary is a Plan maintenance, not an omission. Slice A paths are never
 anchored in the slice B map. No path overlaps Story 2.4.
+
+Slice C (Lead, HIGH) fixes two defects in the slice A store that earlier AI reviews found and a later review approved without. Decision (owner, 2026-12-13): fix both before finalize. D-1: applyAcknowledgement for a create replaces the client-ID key and sets drafts[noteKey] without checking for an existing record there, and hydrate looks drafts up only by note ID, so a list refetch after a create with an unknown outcome makes a second draft for the same note, and the later create acknowledgement overwrites its edits and orphans its timer or in-flight save; hydrate must resolve a note ID to an in-flight or failed brand-new draft and leave it alone, and the create acknowledgement must merge with or refuse a draft already under the note key. D-2: during auth.refreshSession() auth.status is loading while auth.generation is unchanged, so lookup and getDraft return undefined, editDraft drops keystrokes, and a successful same-generation response fails sessionMatches, which quarantines a draft the server committed; the store must fence on owner ID and generation instead of status authenticated and keep accepting edits while status is loading for the same owner and generation. journalDrafts.ts has the same pattern and is out of scope here.
