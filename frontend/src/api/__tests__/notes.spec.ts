@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  createLatestNoteSearch,
   createNote,
   getNotebookNotes,
+  isAbortError,
   NoteApiError,
+  searchNotes,
   updateNote,
   type Note,
+  type NoteSearchResult,
 } from '../notes'
 
 const notebookId = '00000000-0000-4000-8000-000000000001'
@@ -212,6 +216,113 @@ test.each([
 
   expect(error.status).toBe(409)
   expect(error.problem).toBeUndefined()
+})
+
+const searchResult: NoteSearchResult = {
+  id: '00000000-0000-4000-8000-0000000000b1',
+  notebook_id: notebookId,
+  notebook_name: 'Ghi chú nhanh',
+  label: 'Học tiếng Anh',
+  snippet: 'Ôn <b>từ vựng</b> mỗi sáng',
+  row_version: 3,
+}
+
+/** A fetch that never settles by itself and rejects with AbortError when its signal aborts. */
+function abortableFetch() {
+  return vi.fn<typeof fetch>().mockImplementation((_path, init) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+  }))
+}
+
+test('searchNotes sends the trimmed query as q with a same-origin GET and returns the results', async () => {
+  const fetchSpy = stubFetch(jsonResponse({ results: [searchResult] }))
+
+  const result = await searchNotes('  HOC TIENG & ANH \n')
+
+  expect(result.results).toEqual([searchResult])
+  expect(result.results[0]!.snippet).toBe('Ôn <b>từ vựng</b> mỗi sáng')
+  const [path, init] = fetchSpy.mock.calls[0]!
+  expect(path).toBe('/api/v1/notes/search?q=HOC+TIENG+%26+ANH')
+  expect(new URL(path as string, 'http://localhost').searchParams.get('q')).toBe('HOC TIENG & ANH')
+  expect(init).toMatchObject({ credentials: 'same-origin' })
+  expect(init?.method).toBeUndefined()
+  expect(init?.headers).not.toHaveProperty('X-XSRF-TOKEN')
+})
+
+test('searchNotes refuses a blank query without a request', async () => {
+  const fetchSpy = stubFetch(jsonResponse({ results: [] }))
+
+  const error = await rejection(searchNotes(' \n\t '))
+
+  expect(error.status).toBe(422)
+  expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+test('searchNotes passes its signal to fetch and an aborted search rejects with AbortError, not NoteApiError', async () => {
+  const fetchSpy = abortableFetch()
+  vi.stubGlobal('fetch', fetchSpy)
+  const controller = new AbortController()
+
+  const pending = searchNotes('học', controller.signal)
+  controller.abort()
+  const error: unknown = await pending.then(() => undefined, (reason: unknown) => reason)
+
+  expect(fetchSpy.mock.calls[0]![1]?.signal).toBe(controller.signal)
+  expect(isAbortError(error)).toBe(true)
+  expect(error).not.toBeInstanceOf(NoteApiError)
+})
+
+test('a new latest search aborts the superseded request through its signal', async () => {
+  const fetchSpy = abortableFetch()
+  vi.stubGlobal('fetch', fetchSpy)
+  const latest = createLatestNoteSearch()
+
+  const first = latest.search('học')
+  const firstSignal = fetchSpy.mock.calls[0]![1]?.signal
+  fetchSpy.mockResolvedValueOnce(jsonResponse({ results: [searchResult] }))
+  const second = latest.search('học tiếng')
+  const secondSignal = fetchSpy.mock.calls[1]![1]?.signal
+
+  expect(firstSignal?.aborted).toBe(true)
+  expect(isAbortError(await first.then(() => undefined, (reason: unknown) => reason))).toBe(true)
+  expect((await second).results).toEqual([searchResult])
+  expect(secondSignal?.aborted).toBe(false)
+
+  const third = latest.search('anh')
+  latest.cancel()
+  expect(fetchSpy.mock.calls[2]![1]?.signal?.aborted).toBe(true)
+  expect(isAbortError(await third.then(() => undefined, (reason: unknown) => reason))).toBe(true)
+})
+
+test.each([
+  ['a missing snippet', { results: [{ ...searchResult, snippet: undefined }] }],
+  ['a non-string snippet', { results: [{ ...searchResult, snippet: 1 }] }],
+  ['an empty label', { results: [{ ...searchResult, label: '' }] }],
+  ['an empty notebook name', { results: [{ ...searchResult, notebook_name: '' }] }],
+  ['a zero row_version', { results: [{ ...searchResult, row_version: 0 }] }],
+  ['an unknown result key', { results: [{ ...searchResult, body: 'x' }] }],
+  ['an extra top-level key', { results: [searchResult], total: 1 }],
+  ['a missing results list', { notes: [] }],
+  ['more than 50 results', { results: Array.from({ length: 51 }, () => searchResult) }],
+])('searchNotes rejects a response with %s instead of rendering it', async (_label, body) => {
+  stubFetch(jsonResponse(body))
+
+  const error = await rejection(searchNotes('học'))
+
+  expect(error.status).toBe(200)
+  expect(error.problem).toBeUndefined()
+})
+
+test('a refused search keeps the validation errors and a failed search is an error, not an empty list', async () => {
+  stubFetch(jsonResponse({ message: 'Validation failed', errors: { q: ['Từ khóa tối đa 200 ký tự.'] } }, 422))
+  const refused = await rejection(searchNotes('a'.repeat(201)))
+  expect(refused.validation?.errors.q).toEqual(['Từ khóa tối đa 200 ký tự.'])
+
+  stubFetch(jsonResponse({ message: 'Unauthenticated.' }, 401))
+  expect((await rejection(searchNotes('học'))).status).toBe(401)
+
+  stubFetch(jsonResponse({ results: [] }))
+  expect((await searchNotes('học')).results).toEqual([])
 })
 
 test('create never accepts a version conflict and update never accepts note_empty', async () => {
