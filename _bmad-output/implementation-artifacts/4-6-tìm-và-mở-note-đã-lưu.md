@@ -1,7 +1,7 @@
 ---
 story_id: "4.6"
 title: Tìm và mở note đã lưu
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 4.6: Tìm và mở note đã lưu
