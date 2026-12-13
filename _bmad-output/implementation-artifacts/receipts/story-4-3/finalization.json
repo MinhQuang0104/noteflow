@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "story_finalization",
+  "story_id": "4.3",
+  "story_normative_digest": "sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e",
+  "upstream_epic_digest": "sha256:44580d72cbadd01a1cc6ad222d9d62a596ee74193158405286db40a84b6cc0f5",
+  "prepared_from_head": "a1bc7fb667d13b3f2b6bd941c4bed76189b55a23",
+  "slice_set_digest": "sha256:85249321b1d78450c7bae3b01045bddf288ecbc73adce41d2dab0557908b3d4f",
+  "receipt_set_digest": "sha256:f009310de96452a5ae16486b0ecba0d45db9b02b5f57666c768a6fc5e78a2d8d",
+  "ac_coverage_digest": "sha256:7962256b94ed2843ac0d1cdd641452bccd30015017673db943b781519fcb72da",
+  "canonical_disclosures_digest": "sha256:067207b2ba47b89601cec8c7902e1fbdbea7235b2f782926ab004200983f2b51",
+  "scope_path_count": 11,
+  "scope_paths_digest": "sha256:706a4f2b0ec6437f8ecb0eeefc36f780c95159a7e7cf4085fd2c3a85f05c8d11",
+  "implementation_commit_set_digest": "sha256:42db05c767b4bc90b1a2c7e083fa8c49723d4e8b993bc84f0a9bcf362db63d73",
+  "final_scoped_tree_digest": "sha256:622c32492a6be8f63a5952708fcb41a24914c0e8844c11a58463e69456ceab1b",
+  "paths_digest": "sha256:706a4f2b0ec6437f8ecb0eeefc36f780c95159a7e7cf4085fd2c3a85f05c8d11",
+  "commit_set_digest": "sha256:42db05c767b4bc90b1a2c7e083fa8c49723d4e8b993bc84f0a9bcf362db63d73",
+  "scoped_tree_digest": "sha256:622c32492a6be8f63a5952708fcb41a24914c0e8844c11a58463e69456ceab1b",
+  "done_gate_disposition": "SATISFIED",
+  "lifecycle_from": "in-progress",
+  "lifecycle_target": "review",
+  "slice_summaries": [
+    {
+      "id": "A",
+      "status": "reviewed",
+      "checkpoint": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    },
+    {
+      "id": "B",
+      "status": "reviewed",
+      "checkpoint": "9826e321699f5a6e9486d80da41171e2b3614808",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    },
+    {
+      "id": "C",
+      "status": "reviewed",
+      "checkpoint": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    }
+  ]
+}

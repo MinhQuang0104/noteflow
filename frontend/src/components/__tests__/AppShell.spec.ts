@@ -1,0 +1,156 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
+import { useNoteDraftsStore } from '../../stores/noteDrafts'
+import { useSyncStore } from '../../stores/sync'
+import AppShell from '../AppShell.vue'
+
+const page = { template: '<div />' }
+
+describe('AppShell unsaved drafts', () => {
+  let account: ReturnType<typeof useAccountStore>
+  let sync: ReturnType<typeof useSyncStore>
+  let noteDrafts: ReturnType<typeof useNoteDraftsStore>
+  let journalDrafts: ReturnType<typeof useJournalDraftsStore>
+  let logOut: { mock: { calls: unknown[][] } }
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+    auth.status = 'authenticated'
+    auth.generation = 1
+    logOut = vi.spyOn(auth, 'logOut').mockResolvedValue(undefined)
+
+    account = useAccountStore()
+    account.status = 'ready'
+    account.context = {
+      timezone: 'Asia/Ho_Chi_Minh',
+      account_date: '2026-11-28',
+      week: { start_date: '2026-11-23', end_date: '2026-11-29' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open',
+    }
+
+    sync = useSyncStore()
+    vi.spyOn(sync, 'start').mockResolvedValue(true)
+    noteDrafts = useNoteDraftsStore()
+    journalDrafts = useJournalDraftsStore()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function mountShell() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/notes', component: page },
+        { path: '/sign-in', component: page, meta: { public: true } },
+      ],
+    })
+    await router.push('/notes')
+    wrapper = mount(AppShell, { global: { plugins: [router] } })
+    await flushPromises()
+    return wrapper
+  }
+
+  function unsavedNote(body = 'Chưa lưu'): string {
+    const id = noteDrafts.createDraft('notebook-1')!
+    noteDrafts.editDraft(id, { body })
+    return id
+  }
+
+  function fireBeforeUnload(): boolean {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  async function clickLogOut() {
+    await wrapper!.findAll('button').find((button) => button.text() === 'Đăng xuất')!.trigger('click')
+    await flushPromises()
+  }
+
+  it.each(['note', 'journal'])('warns before unload and asks before logout with an unsaved %s draft', async (kind) => {
+    await mountShell()
+    if (kind === 'note') unsavedNote()
+    else vi.spyOn(journalDrafts, 'hasUnsavedDrafts').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    expect(fireBeforeUnload()).toBe(true)
+    await clickLogOut()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(logOut).not.toHaveBeenCalled()
+    noteDrafts.reset()
+  })
+
+  it('neither warns nor asks when all drafts are saved', async () => {
+    await mountShell()
+    const confirm = vi.spyOn(window, 'confirm')
+
+    expect(fireBeforeUnload()).toBe(false)
+    await clickLogOut()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(logOut).toHaveBeenCalledTimes(1)
+  })
+
+  /** Real store saves, stopped at the preflight so that each attempted save is counted once. */
+  function watchSaves() {
+    return vi.spyOn(sync, 'reconcileBeforeWrite').mockReturnValue(new Promise(() => {}))
+  }
+
+  it('flushes every unsaved note once when the browser comes back online', async () => {
+    const preflight = watchSaves()
+    await mountShell()
+    sync.isOnline = false
+    await flushPromises()
+    unsavedNote('một')
+    unsavedNote('hai')
+    const conflicted = unsavedNote('xung đột')
+    noteDrafts.getDraft(conflicted)!.status = 'conflict'
+    const quarantined = unsavedNote('cách ly')
+    noteDrafts.getDraft(quarantined)!.status = 'quarantined'
+    expect(preflight).not.toHaveBeenCalled()
+
+    sync.isOnline = true
+    await flushPromises()
+
+    expect(preflight).toHaveBeenCalledTimes(2)
+    noteDrafts.reset()
+  })
+
+  it('flushes when the write state reopens, and sends nothing while it is closed or offline', async () => {
+    const preflight = watchSaves()
+    await mountShell()
+    account.context = { ...account.context!, write_state: 'locked_for_import' }
+    await flushPromises()
+    unsavedNote()
+
+    sync.isOnline = false
+    await flushPromises()
+    sync.isOnline = true
+    await flushPromises()
+    expect(preflight).not.toHaveBeenCalled()
+
+    sync.isOnline = false
+    account.context = { ...account.context!, write_state: 'open' }
+    await flushPromises()
+    expect(preflight).not.toHaveBeenCalled()
+
+    sync.isOnline = true
+    await flushPromises()
+    expect(preflight).toHaveBeenCalledTimes(1)
+    noteDrafts.reset()
+  })
+})

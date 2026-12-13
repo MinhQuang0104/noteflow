@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
+import { useNoteDraftsStore } from '../stores/noteDrafts'
 import { useSyncStore } from '../stores/sync'
 
 const auth = useAuthStore()
 const account = useAccountStore()
 const journalDrafts = useJournalDraftsStore()
 const sync = useSyncStore()
+const noteDrafts = useNoteDraftsStore()
 const router = useRouter()
 const route = useRoute()
 const navigationOpen = ref(false)
@@ -25,8 +27,20 @@ const navigation = [
   { to: '/calendar', label: 'Lịch' },
 ]
 
+function hasUnsaved(): boolean {
+  return journalDrafts.hasUnsavedDrafts() || noteDrafts.hasUnsavedNotes()
+}
+
+// Note saves are not retried on a timer: coming back online or a reopened write state sends them.
+watch(
+  () => sync.isOnline && account.context?.write_state === 'open',
+  (canWrite, couldWrite) => {
+    if (canWrite && !couldWrite) noteDrafts.flushAll()
+  },
+)
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!journalDrafts.hasUnsavedDrafts()) return
+  if (!hasUnsaved()) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -41,7 +55,7 @@ onBeforeUnmount(() => {
 })
 
 async function logOut(): Promise<void> {
-  if (journalDrafts.hasUnsavedDrafts() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
+  if (hasUnsaved() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
     return
   }
 
