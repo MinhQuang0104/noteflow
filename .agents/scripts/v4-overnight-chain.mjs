@@ -17,7 +17,7 @@ import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
-  STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
+  STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
   driverNode, getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
 } from './v4-overnight.mjs'
 
@@ -344,7 +344,8 @@ export function reviewPrepPrompt(story, status, head, slice) {
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
     'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
     'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>, and never copy a runner result with the Write tool: use --result-out. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.',
-    'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
+    'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
+    SHORT_REPLY_RULE,
   ].join('\n')
 }
 

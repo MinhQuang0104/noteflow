@@ -476,3 +476,10 @@ test('overnight child prompt sends runner results to a file with --result-out in
   assert.ok(prompt.includes('Never Read a whole result, receipt or report JSON'))
   assert.ok(!prompt.includes('Write tool (the exact stdout'))
 })
+
+test('overnight child prompt asks for one result line and at most 10 summary lines, and such a reply still parses', () => {
+  const prompt = childPrompt({ id: '2.4', worktree: 'C:/w/story-2-4', generation: 1 }, { next_action: { kind: 'implement_slice' } }, 'abc')
+  assert.match(prompt, /at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line/)
+  const reply = [...Array.from({ length: 10 }, (_, i) => `summary ${i + 1}`), 'OVERNIGHT_RESULT DONE slice A implemented'].join('\n')
+  assert.deepEqual(childResult(reply), { status: 'DONE', reason: 'slice A implemented' })
+})

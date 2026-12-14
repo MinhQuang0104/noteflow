@@ -844,3 +844,8 @@ test('review-prep prompt asks for --result-out at the handoff result path and no
   assert.ok(prompt.includes('Never redirect output with > or >>'))
   assert.ok(!prompt.includes('Write tool (the exact stdout'))
 })
+
+test('review-prep prompt carries the short reply rule', () => {
+  const prompt = reviewPrepPrompt({ id: '4.6', worktree: 'C:/w/story-4-6', generation: 1 }, {}, 'abc', 'A')
+  assert.match(prompt, /at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line/)
+})

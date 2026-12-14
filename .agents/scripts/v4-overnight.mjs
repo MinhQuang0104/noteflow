@@ -304,6 +304,9 @@ export function baselineViolations(before, after) {
 
 // ---------- run (unattended) ----------
 
+// Token lever 6: child output is billed at the Opus output rate; the driver reads only the result line, so long reports are waste.
+export const SHORT_REPLY_RULE = 'Reply with at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line. No long reports, no restating diffs, logs, JSON or receipt contents; the driver reads the files itself.'
+
 export function childPrompt(story, status, head, { resume = false } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
@@ -327,7 +330,8 @@ export function childPrompt(story, status, head, { resume = false } = {}) {
       ? 'An earlier child for this exact action ended at the account usage limit. Uncommitted changes in this worktree are that child\'s partial work of this same action: inspect them with git status and git diff and continue from them instead of stopping. Never delete or discard them, and stay inside the action\'s scope.'
       : 'If this worktree already has uncommitted changes when you start (an earlier child was interrupted), do not delete, overwrite, stage or commit them: stop with BLOCKED and list them; the owner decides whether to resume or discard.',
     'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.',
-    'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
+    'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
+    SHORT_REPLY_RULE,
   ].join('\n')
 }
 
