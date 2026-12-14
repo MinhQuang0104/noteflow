@@ -1,7 +1,7 @@
 ---
 story_id: "4.3"
 title: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
-status: review
+status: done
 ---
 
 # Story 4.3: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
@@ -117,4 +117,5 @@ As a chủ tài khoản, I want chuyển note trong khi autosave, So that tôi l
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
