@@ -276,7 +276,7 @@ test('under a chain the kernel records an ai_reviewer approval with a resolved S
 
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { appendReviewEntry, buildReviewEntry, openFindings, readReviewHistory } from './v4-ai-review-history.mjs'
+import { appendReviewEntry, buildReviewEntry, openFindings, readReviewHistory, previousReview, unchangedScope, unexplainedNewFindings } from './v4-ai-review-history.mjs'
 
 const VALID_X = { id: 'F-1', class: 'VALID', summary: 'X: retry drops the draft', paths: ['src/feature.txt'] }
 const FIXED_EVIDENCE = 'src/feature.txt:12 keeps the draft; src/feature.test.mjs "retry keeps the draft" proves it'
@@ -389,6 +389,55 @@ test('an unreadable review history stops the launcher instead of reviewing blind
       const deps = fakeDeps(f)
       assert.deepEqual(runAiReview({ ...options(f), historyFile: file }, deps).reasons, ['AI_REVIEW_HISTORY_UNREADABLE'])
       assert.equal(deps.calls.length, 0)
+    })
+  } finally { f.cleanup() }
+})
+
+test('a new finding on code unchanged since the previous review needs a missed_reason (pure check)', () => {
+  const finding = (id, paths, extra = {}) => ({ id, class: 'VALID', summary: 's', paths, ...extra })
+  const changed = ['src/b.txt']
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt'])], changed), ['F-1'])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt'], { missed_reason: 'read only the diff' })], changed), [])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt'], { missed_reason: '  ' })], changed), ['F-1'])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt', 'src/b.txt'])], changed), [])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src'])], changed), [])
+  assert.deepEqual(unexplainedNewFindings([finding('R1-F-1', ['src/a.txt'], { carried_from: 'R1-F-1' })], changed), [])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt'], { class: 'FALSE_POSITIVE' }), finding('F-2', [])], changed), [])
+  assert.deepEqual(unexplainedNewFindings([finding('F-1', ['src/a.txt'])], null), [])
+  assert.deepEqual(unchangedScope(['src/a.txt', 'src/b.txt', 'lib'], changed), ['src/a.txt', 'lib'])
+  assert.equal(previousReview({ entries: [{ slice: 'A', reviewed_commit: 'x' }, { slice: 'B', reviewed_commit: 'y' }, { slice: 'A', reviewed_commit: null }] }, 'A').reviewed_commit, 'x')
+  assert.equal(previousReview({ entries: [] }, 'A'), null)
+})
+
+test('the launcher names the unchanged files, flags an unexplained new finding and keeps the verdict parseable', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    withHistory(file => {
+      const noPrevious = fakeDeps(f)
+      assert.equal(runAiReview({ ...options(f), historyFile: file }, noPrevious).status, 'RECORDED')
+      assert.doesNotMatch(noPrevious.calls[0].input, /did NOT change since then/)
+    })
+    withHistory(file => {
+      appendReviewEntry(file, '9.1', entryOf(1, 'A', 'APPROVE', []))
+      const path0 = f.result.pending.changed_paths[0]
+      const base = fakeDeps(f, { text: verdictLine(f.result.pending, { judgment: 'CHANGES_REQUIRED',
+        findings: [{ id: 'F-1', class: 'VALID', summary: 'new', paths: [path0] }, { id: 'F-2', class: 'VALID', summary: 'explained', paths: [path0], missed_reason: 'skipped the helper' }] }) })
+      const exec = (command, args, opts) => command === 'git' && args.includes('--name-only') ? { status: 0, stdout: 'elsewhere.txt\n', stderr: '', error: null } : base.exec(command, args, opts)
+      const result = runAiReview({ ...options(f), historyFile: file }, { ...base, exec })
+      assert.equal(result.status, 'CHANGES_REQUIRED', JSON.stringify(result))
+      assert.match(base.calls[0].input, /did NOT change since then[\s\S]*missed_reason/)
+      assert.ok(base.calls[0].input.includes(path0))
+      assert.deepEqual(result.unexplained_new_findings, ['F-1'])
+      assert.deepEqual(result.findings.map(item => [item.id, item.unexplained ?? false]), [['F-1', true], ['F-2', false]])
+      const entry = buildReviewEntry({ runId: 'r', at: 'a', slice: 'A', verdict: result.verdict, reviewedCommit: result.reviewed_commit, findings: result.findings, priorFindings: [], seq: 2 })
+      assert.equal(entry.findings[0].unexplained, true)
+      assert.equal(entry.findings[1].missed_reason, 'skipped the helper')
+      // git failing means unknown: nothing is required and nothing is flagged.
+      const failing = fakeDeps(f, { text: verdictLine(f.result.pending, { judgment: 'CHANGES_REQUIRED', findings: [{ id: 'F-1', class: 'VALID', summary: 'new', paths: [path0] }] }) })
+      const exec2 = (command, args, opts) => command === 'git' && args.includes('--name-only') ? { status: 128, stdout: '', stderr: 'bad', error: null } : failing.exec(command, args, opts)
+      const unknown = runAiReview({ ...options(f), historyFile: file }, { ...failing, exec: exec2 })
+      assert.equal(unknown.unexplained_new_findings, undefined)
+      assert.doesNotMatch(failing.calls[0].input, /did NOT change since then/)
     })
   } finally { f.cleanup() }
 })
