@@ -14,6 +14,7 @@ import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel
 import { handoffPaths } from './v4-plan-template.mjs'
 import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
+import { modelFor } from './v4-model-tiers.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
@@ -248,10 +249,10 @@ function withUsageLimit(ctx, run, story, label, state, attempt) {
 }
 
 // Real spend per session, split by kind (child / reviewer). costUsd stays the known total. A missing number is recorded as null, never as 0.
-export function addCost(log, kind, step, value) {
+export function addCost(log, kind, step, value, model = null) {
   const usd = value === null || value === undefined || value === '' ? NaN : Number(value)
   const known = Number.isFinite(usd)
-  ;(log.sessions ??= []).push({ kind, step, usd: known ? usd : null })
+  ;(log.sessions ??= []).push({ kind, step, ...(model ? { model } : {}), usd: known ? usd : null })
   if (known) log.costUsd = Math.round((log.costUsd + usd) * 10000) / 10000
 }
 
@@ -270,8 +271,8 @@ export function costsByKind(sessions = [], workerSlices = 0) {
 function runChild(ctx, run, story, label, prompt, state) {
   return withUsageLimit(ctx, run, story, label, state, resumed => {
     run.counter += 1
-    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter)
-    addCost(story.log, 'child', label, out.parsed?.total_cost_usd)
+    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label)
+    addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model)
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
     const ended = out.summary.terminal_reason !== 'completed' || out.parsed?.is_error === true
@@ -412,7 +413,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   // Durable memory of every AI verdict of this Story: the reviewer reads the open findings from it, the driver appends to it.
   const common = git(ctx, story.worktree, ['rev-parse', '--git-common-dir'])
   const historyFile = path.join(path.resolve(story.worktree, common), 'noteflow-v4-runs', 'ai-reviews', `${story.id}.json`)
-  args.push('--history-file', historyFile)
+  args.push('--history-file', historyFile, '--model', modelFor('ai_review', ctx.childModels))
   let invalid = 0
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
@@ -425,7 +426,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
     if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
     const result = verdict.result
-    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd)
+    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd, modelFor('ai_review', ctx.childModels))
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
     if (result.verdict) {
       try {

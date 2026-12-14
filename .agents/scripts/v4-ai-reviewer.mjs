@@ -9,6 +9,7 @@ import { buildLeadPayload } from './lead-payload.mjs'
 import { exitCodeForStatus } from './v4-story-runner.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
 import { resolveClaude } from './v4-overnight.mjs'
+import { MODEL_TIERS } from './v4-model-tiers.mjs'
 import { REVIEW_STATUSES, openFindings, readReviewHistory, reviewHistoryPath } from './v4-ai-review-history.mjs'
 
 // AI reviewer launcher (night chain C1, .agents/docs/v4-night-chain-design.md §4). It starts a fresh,
@@ -16,7 +17,7 @@ import { REVIEW_STATUSES, openFindings, readReviewHistory, reviewHistoryPath } f
 // through the kernel's record-review as reviewer type `ai_reviewer`. The kernel, not this script, decides
 // whether the chain authorization allows the approval. This script never edits the checkout.
 
-export const AI_REVIEW_MODEL = 'claude-opus-5-5'
+export const AI_REVIEW_MODEL = MODEL_TIERS.ai_review
 const SETTINGS = '.agents/config/ai-reviewer-settings.json'
 const REVIEWER_TOOLS = 'Read,Glob,Grep,Bash'
 const MARKER = 'AI_REVIEW_VERDICT '

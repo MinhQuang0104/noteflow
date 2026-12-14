@@ -277,6 +277,11 @@ test('chain run records the reviewer cost next to the child cost in the report',
   assert.equal(stats.costs.child.usd, 1)
   assert.equal(stats.costUsd, 2.25)
   assert.ok(stats.sessions.some(item => item.kind === 'reviewer' && item.step === 'ai-review/A'))
+  // Model tiers: implement on Opus, verify prep on Sonnet, the reviewer session records its own model.
+  const modelOf = (command, call) => call.args[call.args.indexOf('--model') + 1]
+  assert.deepEqual(w.calls.filter(call => call.command === 'claude').map(call => modelOf('claude', call)), ['claude-opus-5-5', 'claude-sonnet-5-5'])
+  assert.deepEqual(stats.sessions.map(item => [item.step, item.model]), [['implement_slice', 'claude-opus-5-5'], ['verify_slice/A', 'claude-sonnet-5-5'], ['ai-review/A', 'claude-opus-5-5']])
+  assert.equal(w.reviewerCalls[0].args[w.reviewerCalls[0].args.indexOf('--model') + 1], 'claude-opus-5-5')
 })
 
 test('driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree', t => {
