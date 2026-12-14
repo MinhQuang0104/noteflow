@@ -1,7 +1,7 @@
 ---
 story_id: "4.6"
 title: Tìm và mở note đã lưu
-status: review
+status: done
 ---
 
 # Story 4.6: Tìm và mở note đã lưu
@@ -123,4 +123,5 @@ As a chủ tài khoản, I want tìm note bằng từ khóa tiếng Việt, So t
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
