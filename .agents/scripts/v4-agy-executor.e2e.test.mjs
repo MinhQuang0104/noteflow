@@ -224,6 +224,7 @@ test('AGY executor completes the bounded worker-to-checkpoint flow', () => {
     assert.equal(gate.violations.length, 0)
     assert.ok(!gate.changed.some(item => item.path.startsWith('.agent-state/')))
     rmSync(scenario.built.output)
+    rmSync(path.join(path.dirname(scenario.built.output), 'checks.json'))
 
     const prepared = prepareAction(scenario.fixture.root, scenario.request)
     assert.equal(prepared.status, 'READY', JSON.stringify(prepared))

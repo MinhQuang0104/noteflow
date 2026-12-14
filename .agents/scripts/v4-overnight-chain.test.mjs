@@ -277,6 +277,11 @@ test('chain run records the reviewer cost next to the child cost in the report',
   assert.equal(stats.costs.child.usd, 1)
   assert.equal(stats.costUsd, 2.25)
   assert.ok(stats.sessions.some(item => item.kind === 'reviewer' && item.step === 'ai-review/A'))
+  // Model tiers: implement on Opus, verify prep on Sonnet, the reviewer session records its own model.
+  const modelOf = (command, call) => call.args[call.args.indexOf('--model') + 1]
+  assert.deepEqual(w.calls.filter(call => call.command === 'claude').map(call => modelOf('claude', call)), ['claude-opus-5-5', 'claude-sonnet-5-5'])
+  assert.deepEqual(stats.sessions.map(item => [item.step, item.model]), [['implement_slice', 'claude-opus-5-5'], ['verify_slice/A', 'claude-sonnet-5-5'], ['ai-review/A', 'claude-opus-5-5']])
+  assert.equal(w.reviewerCalls[0].args[w.reviewerCalls[0].args.indexOf('--model') + 1], 'claude-opus-5-5')
 })
 
 test('driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree', t => {
@@ -323,6 +328,35 @@ test('AI review: an invalid verdict is retried once and then parks the Story; a 
   missing.run()
   assert.deepEqual(missing.story('9.1').stop.reasons, ['AI_REVIEW_HANDOFF_MISSING'])
   assert.equal(missing.reviewerCalls.length, 0)
+})
+
+test('AI review: a new finding on unchanged code without a missed_reason parks the slice for the owner and never reworks alone', t => {
+  const alone = world(t, { stories: [DEFAULT_STORIES[0]] })
+  alone.statuses('9.1', review())
+  alone.script.children.push({ effect: writeHandoff('9.1', 'A') })
+  alone.script.reviewers.push({ status: 'CHANGES_REQUIRED', reasons: [], findings: [{ id: 'F-1', class: 'VALID', summary: 'new', paths: ['a.php'], unexplained: true }], unexplained_new_findings: ['F-1'] })
+  alone.run()
+  assert.deepEqual(alone.story('9.1').stop.reasons, ['AI_REVIEW_UNEXPLAINED_NEW_FINDING'])
+  assert.match(alone.story('9.1').stop.ownerAction, /unchanged since its previous review/)
+  assert.equal(alone.runner.length, 0)
+
+  const mixed = world(t, { stories: [DEFAULT_STORIES[0]] })
+  const reviewer = { type: 'ai_reviewer', vendor: 'claude', independent: true, model: 'm', session_id: 's1', prompt_digest: `sha256:${'d'.repeat(64)}` }
+  mixed.statuses('9.1', cont(), review(), cont(), review(), gate)
+  mixed.script.children.push(implement('backend/app/F1.php'), { effect: writeHandoff('9.1', 'A') }, implement('backend/app/F1.php', 'y\n'), { effect: writeHandoff('9.1', 'A') })
+  mixed.script.children[0] = { effect: (world, cwd) => {
+    const baseline = sh(cwd, 'rev-parse', 'HEAD')
+    const checkpoint = world.commit(cwd, 'backend/app/F1.php', 'x\n')
+    const text = readFileSync(path.join(cwd, PLAN('9.1')), 'utf8').replace('    status: pending\n',
+      `    status: checkpointed\n    baseline_commit: ${baseline}\n    checkpoint_commit: ${checkpoint}\n    receipt_refs:\n      implementation:\n        path: r.json\n        digest: sha256:${'c'.repeat(64)}\n`)
+    world.commit(cwd, PLAN('9.1'), text, 'plan checkpoint')
+  } }
+  const findings = [{ id: 'F-1', class: 'VALID', summary: 'real', paths: ['backend/app/F1.php'] }, { id: 'F-2', class: 'VALID', summary: 'new', paths: ['b.php'], unexplained: true }]
+  mixed.script.reviewers.push({ status: 'CHANGES_REQUIRED', reasons: [], verdict: 'CHANGES_REQUIRED', findings, reviewer, recorded: false, unexplained_new_findings: ['F-2'] }, { status: 'RECORDED', reasons: [], verdict: 'APPROVE' })
+  mixed.run()
+  assert.equal(mixed.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(mixed.story('9.1').stop))
+  assert.deepEqual(mixed.runner.map(item => item.operation), ['prepare-rework', 'apply-rework'])
+  assert.ok(mixed.story('9.1').flags.A.includes('UNEXPLAINED_NEW_FINDING:F-2'))
 })
 
 test('a forbidden flag or any other reviewer status parks the Story with the reason', t => {

@@ -30,6 +30,9 @@ export function moveWorkerContract(worktree, taskId, attempt) {
   if (existsSync(target)) return failure('ATTEMPT_EVIDENCE_EXISTS')
   mkdirSync(path.dirname(target), { recursive: true })
   renameSync(source, target)
+  // checks.json (run-worker-check input) travels with the contract it belongs to.
+  const checks = path.join(sourceDirectory, 'checks.json')
+  if (existsSync(checks)) renameSync(checks, path.join(path.dirname(target), `checks-attempt-${attempt}.json`))
   if (!readdirSync(sourceDirectory).length) rmdirSync(sourceDirectory)
   return { status: 'MOVED', reasons: [], source: rel(root, source), target: rel(root, target) }
 }

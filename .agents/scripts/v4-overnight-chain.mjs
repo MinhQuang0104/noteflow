@@ -14,6 +14,7 @@ import { expectedReworkAttempt, reworkAttemptSnapshot } from './v4-action-kernel
 import { handoffPaths } from './v4-plan-template.mjs'
 import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
+import { modelFor } from './v4-model-tiers.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
@@ -200,6 +201,7 @@ function ownerAction(ctx, story, stop) {
   if (reason.startsWith('BUDGET_')) return `Story ${story.id} hit its budget (${reason}). A new authorize only affects Stories started after it, because a running Story trusts the authorization from its chain base. Revoke the Story and start it over, or wait for a kernel extend path.`
   if (['NO_AUTHORIZATION', 'REVOKED'].includes(reason) || reason.startsWith('CHAIN_') && !['CHAIN_MERGE_CONFLICT', 'CHAIN_CONTROL_FILE_TOUCHED'].includes(reason)) return `Check the chain authorization for Story ${story.id} (expiry, Plan digest, budgets); re-run authorize-chain if it changed, then rerun the chain.`
   if (reason.startsWith('AI_REVIEW_NEEDS_HUMAN') || reason === 'AI_REVIEW_FORBIDDEN_FLAG') return `Review the slice yourself in the ${where} (owner review), then rerun the chain.`
+  if (reason === 'AI_REVIEW_UNEXPLAINED_NEW_FINDING') return `The AI reviewer reported a new finding on code unchanged since its previous review without saying why it missed it before (${stop.detail ?? ''}). Review the finding in the ${where}: if it is real, rework the slice by hand; if not, approve the slice yourself. The driver did not rework it.`
   if (reason.startsWith('PLAN_MAINTENANCE_')) return `Decide the proposed Plan or product-intent change in the ${where} (the Lead may not make it), then rerun the chain.`
   if (reason === 'HUMAN_GATE_NOT_FINALIZED') return `Inspect the ${where}: the Plan asks for the Human Gate but finalization is not proven. Fix it, then rerun the chain.`
   return `Open the ${where}, read the stop reasons, fix the cause and rerun the chain, or abandon the Story with ${abort}.`
@@ -248,10 +250,10 @@ function withUsageLimit(ctx, run, story, label, state, attempt) {
 }
 
 // Real spend per session, split by kind (child / reviewer). costUsd stays the known total. A missing number is recorded as null, never as 0.
-export function addCost(log, kind, step, value) {
+export function addCost(log, kind, step, value, model = null) {
   const usd = value === null || value === undefined || value === '' ? NaN : Number(value)
   const known = Number.isFinite(usd)
-  ;(log.sessions ??= []).push({ kind, step, usd: known ? usd : null })
+  ;(log.sessions ??= []).push({ kind, step, ...(model ? { model } : {}), usd: known ? usd : null })
   if (known) log.costUsd = Math.round((log.costUsd + usd) * 10000) / 10000
 }
 
@@ -270,8 +272,8 @@ export function costsByKind(sessions = [], workerSlices = 0) {
 function runChild(ctx, run, story, label, prompt, state) {
   return withUsageLimit(ctx, run, story, label, state, resumed => {
     run.counter += 1
-    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter)
-    addCost(story.log, 'child', label, out.parsed?.total_cost_usd)
+    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label)
+    addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model)
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
     const ended = out.summary.terminal_reason !== 'completed' || out.parsed?.is_error === true
@@ -412,7 +414,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   // Durable memory of every AI verdict of this Story: the reviewer reads the open findings from it, the driver appends to it.
   const common = git(ctx, story.worktree, ['rev-parse', '--git-common-dir'])
   const historyFile = path.join(path.resolve(story.worktree, common), 'noteflow-v4-runs', 'ai-reviews', `${story.id}.json`)
-  args.push('--history-file', historyFile)
+  args.push('--history-file', historyFile, '--model', modelFor('ai_review', ctx.childModels))
   let invalid = 0
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
@@ -425,7 +427,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
     if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
     const result = verdict.result
-    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd)
+    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd, modelFor('ai_review', ctx.childModels))
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
     if (result.verdict) {
       try {
@@ -441,6 +443,13 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     }
     if (result.status === 'CHANGES_REQUIRED') {
       if ((result.findings ?? []).some(item => item.class === 'NEEDS_HUMAN_DECISION')) return { kind: 'BLOCKED', reasons: ['AI_REVIEW_NEEDS_HUMAN_DECISION'], detail: (result.findings ?? []).filter(item => item.class === 'NEEDS_HUMAN_DECISION').map(item => item.summary).join(' | ') }
+      // A new finding on code unchanged since the previous review that explains no earlier miss is flagged, and alone it never reworks.
+      const unexplained = result.unexplained_new_findings ?? []
+      if (unexplained.length) log.unexplained[slice] = [...new Set([...(log.unexplained[slice] ?? []), ...unexplained])]
+      const valid = (result.findings ?? []).filter(item => item.class === 'VALID')
+      if (unexplained.length && valid.every(item => unexplained.includes(item.id))) {
+        return { kind: 'BLOCKED', human: true, reasons: ['AI_REVIEW_UNEXPLAINED_NEW_FINDING'], detail: `new finding(s) on code unchanged since the previous review, without a missed_reason: ${unexplained.join(', ')}` }
+      }
       const reworked = reworkWith(ctx, story, slice, result, git(ctx, story.worktree, ['rev-parse', 'HEAD']))
       if (reworked.status !== 'APPLIED') return { kind: 'BLOCKED', reasons: reworked.reasons }
       log.reworkRounds += 1
@@ -536,7 +545,7 @@ function storyLoop(ctx, run, story, state) {
       const stop = reviewStep(ctx, run, story, status, head, state, log)
       if (!stop) continue
       if (stop.kind === 'RUN_STOP' || stop.kind === 'DEADLINE') { log.stop = stop; return log }
-      return park(ctx, story, log, stop.reasons, { detail: stop.detail, dirty: stop.dirty, next_action: status.next_action, human: false })
+      return park(ctx, story, log, stop.reasons, { detail: stop.detail, dirty: stop.dirty, next_action: status.next_action, human: stop.human ?? false })
     }
     if (status.status !== 'CONTINUE') {
       return park(ctx, story, log, reasons.length ? reasons : ['STOPPED'], { next_action: status.next_action ?? null, budgets: status.budgets_remaining ?? null })
@@ -566,7 +575,7 @@ function storyLoop(ctx, run, story, state) {
 // ---------- starting a Story ----------
 
 function newLog(ctx, id) {
-  return { id, actions: [], stop: null, startedAt: ctx.now().toISOString(), costUsd: 0, reviews: [], reviewSessions: 0, reworkRounds: 0, maintenanceRefreshes: [] }
+  return { id, actions: [], stop: null, startedAt: ctx.now().toISOString(), costUsd: 0, reviews: [], reviewSessions: 0, reworkRounds: 0, maintenanceRefreshes: [], unexplained: {} }
 }
 
 function startStory(ctx, run, entry, session, state) {
@@ -798,7 +807,7 @@ export function runChain(ctx) {
     const decisions = decisionsFor(story?.worktree, entry.id)
     log.reworkRounds = Math.max(log.reworkRounds, story ? reworkCount(story.worktree, story.id) : 0)
     report.stories.push({ ...storyEntry(ctx, log, { slices: info.slices, workerSlices: info.workerSlices }), worktree: story?.worktree ?? null, generation: story?.generation ?? null, decisions,
-      flags: Object.fromEntries(decisions.aiReviews.map(item => [item.slice_id, info.flagsOf(item.slice_id)])) })
+      flags: Object.fromEntries([...new Set([...decisions.aiReviews.map(item => item.slice_id), ...Object.keys(log.unexplained ?? {})])].map(slice => [slice, [...info.flagsOf(slice), ...(log.unexplained?.[slice] ?? []).map(id => `UNEXPLAINED_NEW_FINDING:${id}`)]])) })
     if (log.stop?.kind === 'RUN_STOP') { report.runStop = log.stop.reasons; report.stories.at(-1).outcome = 'RUN_STOP'; break }
     if (log.stop?.kind === 'DEADLINE') break
   }

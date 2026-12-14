@@ -67,3 +67,22 @@ export function openFindings(history, { slice, scope = [] }) {
   }
   return open
 }
+
+/** Latest history entry of the slice that names a reviewed commit, or null. */
+export function previousReview(history, slice) {
+  return [...history.entries].reverse().find(entry => entry.slice === slice && entry.reviewed_commit) ?? null
+}
+
+/** Scope entries (files or directories) that hold none of the files changed since the previous review. */
+export const unchangedScope = (scope, changedFiles) => scope.filter(entry => !changedFiles.some(file => covers(entry, file) || covers(file, entry)))
+
+/**
+ * Ids of NEW VALID or NEEDS_HUMAN_DECISION findings on code unchanged since the previous review that give no missed_reason.
+ * Carried findings are not new. A finding without paths cannot be placed on unchanged code, so it is never unexplained.
+ */
+export function unexplainedNewFindings(findings, changedFiles) {
+  if (!Array.isArray(changedFiles)) return []
+  return (findings ?? []).filter(item => !item.carried_from && OPEN_CLASSES.includes(item.class) && Array.isArray(item.paths) && item.paths.length > 0 &&
+    !item.paths.some(file => changedFiles.some(changed => covers(file, changed) || covers(changed, file))) &&
+    !(typeof item.missed_reason === 'string' && item.missed_reason.trim())).map(item => item.id)
+}

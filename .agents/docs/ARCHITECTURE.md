@@ -101,6 +101,11 @@ Human Gate moves to the morning (`complete_story`, `record-complete`), and
 `promote --through <id>` opens the pull request into `develop`. `reject` and
 `revoke` are the owner's undo and kill switch.
 
+Model tiers: child `claude -p` sessions get `--model` from the one table in
+`.agents/scripts/v4-model-tiers.mjs` (implement, rework and AI review on Opus 5.5;
+verify and finalize on Sonnet 5.5). `ctx.childModels` overrides a known kind, and
+reports record the model per session.
+
 ## 3. Components
 
 ### Entry and routing

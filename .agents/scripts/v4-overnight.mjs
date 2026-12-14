@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { modelFor } from './v4-model-tiers.mjs'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
@@ -342,19 +343,21 @@ export function childResult(text) {
 }
 
 export function spawnChild(ctx, runDir, story, status, head, index) {
-  return launchChild(ctx, runDir, story, childPrompt(story, status, head), index).summary
+  return launchChild(ctx, runDir, story, childPrompt(story, status, head), index, status.next_action?.kind).summary
 }
 
 // Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
-export function launchChild(ctx, runDir, story, prompt, index) {
-  const args = ['-p', '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
+// `kind` (or a `kind/slice` label) picks the model from the shared tier table.
+export function launchChild(ctx, runDir, story, prompt, index, kind) {
+  const model = modelFor(kind, ctx.childModels)
+  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
   const result = ctx.exec(ctx.claude, args, { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs })
   writeFileSync(path.join(runDir, `child-${index}-${story.id}.json`), result.stdout || result.stderr || '')
   let parsed = null
   try { parsed = JSON.parse(result.stdout) } catch {}
-  const summary = { exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
+  const summary = { model, exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
     // Claude's own end reason ('completed' on a normal finish, e.g. 'api_error' on a usage limit).
     terminal_reason: parsed?.terminal_reason ?? (parsed ? null : result.error ?? 'NO_JSON_OUTPUT'),
     denials: (parsed?.permission_denials ?? []).map(item => item.tool_input?.command ?? item.tool_input?.file_path ?? item.tool_name) }
@@ -473,7 +476,7 @@ export function renderReport(report) {
     if (stop.detail) lines.push(`- Child said: ${stop.detail}`)
     if (stop.terminal_reason) lines.push(`- Last child ended: ${stop.terminal_reason}`)
     if (stop.dirty?.length) lines.push(`- Uncommitted in the worktree (resume or discard is your decision): ${stop.dirty.join(' | ')}`)
-    lines.push(`- Actions run: ${story.actions.length}${story.actions.length ? ` (${story.actions.map(action => `${action.kind}${action.slice ? `/${action.slice}` : ''}→${action.status}`).join(', ')})` : ''}`)
+    lines.push(`- Actions run: ${story.actions.length}${story.actions.length ? ` (${story.actions.map(action => `${action.kind}${action.slice ? `/${action.slice}` : ''}${action.model ? ` [${action.model}]` : ''}→${action.status}`).join(', ')})` : ''}`)
     const denials = story.actions.flatMap(action => action.denials ?? [])
     if (denials.length) lines.push(`- Permission denials: ${denials.join(' | ')}`)
     lines.push('')
@@ -496,7 +499,7 @@ export function renderRunSummary(report) {
       : stop.ownerAction ?? (stop.kind === 'HUMAN_STOP' ? 'resume Story after the human stop' : null)
     if (todo) lines.push(`  owner: ${String(todo).slice(0, 220)}`)
     const sessions = story.stats?.sessions ?? []
-    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
+    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step}${item.model ? ` [${item.model}]` : ''} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
     total += Number(story.stats?.costUsd) || 0
     if (sessions.some(item => item.usd !== null && item.usd !== undefined) || Number(story.stats?.costUsd) > 0) recorded = true
     if (story.stats?.costs?.worker?.status === 'UNKNOWN') unknownWorker.push(`${story.id} (${story.stats.costs.worker.slices} slice(s))`)

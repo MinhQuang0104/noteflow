@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -198,6 +199,40 @@ test('builder emits a Claude worker contract with pinned model, settings and lau
     }
     assert.equal(fixture.git(['status', '--porcelain', '--', '.agent-state']), '')
   } finally { fixture.cleanup() }
+})
+
+test('Claude contract lists the slice obligations with runner commands and writes checks.json', () => {
+  const { fixture, preamble, expectedHead } = agyFixture()
+  try {
+    writeFileSync(fixture.paths.plan, readFileSync(fixture.paths.plan, 'utf8')
+      .replace('executor: agy', 'executor: claude')
+      .replace('[node --test src/a.test.js]', '[node --test src/a.test.js, "x.spec.ts proves y", npm run lint in frontend]'))
+    const out = path.join(fixture.root, '.orca-contract', 'contract.md')
+    const result = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
+    assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+    const bytes = readFileSync(out, 'utf8')
+    assert.match(bytes, /- Check 1: node --test src\/a\.test\.js; run: node \.agents\/scripts\/run-worker-check\.mjs 1/)
+    assert.match(bytes, /- Obligation 2 \(evidence, no runnable command\): x\.spec\.ts proves y/)
+    assert.match(bytes, /run-worker-check\.mjs 3/)
+    assert.match(bytes, /never print it whole/)
+    assert.match(bytes, /- Relevant ACs: - T-1:/)
+    assert.doesNotMatch(bytes, /Relevant ACs:.*T-2/s)
+    const checks = JSON.parse(readFileSync(path.join(fixture.root, '.orca-contract', 'checks.json'), 'utf8'))
+    assert.match(bytes, new RegExp(`^Checks manifest sha256: ${createHash('sha256').update(readFileSync(path.join(fixture.root, '.orca-contract', 'checks.json'))).digest('hex')}$`, 'm'))
+    assert.deepEqual(checks, {
+      log_dir: '.agent-state/v4-auto/workers/task-1/logs/attempt-1',
+      checks: [
+        { index: 1, command: 'node --test src/a.test.js', cwd: null },
+        { index: 3, command: 'npm run lint', cwd: 'frontend' },
+      ],
+    })
+  } finally { fixture.cleanup() }
+})
+
+test('Claude worker settings allow the check runner', () => {
+  const allow = claudeWorkerSettings([]).permissions.allow
+  assert.ok(allow.includes('Bash(node .agents/scripts/run-worker-check.mjs*)'))
+  assert.ok(allow.includes('PowerShell(node .agents/scripts/run-worker-check.mjs*)'))
 })
 
 test('Claude worker settings allow the command inside each prose check, never the prose', () => {

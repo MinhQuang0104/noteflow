@@ -249,8 +249,11 @@ test('overnight story loop runs one restricted child per CONTINUE and stops at t
     assert.deepEqual(log.actions.map(action => [action.kind, action.status]), [['implement_slice', 'DONE'], ['verify_slice', 'HUMAN_REVIEW_REQUIRED']])
     const children = calls.filter(call => call.command === 'claude')
     assert.equal(children.length, 2)
+    assert.deepEqual(children.map(child => child.args[child.args.indexOf('--model') + 1]), ['claude-opus-5-5', 'claude-sonnet-5-5'])
+    assert.deepEqual(log.actions.map(action => action.model), ['claude-opus-5-5', 'claude-sonnet-5-5'])
     for (const child of children) {
-      assert.deepEqual(child.args.slice(0, 4), ['-p', '--restricted', '--tools', 'Bash,Read,Edit,Write,Glob,Grep'])
+      assert.deepEqual(child.args.slice(0, 2), ['-p', '--model'])
+      assert.deepEqual(child.args.slice(3, 6), ['--restricted', '--tools', 'Bash,Read,Edit,Write,Glob,Grep'])
       assert.equal(child.args[child.args.indexOf('--settings') + 1], path.join(f.root, '.agents/config/overnight-settings.json'))
       assert.ok(child.args.includes('--permission-prompts') && child.args.includes('none') && child.args.includes('--strict-mcp-config'))
       assert.deepEqual(child.args.slice(child.args.indexOf('--allowedTools') + 1), ['Bash(npm run type-check)'])
