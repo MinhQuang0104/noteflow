@@ -2,7 +2,7 @@
 
 ## Status
 
-**BUILT (phases C1-C5 on `arch/night-chain`: C1 9ff8ac4a, C2 068b9735, C3 be3ab240, C4a 928df020, C4b d131a47b, C5 see git log; develop merged at 16e26b56). Live pilot pending.** This record is a design
+**BUILT (phases C1-C5 on `arch/night-chain`: C1 9ff8ac4a, C2 068b9735, C3 be3ab240, C4a 928df020, C4b d131a47b, C5 see git log; develop merged at 16e26b56). Pilot 4.3 → 4.6 run 2026-12-13, both Stories promoted into `develop` via PR #50 (2026-12-14); lessons in §16.** This record is a design
 rationale. It is not loaded by the router or by any Runner action, and it grants
 no authority. Root `AGENTS.md`, the router and the Runner contracts stay
 authoritative. Each build phase (§12) goes through the V4 Lite migration lane
@@ -369,4 +369,53 @@ Deviations from the sections above, as built:
 - Slice time window (pilot 2026-12-13): a slice with a `baseline_commit` descending from the authorized head measures `elapsed_minutes` from its own first commit after that baseline (scope-path filter, else the first commit after it), so a later slice sharing scope paths with an earlier one no longer inherits the earlier slice's start. Budget-stop owner text now says a new `authorize` only reaches Stories started after it.
 - Driver tools come from the driver, kernel commands from the Story pin (pilot 2026-12-13): the AI reviewer runs by absolute path from the driver's own script directory (`driverNode`), with cwd = the Story worktree, so a Story started before a driver change cannot reject a newer reviewer flag (`--history-file` made Story 4.3 park with `AI_REVIEW_INVALID`). `story-registry`, `v4-story-runner` and `check-*` still run the copy pinned in the Story worktree; the reviewer records through that pinned kernel.
 
-Pilot (two Stories with a real dependency, then the rest of Epic 4 and 5) is not yet run.
+Pilot (two Stories with a real dependency) ran 2026-12-13; see §16. The rest of Epic 4 and 5 is not yet run.
+
+## 16. Pilot 2026-12-13/14: results and lessons
+
+Chain `epic4-pilot` (4.3 → 4.6). 15 driver runs over about two days, about USD 47.5 API-equivalent for the
+runs (about USD 92.7 including the Lead session). Both Stories reached `PROVISIONAL_DONE`, passed the
+morning Human Gate (4.3 `b5a5928e`, 4.6 `9b88e0c6`), were merged into `chain` by `record-complete` and
+promoted into `develop` by PR #50. Most runs stopped on driver or kernel defects, not on product code.
+What worked: usage-limit pause and resume (waits of 155 and 166 minutes), `--base-branch chain` worktrees,
+the Claude worker slice, AI review finding real defects (draft overwrite on create ack, edits lost in the
+`refreshSession` window, no retry after a network failure).
+
+Lessons, with their state:
+
+- **Anchor new Plan paths before a run.** `RECIPE_COVERAGE_MISSING` stopped both Stories at start. Fixed:
+  the driver anchors them (`PLAN_PATHS_ANCHORED`, token lever 3). Confirm on the next run.
+- **A started Story keeps its pinned kernel.** Kernel fixes merged mid-Story do not reach it (`BUDGET_TIME`,
+  reviewer `USAGE`); only driver-side code and a new owner authorization do. Rule: merge every kernel fix
+  before the chain starts its Stories. Open: a driver warning when a Story's pinned kernel lags `develop`.
+- **Owner decisions that move scope go into the target Plan at once.** The 4.3 split moved epoch-quarantine
+  recovery to Story 4.5; it must be written into the 4.5 Plan before 4.5 is queued (open).
+- **Child and worker prompts name exact commands.** A child refused undocumented Orca commands. Fixed (PR #44).
+- **Never write git config while a chain run is live** (`git push -u`, `branch --set-upstream`,
+  `orca worktree create`): the run stops with `GITCONFIG`. Push without `-u`, create worktrees after the run.
+- **Fix and continue works, but check the PR head before merging.** PR #44 merged at an older commit and two
+  fixes needed PR #45.
+- **One heavy suite at a time.** Queue `test:v4` after the chain run.
+- **Worker escalations reach the interactive Lead terminal** (the child inherits `ORCA_TERMINAL_HANDLE`);
+  do not acknowledge them there.
+- **AI review is useful but not stable.** Three runs on unchanged code gave three different verdicts; one
+  approved while known defects were present. Mitigated by review memory (PR #39) and `missed_reason`
+  (lever 7). The Human Gate stays the authority: read the AI review history, not only the final verdict.
+- **Morning gate needs the claim back.** The claim is released at `PROVISIONAL_DONE`, but `owner-payload`
+  `scope-form`, `approve-scope` and `complete` need one (`REGISTRY_CLAIM_REQUIRED`). Workaround used: the Lead
+  re-claims (`story-registry.mjs claim <id> --worktree <path> --lead-vendor claude --session <id>`), one
+  Story at a time because both hold `e2e-db`, and releases with `--generation N --merged` after
+  `record-complete`. Open: make the morning flow claim-free or have it re-claim itself.
+- **Report gaps.** 4.6 showed "AI-approved slices: none" although slice A was AI-reviewed; stats show `n/a`
+  for Stories finished in an earlier run (open).
+- **AC evidence is fallback only** (receipt-level PASS: 10 of 10 for 4.3, 7 of 7 for 4.6, none structured).
+  Weak for a Story with a migration and a contract change; consider requiring structured evidence for
+  HIGH-risk ACs.
+- **Cost came mostly from failed runs and a long Lead session.** Token levers 1–8 are merged; on the next
+  run measure Sonnet verify quality, context at a child's first action (target under 40K) and runs per
+  Story (target 1–2).
+
+Checklist before the next chain run: the claim and report gaps fixed; open Plan notes written (4.5);
+every kernel fix merged and `chain` synced with `develop`; fresh usage quota, Docker up, no other heavy
+suite; during the run no git config writes; in the morning read the report and AI review history, then
+approve Stories one by one in chain order.
