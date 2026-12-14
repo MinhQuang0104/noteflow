@@ -81,7 +81,7 @@ test('extension refuses another slice, bad input, a missing or revoked authoriza
       [extension({ action: 'authorize_autopilot' }), 'AUTOPILOT_EXTENSION_INVALID'],
       [extension({ budgets: {} }), 'AUTOPILOT_EXTENSION_INVALID']
     ]) assert.deepEqual(run('--extend-autopilot', value).reasons, [reason], value)
-    assert.deepEqual(run('--extend-autopilot', extension(), '--revoke-autopilot').reasons?.[0], 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>]')
+    assert.deepEqual(run('--extend-autopilot', extension(), '--revoke-autopilot').reasons?.[0], 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>] [--result-out <file under .agent-state/v4-scratch>]')
     assert.equal(f.git('rev-parse', 'HEAD'), head)
     assert.equal(run('--revoke-autopilot').status, 'APPLIED')
     assert.deepEqual(run('--extend-autopilot', extension()).reasons, ['AUTOPILOT_REVOKED'])
