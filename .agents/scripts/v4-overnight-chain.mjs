@@ -15,10 +15,11 @@ import { handoffPaths } from './v4-plan-template.mjs'
 import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { modelFor } from './v4-model-tiers.mjs'
-import { refreshChainAnchors } from './v4-chain-anchors.mjs'
+import { briefPointer } from './v4-child-brief.mjs'
+import { anchorPlanPaths, commitPlanPathAnchors, refreshChainAnchors, revertMaps } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
-  STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
+  STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, tryChildBrief, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
   driverNode, getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
 } from './v4-overnight.mjs'
 
@@ -333,14 +334,14 @@ function refreshMaintenance(ctx, story, log) {
   return null
 }
 
-export function reviewPrepPrompt(story, status, head, slice) {
+export function reviewPrepPrompt(story, status, head, slice, { brief = null } = {}) {
   const token = storyToken(story.id).replace('story-', '')
   const paths = handoffPaths(story.id, slice)
   return [
     `Overnight chain child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     `The driver, not you, reviews slice ${slice}: an independent AI reviewer reads the handoff you leave. Your task is only the verify half of verify_slice, and you must NOT record a review.`,
     'This step is the exception to the one-action rule above: autopilot-status returns STOP AI_REVIEW_REQUIRED, not CONTINUE. Follow only the instructions below.',
-    'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual.',
+    brief ? briefPointer(brief) : 'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual.',
     `The driver ran autopilot-status at HEAD ${head}: STOP AI_REVIEW_REQUIRED for slice ${slice}. Do not run autopilot-status yourself; the registry session is the driver's. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
     `Leave the exact verify payload at ${paths.payload} and the verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree): run the verify command with --result-out ${paths.result}, which writes the full result there and prints only a compact summary.`,
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
@@ -397,8 +398,13 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   const resultFile = path.join(story.worktree, paths.result)
   rmSync(resultFile, { force: true })
   const label = `verify_slice/${slice}`
-  const prep = runChild(ctx, run, story, label, resumed => childPrompt(story, status, head, { resume: resumed }) + '\n' + reviewPrepPrompt(story, status, head, slice), state)
-  log.actions.push({ kind: 'verify_slice', slice, head, ...prep.summary })
+  let briefInfo = null
+  const prep = runChild(ctx, run, story, label, resumed => {
+    const brief = tryChildBrief(ctx, log, story, status, head, { kind: 'review_prep', slice, resume: resumed })
+    briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
+    return childPrompt(story, status, head, { resume: resumed, brief }) + '\n' + reviewPrepPrompt(story, status, head, slice, { brief })
+  }, state)
+  log.actions.push({ kind: 'verify_slice', slice, head, ...(briefInfo ? { brief: briefInfo } : {}), ...prep.summary })
   if (prep.stopRun) return { kind: 'RUN_STOP', reasons: prep.stopRun }
   if (prep.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
   if (prep.summary.terminal_reason && prep.summary.terminal_reason !== 'completed') return { kind: 'BLOCKED', reasons: [`CHILD_ENDED:${prep.summary.terminal_reason}`], detail: prep.summary.reason, dirty: dirtyInventory(ctx, story.worktree) }
@@ -553,8 +559,13 @@ function storyLoop(ctx, run, story, state) {
     if (marker === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
     previous = marker
     node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING'])
-    const child = runChild(ctx, run, story, kind, resumed => childPrompt(story, status, head, { resume: resumed }), state)
-    log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...child.summary })
+    let briefInfo = null
+    const child = runChild(ctx, run, story, kind, resumed => {
+      const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id, resume: resumed })
+      briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
+      return childPrompt(story, status, head, { resume: resumed, brief })
+    }, state)
+    log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...(briefInfo ? { brief: briefInfo } : {}), ...child.summary })
     if (child.stopRun) { log.stop = { kind: 'RUN_STOP', reasons: child.stopRun }; return log }
     if (child.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
     const maintenance = refreshMaintenance(ctx, story, log)
@@ -584,8 +595,23 @@ function startStory(ctx, run, entry, session, state) {
   const tipPlan = frontmatter(readFileSync(path.join(ctx.chain.root, planRelative(entry.id)), 'utf8'))
   if (findStoryWorktree(ctx, ctx.root, entry.id)) return stopped(['STORY_WORKTREE_EXISTS'])
   // Recipes and feature maps are identical at the chain tip and in the worktree made from it, so check before creating one.
-  const uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
-  if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered })
+  let uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
+  if (uncovered.length) {
+    // Token lever 3: a new Plan path is anchored on the chain by the driver (the pilot's Lead did it by hand). Chain mode only.
+    const result = anchorPlanPaths(ctx.chain.root, tipPlan, uncovered)
+    if (result.unresolved.length) {
+      revertMaps(ctx.chain.root, [...new Set(result.anchored.map(item => item.map))])
+      return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered: result.unresolved.map(item => item.path), detail: result.unresolved.map(item => `${item.path}: ${item.reason}`).join(' | ') })
+    }
+    const committed = commitPlanPathAnchors(ctx.chain.root, entry.id, result.anchored)
+    if (committed.status !== 'COMMITTED') return stopped(['RECIPE_COVERAGE_MISSING', ...committed.reasons], { uncovered: result.anchored.map(item => item.path), detail: committed.detail })
+    ctx.chain.tip = committed.commit
+    run.events.push({ at: ctx.now().toISOString(), kind: 'PLAN_PATHS_ANCHORED', story: entry.id, paths: result.anchored.map(item => ({ path: item.path, map: item.map })), commit: committed.commit,
+      detail: `Plan paths anchored: ${result.anchored.length} (${committed.commit.slice(0, 8)})` })
+    rebaseline(ctx, state)
+    uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
+    if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered })
+  }
   const made = createStoryWorktree(ctx, entry.id, ctx.chain.branch)
   if (made.status !== 'CREATED') return stopped(made.reasons, made.detail ? { detail: made.detail } : {})
   const { worktree } = made
@@ -626,7 +652,7 @@ function dependencyBlocker(ctx, run, plan) {
 
 function storyEntry(ctx, log, extra = {}) {
   const outcome = log.stop?.kind === 'PROVISIONAL_DONE' ? 'PROVISIONAL_DONE' : log.stop?.kind === 'PARKED' ? 'PARKED' : log.stop?.kind === 'DEADLINE' ? 'UNFINISHED' : log.stop?.kind ?? 'NOT_RUN'
-  return { id: log.id, outcome, stop: log.stop, ...extra, actions: log.actions, reviews: log.reviews, maintenanceRefreshes: log.maintenanceRefreshes,
+  return { id: log.id, outcome, stop: log.stop, ...extra, actions: log.actions, reviews: log.reviews, maintenanceRefreshes: log.maintenanceRefreshes, notes: log.notes ?? [],
     chainMergeCommit: log.chainMergeCommit ?? null, finalCommit: log.finalCommit ?? null, anchors: log.anchors ?? null,
     stats: { slices: extra.slices ?? null, reworkRounds: log.reworkRounds, reviewSessions: log.reviewSessions, minutes: minutes(new Date(log.startedAt), ctx.now()), costUsd: log.costUsd,
       costs: costsByKind(log.sessions, extra.workerSlices ?? 0), sessions: log.sessions ?? [] } }
