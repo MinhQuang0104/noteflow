@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modelFor } from './v4-model-tiers.mjs'
+import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules } from './v4-child-brief.mjs'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
@@ -306,34 +307,33 @@ export function baselineViolations(before, after) {
 // ---------- run (unattended) ----------
 
 // Token lever 6: child output is billed at the Opus output rate; the driver reads only the result line, so long reports are waste.
-export const SHORT_REPLY_RULE = 'Reply with at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line. No long reports, no restating diffs, logs, JSON or receipt contents; the driver reads the files itself.'
+// The rule strings live in v4-child-brief.mjs (token lever 4): the prompt and the child brief carry the very same text.
+export { SHORT_REPLY_RULE }
 
-export function childPrompt(story, status, head, { resume = false } = {}) {
+export function childPrompt(story, status, head, { resume = false, brief = null } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
-    'This is an explicit Story request for exactly one V4 Runner action. Read AGENTS.md and the router as usual.',
-    'Before building any Runner payload, read .agents/skills/v4-story-runner/references/runner-payloads.md in this worktree if it exists; it lists the prepare-then-act sequence, payload fields, plan_template tokens and Windows pitfalls.',
+    'This is an explicit Story request for exactly one V4 Runner action.' + (brief ? '' : ' Read AGENTS.md and the router as usual.'),
+    brief ? briefPointer(brief) : 'Before building any Runner payload, read .agents/skills/v4-story-runner/references/runner-payloads.md in this worktree if it exists; it lists the prepare-then-act sequence, payload fields, plan_template tokens and Windows pitfalls.',
     `The driver ran autopilot-status at HEAD ${head}: CONTINUE with next_action ${status.next_action?.kind}. Do not run autopilot-status yourself; the registry session is the driver's.`,
     `Load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
-    'Never run owner operations, never integrate, push, commit by hand, or edit control-plane or BMAD files. If the action reaches a human or blocked stop, report it and stop.',
-    'Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head. Never redirect output with > or >>. The runner prints large JSON: for verify (and any runner command whose result you must keep) pass --result-out .agent-state/v4-scratch/<name>.json, which writes the full result there and prints only a compact summary. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.',
-    'Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.',
-    'Checks, spelled exactly: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test (or e2e); focused backend runs as MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend <container> php artisan test --filter=<Name>, and the same prefix with vendor/bin/pint --test or composer analyse, where <container> is the noteflow-test-*-backend-test-1 name from docker ps; frontend and e2e scripts as npm --prefix frontend run <script> and npm --prefix tests/e2e run <script>.',
-    'Full suites (scripts/local.ps1 test or e2e, npm --prefix tests/e2e run test) may wait up to 60 minutes in the machine-wide heavy test queue: run them with run_in_background and wait for the result. Output with HEAVY_RUN QUEUE_TIMEOUT or CANCELLED means the suite never ran: stop with BLOCKED, do not record it as a failed check.',
-    'For a worker slice (executor: agy or claude), follow references/agy-executor.md, plus references/agy-transport.md for agy or references/claude-worker-transport.md for claude: Orca is allowed only as orca orchestration <subcommand> and orca terminal <subcommand>, spelled as those files spell them. Do not probe with orca --help or any other orca command; a denied probe is not a blocker.',
-    // Epic 4 pilot run 13: a child stopped on the uncommitted changes of a worker that was still running after a usage-limit pause.
-    'In a worker slice, uncommitted changes in the Story worktree together with .orca-contract/contract.md are the work in progress of a worker an earlier child dispatched, not an unknown leftover: find its Task with orca orchestration task-list --json (title "<executor>-worker <id>-<slice>"), inspect its Dispatch with orca orchestration worker-show --dispatch <dispatch-id> --json, and if it is live keep supervising it (orca orchestration check --wait --types worker_done,escalation,question) instead of stopping; if it ended without worker_done, continue as the transport file says for a stopped worker. Never discard or overwrite those changes yourself.',
-    // Epic 4 pilot run 11: a Story pinned before the transport doc spelled these out stopped as undocumented. The driver states them.
-    'Create the worker Run and Task when absent with exactly: orca orchestration run-create --objective "Story <id> slice <slice>: <one-line goal> (Claude worker)" --json (gives run_…), then orca orchestration task-create --run <run-id> --task-title "<executor>-worker <id>-<slice>" --spec "Story <id> slice <slice>: follow .orca-contract/contract.md in the Story worktree" --json (gives task_…). A correction reuses them (orca orchestration task-list --json, by title). The worktree selector for orca terminal create is path:<absolute Story worktree path>.',
-    `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${String(story.id).replace('.', '-')}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${String(story.id).replace('.', '-')}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as agy-executor.md says. If that file is missing, stop with BLOCKED.`,
-    'For verify_slice, run every Plan verification obligation that no check spec holds, such as powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e, after verify and before stopping. If any fails, stop with FAILED and name the failing obligation and tests; never report HUMAN_REVIEW_REQUIRED while an obligation fails or was not run. A record-review APPROVE must add each such run to review.commands and cite every obligation in review.obligation_evidence, as references/runner-payloads.md shows.',
-    resume
-      ? 'An earlier child for this exact action ended at the account usage limit. Uncommitted changes in this worktree are that child\'s partial work of this same action: inspect them with git status and git diff and continue from them instead of stopping. Never delete or discard them, and stay inside the action\'s scope.'
-      : 'If this worktree already has uncommitted changes when you start (an earlier child was interrupted), do not delete, overwrite, stage or commit them: stop with BLOCKED and list them; the owner decides whether to resume or discard.',
-    'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.',
-    'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
-    SHORT_REPLY_RULE,
+    ...childSafetyRules(story, { resume })
   ].join('\n')
+}
+
+/**
+ * Builds the child brief for one step (token lever 4). Never throws: on any failure the run log gets CHILD_BRIEF_FAILED and the
+ * caller falls back to the plain prompt. `ctx.buildBrief` replaces the builder (tests).
+ */
+export function tryChildBrief(ctx, log, story, status, head, { kind, slice, resume = false } = {}) {
+  try {
+    const brief = (ctx.buildBrief ?? buildChildBrief)({ worktree: story.worktree, story, status, head, kind, slice, resume, exec: ctx.exec, modelOverrides: ctx.childModels })
+    if (log) (log.notes ??= []).push({ kind: 'CHILD_BRIEF', story: story.id, step: kind, slice: slice ?? null, chars: brief.chars, tokens: brief.tokens, file: brief.relative })
+    return brief
+  } catch (error) {
+    if (log) (log.notes ??= []).push({ kind: 'CHILD_BRIEF_FAILED', story: story.id, step: kind, slice: slice ?? null, message: `CHILD_BRIEF_FAILED: ${error?.message ?? error}` })
+    return null
+  }
 }
 
 export function childResult(text) {
@@ -342,8 +342,11 @@ export function childResult(text) {
   return { status, reason: reason.join(' ') }
 }
 
-export function spawnChild(ctx, runDir, story, status, head, index) {
-  return launchChild(ctx, runDir, story, childPrompt(story, status, head), index, status.next_action?.kind).summary
+export function spawnChild(ctx, runDir, story, status, head, index, log) {
+  const kind = status.next_action?.kind
+  const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id })
+  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief }), index, kind).summary
+  return brief ? { ...summary, brief: { chars: brief.chars, tokens: brief.tokens } } : summary
 }
 
 // Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
@@ -440,7 +443,7 @@ export function runStory(ctx, story, runDir, baseline, counter) {
     previous = marker
     node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING'])
     counter.value += 1
-    const child = spawnChild(ctx, runDir, story, status, head, counter.value)
+    const child = spawnChild(ctx, runDir, story, status, head, counter.value, log)
     log.actions.push({ kind, slice: status.next_action?.slice_id ?? null, head, ...child })
     const violations = baselineViolations(baseline, captureBaseline(ctx, ctx.stories))
     if (violations.length) { log.stop = { kind: 'RUN_STOP', reasons: violations }; return log }

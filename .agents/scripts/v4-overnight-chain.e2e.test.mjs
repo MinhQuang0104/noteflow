@@ -175,3 +175,48 @@ test('an unresolvable or control-plane new Plan path parks RECIPE_COVERAGE_MISSI
   assert.equal(existsSync(w.wt('9.1')) || existsSync(w.wt('9.2')), false)
   assertSafe(w, developBefore)
 })
+
+// Night chain token lever 4: the driver builds a child brief per child; a failing builder never stops the run.
+const briefStory = { id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }
+function briefRun(t, tweak) {
+  const w = world(t, { stories: [briefStory] })
+  tweak?.(w)
+  w.statuses('9.1', cont('implement_slice', 'A'), review('A'), cont('finalize_story', 'story'), gate)
+  w.script.children.push(
+    { effect: (world, cwd) => world.commit(cwd, 'backend/app/F1.php', 'x\n') },
+    { effect: writeHandoff('9.1', 'A') },
+    { status: 'HUMAN_REVIEW_REQUIRED', reason: 'finalized to review', effect: (world, cwd) => world.commit(cwd, 'backend/app/final.txt', 'f\n') })
+  w.script.reviewers.push(approve)
+  w.run()
+  return w
+}
+
+test('every child prompt points at a child brief that exists in the Story worktree, and the run log records its size', t => {
+  const w = briefRun(t)
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  const prompts = w.calls.filter(call => call.command === 'claude').map(call => call.input)
+  assert.equal(prompts.length, 3)
+  for (const prompt of prompts) {
+    const match = /Read the child brief at (\.agent-state\/v4-scratch\/child-brief-[^ ]+\.md) first/.exec(prompt)
+    assert.ok(match, prompt.slice(0, 300))
+    assert.ok(existsSync(path.join(w.wt('9.1'), match[1])), `${match[1]} missing`)
+    assert.equal(prompt.includes('Read AGENTS.md and the router as usual.'), false)
+  }
+  assert.ok(prompts.some(prompt => prompt.includes('child-brief-review_prep-A.md')))
+  const notes = w.story('9.1').notes.filter(note => note.kind === 'CHILD_BRIEF')
+  assert.deepEqual(notes.map(note => note.step), ['implement_slice', 'review_prep', 'finalize_story'])
+  for (const note of notes) assert.ok(note.chars > 0 && note.tokens === Math.ceil(note.chars / 4))
+  assert.ok(w.story('9.1').actions.every(action => action.brief?.tokens > 0))
+})
+
+test('a failing child brief falls back to the plain prompt, records CHILD_BRIEF_FAILED and never stops the run', t => {
+  const w = briefRun(t, world => { world.ctx.buildBrief = () => { throw new Error('boom') } })
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  const prompts = w.calls.filter(call => call.command === 'claude').map(call => call.input)
+  assert.equal(prompts.length, 3)
+  for (const prompt of prompts) { assert.ok(prompt.includes('Read AGENTS.md')); assert.equal(prompt.includes('child brief'), false) }
+  const failed = w.story('9.1').notes.filter(note => note.kind === 'CHILD_BRIEF_FAILED')
+  assert.equal(failed.length, 3)
+  assert.ok(failed.every(note => note.message === 'CHILD_BRIEF_FAILED: boom'))
+  assert.equal(w.story('9.1').actions.some(action => action.brief), false)
+})
