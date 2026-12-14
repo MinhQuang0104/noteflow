@@ -82,7 +82,7 @@ test('overnight child settings allow lead-payload implement|verify|review, keep 
   assert.equal(allow.includes('Bash(node .agents/scripts/lead-payload.mjs *)'), false)
   assert.ok(deny.includes('Bash(*aiReviewer*)'))
   assert.equal(allow.some(rule => />/.test(rule)), false)
-  for (const file of ['v4-overnight.mjs', 'v4-overnight-chain.mjs']) assert.match(read(`.agents/scripts/${file}`), /Never redirect output with > or >>/, file)
+  for (const file of ['v4-child-brief.mjs', 'v4-overnight-chain.mjs']) assert.match(read(`.agents/scripts/${file}`), /Never redirect output with > or >>/, file)
 })
 
 // Pilot 2026-12-13: a child running finalize_story was denied finalize-story.mjs. Allow exactly the Lead command; owner operations stay denied.
