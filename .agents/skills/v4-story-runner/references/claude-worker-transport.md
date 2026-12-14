@@ -64,7 +64,7 @@ commands. A check is prose around a command: `checkCommand` in
 `powershell.exe` or `Invoke-Pester` command, drops a trailing `in <dir>`,
 `from the Story worktree …` or ` - …` description, and ignores behaviour
 statements (`x.spec.ts proves …`). Each command is allowed as written and, with
-a directory, as `cd <dir> && <command>`. Denied: commits, pushes, history and branch changes, `gh`, installs,
+a directory, as `cd <dir> && <command>`. Also allowed: `node .agents/scripts/run-worker-check.mjs <index> [--tail <n>]`, which runs only the indexed check from `.orca-contract/checks.json`, writes the full output to `.agent-state/v4-auto/workers/<task-id>/logs/attempt-<n>/check-<index>.log` and prints the exit code, up to 20 failure lines and the last 40 lines. The contract tells the worker to use it, and on failure to read the log with Grep or Read offset/limit. The direct check permissions stay as a fallback. The contract is narrow on purpose (slice tasks/ACs, scope, slice risk, obligations) to keep the worker's per-turn context small. Denied: commits, pushes, history and branch changes, `gh`, installs,
 other `orca` commands, lifecycle scripts, and web tools. A denied call is not a
 prompt: the worker must send an `escalation`. As with AGY, the guardrails that
 decide acceptance are the isolated worktree, the contract scope, the mechanical

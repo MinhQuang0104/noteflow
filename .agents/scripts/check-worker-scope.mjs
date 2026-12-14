@@ -13,6 +13,7 @@ const EXIT = { PASS: 0, FAIL: 1, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40}$/
 const SHA256 = /^[0-9a-f]{64}$/
 const CONTRACT_PATH = '.orca-contract/contract.md'
+const DELIVERY_PATHS = new Set([CONTRACT_PATH, '.orca-contract/checks.json'])
 const MAX_OUTPUT = 64 * 1024 * 1024
 const USAGE = 'USAGE: check --worktree <path> --base <sha> --allow <path|dir/> [--allow ...] [--contract-sha256 <hex>] [--forbid-commits]'
 
@@ -101,7 +102,7 @@ export function inspectScope(worktree, base, allowedInput, options = {}) {
     }
     result.changed = changedPaths(root, base)
     for (const entry of result.changed) {
-      if (entry.path === CONTRACT_PATH && entry.sources.includes('untracked')) continue
+      if (DELIVERY_PATHS.has(entry.path) && entry.sources.includes('untracked')) continue
       if (!isAllowed(entry.path, result.allowed)) {
         result.violations.push({ path: entry.path, reason: entry.sources.includes('deleted') ? 'OUT_OF_SCOPE_DELETE' : 'OUT_OF_SCOPE_CHANGE' })
       }
