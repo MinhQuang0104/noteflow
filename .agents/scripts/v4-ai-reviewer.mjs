@@ -137,6 +137,13 @@ function defaultRecord(worktree, storyId, head, file, leadGeneration) {
  * claude, `deps.record` runs the kernel's record-review; both are replaced in tests.
  */
 export function runAiReview(options, deps = {}) {
+  const meta = {}
+  const result = reviewOnce(options, { ...deps, meta })
+  // The driver sums the real spend of the reviewer session (claude -p total_cost_usd) into its report.
+  return meta.costUsd === undefined ? result : { ...result, cost_usd: meta.costUsd }
+}
+
+function reviewOnce(options, deps = {}) {
   deps = { exec: defaultExec, record: defaultRecord, claude: resolveClaudeForReview(), ...deps }
   try {
     const worktree = path.resolve(options.worktree ?? '')
@@ -169,6 +176,7 @@ export function runAiReview(options, deps = {}) {
 
     const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.timeoutMs ?? 1800000)
     writeFileSync(`${stem}-output.json`, result.stdout || result.stderr || '')
+    if (Number.isFinite(Number(parsed?.total_cost_usd))) deps.meta.costUsd = Number(parsed.total_cost_usd)
     // The detail lets the night chain driver tell an account usage limit (a pause) from a real failure.
     if (!parsed || parsed.is_error === true) return stop('REVIEWER_FAILED', result.error ?? parsed?.subtype ?? 'NO_JSON_OUTPUT',
       { transcript: `${stem}-output.json`, terminal_reason: parsed?.terminal_reason ?? null, detail: String(parsed?.result ?? result.stderr ?? '').slice(0, 500) })

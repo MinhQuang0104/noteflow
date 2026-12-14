@@ -304,6 +304,9 @@ export function baselineViolations(before, after) {
 
 // ---------- run (unattended) ----------
 
+// Token lever 6: child output is billed at the Opus output rate; the driver reads only the result line, so long reports are waste.
+export const SHORT_REPLY_RULE = 'Reply with at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line. No long reports, no restating diffs, logs, JSON or receipt contents; the driver reads the files itself.'
+
 export function childPrompt(story, status, head, { resume = false } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
@@ -312,7 +315,7 @@ export function childPrompt(story, status, head, { resume = false } = {}) {
     `The driver ran autopilot-status at HEAD ${head}: CONTINUE with next_action ${status.next_action?.kind}. Do not run autopilot-status yourself; the registry session is the driver's.`,
     `Load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
     'Never run owner operations, never integrate, push, commit by hand, or edit control-plane or BMAD files. If the action reaches a human or blocked stop, report it and stop.',
-    'Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head. Never redirect output with > or >>: the runner prints JSON, so save a result file with the Write tool (the exact stdout, unchanged) into .agent-state/v4-scratch/.',
+    'Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head. Never redirect output with > or >>. The runner prints large JSON: for verify (and any runner command whose result you must keep) pass --result-out .agent-state/v4-scratch/<name>.json, which writes the full result there and prints only a compact summary. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.',
     'Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.',
     'Checks, spelled exactly: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test (or e2e); focused backend runs as MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend <container> php artisan test --filter=<Name>, and the same prefix with vendor/bin/pint --test or composer analyse, where <container> is the noteflow-test-*-backend-test-1 name from docker ps; frontend and e2e scripts as npm --prefix frontend run <script> and npm --prefix tests/e2e run <script>.',
     'Full suites (scripts/local.ps1 test or e2e, npm --prefix tests/e2e run test) may wait up to 60 minutes in the machine-wide heavy test queue: run them with run_in_background and wait for the result. Output with HEAVY_RUN QUEUE_TIMEOUT or CANCELLED means the suite never ran: stop with BLOCKED, do not record it as a failed check.',
@@ -327,7 +330,8 @@ export function childPrompt(story, status, head, { resume = false } = {}) {
       ? 'An earlier child for this exact action ended at the account usage limit. Uncommitted changes in this worktree are that child\'s partial work of this same action: inspect them with git status and git diff and continue from them instead of stopping. Never delete or discard them, and stay inside the action\'s scope.'
       : 'If this worktree already has uncommitted changes when you start (an earlier child was interrupted), do not delete, overwrite, stage or commit them: stop with BLOCKED and list them; the owner decides whether to resume or discard.',
     'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.',
-    'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
+    'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>',
+    SHORT_REPLY_RULE,
   ].join('\n')
 }
 
@@ -477,6 +481,48 @@ export function renderReport(report) {
   return `${lines.join('\n')}\n`
 }
 
+// Compact (about 15 lines) view of a run report for the Lead: outcome, per Story stop and owner action, spend per session. Works for chain and plain reports.
+export function renderRunSummary(report) {
+  const usd = value => (value === null || value === undefined ? 'unknown' : `$${Number(value).toFixed(2)}`)
+  const lines = [`Run ${report.runId}${report.chainId ? ` (chain ${report.chainId})` : ''}: ${report.summary || 'unfinished'}${report.runStop ? ` RUN STOP: ${report.runStop.join(', ')}` : ''}`]
+  let total = 0
+  let recorded = false
+  const unknownWorker = []
+  for (const story of (report.stories ?? []).slice(0, 5)) {
+    const stop = story.stop ?? {}
+    const reasons = (stop.reasons ?? []).join(', ')
+    lines.push(`Story ${story.id}: ${story.outcome ?? stop.kind ?? 'NOT_RUN'}${reasons ? `; stop ${reasons}` : ''}${stop.next_action?.kind ? `; next ${stop.next_action.kind}` : ''}`)
+    const todo = story.outcome === 'PROVISIONAL_DONE' ? 'Human Gate: review and approve or reject the Story'
+      : stop.ownerAction ?? (stop.kind === 'HUMAN_STOP' ? 'resume Story after the human stop' : null)
+    if (todo) lines.push(`  owner: ${String(todo).slice(0, 220)}`)
+    const sessions = story.stats?.sessions ?? []
+    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
+    total += Number(story.stats?.costUsd) || 0
+    if (sessions.some(item => item.usd !== null && item.usd !== undefined) || Number(story.stats?.costUsd) > 0) recorded = true
+    if (story.stats?.costs?.worker?.status === 'UNKNOWN') unknownWorker.push(`${story.id} (${story.stats.costs.worker.slices} slice(s))`)
+  }
+  if ((report.stories ?? []).length > 5) lines.push(`... ${report.stories.length - 5} more Stories in report.md`)
+  lines.push(`${recorded ? `Known cost total ${usd(total)}` : 'cost: not recorded in this report'}${unknownWorker.length ? `; worker cost UNKNOWN for ${unknownWorker.join(', ')} (not readable by the driver)` : ''}`)
+  return `${lines.join('\n')}\n`
+}
+
+export function latestReportFile(root, runId) {
+  const base = path.join(root, STATE_DIR)
+  if (!existsSync(base)) return null
+  const names = runId ? [runId] : readdirSync(base).sort().reverse()
+  for (const name of names) {
+    const file = path.join(base, name, 'report.json')
+    if (existsSync(file)) return file
+  }
+  return null
+}
+
+function summarize(root, runId) {
+  const file = latestReportFile(root, runId)
+  if (!file) return { status: 'INVALID', reasons: [runId ? `NO_REPORT_FOR_RUN:${runId}` : 'NO_RUN_REPORT'] }
+  return { status: 'SUMMARY', text: renderRunSummary(JSON.parse(readFileSync(file, 'utf8'))) }
+}
+
 export function run(ctx) {
   const runId = ctx.now().toISOString().replace(/[:.]/g, '-')
   const runDir = path.join(ctx.root, STATE_DIR, runId)
@@ -539,12 +585,14 @@ function main(argv) {
   for (let index = 0; index < tail.length; index += 2) {
     const [flag, value] = [tail[index], tail[index + 1]]
     if (flag === '--chain' && verb === 'run') { options.chain = true; index -= 1 }
+    else if (flag === '--run' && value && verb === 'summary') options.run = value
     else if (flag === '--queue' && value) options.queue = value
     else if (flag === '--deadline' && value && !Number.isNaN(Date.parse(value))) options.deadline = new Date(value)
     else if (flag === '--max-actions' && /^[1-9]\d{0,2}$/.test(value ?? '')) options.maxActions = Number(value)
-    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
+    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | summary [--run <id>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
   }
   const root = path.resolve(spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim())
+  if (verb === 'summary') return summarize(root, options.run)
   const ctx = context(root, options)
   if (verb === 'prepare') return prepare(ctx, path.resolve(root, options.queue ?? `${STATE_DIR}/queue.json`))
   if (verb === 'run' && options.chain) return runChain(ctx)
@@ -555,6 +603,7 @@ function main(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let result
   try { result = main(process.argv.slice(2)) } catch (error) { result = { status: 'ERROR', reasons: [error.message] } }
+  if (result.status === 'SUMMARY') { process.stdout.write(result.text); process.exit(0) }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   process.exitCode = ['READY', 'DONE'].includes(result.status) ? 0 : 1
 }

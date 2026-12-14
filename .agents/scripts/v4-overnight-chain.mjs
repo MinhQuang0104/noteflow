@@ -17,7 +17,7 @@ import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
-  STATE_DIR, baselineViolations, captureBaseline, childPrompt, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
+  STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
   driverNode, getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
 } from './v4-overnight.mjs'
 
@@ -247,12 +247,31 @@ function withUsageLimit(ctx, run, story, label, state, attempt) {
   }
 }
 
+// Real spend per session, split by kind (child / reviewer). costUsd stays the known total. A missing number is recorded as null, never as 0.
+export function addCost(log, kind, step, value) {
+  const usd = value === null || value === undefined || value === '' ? NaN : Number(value)
+  const known = Number.isFinite(usd)
+  ;(log.sessions ??= []).push({ kind, step, usd: known ? usd : null })
+  if (known) log.costUsd = Math.round((log.costUsd + usd) * 10000) / 10000
+}
+
+export function costsByKind(sessions = [], workerSlices = 0) {
+  const kinds = {}
+  for (const kind of ['child', 'reviewer']) {
+    const own = sessions.filter(item => item.kind === kind)
+    kinds[kind] = { sessions: own.length, usd: Math.round(own.reduce((sum, item) => sum + (item.usd ?? 0), 0) * 10000) / 10000, unknownSessions: own.filter(item => item.usd === null).length }
+  }
+  kinds.worker = workerSlices
+    ? { slices: workerSlices, usd: null, status: 'UNKNOWN', reason: 'worker sessions run in Orca terminals; their claude JSON (total_cost_usd) is never returned to the driver' }
+    : { slices: 0, usd: 0, status: 'NONE' }
+  return kinds
+}
+
 function runChild(ctx, run, story, label, prompt, state) {
   return withUsageLimit(ctx, run, story, label, state, resumed => {
     run.counter += 1
     const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter)
-    const cost = Number(out.parsed?.total_cost_usd)
-    if (Number.isFinite(cost)) story.log.costUsd = Math.round((story.log.costUsd + cost) * 10000) / 10000
+    addCost(story.log, 'child', label, out.parsed?.total_cost_usd)
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
     const ended = out.summary.terminal_reason !== 'completed' || out.parsed?.is_error === true
@@ -312,7 +331,7 @@ function refreshMaintenance(ctx, story, log) {
   return null
 }
 
-function reviewPrepPrompt(story, status, head, slice) {
+export function reviewPrepPrompt(story, status, head, slice) {
   const token = storyToken(story.id).replace('story-', '')
   const paths = handoffPaths(story.id, slice)
   return [
@@ -321,11 +340,12 @@ function reviewPrepPrompt(story, status, head, slice) {
     'This step is the exception to the one-action rule above: autopilot-status returns STOP AI_REVIEW_REQUIRED, not CONTINUE. Follow only the instructions below.',
     'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual.',
     `The driver ran autopilot-status at HEAD ${head}: STOP AI_REVIEW_REQUIRED for slice ${slice}. Do not run autopilot-status yourself; the registry session is the driver's. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
-    `Leave the exact verify payload at ${paths.payload} and the unchanged verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree).`,
+    `Leave the exact verify payload at ${paths.payload} and the verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree): run the verify command with --result-out ${paths.result}, which writes the full result there and prints only a compact summary.`,
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
     'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
-    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>: the runner prints JSON, so save a result file with the Write tool (the exact stdout, unchanged) into .agent-state/v4-scratch/.',
-    'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
+    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>, and never copy a runner result with the Write tool: use --result-out. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.',
+    'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
+    SHORT_REPLY_RULE,
   ].join('\n')
 }
 
@@ -405,6 +425,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
     if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
     const result = verdict.result
+    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd)
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
     if (result.verdict) {
       try {
@@ -598,7 +619,8 @@ function storyEntry(ctx, log, extra = {}) {
   const outcome = log.stop?.kind === 'PROVISIONAL_DONE' ? 'PROVISIONAL_DONE' : log.stop?.kind === 'PARKED' ? 'PARKED' : log.stop?.kind === 'DEADLINE' ? 'UNFINISHED' : log.stop?.kind ?? 'NOT_RUN'
   return { id: log.id, outcome, stop: log.stop, ...extra, actions: log.actions, reviews: log.reviews, maintenanceRefreshes: log.maintenanceRefreshes,
     chainMergeCommit: log.chainMergeCommit ?? null, finalCommit: log.finalCommit ?? null, anchors: log.anchors ?? null,
-    stats: { slices: extra.slices ?? null, reworkRounds: log.reworkRounds, reviewSessions: log.reviewSessions, minutes: minutes(new Date(log.startedAt), ctx.now()), costUsd: log.costUsd } }
+    stats: { slices: extra.slices ?? null, reworkRounds: log.reworkRounds, reviewSessions: log.reviewSessions, minutes: minutes(new Date(log.startedAt), ctx.now()), costUsd: log.costUsd,
+      costs: costsByKind(log.sessions, extra.workerSlices ?? 0), sessions: log.sessions ?? [] } }
 }
 
 function decisionsFor(worktree, id) {
@@ -609,8 +631,8 @@ function sliceInfo(worktree, id) {
   try {
     const plan = frontmatter(readFileSync(path.join(worktree, planRelative(id)), 'utf8'))
     const flags = new Set((plan.risk?.flags ?? []).map(String))
-    return { slices: (plan.slices ?? []).length, flagsOf: sliceId => [...new Set([...flags, ...((plan.slices ?? []).find(item => item.id === sliceId)?.risk?.flags ?? []).map(String)])] }
-  } catch { return { slices: null, flagsOf: () => [] } }
+    return { slices: (plan.slices ?? []).length, workerSlices: (plan.slices ?? []).filter(item => ['agy', 'claude'].includes(item.executor)).length, flagsOf: sliceId => [...new Set([...flags, ...((plan.slices ?? []).find(item => item.id === sliceId)?.risk?.flags ?? []).map(String)])] }
+  } catch { return { slices: null, workerSlices: 0, flagsOf: () => [] } }
 }
 
 function reworkCount(worktree, id) {
@@ -618,6 +640,14 @@ function reworkCount(worktree, id) {
     const dir = path.join(worktree, '_bmad-output/implementation-artifacts/receipts', storyToken(id))
     return readdirSync(dir).filter(name => /-rework-attempt-\d+\.json$/.test(name)).length
   } catch { return 0 }
+}
+
+function renderCosts(s) {
+  const c = s?.costs
+  if (!c) return `cost ${s?.costUsd ? `USD ${s.costUsd} (no per-kind data)` : 'not recorded'}`
+  const part = (name, k) => `${name} USD ${k.usd}${k.unknownSessions ? ` (${k.unknownSessions} session(s) without a cost)` : ''}`
+  const worker = c.worker.status === 'UNKNOWN' ? `worker UNKNOWN (${c.worker.slices} slice(s): ${c.worker.reason})` : 'worker none'
+  return `cost: ${part('child', c.child)}, ${part('reviewer', c.reviewer)}, ${worker}, known total USD ${s.costUsd ?? 0}`
 }
 
 export function renderChainReport(report) {
@@ -664,7 +694,7 @@ export function renderChainReport(report) {
   lines.push('', '## Stats', '')
   for (const story of report.stories) {
     const s = story.stats
-    lines.push(`- Story ${story.id} (${story.outcome}): slices ${s?.slices ?? '?'}, rework rounds ${s?.reworkRounds ?? 0}, review sessions ${s?.reviewSessions ?? 0}, minutes ${s?.minutes ?? 0}, child cost ${s?.costUsd ? `USD ${s.costUsd}` : 'n/a'}`)
+    lines.push(`- Story ${story.id} (${story.outcome}): slices ${s?.slices ?? '?'}, rework rounds ${s?.reworkRounds ?? 0}, review sessions ${s?.reviewSessions ?? 0}, minutes ${s?.minutes ?? 0}, ${renderCosts(s)}`)
   }
   return `${lines.join('\n')}\n`
 }
@@ -764,10 +794,10 @@ export function runChain(ctx) {
     }
     if (story) storyLoop(ctx, run, story, state)
     log = story?.log ?? log
-    const info = story ? sliceInfo(story.worktree, story.id) : { slices: null, flagsOf: () => [] }
+    const info = story ? sliceInfo(story.worktree, story.id) : { slices: null, workerSlices: 0, flagsOf: () => [] }
     const decisions = decisionsFor(story?.worktree, entry.id)
     log.reworkRounds = Math.max(log.reworkRounds, story ? reworkCount(story.worktree, story.id) : 0)
-    report.stories.push({ ...storyEntry(ctx, log, { slices: info.slices }), worktree: story?.worktree ?? null, generation: story?.generation ?? null, decisions,
+    report.stories.push({ ...storyEntry(ctx, log, { slices: info.slices, workerSlices: info.workerSlices }), worktree: story?.worktree ?? null, generation: story?.generation ?? null, decisions,
       flags: Object.fromEntries(decisions.aiReviews.map(item => [item.slice_id, info.flagsOf(item.slice_id)])) })
     if (log.stop?.kind === 'RUN_STOP') { report.runStop = log.stop.reasons; report.stories.at(-1).outcome = 'RUN_STOP'; break }
     if (log.stop?.kind === 'DEADLINE') break

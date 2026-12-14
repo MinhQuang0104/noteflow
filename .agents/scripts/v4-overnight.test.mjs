@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import {
   authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, coveredPaths, humanEvidence,
-  preflight, prepare, prepareStory, run, runStory, uncoveredSlicePaths, validateQueue,
+  latestReportFile, preflight, prepare, renderRunSummary, prepareStory, run, runStory, uncoveredSlicePaths, validateQueue,
 } from './v4-overnight.mjs'
 
 const OWNER_OPERATIONS = /--approve-exact-scope|record-owner-review|--authorize-autopilot|--revoke-autopilot|--extend-autopilot|complete_story|complete-story|integrate-story|--takeover|refresh-scope|\bpush\b/
@@ -436,4 +436,50 @@ test('overnight driver stops BLOCKED when a phase-boundary resume is refused', (
     const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), captureBaseline(ctx, [story]), { value: 0 })
     assert.deepEqual(log.stop, { kind: 'BLOCKED', reasons: ['RESUME_FAILED', 'RESUME_NOT_AT_BOUNDARY'], next_action: { kind: 'verify_slice', slice_id: 'B' } })
   } finally { f.cleanup() }
+})
+
+test('run summary renders a compact view with owner action and cost per session', () => {
+  const text = renderRunSummary({ runId: 'r1', chainId: 'c1', summary: '2 Stories: 1 PROVISIONAL_DONE, 1 PARKED, 0 SKIPPED.', runStop: null, stories: [
+    { id: '4.3', outcome: 'PROVISIONAL_DONE', stop: { kind: 'PROVISIONAL_DONE', reasons: [] }, stats: { costUsd: 1.5, sessions: [{ kind: 'child', step: 'verify_slice', usd: 1 }, { kind: 'reviewer', step: 'ai-review/A', usd: 0.5 }], costs: { worker: { status: 'NONE' } } } },
+    { id: '4.4', outcome: 'PARKED', stop: { kind: 'PARKED', reasons: ['MAX_ACTIONS'], ownerAction: 'Inspect the worktree.' }, stats: { costUsd: 0, sessions: [{ kind: 'child', step: 'x', usd: null }], costs: { worker: { status: 'UNKNOWN', slices: 2 } } } }] })
+  assert.ok(text.split('\n').filter(Boolean).length <= 15)
+  assert.match(text, /Human Gate/)
+  assert.match(text, /stop MAX_ACTIONS/)
+  assert.match(text, /owner: Inspect the worktree/)
+  assert.match(text, /child\/verify_slice \$1\.00, reviewer\/ai-review\/A \$0\.50/)
+  assert.match(text, /child\/x unknown/)
+  assert.match(text, /Known cost total \$1\.50; worker cost UNKNOWN for 4\.4 \(2 slice\(s\)\)/)
+})
+
+test('run summary says cost is not recorded when the report has no session cost', () => {
+  const text = renderRunSummary({ runId: 'r0', summary: '1 Stories', stories: [{ id: '4.3', outcome: 'PARKED', stop: { kind: 'PARKED', reasons: ['X'] }, stats: { costUsd: 0 } }] })
+  assert.match(text, /cost: not recorded in this report/)
+  assert.doesNotMatch(text, /Known cost total/)
+})
+
+test('run summary picks the latest run dir that has a report, or the named one', () => {
+  const f = fixture()
+  try {
+    for (const [id, has] of [['2026-01-01', true], ['2026-01-02', true], ['2026-01-03', false]]) {
+      f.write(f.root, `.agent-state/overnight/${id}/${has ? 'report.json' : 'other.txt'}`, '{}')
+    }
+    assert.equal(path.basename(path.dirname(latestReportFile(f.root))), '2026-01-02')
+    assert.equal(path.basename(path.dirname(latestReportFile(f.root, '2026-01-01'))), '2026-01-01')
+    assert.equal(latestReportFile(f.root, '2026-01-03'), null)
+  } finally { f.cleanup() }
+})
+
+test('overnight child prompt sends runner results to a file with --result-out instead of a Write copy', () => {
+  const prompt = childPrompt({ id: '4.1', worktree: 'C:/w/story-4-1', generation: 1 }, { next_action: { kind: 'verify_slice' } }, 'abc')
+  assert.ok(prompt.includes('--result-out'))
+  assert.ok(prompt.includes('Never redirect output with > or >>'))
+  assert.ok(prompt.includes('Never Read a whole result, receipt or report JSON'))
+  assert.ok(!prompt.includes('Write tool (the exact stdout'))
+})
+
+test('overnight child prompt asks for one result line and at most 10 summary lines, and such a reply still parses', () => {
+  const prompt = childPrompt({ id: '2.4', worktree: 'C:/w/story-2-4', generation: 1 }, { next_action: { kind: 'implement_slice' } }, 'abc')
+  assert.match(prompt, /at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line/)
+  const reply = [...Array.from({ length: 10 }, (_, i) => `summary ${i + 1}`), 'OVERNIGHT_RESULT DONE slice A implemented'].join('\n')
+  assert.deepEqual(childResult(reply), { status: 'DONE', reason: 'slice A implemented' })
 })
