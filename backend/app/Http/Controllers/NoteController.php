@@ -7,11 +7,13 @@ use App\Modules\Notes\Application\Commands\CreateNoteCommand;
 use App\Modules\Notes\Application\Commands\UpdateNoteCommand;
 use App\Modules\Notes\Application\UseCases\CreateNoteUseCase;
 use App\Modules\Notes\Application\UseCases\GetNoteListQuery;
+use App\Modules\Notes\Application\UseCases\SearchNotesQuery;
 use App\Modules\Notes\Application\UseCases\UpdateNoteUseCase;
 use App\Modules\Notes\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Notes\Domain\Exceptions\InvalidNoteContentException;
 use App\Modules\Notes\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Notes\Domain\Exceptions\WriteFenceActiveException;
+use App\Modules\Notes\Domain\NoteLabel;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,6 +40,63 @@ final class NoteController extends Controller
         return $notes === null
             ? $this->notFound('Notebook not found')
             : response()->json(['notes' => $notes]);
+    }
+
+    /**
+     * Saved-note search. The only accepted query parameter is q: a string
+     * with a non-whitespace character and at most
+     * SearchNotesQuery::MAX_QUERY_LENGTH characters after trimming.
+     */
+    public function search(Request $request, SearchNotesQuery $query): JsonResponse
+    {
+        /** @var array<string, mixed> $parameters */
+        $parameters = $request->query->all();
+
+        $errors = [];
+        foreach (array_keys($parameters) as $field) {
+            if ($field !== 'q') {
+                $errors[$field] = ["The {$field} field is not allowed."];
+            }
+        }
+
+        $text = $parameters['q'] ?? null;
+        $error = $this->searchQueryError(array_key_exists('q', $parameters), $text);
+        if ($error !== null) {
+            $errors['q'] = [$error];
+        }
+
+        if ($errors !== [] || ! is_string($text)) {
+            return $this->validationError($errors);
+        }
+
+        return response()->json([
+            'results' => $query->execute($this->owner($request)->id, trim($text)),
+        ]);
+    }
+
+    private function searchQueryError(bool $present, mixed $text): ?string
+    {
+        if (! $present) {
+            return 'The q field is required.';
+        }
+
+        if ($text !== null && ! is_string($text)) {
+            return 'The q field must be a string.';
+        }
+
+        if ($text !== null && (! mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0"))) {
+            return 'The q field must be valid text without a null character.';
+        }
+
+        if ($text === null || ! NoteLabel::hasText($text)) {
+            return 'Nhập từ khóa để tìm.';
+        }
+
+        if (mb_strlen(trim($text)) > SearchNotesQuery::MAX_QUERY_LENGTH) {
+            return 'Từ khóa tối đa '.SearchNotesQuery::MAX_QUERY_LENGTH.' ký tự.';
+        }
+
+        return null;
     }
 
     public function store(Request $request, CreateNoteUseCase $useCase): JsonResponse

@@ -1047,6 +1047,53 @@ paths:
           $ref: '#/components/responses/NoteCreateValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/notes/search:
+    get:
+      operationId: searchNotes
+      summary: Search the saved notes of the owner
+      description: >-
+        Searches only the saved title and body of the owner's notes, never
+        challenge journals, events or unsaved drafts. Query and notes pass
+        through the same versioned normalization (Unicode NFC, lower case,
+        accents removed, đ as d); a note matches when every query token equals
+        a whole token of its title or body. Results are ordered by rank, then
+        most recently updated, then id, and at most 50 are returned. q is the
+        only accepted query parameter; it is trimmed and must keep a
+        non-whitespace character and at most 200 characters.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: '.*\S.*'
+      responses:
+        '200':
+          description: Matching saved notes, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteSearchResultList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/notes/{id}:
     parameters:
       - name: id
@@ -2589,3 +2636,50 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/NoteConflictProblemDetails'
+    NoteSearchResult:
+      type: object
+      additionalProperties: false
+      description: >-
+        One saved note that matches the search. label follows the Note label
+        rule. snippet is plain text from the saved body with whitespace runs
+        collapsed, at most 160 characters plus an ellipsis, possibly empty;
+        clients render it as text, never as HTML. row_version is the saved
+        version the result was read from.
+      required:
+        - id
+        - notebook_id
+        - notebook_name
+        - label
+        - snippet
+        - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+        notebook_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        label:
+          type: string
+          minLength: 1
+        snippet:
+          type: string
+          maxLength: 161
+        row_version:
+          type: integer
+          minimum: 1
+    NoteSearchResultList:
+      type: object
+      additionalProperties: false
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NoteSearchResult'

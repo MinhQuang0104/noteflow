@@ -10,7 +10,7 @@
     "contracts/openapi.yaml"
   ],
   "anchor_blobs": {
-    "frontend/src/api/schema.generated.ts": "5c51d84f1d30ae9bd30938e5617f61af482ab6d2",
-    "contracts/openapi.yaml": "c11c3c55c65481637287ddce56c09ef60c58818a"
+    "frontend/src/api/schema.generated.ts": "64c87a3c0cc1874f5aac1756c0d944514db72073",
+    "contracts/openapi.yaml": "ba7c903a61627c7992c4b0e00f672f0d47bb0167"
   }
 }

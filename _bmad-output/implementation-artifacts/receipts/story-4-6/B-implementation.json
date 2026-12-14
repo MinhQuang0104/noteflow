@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "story_id": "4.6",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "b25baa7466bb6940864403049d411b8ab84c0c00",
+  "baseline_commit": "24da197af8438c820cca5293601cc1e6566f6ba1",
+  "subject_digest": "sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5",
+  "created_from_head": "b25baa7466bb6940864403049d411b8ab84c0c00",
+  "changed_paths_sha256": "sha256:f91627690469b4b5348239a5efa2c8a92799a19eacf053f6c41ae15f969d158b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash, Node/npm frontend toolchain; Lead rerun after worker_done on the uncommitted worker tree; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash, Node/npm frontend toolchain; Lead rerun after worker_done on the uncommitted worker tree; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/NoteSearchOverlay.spec.ts src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-4-6 worktree, Windows 11 host, Git Bash, Node/npm frontend toolchain; Lead rerun after worker_done on the uncommitted worker tree; 3 files, 51 passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_ce91306b3705",
+      "task_id": "task_66963d46c373",
+      "dispatch_ids": [
+        "ctx_1cf4dc0c85b6"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "f1d8d56242f3ff145624bc0bef4d23a2ebffcf0f0f7378cd1e7afcfed651f535",
+    "worker_report_sha256": "6fb06228fe747a3bf8163b5f67dc4417448b735a9b102b86fc3d6fac83b89ba0",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "24da197af8438c820cca5293601cc1e6566f6ba1",
+      "allowed": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/NoteSearchOverlay.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/note-search.spec.ts"
+      ],
+      "changed": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/NoteSearchOverlay.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/note-search.spec.ts"
+      ]
+    }
+  }
+}

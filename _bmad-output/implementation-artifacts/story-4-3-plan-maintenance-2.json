@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "story_id": "4.3",
+  "chain_id": "epic4-pilot",
+  "n": 2,
+  "reason": "Owner decision 2026-12-13: add slice C to fix noteDrafts store defects D-1 and D-2 before finalize",
+  "before_plan_sha256": "6290debd39317c52691fb7359d885f7837811e44b328f15e1555435bf049a938",
+  "after_plan_sha256": "fbeee99a0880aaca42bb960cbfce7820d0d7d7d6cbb36304517e5b7d5a66843b",
+  "paths_added": [],
+  "paths_removed": [],
+  "slices_changed": [
+    "C"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-13T08:49:58.457Z"
+}

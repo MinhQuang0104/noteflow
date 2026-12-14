@@ -256,6 +256,101 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'count' => $count]);
         break;
 
+    case 'seed-note':
+        // A saved note; a larger age sorts it further down the note list. It goes into the default
+        // notebook, or into the named one, which is created on first use.
+        $title = $argv[2] ?? '';
+        $body = $argv[3] ?? '';
+        $minutesAgo = (int) ($argv[4] ?? 0);
+        $notebookName = trim($argv[5] ?? '');
+        if (trim($title) === '' || $minutesAgo < 0) {
+            fwrite(STDERR, "Invalid note seed\n");
+            exit(1);
+        }
+        $data = random_bytes(16);
+        $data[6] = chr(ord($data[6]) & 0x0F | 0x40);
+        $data[8] = chr(ord($data[8]) & 0x3F | 0x80);
+        $noteId = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+        if ($notebookName !== '') {
+            $createNotebook = $pdo->prepare("
+                INSERT INTO notebooks (id, owner_id, name, is_default, row_version, created_at, updated_at)
+                SELECT gen_random_uuid(), u.id, CAST(:name AS varchar), false, 1, NOW(), NOW()
+                FROM users u
+                WHERE u.email = 'owner@example.test'
+                  AND NOT EXISTS (SELECT 1 FROM notebooks n WHERE n.owner_id = u.id AND n.name = CAST(:existing AS varchar))
+            ");
+            $createNotebook->execute(['name' => $notebookName, 'existing' => $notebookName]);
+        }
+        $target = $notebookName === '' ? 'n.is_default' : 'n.name = :notebook_name';
+        $stmt = $pdo->prepare("
+            INSERT INTO notes (id, owner_id, notebook_id, title, body, row_version, created_at, updated_at)
+            SELECT :id, u.id, n.id, :title, :body, 1,
+                   NOW() - make_interval(mins => CAST(:created_age AS integer)),
+                   NOW() - make_interval(mins => CAST(:updated_age AS integer))
+            FROM users u
+            JOIN notebooks n ON n.owner_id = u.id AND {$target}
+            WHERE u.email = 'owner@example.test'
+            RETURNING notebook_id
+        ");
+        $stmt->execute([
+            'id' => $noteId,
+            'title' => $title,
+            'body' => $body,
+            'created_age' => $minutesAgo,
+            'updated_age' => $minutesAgo,
+            ...($notebookName === '' ? [] : ['notebook_name' => $notebookName]),
+        ]);
+        $notebookId = $stmt->fetchColumn();
+        if ($notebookId === false) {
+            fwrite(STDERR, "No notebook to seed into\n");
+            exit(1);
+        }
+        echo json_encode(['status' => 'ok', 'id' => $noteId, 'notebook_id' => $notebookId], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'seed-short-notes':
+        // Many short notes in the default notebook, for the search timing fixture.
+        $count = (int) ($argv[2] ?? 0);
+        if ($count < 1 || $count > 5000) {
+            fwrite(STDERR, "Invalid note count (must be 1-5000)\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            INSERT INTO notes (id, owner_id, notebook_id, title, body, row_version, created_at, updated_at)
+            SELECT gen_random_uuid(), u.id, n.id,
+                   'Ghi chú số ' || i,
+                   'Nội dung ngắn của ghi chú số ' || i || ' để đo thời gian tìm kiếm.',
+                   1, NOW() - make_interval(secs => i), NOW() - make_interval(secs => i)
+            FROM users u
+            JOIN notebooks n ON n.owner_id = u.id AND n.is_default
+            CROSS JOIN generate_series(1, CAST(:count AS integer)) AS i
+            WHERE u.email = 'owner@example.test'
+        ");
+        $stmt->execute(['count' => $count]);
+        echo json_encode(['status' => 'ok', 'count' => $stmt->rowCount()], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'seed-journal':
+        // A challenge whose journal holds the text: note search must never return it.
+        $journal = $argv[2] ?? '';
+        if (trim($journal) === '') {
+            fwrite(STDERR, "Invalid journal seed\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            WITH challenge AS (
+                INSERT INTO challenges (id, owner_id, name, start_date, row_version, created_at, updated_at)
+                SELECT gen_random_uuid(), u.id, 'Challenge có nhật ký', CURRENT_DATE, 1, NOW(), NOW()
+                FROM users u WHERE u.email = 'owner@example.test'
+                RETURNING id, owner_id, start_date
+            )
+            INSERT INTO challenge_daily_records (owner_id, challenge_id, local_date, journal, journal_version, created_at, updated_at)
+            SELECT owner_id, id, start_date, :journal, 1, NOW(), NOW() FROM challenge
+        ");
+        $stmt->execute(['journal' => $journal]);
+        echo json_encode(['status' => 'ok', 'count' => $stmt->rowCount()], JSON_THROW_ON_ERROR);
+        break;
+
     case 'seed-target-period':
         $challengeId = $argv[2] ?? '';
         $effectiveFrom = $argv[3] ?? '';

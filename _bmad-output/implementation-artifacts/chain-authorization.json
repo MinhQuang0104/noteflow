@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "chain_id": "epic4-pilot",
+  "approver_type": "human",
+  "approved_at": "2026-12-13T04:22:16.560Z",
+  "expires_at": "2026-12-20T04:22:16.560Z",
+  "forbidden_review_flags": [],
+  "stories": [
+    {
+      "id": "4.3",
+      "sprint_key": "4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn",
+      "plan_normative_digest": "sha256:9a0cde776f8626d2adc233c7feedcafc72d219a03d6e776fbaead5bb61f4b47e",
+      "budgets": {
+        "max_rework_per_slice": 3,
+        "max_minutes_per_slice": 120
+      }
+    },
+    {
+      "id": "4.6",
+      "sprint_key": "4-6-tìm-và-mở-note-đã-lưu",
+      "plan_normative_digest": "sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f",
+      "budgets": {
+        "max_rework_per_slice": 3,
+        "max_minutes_per_slice": 120
+      }
+    }
+  ]
+}

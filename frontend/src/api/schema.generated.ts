@@ -349,6 +349,17 @@ export interface components {
       "code": "note_empty"
     }
     "NoteUpdateProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["NoteConflictProblemDetails"]
+    "NoteSearchResult": {
+      "id": string
+      "notebook_id": string
+      "notebook_name": string
+      "label": string
+      "snippet": string
+      "row_version": number
+    }
+    "NoteSearchResultList": {
+      "results": Array<components['schemas']["NoteSearchResult"]>
+    }
   }
 }
 
@@ -1351,6 +1362,40 @@ export interface operations {
       "423": {
         content: {
           "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "searchNotes": {
+    path: "/api/v1/notes/search"
+    method: "GET"
+    parameters: {
+      "query:q": {
+        name: "q"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["NoteSearchResultList"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
         }
       }
     }

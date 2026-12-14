@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import type { NoteSearchResult } from '../api/notes'
+import NoteSearchOverlay, { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from './NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
+import { useNoteDraftsStore } from '../stores/noteDrafts'
 import { useSyncStore } from '../stores/sync'
 
 const auth = useAuthStore()
 const account = useAccountStore()
 const journalDrafts = useJournalDraftsStore()
 const sync = useSyncStore()
+const noteDrafts = useNoteDraftsStore()
 const router = useRouter()
 const route = useRoute()
 const navigationOpen = ref(false)
@@ -25,23 +29,68 @@ const navigation = [
   { to: '/calendar', label: 'Lịch' },
 ]
 
+const searchOpen = ref(false)
+const searchAvailable = computed(() => auth.status === 'authenticated' && isPrivateRoute.value)
+const searchOpenRequest = ref<SearchOpenRequest | null>(null)
+provide(SEARCH_OPEN_REQUEST, searchOpenRequest)
+
+// Search results are private: they go with the session.
+watch(searchAvailable, (available) => {
+  if (!available) searchOpen.value = false
+})
+
+/** Ctrl/Cmd+K; the header button is the alternative where the browser keeps the shortcut. */
+function onShortcut(event: KeyboardEvent): void {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) return
+  if (event.key.toLowerCase() !== 'k' || !searchAvailable.value) return
+  if (searchOpen.value) {
+    // Ignored, but not handed to the browser's own search field either.
+    event.preventDefault()
+    return
+  }
+  // No background shortcut while a dialog is up.
+  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]:not(dialog)')) return
+  event.preventDefault()
+  searchOpen.value = true
+}
+
+function openSearchResult(result: NoteSearchResult): void {
+  searchOpen.value = false
+  searchOpenRequest.value = { notebookId: result.notebook_id, noteId: result.id }
+  void router.push({ path: '/notes', query: { notebook: result.notebook_id, note: result.id } }).catch(() => {})
+}
+
+function hasUnsaved(): boolean {
+  return journalDrafts.hasUnsavedDrafts() || noteDrafts.hasUnsavedNotes()
+}
+
+// Note saves are not retried on a timer: coming back online or a reopened write state sends them.
+watch(
+  () => sync.isOnline && account.context?.write_state === 'open',
+  (canWrite, couldWrite) => {
+    if (canWrite && !couldWrite) noteDrafts.flushAll()
+  },
+)
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!journalDrafts.hasUnsavedDrafts()) return
+  if (!hasUnsaved()) return
   event.preventDefault()
   event.returnValue = ''
 }
 
 onMounted(() => {
   window.addEventListener('beforeunload', warnBeforeUnload)
+  window.addEventListener('keydown', onShortcut)
   void sync.start()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', warnBeforeUnload)
+  window.removeEventListener('keydown', onShortcut)
 })
 
 async function logOut(): Promise<void> {
-  if (journalDrafts.hasUnsavedDrafts() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
+  if (hasUnsaved() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
     return
   }
 
@@ -125,10 +174,22 @@ async function logOut(): Promise<void> {
         </div>
 
         <button
+          v-if="searchAvailable"
+          type="button"
+          data-testid="search-button"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          class="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-4"
+          @click="searchOpen = true"
+        >
+          Tìm ghi chú
+        </button>
+
+        <button
           v-if="auth.status === 'authenticated'"
           aria-controls="primary-navigation"
           :aria-expanded="navigationOpen"
-          class="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium md:hidden"
+          class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium md:hidden"
           type="button"
           @click="navigationOpen = !navigationOpen"
         >
@@ -139,7 +200,7 @@ async function logOut(): Promise<void> {
           v-if="auth.status === 'authenticated'"
           id="primary-navigation"
           aria-label="Điều hướng chính"
-          class="w-full items-center gap-1 md:ml-auto md:flex md:w-auto"
+          class="w-full items-center gap-1 md:flex md:w-auto"
           :class="navigationOpen ? 'block' : 'hidden md:flex'"
         >
           <RouterLink
@@ -209,4 +270,10 @@ async function logOut(): Promise<void> {
       </section>
     </main>
   </div>
+
+  <NoteSearchOverlay
+    v-if="searchOpen && searchAvailable"
+    @close="searchOpen = false"
+    @open-result="openSearchResult"
+  />
 </template>

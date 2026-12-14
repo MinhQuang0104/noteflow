@@ -13,10 +13,17 @@ export type NoteUpdateProblemDetails = components['schemas']['NoteUpdateProblemD
 export type NoteCreateProblemDetails = StateProblemDetails | NoteContentProblemDetails
 export type NoteProblemDetails = StateProblemDetails | NoteConflictProblemDetails | NoteContentProblemDetails
 export type ValidationError = components['schemas']['ValidationError']
+export type NoteSearchResult = components['schemas']['NoteSearchResult']
+export type NoteSearchResultList = components['schemas']['NoteSearchResultList']
 
 export { generateCommandId }
 
+/** Most results one search returns, and the longest accepted query, as the contract states. */
+export const NOTE_SEARCH_MAX_RESULTS = 50
+export const NOTE_SEARCH_MAX_QUERY_LENGTH = 200
+
 const noteKeys = ['id', 'notebook_id', 'title', 'body', 'label', 'row_version', 'created_at', 'updated_at'] as const
+const searchResultKeys = ['id', 'notebook_id', 'notebook_name', 'label', 'snippet', 'row_version'] as const
 
 const stateProblemCodes: ReadonlySet<string> = new Set(['stale_data_epoch', 'idempotency_key_reused', 'write_fence_active'])
 
@@ -67,6 +74,23 @@ export function isNoteMutationResult(value: unknown): value is NoteMutationResul
     isNote(value.note) &&
     isNonNegativeInteger(value.account_revision) &&
     isPositiveInteger(value.data_epoch)
+}
+
+/** A search result is trusted only with the exact contract keys; its snippet is plain text. */
+export function isNoteSearchResult(value: unknown): value is NoteSearchResult {
+  return isRecord(value) && hasExactKeys(value, searchResultKeys) &&
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.notebook_id) &&
+    isNonEmptyString(value.notebook_name) &&
+    isNonEmptyString(value.label) &&
+    typeof value.snippet === 'string' &&
+    isPositiveInteger(value.row_version)
+}
+
+export function isNoteSearchResultList(value: unknown): value is NoteSearchResultList {
+  return isRecord(value) && hasExactKeys(value, ['results']) && Array.isArray(value.results) &&
+    value.results.length <= NOTE_SEARCH_MAX_RESULTS &&
+    (value.results as unknown[]).every(isNoteSearchResult)
 }
 
 function parseStateProblem(value: unknown): StateProblemDetails | undefined {
@@ -181,6 +205,51 @@ async function request<T, TProblem extends NoteProblemDetails>(
 /** Notes of one notebook, most recently updated first. A failed load is an error, never an empty list. */
 export async function getNotebookNotes(notebookId: string): Promise<NoteListResult> {
   return request<NoteListResult, never>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/notes`, isNoteListResult)
+}
+
+/**
+ * Searches the owner's saved notes with the trimmed query. A blank query is
+ * refused without a request. Aborting the signal rejects with the fetch
+ * AbortError, which is not a NoteApiError, so a superseded search is never
+ * reported as a failure.
+ */
+export async function searchNotes(query: string, signal?: AbortSignal): Promise<NoteSearchResultList> {
+  const trimmed = query.trim()
+  if (trimmed === '') {
+    throw new NoteApiError<never>('Nhập từ khóa để tìm.', 422)
+  }
+  const params = new URLSearchParams({ q: trimmed })
+  return request<NoteSearchResultList, never>(`/api/v1/notes/search?${params.toString()}`, isNoteSearchResultList, signal ? { signal } : undefined)
+}
+
+export interface LatestNoteSearch {
+  /** Starts a search and aborts the previous one that is still running. */
+  search(query: string): Promise<NoteSearchResultList>
+  /** Aborts the running search, if any. */
+  cancel(): void
+}
+
+/** Keeps at most one search in flight: each new search aborts the superseded one through its signal. */
+export function createLatestNoteSearch(): LatestNoteSearch {
+  let controller: AbortController | undefined
+  return {
+    search(query: string) {
+      controller?.abort()
+      const current = new AbortController()
+      controller = current
+      return searchNotes(query, current.signal).finally(() => {
+        if (controller === current) controller = undefined
+      })
+    },
+    cancel() {
+      controller?.abort()
+      controller = undefined
+    },
+  }
+}
+
+export function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 }
 
 /** Creates a note; the server refuses a blank title and body with note_empty. */

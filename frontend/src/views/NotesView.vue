@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { matchedRouteKey, onBeforeRouteLeave, routeLocationKey, routerKey } from 'vue-router'
+import { routeLocationKey, routerKey } from 'vue-router'
 
 import {
   createNotebook,
@@ -15,15 +15,24 @@ import {
 } from '../api/notebooks'
 import { getNotebookNotes, type Note, type NoteListResult } from '../api/notes'
 import NoteEditor from '../components/NoteEditor.vue'
+import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
+import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
 import { useSyncStore } from '../stores/sync'
+
+type Pane = 'notebooks' | 'list' | 'editor'
+
+const NOTES_PATH = '/notes'
+/** Below the breakpoint where the three columns stand side by side, one pane shows at a time. */
+const NARROW_MEDIA = '(max-width: 1023px)'
 
 defineProps<{ title?: string }>()
 
 const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
+const drafts = useNoteDraftsStore()
 const queryClient = useQueryClient()
 
 const route = inject(routeLocationKey, null)
@@ -50,38 +59,146 @@ const orderedNotebooks = computed<Notebook[]>(() => {
 })
 
 const selectedId = ref<string | null>(null)
-const selectedNoteId = ref<string | null>(null)
-const isEditingNewNote = ref(false)
-const editorRef = ref<InstanceType<typeof NoteEditor> | null>(null)
+/** Server ID of the open note, or the client ID of a brand-new one. */
+const noteKey = ref<string | null>(null)
+/** Pane a narrow viewport shows; followed on a wide one too, so that a resize keeps the place. */
+const pane = ref<Pane>('notebooks')
+/** Bumped when the location asks for a note, so the selection is checked again. */
+const locationTick = ref(0)
+let newEntryHandled = false
+
+const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia(NARROW_MEDIA)
+  : null
+const isNarrow = ref(media?.matches ?? false)
+
+function queryText(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+function queryPane(value: unknown): Pane | null {
+  return value === 'notebooks' || value === 'list' || value === 'editor' ? value : null
+}
+
+function writeLocation(method: 'push' | 'replace'): void {
+  if (!router || !route || route.path !== NOTES_PATH) return
+  const query: Record<string, string> = {}
+  if (selectedId.value) query.notebook = selectedId.value
+  if (noteKey.value) query.note = noteKey.value
+  if (isNarrow.value) query.pane = pane.value
+  void router[method]({ path: NOTES_PATH, query }).catch(() => {})
+}
+
+const searchOpenRequest = inject(SEARCH_OPEN_REQUEST, null)
+/** Reloads running for an opened search result; a note missing from a cached list is not judged until they end. */
+const searchReloads = ref(0)
+
+/**
+ * A search result can name a note or a notebook that the cached lists do not
+ * hold yet, or hold in an older version, so those lists are loaded again.
+ */
+async function reloadForSearchResult({ notebookId, noteId }: SearchOpenRequest): Promise<void> {
+  searchReloads.value += 1
+  try {
+    const listed = queryClient.getQueryData<NotebookListResult>(['notebooks'])
+    const unknownNotebook = listed !== undefined && !listed.notebooks.some((nb) => nb.id === notebookId)
+    if (unknownNotebook) await queryClient.refetchQueries({ queryKey: ['notebooks'], exact: true })
+    if (queryClient.getQueryData(['notes', notebookId]) !== undefined) {
+      await queryClient.refetchQueries({ queryKey: ['notes', notebookId], exact: true })
+    }
+    // The first pass over the location could not select a notebook it did not know.
+    if (unknownNotebook && route?.query.note === noteId) applyLocation(true)
+  } finally {
+    // Query observers are told on a timer; wait for it so the reloaded list is the one judged.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    searchReloads.value -= 1
+  }
+}
 
 watch(
-  [orderedNotebooks, () => route?.query.new],
-  ([list, queryNew]) => {
-    if (list.length > 0) {
-      if (queryNew === '1' || queryNew === 'true') {
-        const def = list.find((nb) => nb.is_default) ?? list[0]
-        if (def) {
-          selectedId.value = def.id
-        }
-        selectedNoteId.value = null
-        isEditingNewNote.value = true
-
-        const currentRoute = route ?? router?.currentRoute.value
-        if (router && currentRoute?.query?.new) {
-          const remainingQuery = { ...currentRoute.query }
-          delete remainingQuery.new
-          void router.replace({ path: currentRoute.path, query: remainingQuery }).catch(() => {})
-        }
-        return
-      }
-
-      if (!selectedId.value || !list.some((nb) => nb.id === selectedId.value)) {
-        selectedId.value = list[0]?.id ?? null
-      }
-    } else {
-      selectedId.value = null
-    }
+  () => searchOpenRequest?.value,
+  (request) => {
+    if (!searchOpenRequest || !request) return
+    searchOpenRequest.value = null
+    void reloadForSearchResult(request)
   },
+  { immediate: true },
+)
+
+/** Saves the note being left without waiting; a brand-new note with nothing in it is dropped. */
+function flushOpen(): void {
+  const key = noteKey.value
+  if (key && !drafts.discardDraft(key)) drafts.flush(key)
+}
+
+function applyLocation(navigated: boolean): void {
+  // Leaving the workspace changes the query before this view unmounts.
+  if (route && route.path !== NOTES_PATH) return
+
+  const list = orderedNotebooks.value
+  const queryNote = queryText(route?.query.note)
+  const queryNotebook = queryText(route?.query.notebook)
+  const queryNew = route?.query.new
+  const wantsNew = queryNew === '1' || queryNew === 'true'
+  if (!wantsNew) newEntryHandled = false
+
+  if (wantsNew) {
+    const target = list.find((nb) => nb.is_default) ?? list[0]
+    if (newEntryHandled || !target) return
+    flushOpen()
+    const clientId = drafts.createDraft(target.id)
+    if (!clientId) return
+    newEntryHandled = true
+    selectedId.value = target.id
+    noteKey.value = clientId
+    pane.value = 'editor'
+    writeLocation('replace')
+    return
+  }
+
+  if (navigated) {
+    pane.value = queryPane(route?.query.pane) ?? (queryNote ? 'editor' : queryNotebook ? 'list' : 'notebooks')
+  }
+  if (list.length === 0) {
+    selectedId.value = null
+    return
+  }
+
+  const known = (id: string | null): id is string => list.some((nb) => nb.id === id)
+  const firstSelection = selectedId.value === null
+  const current = known(selectedId.value) ? selectedId.value : null
+  const requested = known(queryNotebook) ? queryNotebook : null
+  // The location may name a just-created notebook before the list holds it: that is our own selection.
+  const ownSelection = queryNotebook !== null && queryNotebook === selectedId.value
+  const notebookId = navigated
+    ? (ownSelection ? queryNotebook : requested ?? (isNarrow.value ? current : null) ?? list[0]!.id)
+    : current ?? requested ?? list[0]!.id
+
+  if (notebookId !== selectedId.value) {
+    flushOpen()
+    selectedId.value = notebookId
+    noteKey.value = null
+  }
+  if (navigated || firstSelection) {
+    // A narrow viewport keeps the note behind the list; a wide one returns to the newest note.
+    const next = queryNote ?? (isNarrow.value && !firstSelection ? noteKey.value : null)
+    if (next !== noteKey.value) {
+      flushOpen()
+      noteKey.value = next
+    }
+    locationTick.value += 1
+  }
+}
+
+watch(
+  () => [route?.path, route?.query.notebook, route?.query.note, route?.query.pane],
+  () => applyLocation(true),
+  { immediate: true },
+)
+
+watch(
+  [orderedNotebooks, () => route?.query.new, () => account.status],
+  () => applyLocation(false),
   { immediate: true },
 )
 
@@ -95,34 +212,136 @@ const {
   data: notesData,
   isLoading: isNotesLoading,
   isError: isNotesError,
+  isFetching: isNotesFetching,
   refetch: refetchNotes,
 } = useQuery({
   queryKey: computed(() => ['notes', selectedId.value]),
-  queryFn: () => getNotebookNotes(selectedId.value!),
+  // The key, not the current selection: a cached list can be reloaded after another one is selected.
+  queryFn: ({ queryKey }) => getNotebookNotes(queryKey[1] as string),
   enabled: computed(() => Boolean(selectedId.value)),
 })
 
 const notes = computed<Note[]>(() => notesData.value?.notes ?? [])
 
+/** Keeps the open note valid for the loaded list and seeds the drafts of the listed notes. */
+function reconcileSelection(): void {
+  const data = notesData.value
+  const notebookId = selectedId.value
+  if (!notebookId || !data) return
+  if (data.notes.some((n) => n.notebook_id !== notebookId)) return
+  drafts.hydrateList(data.notes)
+
+  const key = noteKey.value
+  if (key) {
+    const record = drafts.getDraft(key)
+    // A new or unsaved draft stays open even while the list does not show it.
+    const held = record?.notebookId === notebookId && (record.clientId !== null || record.status !== 'saved')
+    if (held || data.notes.some((n) => n.id === key)) return
+    if (isNotesFetching.value || searchReloads.value > 0) return
+    // Unknown or foreign note: fall back to the list.
+    noteKey.value = null
+    if (isNarrow.value && pane.value === 'editor') pane.value = 'list'
+    writeLocation('replace')
+  }
+
+  noteKey.value = data.notes[0]?.id ?? null
+  if (!noteKey.value && isNarrow.value && pane.value === 'editor') pane.value = 'list'
+}
+
 watch(
-  notes,
-  (newList) => {
-    if (isEditingNewNote.value) return
-    if (newList.length > 0) {
-      if (!selectedNoteId.value || !newList.some((n) => n.id === selectedNoteId.value)) {
-        selectedNoteId.value = newList[0]?.id ?? null
+  [selectedId, locationTick, notesData, isNotesFetching, searchReloads, () => account.status],
+  reconcileSelection,
+  { immediate: true },
+)
+
+const openDraft = computed<NoteDraftRecord | null>(() => {
+  if (!noteKey.value || !selectedId.value) return null
+  const record = drafts.getDraft(noteKey.value)
+  return record && record.notebookId === selectedId.value ? record : null
+})
+
+// A new note gets its server ID: keep the same draft open and put the ID in the location.
+watch(
+  () => openDraft.value?.noteId,
+  (noteId) => {
+    if (!noteId || !noteKey.value || noteKey.value === noteId) return
+    noteKey.value = noteId
+    writeLocation('replace')
+  },
+)
+
+const ownDrafts = computed<NoteDraftRecord[]>(() =>
+  Object.values(drafts.drafts).filter((record) => record.ownerId === auth.owner?.id && !record.requiresReconciliation),
+)
+
+// An acknowledgement changes only its own note's list row and cache, never the open editor.
+const countedCreates = new Set<string>()
+watch(
+  () => ownDrafts.value.flatMap((record) =>
+    record.acknowledgedNote ? [{ note: record.acknowledgedNote, isNew: record.clientId !== null }] : [],
+  ),
+  (acknowledged, previous) => {
+    for (const { note, isNew } of acknowledged) {
+      const firstAck = isNew && !countedCreates.has(note.id)
+      if (firstAck) countedCreates.add(note.id)
+      // On mount the queries refetch, so only rows that are already cached are brought up to date.
+      const created = firstAck && previous !== undefined
+
+      const key = ['notes', note.notebook_id]
+      const cached = queryClient.getQueryData<NoteListResult>(key)
+      const row = cached?.notes.find((n) => n.id === note.id)
+      if (cached && (row ? row.row_version < note.row_version : created)) {
+        queryClient.setQueryData<NoteListResult>(key, {
+          notes: [note, ...cached.notes.filter((n) => n.id !== note.id)],
+        })
       }
-    } else {
-      selectedNoteId.value = null
+
+      if (created) {
+        queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
+          if (!old) return old
+          return {
+            notebooks: old.notebooks.map((nb) =>
+              nb.id === note.notebook_id ? { ...nb, note_count: nb.note_count + 1 } : nb,
+            ),
+          }
+        })
+      }
     }
   },
   { immediate: true },
 )
 
-const selectedNote = computed<Note | null>(() => {
-  if (isEditingNewNote.value || !selectedNoteId.value) return null
-  return notes.value.find((n) => n.id === selectedNoteId.value) ?? null
-})
+/** New notes of this notebook that the server has not created yet and that are not open. */
+const pendingDrafts = computed(() =>
+  ownDrafts.value.filter((record) =>
+    record.noteId === null && record.clientId !== null && record.notebookId === selectedId.value &&
+    record !== openDraft.value && (record.title.trim() !== '' || record.body.trim() !== ''),
+  ),
+)
+
+function draftMark(record: NoteDraftRecord | undefined): string | null {
+  if (!record || record.status === 'saved') return null
+  if (record.status === 'conflict') return 'Xung đột'
+  if (record.status === 'error' || record.status === 'blocked') return 'Lỗi lưu'
+  return 'Chưa lưu'
+}
+
+function draftLabel(record: NoteDraftRecord): string {
+  return record.title.trim() || record.body.trim().split(/\r?\n/)[0] || record.acknowledgedNote?.label || 'Ghi chú mới'
+}
+
+const effectivePane = computed<Pane>(() => (selectedNotebook.value ? pane.value : 'notebooks'))
+const showNotebooks = computed(() => !isNarrow.value || effectivePane.value === 'notebooks')
+const showList = computed(() => !isNarrow.value || effectivePane.value === 'list')
+const showEditor = computed(() => !isNarrow.value || effectivePane.value === 'editor')
+
+/** Failed saves of notes whose editor is not on screen. */
+const failedElsewhere = computed(() =>
+  ownDrafts.value.filter((record) =>
+    ['error', 'blocked', 'conflict', 'quarantined'].includes(record.status) &&
+    (record !== openDraft.value || !showEditor.value),
+  ),
+)
 
 function getExcerpt(body: string, maxLength = 80): string {
   if (!body) return ''
@@ -132,77 +351,66 @@ function getExcerpt(body: string, maxLength = 80): string {
   return text.slice(0, maxLength) + '…'
 }
 
-async function beforeSwitch(): Promise<boolean> {
-  if (editorRef.value) {
-    return await editorRef.value.flush()
+function handleCreateNote() {
+  const notebookId = selectedId.value
+  if (!notebookId) return
+  flushOpen()
+  const clientId = drafts.createDraft(notebookId)
+  if (!clientId) return
+  noteKey.value = clientId
+  pane.value = 'editor'
+  writeLocation('push')
+}
+
+function openNote(key: string) {
+  if (noteKey.value !== key) flushOpen()
+  noteKey.value = key
+  pane.value = 'editor'
+  writeLocation('push')
+}
+
+function handleSelectNote(note: Note) {
+  drafts.hydrate(note)
+  openNote(note.id)
+}
+
+function showPane(target: 'notebooks' | 'list') {
+  flushOpen()
+  pane.value = target
+  locationTick.value += 1
+  // The reconcile after this tick replaces a discarded new note; do not put it in the location.
+  if (noteKey.value && !drafts.getDraft(noteKey.value)) noteKey.value = null
+  writeLocation('push')
+}
+
+// Leaving the route or the workspace never waits for a save.
+onBeforeUnmount(flushOpen)
+
+// Scroll of the note list, kept while a narrow viewport shows the editor.
+const noteListRef = ref<HTMLElement | null>(null)
+let listScroll: { notebookId: string | null; list: number; page: number } | null = null
+
+watch(effectivePane, (next, previous) => {
+  if (!isNarrow.value) return
+  // Runs before the panes are patched, so the list still reports its position.
+  if (previous === 'list') {
+    listScroll = { notebookId: selectedId.value, list: noteListRef.value?.scrollTop ?? 0, page: window.scrollY }
   }
-  return true
-}
-
-async function handleCreateNote() {
-  const ok = await beforeSwitch()
-  if (!ok) return
-  selectedNoteId.value = null
-  isEditingNewNote.value = true
-}
-
-async function handleSelectNote(note: Note) {
-  if (selectedNoteId.value === note.id && !isEditingNewNote.value) return
-  const ok = await beforeSwitch()
-  if (!ok) return
-  isEditingNewNote.value = false
-  selectedNoteId.value = note.id
-}
-
-function handleNoteSaved(note: Note, isCreate: boolean) {
-  queryClient.setQueryData<NoteListResult>(['notes', selectedId.value], (old) => {
-    if (!old) return { notes: [note] }
-    return {
-      notes: [note, ...old.notes.filter((n) => n.id !== note.id)],
-    }
+  const saved = next === 'list' && listScroll?.notebookId === selectedId.value ? listScroll : null
+  if (next !== 'editor' && !saved) return
+  void nextTick(() => {
+    if (saved && noteListRef.value) noteListRef.value.scrollTop = saved.list
+    window.scrollTo(0, saved?.page ?? 0)
   })
-
-  if (isCreate) {
-    isEditingNewNote.value = false
-    selectedNoteId.value = note.id
-
-    queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-      if (!old) return old
-      return {
-        notebooks: old.notebooks.map((nb) =>
-          nb.id === selectedId.value ? { ...nb, note_count: nb.note_count + 1 } : nb,
-        ),
-      }
-    })
-  }
-}
-
-function handleNoteDiscarded() {
-  isEditingNewNote.value = false
-  if (notes.value.length > 0) {
-    selectedNoteId.value = notes.value[0]?.id ?? null
-  } else {
-    selectedNoteId.value = null
-  }
-}
-
-const activeRouteRecord = inject(matchedRouteKey, null)
-if (activeRouteRecord) {
-  try {
-    onBeforeRouteLeave(async () => {
-      const ok = await beforeSwitch()
-      if (!ok) {
-        return false
-      }
-    })
-  } catch {
-    // Ignored outside router setup
-  }
-}
-
-onBeforeUnmount(() => {
-  void beforeSwitch()
 })
+
+function onViewportChange(event: MediaQueryListEvent) {
+  isNarrow.value = event.matches
+  writeLocation('replace')
+}
+
+media?.addEventListener('change', onViewportChange)
+onBeforeUnmount(() => media?.removeEventListener('change', onViewportChange))
 
 const notebookRefs = new Map<string, HTMLElement>()
 function setNotebookRef(id: string, el: unknown) {
@@ -213,13 +421,16 @@ function setNotebookRef(id: string, el: unknown) {
   }
 }
 
-async function selectNotebook(notebook: Notebook) {
-  if (selectedId.value === notebook.id) return
-  const ok = await beforeSwitch()
-  if (!ok) return
-  selectedId.value = notebook.id
-  selectedNoteId.value = null
-  isEditingNewNote.value = false
+function selectNotebook(notebook: Notebook) {
+  if (selectedId.value !== notebook.id) {
+    flushOpen()
+    selectedId.value = notebook.id
+    noteKey.value = null
+  } else if (!isNarrow.value) {
+    return
+  }
+  pane.value = 'list'
+  writeLocation('push')
 }
 
 // Create notebook state
@@ -273,11 +484,7 @@ async function handleCreateSubmit() {
       }
     })
 
-    const ok = await beforeSwitch()
-    if (!ok) return
-    selectedId.value = result.notebook.id
-    selectedNoteId.value = null
-    isEditingNewNote.value = false
+    selectNotebook(result.notebook)
     createName.value = ''
     showCreateForm.value = false
   } catch (error) {
@@ -462,6 +669,7 @@ async function handleConfirmDelete() {
     })
     await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
 
+    flushOpen()
     queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
       if (!old) return old
       return {
@@ -469,14 +677,16 @@ async function handleConfirmDelete() {
       }
     })
 
-    await beforeSwitch()
     if (notebookAbove) {
       selectedId.value = notebookAbove.id
     } else if (orderedNotebooks.value.length > 0) {
       selectedId.value = orderedNotebooks.value[0]?.id ?? null
     }
-    selectedNoteId.value = null
-    isEditingNewNote.value = false
+    noteKey.value = null
+    pane.value = 'notebooks'
+    locationTick.value += 1
+    // Replaced, not pushed: there is no way back to a deleted notebook.
+    writeLocation('replace')
 
     isConfirmDialogOpen.value = false
     notebookToDelete.value = null
@@ -512,9 +722,21 @@ async function retryLoad() {
       <h2 class="text-2xl font-semibold text-slate-900">{{ title ?? 'Ghi chú' }}</h2>
     </header>
 
+    <!-- Always present, so that a later failure is announced even while another pane shows. -->
+    <div role="status" aria-live="polite" data-testid="note-save-announcement" class="text-sm text-rose-800">
+      <p v-for="record in failedElsewhere" :key="record.localId">
+        Chưa lưu được ghi chú “{{ draftLabel(record) }}”. Mở lại ghi chú đó để xử lý.
+      </p>
+    </div>
+
     <div class="flex flex-col gap-6 lg:flex-row">
       <!-- Notebook column of the Notes workspace -->
-      <aside class="w-full shrink-0 lg:w-72" aria-label="Danh sách cuốn vở">
+      <aside
+        v-show="showNotebooks"
+        class="w-full shrink-0 lg:w-72"
+        aria-label="Danh sách cuốn vở"
+        @focusin="pane = 'notebooks'"
+      >
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 class="text-base font-semibold text-slate-800">Cuốn vở</h3>
@@ -724,8 +946,23 @@ async function retryLoad() {
       </aside>
 
       <!-- Note list column for the selected notebook -->
-      <section v-if="selectedNotebook" class="w-full shrink-0 lg:w-80" aria-label="Danh sách ghi chú">
+      <section
+        v-if="selectedNotebook"
+        v-show="showList"
+        class="w-full shrink-0 lg:w-80"
+        aria-label="Danh sách ghi chú"
+        @focusin="pane = 'list'"
+      >
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm h-full flex flex-col">
+          <button
+            v-if="isNarrow"
+            type="button"
+            data-testid="list-back-button"
+            class="mb-3 self-start rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="showPane('notebooks')"
+          >
+            ← Cuốn vở
+          </button>
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="min-w-0 flex-1 pr-2">
               <h3 class="text-base font-semibold text-slate-800 truncate" data-testid="selected-notebook-title">
@@ -773,7 +1010,7 @@ async function retryLoad() {
             </div>
 
             <div
-              v-else-if="notes.length === 0"
+              v-else-if="notes.length === 0 && pendingDrafts.length === 0"
               data-testid="notebook-notes-empty"
               class="py-12 text-center text-sm text-slate-500"
             >
@@ -782,16 +1019,33 @@ async function retryLoad() {
 
             <ul
               v-else
+              ref="noteListRef"
               role="list"
               data-testid="note-list"
               class="space-y-1 divide-y divide-slate-100 overflow-y-auto"
             >
               <li
+                v-for="record in pendingDrafts"
+                :key="record.localId"
+                data-testid="pending-note-row"
+                class="rounded-lg p-2.5 transition hover:bg-slate-50"
+              >
+                <button
+                  type="button"
+                  data-testid="pending-note-item"
+                  class="flex w-full items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+                  @click="openNote(record.clientId!)"
+                >
+                  <span class="truncate text-sm font-medium text-slate-900">{{ draftLabel(record) }}</span>
+                  <span class="shrink-0 text-[10px] font-semibold text-amber-700">{{ draftMark(record) }}</span>
+                </button>
+              </li>
+              <li
                 v-for="note in notes"
                 :key="note.id"
                 :data-testid="'note-row-' + note.id"
                 class="rounded-lg p-2.5 transition"
-                :class="selectedNoteId === note.id && !isEditingNewNote ? 'bg-indigo-50/70 border border-indigo-200/60' : 'hover:bg-slate-50'"
+                :class="noteKey === note.id ? 'bg-indigo-50/70 border border-indigo-200/60' : 'hover:bg-slate-50'"
               >
                 <button
                   type="button"
@@ -803,9 +1057,16 @@ async function retryLoad() {
                     <span
                       :data-testid="'note-label-' + note.id"
                       class="text-sm truncate"
-                      :class="selectedNoteId === note.id && !isEditingNewNote ? 'font-semibold text-indigo-950' : 'font-medium text-slate-900'"
+                      :class="noteKey === note.id ? 'font-semibold text-indigo-950' : 'font-medium text-slate-900'"
                     >
                       {{ note.label }}
+                    </span>
+                    <span
+                      v-if="draftMark(drafts.getDraft(note.id))"
+                      :data-testid="'note-mark-' + note.id"
+                      class="shrink-0 text-[10px] font-semibold text-amber-700"
+                    >
+                      {{ draftMark(drafts.getDraft(note.id)) }}
                     </span>
                   </div>
                   <p
@@ -823,16 +1084,20 @@ async function retryLoad() {
       </section>
 
       <!-- Editor column of the Notes workspace -->
-      <section class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-label="Nội dung ghi chú">
+      <section
+        v-show="showEditor"
+        class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        aria-label="Nội dung ghi chú"
+        @focusin="pane = 'editor'"
+      >
         <div v-if="selectedNotebook">
           <NoteEditor
-            v-if="isEditingNewNote || selectedNote"
-            ref="editorRef"
-            :notebook-id="selectedNotebook.id"
+            v-if="openDraft && noteKey"
+            :draft-id="noteKey"
             :notebook-name="selectedNotebook.name"
-            :initial-note="isEditingNewNote ? null : selectedNote"
-            @saved="handleNoteSaved"
-            @discarded="handleNoteDiscarded"
+            :visible="showEditor"
+            :show-back="isNarrow"
+            @back="showPane('list')"
           />
           <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
             <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>

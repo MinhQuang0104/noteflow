@@ -2,14 +2,18 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ref, type Ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../../components/NoteSearchOverlay.vue'
 import * as notebooksApi from '../../api/notebooks'
 import { NotebookApiError, type Notebook } from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
 import type { Note } from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useNoteDraftsStore } from '../../stores/noteDrafts'
+import { useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 
 let queryClient: QueryClient
@@ -46,6 +50,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 
   const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
   auth.status = 'authenticated'
   auth.generation = 1
 
@@ -59,10 +64,14 @@ beforeEach(() => {
     write_state: 'open',
   }
   account.status = 'ready'
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
   vi.spyOn(notesApi, 'getNotebookNotes').mockResolvedValue({ notes: [] })
 })
 
 afterEach(() => {
+  useNoteDraftsStore().reset()
+  vi.useRealTimers()
+  delete (window as Partial<Window>).matchMedia
   document.body.innerHTML = ''
 })
 
@@ -590,8 +599,11 @@ test('the first typing pause with content sends exactly one create and later pau
   expect(createSpy).toHaveBeenCalledTimes(0)
   expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
 
-  // Advance timers past typing pause debounce
-  vi.advanceTimersByTime(600)
+  // Nothing is sent before the 800 ms pause
+  vi.advanceTimersByTime(799)
+  await flushPromises()
+  expect(createSpy).toHaveBeenCalledTimes(0)
+  vi.advanceTimersByTime(1)
   await flushPromises()
 
   // Exactly one create command sent
@@ -633,7 +645,7 @@ test('the first typing pause with content sends exactly one create and later pau
   // Immediate typing clears "Đã lưu"
   expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
 
-  vi.advanceTimersByTime(600)
+  vi.advanceTimersByTime(800)
   await flushPromises()
 
   // Exactly one update command sent with the latest base_version (1)
@@ -695,12 +707,12 @@ test('a failed save keeps the text and shows an error', async () => {
   await bodyInput.setValue('Nội dung cần giữ không được mất')
 
   // Advance timers
-  vi.advanceTimersByTime(600)
+  vi.advanceTimersByTime(800)
   await flushPromises()
 
-  // Error is shown
+  // Error is shown: the outcome is unknown, so the draft is kept for a retry
   const errorEl = wrapper.get('[data-testid="note-save-error"]')
-  expect(errorEl.text()).toContain('Máy chủ đang bận, vui lòng thử lại.')
+  expect(errorEl.text()).toContain('Chưa xác định được kết quả lưu.')
 
   // "Đã lưu" is not shown
   expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
@@ -746,7 +758,7 @@ test('a brand-new editor that never had text sends no request when left', async 
   wrapper.unmount()
 })
 
-test('switching note or leaving with a pending change saves it before switching', async () => {
+test('switching note with a pending change opens the next note at once and saves in the background', async () => {
   const note1: Note = {
     id: 'note-uuid-1',
     notebook_id: defaultNotebook.id,
@@ -803,7 +815,12 @@ test('switching note or leaving with a pending change saves it before switching'
   const note2Item = wrapper.get(`[data-testid="note-item-${note2.id}"]`)
   const clickPromise = note2Item.trigger('click')
 
-  // flushPendingSave called updateNote before switching
+  await clickPromise
+
+  // Note 2 is open at once, before the save of note 1 has returned
+  const openTitle = wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]')
+  expect(openTitle.element.value).toBe('Note 2')
+  await flushPromises()
   expect(updateSpy).toHaveBeenCalledTimes(1)
   expect(updateSpy).toHaveBeenCalledWith(
     note1.id,
@@ -812,21 +829,33 @@ test('switching note or leaving with a pending change saves it before switching'
       base_version: 1,
     }),
   )
+  expect(wrapper.get(`[data-testid="note-mark-${note1.id}"]`).text()).toBe('Chưa lưu')
 
-  // Still on note 1 while update is in flight
-  expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Note 1 Edited')
+  const bodyElement = wrapper.get<HTMLTextAreaElement>('[data-testid="note-body-input"]').element
+  bodyElement.focus()
+  bodyElement.setSelectionRange(2, 5)
 
-  // Resolve acknowledgement
+  // Acknowledgement of note 1 arrives while note 2 is open
   resolveUpdate({
-    note: { ...note1, title: 'Note 1 Edited', row_version: 2 },
+    note: { ...note1, title: 'Note 1 Edited', label: 'Note 1 Edited', row_version: 2 },
     account_revision: 2,
     data_epoch: 1,
   })
-  await clickPromise
-  await flushPromises()
 
-  // Now successfully switched to note 2
-  expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Note 2')
+  // Only note 1's row changes; note 2 keeps its text, focus and caret
+  await vi.waitFor(() => {
+    expect(wrapper.get(`[data-testid="note-label-${note1.id}"]`).text()).toBe('Note 1 Edited')
+  })
+  expect(wrapper.find(`[data-testid="note-mark-${note1.id}"]`).exists()).toBe(false)
+  expect(openTitle.element.value).toBe('Note 2')
+  expect(bodyElement.value).toBe('Nội dung note 2')
+  expect(document.activeElement).toBe(bodyElement)
+  expect([bodyElement.selectionStart, bodyElement.selectionEnd]).toEqual([2, 5])
+
+  // Returning to note 1 shows its latest text
+  await wrapper.get(`[data-testid="note-item-${note1.id}"]`).trigger('click')
+  await flushPromises()
+  expect(openTitle.element.value).toBe('Note 1 Edited')
 
   wrapper.unmount()
 })
@@ -910,7 +939,7 @@ test('a note list load error shows retry instead of the empty state', async () =
   expect(wrapper.find('[data-testid="notebook-notes-empty"]').exists()).toBe(true)
 })
 
-test('regression F-42B-1: switching or flushing while timer-scheduled create is in-flight waits for create and records acknowledged note without duplicate create', async () => {
+test('regression F-42B-1: switching while a create is in flight opens the next note at once and records the created note without a duplicate create', async () => {
   vi.useFakeTimers()
   try {
     const existingNote: Note = {
@@ -962,8 +991,8 @@ test('regression F-42B-1: switching or flushing while timer-scheduled create is 
     await titleInput.setValue('Brand New Note')
     await titleInput.trigger('input')
 
-    // Advance timers so 500ms pause fires executeSave()
-    await vi.advanceTimersByTimeAsync(600)
+    // Advance timers so the 800 ms pause fires the save
+    await vi.advanceTimersByTimeAsync(800)
 
     // createNote is now in flight (called exactly 1 time)
     expect(createSpy).toHaveBeenCalledTimes(1)
@@ -977,10 +1006,11 @@ test('regression F-42B-1: switching or flushing while timer-scheduled create is 
     const existingNoteItem = wrapper.get(`[data-testid="note-item-${existingNote.id}"]`)
     const switchPromise = existingNoteItem.trigger('click')
 
-    // Advance microtasks: flush() was called on NoteEditor, but it must await inFlightExecution
     await vi.advanceTimersByTimeAsync(50)
 
-    // Still exactly 1 create call, not duplicate
+    // The existing note is open although the create has not returned
+    expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Existing Note')
+    expect(wrapper.get('[data-testid="pending-note-row"]').text()).toContain('Brand New Note')
     expect(createSpy).toHaveBeenCalledTimes(1)
     expect(updateSpy).toHaveBeenCalledTimes(0)
 
@@ -1002,11 +1032,12 @@ test('regression F-42B-1: switching or flushing while timer-scheduled create is 
     })
 
     await switchPromise
-    await flushPromises()
+    await vi.advanceTimersByTimeAsync(50)
 
-    // Still exactly 1 create call
+    // Still exactly 1 create call, and the created note is listed
     expect(createSpy).toHaveBeenCalledTimes(1)
-    // Successfully switched to existingNote
+    expect(wrapper.find(`[data-testid="note-item-${createdNote.id}"]`).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pending-note-row"]').exists()).toBe(false)
     expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Existing Note')
 
     wrapper.unmount()
@@ -1015,7 +1046,7 @@ test('regression F-42B-1: switching or flushing while timer-scheduled create is 
   }
 })
 
-test('regression F-42B-2: failed save before switch keeps editor mounted with typed text and error banner and cancels selection change', async () => {
+test('regression F-42B-2: a failed save of a note that was left is marked and announced, and keeps the typed text', async () => {
   const note1: Note = {
     id: 'note-failing-1',
     notebook_id: defaultNotebook.id,
@@ -1071,17 +1102,22 @@ test('regression F-42B-2: failed save before switch keeps editor mounted with ty
   // Verify updateNote was attempted
   expect(updateSpy).toHaveBeenCalledTimes(1)
 
-  // Selection change was CANCELLED: editor still shows note 1's edited text, not note 2
+  // Note 2 is open and shows no error of note 1
+  expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Note 2 Original')
+  expect(wrapper.find('[data-testid="note-save-error"]').exists()).toBe(false)
+
+  // Note 1 is marked in the list and its failure is announced in a live region
+  expect(wrapper.get(`[data-testid="note-mark-${note1.id}"]`).text()).toBe('Lỗi lưu')
+  const announcement = wrapper.get('[data-testid="note-save-announcement"]')
+  expect(announcement.attributes('aria-live')).toBe('polite')
+  expect(announcement.text()).toContain('Note 1 Unsaved Changes')
+
+  // Returning to note 1 shows the typed text with the error
+  await wrapper.get(`[data-testid="note-item-${note1.id}"]`).trigger('click')
+  await flushPromises()
   expect(wrapper.get<HTMLInputElement>('[data-testid="note-title-input"]').element.value).toBe('Note 1 Unsaved Changes')
-
-  // Error banner is displayed with the failure message
-  const errorBanner = wrapper.get('[data-testid="note-save-error"]')
-  expect(errorBanner.isVisible()).toBe(true)
-  expect(errorBanner.text()).toContain('Máy chủ đang bận, không thể lưu ghi chú.')
-
-  // Note 1 remains highlighted as active in the list
-  const activeNoteRow = wrapper.get(`[data-testid="note-row-${note1.id}"]`)
-  expect(activeNoteRow.classes()).toContain('bg-indigo-50/70')
+  expect(wrapper.get('[data-testid="note-save-error"]').text()).toContain('Chưa xác định được kết quả lưu.')
+  expect(wrapper.get('[data-testid="note-save-announcement"]').text()).toBe('')
 
   wrapper.unmount()
 })
@@ -1133,7 +1169,7 @@ test('mounting with ?new=1 consumes query once, preserves typed body after save,
   await bodyInput.setValue('Nội dung ghi chú đầu tiên từ Today')
 
   // Advance timers past typing pause debounce
-  vi.advanceTimersByTime(600)
+  vi.advanceTimersByTime(800)
   await flushPromises()
 
   // Exactly one createNote sent
@@ -1174,7 +1210,7 @@ test('mounting with ?new=1 consumes query once, preserves typed body after save,
 
   // Later edit: type additional content
   await bodyInput.setValue('Nội dung ghi chú đầu tiên từ Today - cập nhật')
-  vi.advanceTimersByTime(600)
+  vi.advanceTimersByTime(800)
   await flushPromises()
 
   // Sends updateNote with created row_version (1), NOT a second createNote
@@ -1207,6 +1243,328 @@ test('mounting with ?new=1 consumes query once, preserves typed body after save,
 
   vi.useRealTimers()
   wrapper.unmount()
+})
+
+const serverNote = (id: string, title: string, body: string, rowVersion = 1): Note => ({
+  id,
+  notebook_id: defaultNotebook.id,
+  title,
+  body,
+  label: title,
+  row_version: rowVersion,
+  created_at: '2026-11-14T09:00:00Z',
+  updated_at: '2026-11-14T09:00:00Z',
+})
+const noteA = serverNote('note-a', 'Ghi chú A', 'Nội dung của ghi chú A')
+const noteB = serverNote('note-b', 'Ghi chú B', 'Nội dung của ghi chú B')
+
+function mockViewport(narrow: boolean) {
+  let listener: ((event: MediaQueryListEvent) => void) | undefined
+  const media = {
+    matches: narrow,
+    addEventListener: (_type: string, next: (event: MediaQueryListEvent) => void) => {
+      listener = next
+    },
+    removeEventListener: () => {},
+  }
+  window.matchMedia = () => media as unknown as MediaQueryList
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  return {
+    async resize(next: boolean) {
+      media.matches = next
+      listener?.({ matches: next } as MediaQueryListEvent)
+      await flushPromises()
+    },
+  }
+}
+
+async function mountWorkspace(url = '/notes', provide: Record<symbol, unknown> = {}) {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async (notebookId) => ({
+    notes: notebookId === defaultNotebook.id ? [noteA, noteB] : [],
+  }))
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/notes', component: NotesView },
+      { path: '/today', component: { template: '<div />' } },
+    ],
+  })
+  await router.push(url)
+  const wrapper = mount(NotesView, {
+    attachTo: document.body,
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router], provide },
+  })
+  await flushPromises()
+
+  const element = <T extends Element>(selector: string) => wrapper.get(selector).element as T
+  return {
+    wrapper,
+    router,
+    title: () => element<HTMLInputElement>('[data-testid="note-title-input"]'),
+    body: () => element<HTMLTextAreaElement>('[data-testid="note-body-input"]'),
+    hidden: (label: string) => element<HTMLElement>(`[aria-label="${label}"]`).style.display === 'none',
+    async click(testId: string) {
+      await wrapper.get(`[data-testid="${testId}"]`).trigger('click')
+      await flushPromises()
+    },
+    async history(step: 'back' | 'forward') {
+      router[step]()
+      await flushPromises()
+    },
+  }
+}
+
+const NOTEBOOKS = 'Danh sách cuốn vở'
+const LIST = 'Danh sách ghi chú'
+const EDITOR = 'Nội dung ghi chú'
+
+test('creating a note, changing notebook and leaving the route never wait for a save', async () => {
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const createSpy = vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('A đang sửa')
+  await view.click('create-note-button')
+  expect(view.body().value).toBe('')
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Ghi chú mới đang sửa')
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(createSpy).toHaveBeenCalledTimes(1)
+
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  await view.wrapper.get(`[data-testid="note-item-${noteB.id}"]`).trigger('click')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('B đang sửa')
+  await view.router.push('/today')
+  expect(view.router.currentRoute.value.path).toBe('/today')
+  view.wrapper.unmount()
+  await flushPromises()
+
+  expect(updateSpy).toHaveBeenCalledWith(noteB.id, expect.objectContaining({ body: 'B đang sửa' }))
+})
+
+test('a new notebook stays selected although the location changes before the list includes it', async () => {
+  const created: Notebook = { ...regularNotebook, id: 'nb-new-3', name: 'Vở vừa tạo' }
+  vi.spyOn(notebooksApi, 'createNotebook').mockResolvedValue({ notebook: created, account_revision: 2, data_epoch: 1 })
+  const view = await mountWorkspace()
+
+  await view.click('create-notebook-button')
+  await view.wrapper.get('[data-testid="create-notebook-name-input"]').setValue(created.name)
+  await view.wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+
+  await vi.waitFor(() => {
+    expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe(created.name)
+  })
+  await flushPromises()
+  expect(view.router.currentRoute.value.query.notebook).toBe(created.id)
+
+  view.wrapper.unmount()
+})
+
+test('on a narrow viewport the /notes query carries the panes and back and forward keep one editor', async () => {
+  mockViewport(true)
+  const view = await mountWorkspace()
+
+  expect([view.hidden(NOTEBOOKS), view.hidden(LIST), view.hidden(EDITOR)]).toEqual([false, true, true])
+
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.router.currentRoute.value.query).toEqual({ notebook: defaultNotebook.id, note: noteA.id, pane: 'list' })
+  expect([view.hidden(NOTEBOOKS), view.hidden(LIST), view.hidden(EDITOR)]).toEqual([true, false, true])
+
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.router.currentRoute.value.query).toEqual({ notebook: defaultNotebook.id, note: noteB.id, pane: 'editor' })
+  expect([view.hidden(NOTEBOOKS), view.hidden(LIST), view.hidden(EDITOR)]).toEqual([true, true, false])
+  const editor = view.body()
+
+  await view.history('back')
+  expect([view.hidden(NOTEBOOKS), view.hidden(LIST), view.hidden(EDITOR)]).toEqual([true, false, true])
+  await view.history('back')
+  expect([view.hidden(NOTEBOOKS), view.hidden(LIST), view.hidden(EDITOR)]).toEqual([false, true, true])
+  await view.history('forward')
+  await view.history('forward')
+
+  expect(view.hidden(EDITOR)).toBe(false)
+  expect(view.body()).toBe(editor)
+  expect(editor.value).toBe(noteB.body)
+
+  await view.click('editor-back-button')
+  expect(view.router.currentRoute.value.query.pane).toBe('list')
+  await view.click('list-back-button')
+  expect(view.router.currentRoute.value.query.pane).toBe('notebooks')
+
+  view.wrapper.unmount()
+})
+
+test('a viewport change keeps the same editor with its text, caret and scroll', async () => {
+  const viewport = mockViewport(false)
+  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+
+  const editor = view.body()
+  editor.focus()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản đang nhập chưa lưu')
+  editor.setSelectionRange(3, 7)
+  Object.defineProperty(editor, 'scrollTop', { value: 120, writable: true, configurable: true })
+
+  await viewport.resize(true)
+  expect(view.router.currentRoute.value.query.pane).toBe('editor')
+  expect(view.hidden(EDITOR)).toBe(false)
+  expect(view.hidden(LIST)).toBe(true)
+
+  await viewport.resize(false)
+  expect(view.router.currentRoute.value.query.pane).toBeUndefined()
+  expect(view.body()).toBe(editor)
+  expect(editor.value).toBe('Bản đang nhập chưa lưu')
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([3, 7])
+  expect(editor.scrollTop).toBe(120)
+
+  view.wrapper.unmount()
+})
+
+test('a reopened note restores its caret, selection and scroll, clamped to the text', async () => {
+  const view = await mountWorkspace()
+  const editor = view.body()
+  Object.defineProperty(editor, 'scrollTop', { value: 0, writable: true, configurable: true })
+
+  editor.setSelectionRange(9, 15)
+  editor.scrollTop = 80
+  await view.wrapper.get('[data-testid="note-body-input"]').trigger('keyup')
+
+  await view.click(`note-item-${noteB.id}`)
+  expect(editor.scrollTop).toBe(0)
+
+  await view.click(`note-item-${noteA.id}`)
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([9, 15])
+  expect(editor.scrollTop).toBe(80)
+
+  await view.click(`note-item-${noteB.id}`)
+  queryClient.setQueryData(['notes', defaultNotebook.id], {
+    notes: [serverNote(noteA.id, noteA.title, 'Ngắn', 2), noteB],
+  })
+  await vi.waitFor(() => {
+    expect(useNoteDraftsStore().getDraft(noteA.id)?.body).toBe('Ngắn')
+  })
+  await view.click(`note-item-${noteA.id}`)
+  expect(editor.value).toBe('Ngắn')
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([4, 4])
+
+  view.wrapper.unmount()
+})
+
+test('the note list scroll is kept when returning from the editor', async () => {
+  mockViewport(true)
+  const view = await mountWorkspace()
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  const list = view.wrapper.get('[data-testid="note-list"]').element
+  Object.defineProperty(list, 'scrollTop', { value: 140, writable: true, configurable: true })
+
+  await view.click(`note-item-${noteB.id}`)
+  list.scrollTop = 0
+  await view.click('editor-back-button')
+
+  expect(list.scrollTop).toBe(140)
+  view.wrapper.unmount()
+})
+
+/** The workspace as the shell leaves it after a search result is opened. */
+async function openSearchResult(view: Awaited<ReturnType<typeof mountWorkspace>>, request: Ref<SearchOpenRequest | null>, notebookId: string, noteId: string) {
+  request.value = { notebookId, noteId }
+  await view.router.push({ path: '/notes', query: { notebook: notebookId, note: noteId } })
+  // The reload waits for one timer turn after the lists arrive.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  await flushPromises()
+}
+
+async function mountSearchable() {
+  const request = ref<SearchOpenRequest | null>(null)
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } })
+  const view = await mountWorkspace('/notes', { [SEARCH_OPEN_REQUEST as symbol]: request })
+  return { view, request }
+}
+
+test('a search deep link selects the notebook and note and reloads a newer saved version', async () => {
+  const { view, request } = await mountSearchable()
+  await view.click(`notebook-item-${regularNotebook.id}`)
+
+  const newer = serverNote(noteB.id, noteB.title, 'Bản mới hơn từ máy chủ', 3)
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (notebookId) => ({
+    notes: notebookId === defaultNotebook.id ? [newer, noteA] : [],
+  }))
+  await openSearchResult(view, request, defaultNotebook.id, noteB.id)
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe(defaultNotebook.name)
+  expect(view.title().value).toBe(noteB.title)
+  expect(view.body().value).toBe('Bản mới hơn từ máy chủ')
+  expect(request.value).toBeNull()
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link shows a note the cached list does not hold yet', async () => {
+  const { view, request } = await mountSearchable()
+
+  const added = serverNote('note-new', 'Ghi chú từ thiết bị khác', 'Nội dung mới')
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [added, noteA, noteB] }))
+  await openSearchResult(view, request, defaultNotebook.id, added.id)
+
+  expect(view.title().value).toBe(added.title)
+  expect(view.router.currentRoute.value.query.note).toBe(added.id)
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link reaches a notebook the cached list does not hold yet', async () => {
+  const { view, request } = await mountSearchable()
+
+  const other: Notebook = { ...regularNotebook, id: 'nb-other-device', name: 'Vở từ thiết bị khác' }
+  const remote: Note = { ...serverNote('note-remote', 'Ghi chú xa', 'Nội dung xa'), notebook_id: other.id }
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, other] })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (notebookId) => ({
+    notes: notebookId === other.id ? [remote] : [noteA, noteB],
+  }))
+  await openSearchResult(view, request, other.id, remote.id)
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe(other.name)
+  expect(view.title().value).toBe(remote.title)
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link shows the dirty draft of that note instead of the saved version', async () => {
+  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const { view, request } = await mountSearchable()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp chưa lưu')
+  await view.click(`notebook-item-${regularNotebook.id}`)
+
+  await openSearchResult(view, request, defaultNotebook.id, noteA.id)
+
+  expect(view.body().value).toBe('Bản nháp chưa lưu')
+
+  view.wrapper.unmount()
+})
+
+test('a search deep link to an unknown or foreign note falls back to the list', async () => {
+  mockViewport(true)
+  const { view, request } = await mountSearchable()
+
+  await openSearchResult(view, request, defaultNotebook.id, 'someone-elses-note')
+
+  expect([view.hidden(LIST), view.hidden(EDITOR)]).toEqual([false, true])
+  expect(view.router.currentRoute.value.query).toEqual({ notebook: defaultNotebook.id, pane: 'list' })
+
+  view.wrapper.unmount()
+})
+
+test('an unknown or foreign note ID in the query falls back to the list', async () => {
+  mockViewport(true)
+  const view = await mountWorkspace(`/notes?notebook=${defaultNotebook.id}&note=someone-elses-note&pane=editor`)
+
+  expect([view.hidden(LIST), view.hidden(EDITOR)]).toEqual([false, true])
+  expect(view.router.currentRoute.value.query).toEqual({ notebook: defaultNotebook.id, pane: 'list' })
+
+  view.wrapper.unmount()
 })
 
 

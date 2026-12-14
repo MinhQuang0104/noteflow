@@ -94,7 +94,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     await newNoteBtn.click()
 
     // Navigates to Notes workspace and consumes ?new=1
-    await expect(page).toHaveURL(/\/notes$/)
+    await expect(page).toHaveURL(/\/notes\?(?!.*new=).*note=/)
 
     // Default notebook is selected
     await expect(page.getByTestId('selected-notebook-title')).toHaveText('Ghi chú nhanh')
@@ -113,9 +113,11 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
 
   test('AC-4: body-only note is saved and labelled by its first body line without writing to title', async ({
     page,
+    isMobile,
   }) => {
     let currentNotes: Array<Record<string, unknown>> = []
     let createCalled = false
+    let createSentAt = 0
 
     const createdNote = {
       id: 'note-body-only-1',
@@ -140,6 +142,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     await page.route('**/api/v1/notes', async (route) => {
       if (route.request().method() === 'POST') {
         createCalled = true
+        createSentAt = Date.now()
         const payload = JSON.parse(route.request().postData() ?? '{}') as {
           notebook_id: string
           title: string
@@ -167,15 +170,21 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     await page.goto('/notes?new=1')
 
     const bodyInput = page.getByTestId('note-body-input')
+    await expect(bodyInput).toBeFocused()
+    const typedAt = Date.now()
     await bodyInput.fill('Dòng đầu tiên của ghi chú\nDòng thứ hai tiếp theo')
 
     // Wait for typing pause autosave to trigger and complete
     await expect(page.getByTestId('note-save-status')).toHaveText('Đã lưu', { timeout: 5000 })
     expect(createCalled).toBe(true)
+    expect(createSentAt - typedAt).toBeGreaterThanOrEqual(800)
 
     // Body value is preserved after save (regression check for F-42B-3)
     await expect(bodyInput).toHaveValue('Dòng đầu tiên của ghi chú\nDòng thứ hai tiếp theo')
-    await expect(page).toHaveURL(/\/notes$/)
+    await expect(page).toHaveURL(new RegExp(`note=${createdNote.id}`))
+
+    // A narrow viewport shows the list only after leaving the editor
+    if (isMobile) await page.getByTestId('editor-back-button').click()
 
     // Note list renders server label derived from first non-empty body line
     const noteList = page.getByTestId('note-list')
@@ -187,7 +196,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     await expect(page.getByTestId('note-title-input')).toHaveValue('')
   })
 
-  test('AC-4: title-only note is saved and labelled by its title', async ({ page }) => {
+  test('AC-4: title-only note is saved and labelled by its title', async ({ page, isMobile }) => {
     let currentNotes: Array<Record<string, unknown>> = []
     let createCalled = false
 
@@ -239,6 +248,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     })
 
     await page.goto('/notes')
+    if (isMobile) await page.getByTestId(`notebook-item-${defaultNotebook.id}`).click()
 
     // Click "+ Ghi chú mới" in Notes workspace
     await page.getByTestId('create-note-button').click()
@@ -252,13 +262,14 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     expect(createCalled).toBe(true)
 
     // Note list shows note with label equal to title
+    if (isMobile) await page.getByTestId('editor-back-button').click()
     const noteList = page.getByTestId('note-list')
     await expect(noteList).toBeVisible()
     const noteItem = noteList.getByTestId(`note-label-${createdNote.id}`)
     await expect(noteItem).toHaveText('Tiêu đề ghi chú độc lập')
   })
 
-  test('AC-3: leaving an untouched brand-new editor creates nothing', async ({ page }) => {
+  test('AC-3: leaving an untouched brand-new editor creates nothing', async ({ page, isMobile }) => {
     let createAttempted = false
 
     const existingNote = {
@@ -290,6 +301,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     })
 
     await page.goto('/notes')
+    if (isMobile) await page.getByTestId(`notebook-item-${defaultNotebook.id}`).click()
 
     // Click "+ Ghi chú mới" to open empty editor
     await page.getByTestId('create-note-button').click()
@@ -298,6 +310,7 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
     await expect(bodyInput).toHaveValue('')
 
     // Leave without typing: select the existing note in the list
+    if (isMobile) await page.getByTestId('editor-back-button').click()
     await page.getByTestId(`note-item-${existingNote.id}`).click()
 
     // Selected note is now the existing note

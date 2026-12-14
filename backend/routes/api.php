@@ -92,6 +92,10 @@ Route::get('/v1/notebooks/{id}/notes', [NoteController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('notebooks.notes.index');
 
+Route::get('/v1/notes/search', [NoteController::class, 'search'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('notes.search');
+
 Route::post('/v1/notes', [NoteController::class, 'store'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('notes.store');
