@@ -11,6 +11,8 @@ import { claimStory, readRegistryRecord } from './story-registry.mjs'
 import { createRegistryFixture } from './registry-test-fixture.mjs'
 import { PLAN, REVIEW_RECEIPT, fixture, prepareVerification } from './v4-verification-fixture.mjs'
 import { git } from './v4-test-helpers.mjs'
+import { createCompletionFixture } from './completion-fixture.mjs'
+import { persistApproval } from './check-story-completion-fixture.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OBLIGATIONS = ['focused fixture passes', 'full e2e suite passes after the checkpoint']
@@ -383,4 +385,75 @@ test('CLI prints one JSON result with the Runner exit codes', () => {
   assert.deepEqual(run('pin', '9.1', '--input').reasons, ['OWNER_PAYLOAD_USAGE'])
   assert.deepEqual(run('pin', '9.1', '--input', 'missing.json').reasons, ['CHOICE_INVALID'])
   assert.deepEqual([run('pin', '99.99').code, run('pin', '99.99').reasons], [3, ['REGISTRY_CLAIM_REQUIRED']])
+})
+
+// ---------- Night chain: the claim-free morning Human Gate ----------
+
+// A finalized Story on its branch with no claim, only the record mark-provisional-done leaves.
+function provisionalFixture(record = {}) {
+  const f = createCompletionFixture()
+  installScripts(f.root)
+  git(f.root, 'checkout', '-q', '-b', 'feature/story-9-1')
+  const directory = path.join(f.root, '.git/noteflow-v4-runs/provisional')
+  mkdirSync(directory, { recursive: true })
+  const write = (change = {}) => writeFileSync(path.join(directory, '9.1.json'), JSON.stringify({ schemaVersion: 1, storyId: '9.1', state: 'PROVISIONAL_DONE',
+    chain_id: 'night-1', chainBaseCommit: f.head, chain_merge_commit: f.head, story_final_commit: f.head, branch: 'feature/story-9-1',
+    worktree: path.resolve(f.root), controlPlaneCommit: f.head, ...record, ...change }))
+  write()
+  return { ...f, mark: write, build: (operation, choice) => buildOwnerPayload(f.root, operation, '9.1', choice) }
+}
+
+const gateReady = (f, built, operation) => {
+  assert.equal(built.status, 'READY', JSON.stringify(built))
+  assert.equal(built.operation, operation)
+  assert.equal(built.provisional, true)
+  assert.equal(built.generation, undefined)
+  assert.equal(path.resolve(built.worktree), path.resolve(f.root))
+}
+
+for (const [source, record] of [['the record', {}], ['the branch of an old record', { worktree: undefined, controlPlaneCommit: undefined }]]) {
+  test(`a PROVISIONAL_DONE Story without a claim gets the morning gate payloads, the worktree taken from ${source}`, () => {
+    const f = provisionalFixture(record)
+    try {
+      gateReady(f, f.build('scope-form'), 'scope-form')
+      const approval = f.build('approve-scope', { disclosuresAcknowledged: true, expectedHead: f.head })
+      gateReady(f, approval, 'approve-scope')
+      assert.deepEqual(approval.steps[0].args, ['run', '9.1', '--expected-head', f.head, '--approve-exact-scope'])
+      refused(f.build('complete'), 'BLOCKED', 'HUMAN_GATE_PENDING')
+      persistApproval(f)
+      const completion = f.build('complete')
+      gateReady(f, completion, 'complete')
+      assert.deepEqual(completion.steps.map(step => step.id), ['complete'])
+    } finally { f.cleanup() }
+  })
+}
+
+test('the provisional record unlocks only the morning gate, only while PROVISIONAL_DONE and only with a worktree', () => {
+  const f = provisionalFixture()
+  try {
+    for (const operation of ['pin', 'review-form', 'authorize', 'start', 'refresh-scope']) refused(f.build(operation), 'BLOCKED', 'REGISTRY_CLAIM_REQUIRED')
+    for (const state of ['COMPLETED', 'REJECTED', 'NEEDS_REDO']) {
+      f.mark({ state })
+      refused(f.build('scope-form'), 'BLOCKED', 'REGISTRY_CLAIM_REQUIRED')
+      refused(f.build('approve-scope', { disclosuresAcknowledged: true, expectedHead: f.head }), 'BLOCKED', 'REGISTRY_CLAIM_REQUIRED')
+      refused(f.build('complete'), 'BLOCKED', 'REGISTRY_CLAIM_REQUIRED')
+    }
+    f.mark({ worktree: undefined, branch: 'feature/story-9-1-gone' })
+    refused(f.build('scope-form'), 'BLOCKED', 'WORKTREE_ORPHANED')
+  } finally { f.cleanup() }
+})
+
+test('the claim-free gate still detects drift from the control plane commit of the provisional record', () => {
+  const f = provisionalFixture()
+  try {
+    mkdirSync(path.join(f.root, '.agents/config'), { recursive: true })
+    writeFileSync(path.join(f.root, '.agents/config/edit.json'), '{}\n')
+    git(f.root, 'add', '.agents/config/edit.json')
+    git(f.root, 'commit', '-qm', 'control plane edit on the Story branch')
+    const drift = f.build('scope-form')
+    refused(drift, 'BLOCKED', 'CONTROL_PLANE_DRIFT')
+    assert.deepEqual(drift.paths, ['.agents/config/edit.json'])
+    f.mark({ controlPlaneCommit: git(f.root, 'rev-parse', 'HEAD') })
+    assert.equal(f.build('scope-form').status, 'READY')
+  } finally { f.cleanup() }
 })

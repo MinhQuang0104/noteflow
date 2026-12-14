@@ -174,8 +174,13 @@ export function loadChainDecisionReport(root, storyId) {
   const maintenance = existingNumbers(root, storyId).sort((a, b) => a - b)
     .map(n => readJson(path.join(root, maintenanceRecordPath(storyId, n)))).filter(record => record && !validateMaintenanceRecord(record, storyId).length)
   const directory = path.join(root, DIRECTORY, 'receipts', `story-${storyId.replace('.', '-')}`)
-  const reviews = existsSync(directory) ? readdirSync(directory).filter(name => /-review-attempt-\d+\.json$/.test(name)).sort()
-    .map(name => ({ path: `${DIRECTORY}/receipts/story-${storyId.replace('.', '-')}/${name}`, receipt: readJson(path.join(directory, name)) })) : []
+  // The first attempt is `<slice>-review.json`, a later one `<slice>-review-attempt-<n>.json`; ordered by slice, then attempt.
+  const attempts = (existsSync(directory) ? readdirSync(directory) : []).flatMap(name => {
+    const found = /^(.+)-review(?:-attempt-(\d+))?\.json$/.exec(name)
+    return found ? [{ name, slice: found[1], attempt: Number(found[2] ?? 1) }] : []
+  }).sort((a, b) => a.slice === b.slice ? a.attempt - b.attempt : a.slice < b.slice ? -1 : 1)
+  const reviews = attempts
+    .map(({ name }) => ({ path: `${DIRECTORY}/receipts/story-${storyId.replace('.', '-')}/${name}`, receipt: readJson(path.join(directory, name)) }))
   return chainDecisionReport({ maintenance, reviews })
 }
 

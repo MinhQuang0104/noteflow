@@ -108,6 +108,8 @@ test('mark-provisional-done stores the chain record, releases the claim and its 
     assert.equal(stored.chain_id, 'night-1')
     assert.equal(stored.chain_merge_commit, merge)
     assert.equal(stored.story_final_commit, base)
+    assert.equal(stored.worktree, path.resolve(f.root))
+    assert.equal(stored.controlPlaneCommit, base)
     assert.equal(readRegistryRecord(f.root, '9.1').reasons[0], 'REGISTRY_CLAIM_REQUIRED')
     assert.deepEqual(registryStatus(f.root).records, [], 'no active claim keeps the Story scope or resources')
     assert.equal(readFileSync(path.join(f.root, '_bmad-output/implementation-artifacts/sprint-status.yaml'), 'utf8'), sprint)

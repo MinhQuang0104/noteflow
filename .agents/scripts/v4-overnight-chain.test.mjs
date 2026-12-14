@@ -529,6 +529,61 @@ test('the report has the five sections with the merge commit, AI-approved slices
   assert.equal(renderChainReport(w.report), text)
 })
 
+test('a later run of the chain shows the totals of the earlier runs, for a finished Story and for a resumed one', t => {
+  const w = world(t)
+  const receipts = '_bmad-output/implementation-artifacts/receipts/story-9-1'
+  w.statuses('9.1', cont(), gate)
+  w.statuses('9.2', cont(), { status: 'STOP', reasons: ['HUMAN_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target: 'A' } })
+  w.script.children.push({ effect: (world, cwd) => {
+    world.commit(cwd, 'backend/app/F1.php', 'x\n')
+    world.commit(cwd, `${receipts}/A-review.json`, JSON.stringify({ slice_id: 'A', judgment: 'APPROVE', reviewer: { type: 'ai_reviewer', model: 'opus', session_id: 'sess-1', prompt_digest: 'sha256:x' }, findings: [] }))
+  } }, implement('backend/app/F2.php'))
+  w.run()
+  assert.equal(w.story('9.1').chainStats, undefined, 'a first run has no chain total')
+  // A broken report and one of another chain are skipped.
+  w.write(w.root, '.agent-state/overnight/broken/report.json', '{')
+  w.write(w.root, '.agent-state/overnight/foreign/report.json', JSON.stringify({ kind: 'chain', chainId: 'other', stories: [{ id: '9.1', stats: { minutes: 500, costUsd: 99 } }] }))
+  w.clock.now += 60 * 1000
+  w.statuses('9.2', cont(), gate)
+  w.script.children.push({ ...implement('backend/app/F2.php', 'y\n'), cost: 0.25 })
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome, item.previousRun ?? false]), [['9.1', 'PROVISIONAL_DONE', true], ['9.2', 'PROVISIONAL_DONE', false]], JSON.stringify(w.report))
+  const text = readFileSync(path.join(w.dir, 'report.md'), 'utf8')
+  assert.match(text, /Story 9\.1 \(PROVISIONAL_DONE\): finished in an earlier run; chain total over 1 run\(s\): slices 1, rework rounds 0, review sessions 0, minutes 0, known cost USD 0\.5\n/)
+  assert.match(text, /Story 9\.2 \(PROVISIONAL_DONE\): slices 1, .*known total USD 0\.25; chain total over 2 run\(s\): slices 1, rework rounds 0, review sessions 0, minutes 0, known cost USD 0\.75\n/)
+  assert.match(text, /AI-approved slices: A \(model opus, session sess-1/)
+  assert.equal(renderChainReport(w.report), text)
+})
+
+test('a resumed Story whose pinned kernel lags the chain tip is warned about and still runs', t => {
+  const resume = pin => {
+    const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+    sh(w.root, 'worktree', 'add', '-q', '-b', 'feature/story-9-1', w.wt('9.1'), 'chain')
+    const base = sh(w.wt('9.1'), 'rev-parse', 'HEAD')
+    const held = { storyId: '9.1', generation: 2, worktree: w.wt('9.1'), controlPlaneCommit: pin ?? base, lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: base }, scopeRefreshes: [] }
+    w.registry.set('9.1', held)
+    w.write(w.root, '.git/noteflow-v4-runs/stories/9.1.json', JSON.stringify(held))
+    w.statuses('9.1', cont(), gate)
+    w.script.children.push(implement('backend/app/F1.php'))
+    return w
+  }
+  const stale = w => w.report.events.filter(item => item.kind === 'PINNED_KERNEL_STALE').map(item => [item.story, item.detail])
+  const current = resume()
+  current.run()
+  assert.deepEqual(stale(current), [])
+  const lagging = resume()
+  for (let index = 1; index <= 6; index++) lagging.write(lagging.chainRoot, `.agents/scripts/kernel-${index}.mjs`, '\n')
+  lagging.commit(lagging.chainRoot, '.agents/config/kernel.json', '{}\n')
+  lagging.run()
+  assert.deepEqual(stale(lagging), [['9.1', '7 kernel file(s) changed since the Story started: .agents/config/kernel.json, .agents/scripts/kernel-1.mjs, .agents/scripts/kernel-2.mjs, .agents/scripts/kernel-3.mjs, .agents/scripts/kernel-4.mjs']])
+  assert.equal(lagging.story('9.1').outcome, 'PROVISIONAL_DONE')
+  assert.match(readFileSync(path.join(lagging.dir, 'report.md'), 'utf8'), /## Run events[\s\S]*PINNED_KERNEL_STALE \(Story 9\.1\): 7 kernel file/)
+  const unknown = resume('f'.repeat(40))
+  unknown.run()
+  assert.deepEqual(stale(unknown), [['9.1', 'unknown']])
+  assert.equal(unknown.story('9.1').outcome, 'PROVISIONAL_DONE')
+})
+
 // ---------- pure helpers ----------
 
 test('usage limit matcher: the sample payloads of an ended child, a rate limit and a normal finish', () => {

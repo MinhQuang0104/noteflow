@@ -637,6 +637,17 @@ function readyStory(ctx, story, plan) {
   return installed ? [installed] : null
 }
 
+// A started Story runs kernel commands from its own worktree, so kernel fixes merged after its claim never reach it.
+// Warning only: the Story is never parked for it.
+function warnPinnedKernel(ctx, run, record) {
+  const pinnedAt = record.controlPlaneCommit
+  const diff = SHA.test(pinnedAt ?? '') ? gitRaw(ctx, ctx.chain.root, ['diff', '--name-only', pinnedAt, ctx.chain.tip, '--', '.agents/scripts', '.agents/config']) : null
+  const files = diff?.status === 0 ? diff.stdout.split(/\r?\n/).filter(Boolean) : null
+  if (files && !files.length) return
+  run.events.push({ at: ctx.now().toISOString(), kind: 'PINNED_KERNEL_STALE', story: record.storyId,
+    detail: files ? `${files.length} kernel file(s) changed since the Story started: ${files.slice(0, 5).join(', ')}` : 'unknown' })
+}
+
 function dependencyBlocker(ctx, run, plan) {
   for (const key of plan.readiness?.dependency_sprint_keys ?? []) {
     const id = storyOfKey(key)
@@ -675,6 +686,42 @@ function reworkCount(worktree, id) {
     const dir = path.join(worktree, '_bmad-output/implementation-artifacts/receipts', storyToken(id))
     return readdirSync(dir).filter(name => /-rework-attempt-\d+\.json$/.test(name)).length
   } catch { return 0 }
+}
+
+// What the earlier runs of this chain recorded for a Story, from their report.json; unreadable or foreign files are skipped.
+function earlierStats(root, chainId, runId, storyId) {
+  const directory = path.join(root, STATE_DIR)
+  let names = []
+  try { names = readdirSync(directory).sort() } catch { return [] }
+  return names.filter(name => name !== runId).flatMap(name => {
+    try {
+      const report = JSON.parse(readFileSync(path.join(directory, name, 'report.json'), 'utf8'))
+      if (report.kind !== 'chain' || report.chainId !== chainId) return []
+      return report.stories.filter(item => item.id === storyId && Number.isFinite(item.stats?.minutes)).map(item => item.stats)
+    } catch { return [] }
+  })
+}
+
+// Totals over several runs. Rework rounds are counted from the Story's receipts, so each run already holds the running
+// total and they are not added up.
+function chainTotals(runs) {
+  const sum = key => runs.reduce((total, item) => total + (Number(item[key]) || 0), 0)
+  return { runs: runs.length, slices: runs.findLast(item => item.slices !== null && item.slices !== undefined)?.slices ?? null,
+    reworkRounds: Math.max(0, ...runs.map(item => Number(item.reworkRounds) || 0)), reviewSessions: sum('reviewSessions'), minutes: sum('minutes'),
+    costUsd: Math.round(sum('costUsd') * 10000) / 10000 }
+}
+
+const renderTotals = t => `chain total over ${t.runs} run(s): slices ${t.slices ?? '?'}, rework rounds ${t.reworkRounds}, review sessions ${t.reviewSessions}, minutes ${t.minutes}, known cost USD ${t.costUsd}`
+const finishedEarlier = story => story.previousRun === true || story.outcome === 'DONE'
+
+function renderStats(story) {
+  const s = story.stats
+  if (finishedEarlier(story)) {
+    const total = story.chainStats
+    return `finished in an earlier run; ${total ? renderTotals({ ...total, slices: s?.slices ?? total.slices }) : `slices ${s?.slices ?? '?'}, no earlier run report found`}`
+  }
+  const own = `slices ${s?.slices ?? '?'}, rework rounds ${s?.reworkRounds ?? 0}, review sessions ${s?.reviewSessions ?? 0}, minutes ${s?.minutes ?? 0}, ${renderCosts(s)}`
+  return story.chainStats ? `${own}; ${renderTotals(story.chainStats)}` : own
 }
 
 function renderCosts(s) {
@@ -727,10 +774,7 @@ export function renderChainReport(report) {
   if (!report.events.length) lines.push('None.')
   for (const event of report.events) lines.push(`- ${event.at} ${event.kind}${event.story ? ` (Story ${event.story})` : ''}${event.detail ? `: ${event.detail}` : ''}${event.waitMinutes !== undefined ? `: waited ${event.waitMinutes} min${event.resetAt ? `, reset ${event.resetAt}` : ''}` : ''}${event.stale?.length ? `: still stale ${event.stale.join(', ')}` : ''}`)
   lines.push('', '## Stats', '')
-  for (const story of report.stories) {
-    const s = story.stats
-    lines.push(`- Story ${story.id} (${story.outcome}): slices ${s?.slices ?? '?'}, rework rounds ${s?.reworkRounds ?? 0}, review sessions ${s?.reviewSessions ?? 0}, minutes ${s?.minutes ?? 0}, ${renderCosts(s)}`)
-  }
+  for (const story of report.stories) lines.push(`- Story ${story.id} (${story.outcome}): ${renderStats(story)}`)
   return `${lines.join('\n')}\n`
 }
 
@@ -750,6 +794,11 @@ export function runChain(ctx) {
     const count = outcome => report.stories.filter(item => item.outcome === outcome).length
     report.summary = `${report.stories.length} Stories: ${count('PROVISIONAL_DONE')} PROVISIONAL_DONE, ${count('PARKED')} PARKED, ${count('SKIPPED')} SKIPPED${report.runStop ? ', run stopped early' : ''}.`
     report.chainTip = ctx.chain?.tip ?? null
+    for (const story of report.chainId ? report.stories : []) {
+      const earlier = earlierStats(ctx.root, report.chainId, runId, story.id)
+      if (!earlier.length) continue
+      story.chainStats = chainTotals(finishedEarlier(story) || !Number.isFinite(story.stats?.minutes) ? earlier : [...earlier, story.stats])
+    }
     writeJson(path.join(runDir, 'report.json'), report)
     writeFileSync(path.join(runDir, 'report.md'), renderChainReport(report))
     return { status: report.runStop ? 'RUN_STOPPED' : 'DONE', report: path.join(runDir, 'report.md') }
@@ -804,13 +853,15 @@ export function runChain(ctx) {
     if (sprintState(root, plan.sprint_key) === 'done') { report.stories.push({ id: entry.id, outcome: 'DONE', stop: { kind: 'DONE', reasons: [] }, stats: {} }); continue }
     const earlier = readProvisionalRecord(ctx.root, entry.id, { exec: adapter(ctx) })
     if (earlier && earlier.chain_id === ctx.chain.id) {
-      const info = decisionsFor(findStoryWorktree(ctx, ctx.root, entry.id)?.worktree, entry.id)
-      report.stories.push({ id: entry.id, outcome: 'PROVISIONAL_DONE', previousRun: true, chainMergeCommit: earlier.chain_merge_commit, finalCommit: earlier.story_final_commit, stop: { kind: 'PROVISIONAL_DONE', reasons: [] }, decisions: info, stats: {} })
+      const worktree = findStoryWorktree(ctx, ctx.root, entry.id)?.worktree
+      report.stories.push({ id: entry.id, outcome: 'PROVISIONAL_DONE', previousRun: true, chainMergeCommit: earlier.chain_merge_commit, finalCommit: earlier.story_final_commit, stop: { kind: 'PROVISIONAL_DONE', reasons: [] },
+        decisions: decisionsFor(worktree, entry.id), stats: { slices: worktree ? sliceInfo(worktree, entry.id).slices : null } })
       continue
     }
     let story, log
     const existing = claimed.get(entry.id)
     if (existing) {
+      warnPinnedKernel(ctx, run, existing)
       story = resumable.get(entry.id)
       const planNow = frontmatter(readFileSync(path.join(story.worktree, planRelative(entry.id)), 'utf8'))
       const notStarted = planNow.next_action?.kind === 'start_story' ? readyStory(ctx, story, planNow) : null
