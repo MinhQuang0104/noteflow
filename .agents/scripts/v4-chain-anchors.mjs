@@ -64,6 +64,106 @@ export function refreshAnchors(root) {
   return { changed, missing, skipped }
 }
 
+// ---------- anchoring the new paths of a Plan (token lever 3) ----------
+// A Plan may list a path its slice creates later. Until a feature map covers it the Story cannot start (RECIPE_COVERAGE_MISSING),
+// and the pilot's Lead appended every such path by hand. The empty blob is the anchor of a file that does not exist yet.
+
+export const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391'
+const CONTROL_PREFIXES = ['.agents/', '.claude/', '_bmad-output/', '.github/']
+
+function planSlices(plan) { return Array.isArray(plan?.slices) ? plan.slices : [] }
+const slicePaths = slice => (Array.isArray(slice?.scope?.paths) ? slice.scope.paths : []).filter(item => typeof item === 'string')
+
+function directoryOf(file) { return file.split('/').slice(0, -1) }
+function commonDirectoryDepth(a, b) {
+  const left = directoryOf(a), right = directoryOf(b)
+  let depth = 0
+  while (depth < left.length && depth < right.length && left[depth] === right[depth]) depth++
+  return depth
+}
+
+// Feature maps the enabled recipes point at (the ones `coveredPaths` counts); every map when there is no readable registry.
+function recipeMaps(root) {
+  const all = featureMaps(root)
+  try {
+    const registry = JSON.parse(readFileSync(path.join(root, '.agents/verification/registry.json'), 'utf8'))
+    const used = new Set()
+    for (const entry of registry.recipes ?? []) {
+      if (entry?.enabled === false) continue
+      used.add(String(JSON.parse(readFileSync(path.join(root, entry.path), 'utf8')).featureMap).replaceAll('\\', '/'))
+    }
+    return all.filter(item => used.has(item))
+  } catch { return all }
+}
+
+function loadMap(root, relative) {
+  const file = path.join(root, relative)
+  let text, map
+  try { text = readFileSync(file, 'utf8'); map = JSON.parse(text) } catch { return null }
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const normalized = text.replace(/\r\n/g, '\n')
+  const editable = map?.schema_version === 2 && Array.isArray(map.covered_paths) && map.anchor_blobs && typeof map.anchor_blobs === 'object' &&
+    !Array.isArray(map.anchor_blobs) && `${JSON.stringify(map, null, 2)}\n` === normalized
+  const covered = new Set(map?.schema_version === 2 ? map.covered_paths ?? [] : Object.keys(map?.anchor_blobs ?? {}))
+  return { relative, file, map, eol, editable, covered }
+}
+
+/**
+ * Appends each uncovered Plan path to the feature map that already covers its sibling scope paths and anchors it (the file's blob
+ * when it exists, else EMPTY_BLOB). No commit. `uncovered` is what `uncoveredSlicePaths` returns (`<slice>:<path>`) or bare paths.
+ * Choice: most sibling paths of the slice(s) listing the path already covered; tie or none: the longest shared directory with any
+ * covered path; still tied or no shared directory: unresolved. Control-plane paths and unsafe paths are never anchored.
+ */
+export function anchorPlanPaths(root, plan, uncovered) {
+  const anchored = [], unresolved = []
+  const maps = recipeMaps(root).map(item => loadMap(root, item)).filter(Boolean)
+  const wanted = [...new Set((uncovered ?? []).map(item => { const text = String(item); const slice = planSlices(plan).find(candidate => text.startsWith(`${candidate?.id}:`)); return slice ? text.slice(String(slice.id).length + 1) : text }))]
+  const touched = new Set()
+  for (const wantedPath of wanted) {
+    if (!safeAnchor(wantedPath) || wantedPath.startsWith('/') || wantedPath.split('/').includes('.') || wantedPath.endsWith('/')) { unresolved.push({ path: wantedPath, reason: 'UNSAFE_PATH' }); continue }
+    if (CONTROL_PREFIXES.some(prefix => wantedPath.startsWith(prefix))) { unresolved.push({ path: wantedPath, reason: 'CONTROL_PLANE_PATH' }); continue }
+    if (maps.some(item => item.covered.has(wantedPath))) continue
+    const siblings = new Set(planSlices(plan).filter(slice => slicePaths(slice).includes(wantedPath)).flatMap(slicePaths).filter(item => item !== wantedPath))
+    const scored = maps.map(item => ({ item, score: [...siblings].filter(sibling => item.covered.has(sibling)).length }))
+    let pool = scored.filter(entry => entry.score === Math.max(...scored.map(other => other.score), 0))
+    let chosen = pool.length === 1 && pool[0].score > 0 ? pool[0].item : null
+    if (!chosen) {
+      const depths = pool.map(entry => ({ item: entry.item, depth: Math.max(0, ...[...entry.item.covered].map(other => commonDirectoryDepth(wantedPath, other))) }))
+      const best = Math.max(0, ...depths.map(entry => entry.depth))
+      const top = depths.filter(entry => entry.depth === best)
+      if (best > 0 && top.length === 1) chosen = top[0].item
+    }
+    if (!chosen) { unresolved.push({ path: wantedPath, reason: 'NO_UNIQUE_FEATURE_MAP' }); continue }
+    if (!chosen.editable) { unresolved.push({ path: wantedPath, reason: `MAP_NOT_EDITABLE:${chosen.relative}` }); continue }
+    const blob = currentBlob(root, wantedPath) ?? EMPTY_BLOB
+    chosen.map.covered_paths.push(wantedPath)
+    chosen.map.anchor_blobs[wantedPath] = blob
+    chosen.covered.add(wantedPath)
+    touched.add(chosen)
+    anchored.push({ path: wantedPath, map: chosen.relative, blob })
+  }
+  for (const item of touched) writeFileSync(item.file, `${JSON.stringify(item.map, null, 2)}\n`.replace(/\n/g, item.eol))
+  return { anchored, unresolved }
+}
+
+/** Commits only the maps `anchorPlanPaths` changed, as `chore(chain): anchor Story <id> new Plan paths`. Returns the commit or the failure. */
+export function commitPlanPathAnchors(chainRoot, storyId, anchored) {
+  const files = [...new Set(anchored.map(item => item.map))]
+  const body = anchored.map(item => `${item.path} -> ${item.map}`).join('\n')
+  const added = git(chainRoot, ['add', '--', ...files])
+  const committed = added.status === 0 ? git(chainRoot, ['commit', '-q', '-m', `chore(chain): anchor Story ${storyId} new Plan paths`, '-m', body, '--', ...files]) : added
+  if (committed.status !== 0) {
+    git(chainRoot, ['reset', '-q', 'HEAD', '--', ...files]); git(chainRoot, ['checkout', '--', ...files])
+    return { status: 'ERROR', reasons: ['PLAN_PATH_ANCHOR_COMMIT_FAILED'], detail: committed.stderr.split(/\r?\n/)[0] }
+  }
+  return { status: 'COMMITTED', commit: git(chainRoot, ['rev-parse', 'HEAD']).stdout }
+}
+
+/** Puts the maps back to the committed text after a partly unresolved anchoring. */
+export function revertMaps(chainRoot, files) {
+  if (files.length) git(chainRoot, ['checkout', '--', ...files])
+}
+
 /**
  * Refreshes the anchors at the chain HEAD and commits `chore(chain): refresh anchors after <id>` only when something
  * changed. A dirty worktree is refused, so the commit holds only feature maps.

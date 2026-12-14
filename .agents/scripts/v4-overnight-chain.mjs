@@ -15,7 +15,7 @@ import { handoffPaths } from './v4-plan-template.mjs'
 import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { modelFor } from './v4-model-tiers.mjs'
-import { refreshChainAnchors } from './v4-chain-anchors.mjs'
+import { anchorPlanPaths, commitPlanPathAnchors, refreshChainAnchors, revertMaps } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
   STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
@@ -584,8 +584,23 @@ function startStory(ctx, run, entry, session, state) {
   const tipPlan = frontmatter(readFileSync(path.join(ctx.chain.root, planRelative(entry.id)), 'utf8'))
   if (findStoryWorktree(ctx, ctx.root, entry.id)) return stopped(['STORY_WORKTREE_EXISTS'])
   // Recipes and feature maps are identical at the chain tip and in the worktree made from it, so check before creating one.
-  const uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
-  if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered })
+  let uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
+  if (uncovered.length) {
+    // Token lever 3: a new Plan path is anchored on the chain by the driver (the pilot's Lead did it by hand). Chain mode only.
+    const result = anchorPlanPaths(ctx.chain.root, tipPlan, uncovered)
+    if (result.unresolved.length) {
+      revertMaps(ctx.chain.root, [...new Set(result.anchored.map(item => item.map))])
+      return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered: result.unresolved.map(item => item.path), detail: result.unresolved.map(item => `${item.path}: ${item.reason}`).join(' | ') })
+    }
+    const committed = commitPlanPathAnchors(ctx.chain.root, entry.id, result.anchored)
+    if (committed.status !== 'COMMITTED') return stopped(['RECIPE_COVERAGE_MISSING', ...committed.reasons], { uncovered: result.anchored.map(item => item.path), detail: committed.detail })
+    ctx.chain.tip = committed.commit
+    run.events.push({ at: ctx.now().toISOString(), kind: 'PLAN_PATHS_ANCHORED', story: entry.id, paths: result.anchored.map(item => ({ path: item.path, map: item.map })), commit: committed.commit,
+      detail: `Plan paths anchored: ${result.anchored.length} (${committed.commit.slice(0, 8)})` })
+    rebaseline(ctx, state)
+    uncovered = uncoveredSlicePaths(tipPlan, coveredPaths(ctx.chain.root))
+    if (uncovered.length) return stopped(['RECIPE_COVERAGE_MISSING'], { uncovered })
+  }
   const made = createStoryWorktree(ctx, entry.id, ctx.chain.branch)
   if (made.status !== 'CREATED') return stopped(made.reasons, made.detail ? { detail: made.detail } : {})
   const { worktree } = made
