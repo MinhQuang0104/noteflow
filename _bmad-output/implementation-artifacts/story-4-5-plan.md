@@ -41,12 +41,13 @@ slices:
       - noteDrafts.spec.ts proves choosing the saved version replaces the draft with the snapshot and marks it saved with no request, choosing the local version sends exactly one content save of the whole draft with the snapshot's content_version as base_version, a second 409 after that choice shows a new conflict with the newer snapshot, a resolution with a stale content_version or client revision sends nothing and cancels, and an unknown outcome replays the identical frozen command before any newer save
       - noteDrafts.spec.ts proves a 404 on a content save, or a list refetch without a note whose draft is unsaved, marks the draft remote-deleted with its title and body kept, no create, update or retry is ever sent for it afterwards, a clean draft of a deleted note is dropped, another note's saves are unaffected, and logout clears remote-deleted drafts
       - notes.spec.ts proves the notes client reports a 404 on a content save as a not-found error distinct from network and validation errors
+      - noteDrafts.spec.ts proves a draft quarantined for another auth generation or data epoch stays quarantined with its title and body kept, conflict resolution and remote-delete marking never change its status or release it, and no request is sent for it
       - NoteMoveDeleteTest proves a content update and the replay of a command after the note is deleted return not found or the stored acknowledgement and never insert a note, and the note count stays unchanged
   - id: B
     status: pending
     task_refs: [T-4]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -78,9 +79,9 @@ unsaved draft keeps the text in the session and stops every write for it, and
 a backend test proves an update or replay never recreates a deleted note.
 Slice A is HIGH, so its review stops for the owner.
 
-Slice B (AGY) adds the note conflict dialog, the conflict notice and list
+Slice B (Claude worker) adds the note conflict dialog, the conflict notice and list
 marker, and the remote-delete notice with read-only text, copy and close.
-Slice B is MEDIUM with an AGY executor, so it takes the independent Lead review
+Slice B is MEDIUM with a Claude worker executor, so it takes the independent Lead review
 path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: a new
@@ -90,6 +91,15 @@ converges without a dialog; a remote-deleted draft is read-only with copy and
 close, and no "save as new note" action, because D-05 marks recreate as new
 behaviour; a list refetch that drops a note with an unsaved draft is treated as
 a remote delete.
+
+Decision (owner, 2026-12-14, carrying the Story 4.3 decision of 2026-12-13 on
+AI review finding F-3): recovering a draft quarantined for a changed data epoch
+is not part of this Story. A data epoch changes only after a successful
+restore, and Story 6.4 owns what happens to old drafts then (epics.md, Story
+6.4: quarantine old drafts and refetch before writes reopen). This Story adds
+no recovery for a quarantined draft and must keep the Story 4.3 quarantine
+invariant: the conflict and remote-delete states never apply to a quarantined
+draft, never release it and never send it. No acceptance criterion changes.
 
 Re-check before start: this Plan was written at the owner's request before
 Stories 4.3 and 4.4 are built. Before start_story, compare slice A with the

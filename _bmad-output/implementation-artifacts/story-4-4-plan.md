@@ -49,7 +49,7 @@ slices:
     status: pending
     task_refs: [T-6]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -82,9 +82,9 @@ the noteDrafts store changes for content_version, move and delete. The contract
 change and its typed consumers stay in one slice so every checkpoint passes
 type-check. Slice A is HIGH, so its review stops for the owner.
 
-Slice B (AGY) adds the note menu in the editor header and the move and delete
+Slice B (Claude worker) adds the note menu in the editor header and the move and delete
 dialogs on top of that store, with focus handling and the draft warning.
-Slice B is MEDIUM with an AGY executor, so it takes the independent Lead review
+Slice B is MEDIUM with a Claude worker executor, so it takes the independent Lead review
 path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: content_version
