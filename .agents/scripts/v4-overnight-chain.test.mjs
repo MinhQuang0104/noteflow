@@ -10,7 +10,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
-import { addCost, costsByKind, buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
+import { reviewPrepPrompt, addCost, costsByKind, buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
 
 // Night chain C4b: the chain driver with real git and every external (claude, orca, docker, the registry, the Runner and the
 // AI reviewer) replaced by a scripted double.
@@ -836,4 +836,11 @@ test('a stale maintenance record whose paths are not reflected in the claim stil
   w.run()
   assert.equal(w.calls.filter(call => call.args.includes('refresh-scope')).length, 1)
   assert.deepEqual(w.story('9.1').stop.reasons, ['MAINTENANCE_SCOPE_REFRESH_FAILED', 'MAINTENANCE_RECORD_NOT_CURRENT'])
+})
+
+test('review-prep prompt asks for --result-out at the handoff result path and no Write copy of stdout', () => {
+  const prompt = reviewPrepPrompt({ id: '4.6', worktree: 'C:/w/story-4-6', generation: 1 }, {}, 'abc', 'A')
+  assert.ok(prompt.includes('--result-out .agent-state/v4-scratch/4-6-A-verify-result.json'))
+  assert.ok(prompt.includes('Never redirect output with > or >>'))
+  assert.ok(!prompt.includes('Write tool (the exact stdout'))
 })

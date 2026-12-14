@@ -331,7 +331,7 @@ function refreshMaintenance(ctx, story, log) {
   return null
 }
 
-function reviewPrepPrompt(story, status, head, slice) {
+export function reviewPrepPrompt(story, status, head, slice) {
   const token = storyToken(story.id).replace('story-', '')
   const paths = handoffPaths(story.id, slice)
   return [
@@ -340,10 +340,10 @@ function reviewPrepPrompt(story, status, head, slice) {
     'This step is the exception to the one-action rule above: autopilot-status returns STOP AI_REVIEW_REQUIRED, not CONTINUE. Follow only the instructions below.',
     'Read AGENTS.md, the router and .agents/skills/v4-story-runner/references/runner-payloads.md as usual.',
     `The driver ran autopilot-status at HEAD ${head}: STOP AI_REVIEW_REQUIRED for slice ${slice}. Do not run autopilot-status yourself; the registry session is the driver's. Build the verify payload, run prepare then verify (passing --lead-generation ${story.generation}) until verify returns REVIEW_REQUIRED, and run every Plan verification obligation that no check spec holds.`,
-    `Leave the exact verify payload at ${paths.payload} and the unchanged verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree).`,
+    `Leave the exact verify payload at ${paths.payload} and the verify result at ${paths.result} (the ignored .agent-state/v4-scratch directory of this worktree): run the verify command with --result-out ${paths.result}, which writes the full result there and prints only a compact summary.`,
     `Write the commands you ran for those obligations, as a JSON array of { "command", "exit_code", "tool", "environment" } objects, to .agent-state/v4-scratch/${token}-${slice}-review-commands.json.`,
     'Never run record-review, record-owner-review, prepare-rework, apply-rework, the AI reviewer or any owner operation, and never edit control-plane or BMAD files, commit by hand, push or integrate.',
-    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>: the runner prints JSON, so save a result file with the Write tool (the exact stdout, unchanged) into .agent-state/v4-scratch/.',
+    'If verify fails, stop with FAILED and name the failing obligation and tests. Permissions are a fixed allowlist with no prompts: one command per Bash call, no ;, &&, || or pipes; use Read, Glob and Grep instead of cat, ls or find. Never redirect output with > or >>, and never copy a runner result with the Write tool: use --result-out. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.',
     'End your reply with exactly one line: OVERNIGHT_RESULT <DONE|BLOCKED|FAILED> <short reason>',
   ].join('\n')
 }

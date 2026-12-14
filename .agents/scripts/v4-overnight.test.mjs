@@ -468,3 +468,11 @@ test('run summary picks the latest run dir that has a report, or the named one',
     assert.equal(latestReportFile(f.root, '2026-01-03'), null)
   } finally { f.cleanup() }
 })
+
+test('overnight child prompt sends runner results to a file with --result-out instead of a Write copy', () => {
+  const prompt = childPrompt({ id: '4.1', worktree: 'C:/w/story-4-1', generation: 1 }, { next_action: { kind: 'verify_slice' } }, 'abc')
+  assert.ok(prompt.includes('--result-out'))
+  assert.ok(prompt.includes('Never redirect output with > or >>'))
+  assert.ok(prompt.includes('Never Read a whole result, receipt or report JSON'))
+  assert.ok(!prompt.includes('Write tool (the exact stdout'))
+})

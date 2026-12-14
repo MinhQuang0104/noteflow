@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { autopilotStatus } from './v4-story-runner.mjs'
+import { autopilotStatus, compactResult } from './v4-story-runner.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 
 test('structured autopilot authority is Plan-bound in one exact-path commit and can be revoked', () => {
@@ -133,4 +133,43 @@ test('autopilot authority rejects free text, invalid budgets, and stale HEAD wit
     assert.equal(JSON.parse(stale.stdout).status, 'STALE')
     assert.equal(f.git('rev-parse', 'HEAD'), f.head)
   } finally { f.cleanup() }
+})
+
+// Night chain token lever 5: a verify child saw the whole result JSON three times; --result-out keeps the file and prints a summary.
+test('--result-out writes the exact full result under v4-scratch and prints a compact summary', () => {
+  const f = createCompletionFixture()
+  try {
+    const out = runCli(f.root, ['run', '9.1', '--expected-head', f.head, '--revoke-autopilot', '--result-out', '.agent-state/v4-scratch/r.json'])
+    const file = path.join(f.root, '.agent-state/v4-scratch/r.json')
+    const written = readFileSync(file, 'utf8')
+    assert.equal(written.trim().startsWith('{'), true)
+    const full = JSON.parse(written)
+    const summary = JSON.parse(out.stdout)
+    assert.equal(summary.status, full.status)
+    assert.equal(summary.result_file, '.agent-state/v4-scratch/r.json')
+    assert.ok(out.stdout.length < written.length + 400)
+  } finally { f.cleanup() }
+})
+
+test('--result-out outside .agent-state/v4-scratch is rejected without writing', () => {
+  const f = createCompletionFixture()
+  try {
+    for (const target of ['evil.json', '../evil.json', '.agent-state/other.json', '.agent-state/v4-scratch']) {
+      const out = runCli(f.root, ['run', '9.1', '--expected-head', f.head, '--revoke-autopilot', '--result-out', target])
+      const result = JSON.parse(out.stdout)
+      assert.deepEqual(result.reasons, ['RESULT_OUT_OUTSIDE_SCRATCH'], target)
+    }
+    assert.throws(() => readFileSync(path.join(f.root, 'evil.json')))
+  } finally { f.cleanup() }
+})
+
+test('compactResult keeps status, next action and the failing checks with a short error tail', () => {
+  const result = { status: 'FAILED', authorized: false, reasons: ['CHECK_FAILED'], next_action: { kind: 'verify_slice' },
+    focused: [{ check_id: 'a', exit_code: 0, diagnostic_excerpt: 'fine' }, { check_id: 'b', exit_code: 1, status: 'FAIL', diagnostic_excerpt: 'x'.repeat(2000) }],
+    big: 'y'.repeat(100000) }
+  const compact = compactResult(result, '.agent-state/v4-scratch/r.json')
+  assert.equal(compact.next_action.kind, 'verify_slice')
+  assert.deepEqual(compact.failing_checks.map(item => item.check_id), ['b'])
+  assert.equal(compact.failing_checks[0].error_tail.length, 300)
+  assert.ok(JSON.stringify(compact).length < 1500)
 })

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -88,7 +88,7 @@ const CLI_OPERATIONS = new Set([
   'prepare-staged-recovery',
   'apply-staged-recovery'
 ])
-const CLI_USAGE = 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>]'
+const CLI_USAGE = 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>] [--result-out <file under .agent-state/v4-scratch>]'
 const AUTOPILOT_STATUS_ACTIONS = new Set(['implement_slice', 'verify_slice', 'finalize_story'])
 const FENCED_OPERATIONS = new Set(['checkpoint', 'verify', 'record-review', 'record_review', 'prepare-rework', 'apply-rework'])
 
@@ -853,8 +853,10 @@ function parseArguments(argv) {
   let revokeAutopilot = false
   let autopilotExtension
   let leadGeneration
+  let resultOut
   for (let index = 0; index < tail.length; index += 1) {
-    if (tail[index] === '--approve-exact-scope') approveExactScope = true
+    if (tail[index] === '--result-out' && tail[index + 1] && !tail[index + 1].startsWith('--') && !resultOut) resultOut = tail[++index]
+    else if (tail[index] === '--approve-exact-scope') approveExactScope = true
     else if (tail[index] === '--expected-head' && SHA.test(tail[index + 1] ?? '')) { expectedHead = tail[++index] }
     else if (tail[index] === '--start-fingerprint' && /^sha256:[0-9a-f]{64}$/.test(tail[index + 1] ?? '') && !startFingerprint) { startFingerprint = tail[++index] }
     else if (tail[index] === '--exclude-unrelated' && tail[index + 1]) { excludeUnrelated.push(tail[++index]) }
@@ -876,7 +878,7 @@ function parseArguments(argv) {
   const autopilotOperations = [autopilotAuthorization !== undefined, revokeAutopilot, autopilotExtension !== undefined].filter(Boolean).length
   if (autopilotOperations > 1 ||
       (autopilotOperations && (operation || approveExactScope || startFingerprint || excludeUnrelated.length))) return { error: CLI_USAGE }
-  return { command: 'run', storyId, expectedHead, operation, inputFile, approveExactScope, startFingerprint, excludeUnrelated, autopilotAuthorization, revokeAutopilot, autopilotExtension, leadGeneration }
+  return { command: 'run', storyId, expectedHead, operation, inputFile, approveExactScope, startFingerprint, excludeUnrelated, autopilotAuthorization, revokeAutopilot, autopilotExtension, leadGeneration, resultOut }
 }
 
 /**
@@ -900,10 +902,57 @@ function readCliInput(root, inputFile) {
   }
 }
 
-function main() {
+const SCRATCH_RELATIVE = '.agent-state/v4-scratch'
+
+/** The absolute --result-out file, only inside the worktree's ignored v4-scratch directory. */
+export function resolveResultOut(root, resultOut) {
+  const scratch = path.resolve(root, SCRATCH_RELATIVE)
+  const target = path.resolve(root, resultOut)
+  const relative = path.relative(scratch, target)
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null
+  return target
+}
+
+function failedCheckEntries(value, found = [], depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 8 || found.length >= 20) return found
+  if (Array.isArray(value)) { for (const item of value) failedCheckEntries(item, found, depth + 1); return found }
+  if (typeof value.check_id === 'string' && 'exit_code' in value && value.exit_code !== 0) {
+    found.push({ check_id: value.check_id, exit_code: value.exit_code, status: value.status ?? null,
+      error_tail: String(value.diagnostic_excerpt ?? '').slice(-300) })
+  } else {
+    for (const item of Object.values(value)) failedCheckEntries(item, found, depth + 1)
+  }
+  return found
+}
+
+/** Compact stdout for a result that was written in full to `file` (relative path shown to the child). */
+export function compactResult(result, file) {
+  const failing = failedCheckEntries(result)
+  const pending = result.pending && typeof result.pending === 'object' ? result.pending : null
+  const summary = {
+    status: result.status,
+    authorized: result.authorized,
+    ...(result.operation ? { operation: result.operation } : {}),
+    ...(result.reasons?.length ? { reasons: result.reasons.slice(0, 10) } : {}),
+    ...(result.next_action ? { next_action: result.next_action } : {}),
+    ...(pending ? { pending: { story_id: pending.story_id, slice_id: pending.slice_id, risk: pending.risk,
+      checkpoint_commit: pending.checkpoint_commit, changed_paths: Array.isArray(pending.changed_paths) ? pending.changed_paths.length : undefined } } : {}),
+    ...(failing.length ? { failing_checks: failing } : {}),
+    result_file: file,
+    note: 'Full result JSON is in result_file; use Grep or Read with offset/limit, never read it whole.'
+  }
+  return summary
+}
+
+function main(cli = {}) {
   const parsed = parseArguments(process.argv.slice(2))
   if (parsed.error) return invalidResult(parsed.error)
   const root = path.resolve(gitOutput(process.cwd(), ['rev-parse', '--show-toplevel'], 'GIT_ROOT_UNAVAILABLE'))
+  if (parsed.resultOut) {
+    const target = resolveResultOut(root, parsed.resultOut)
+    if (!target) return invalidResult('RESULT_OUT_OUTSIDE_SCRATCH')
+    cli.resultOut = { target, shown: path.relative(root, target).split(path.sep).join('/') }
+  }
   if (parsed.command === 'autopilot-status') {
     const mismatch = sessionEnvMismatch(parsed.session)
     if (mismatch) return invalidResult(mismatch)
@@ -928,8 +977,16 @@ function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    const result = main()
-    process.stdout.write(JSON.stringify(result) + '\n')
+    const cli = {}
+    const result = main(cli)
+    const full = JSON.stringify(result) + '\n'
+    let out = full
+    if (cli.resultOut) {
+      mkdirSync(path.dirname(cli.resultOut.target), { recursive: true })
+      writeFileSync(cli.resultOut.target, full)
+      out = JSON.stringify(compactResult(result, cli.resultOut.shown)) + '\n'
+    }
+    process.stdout.write(out)
     process.exitCode = exitCodeForStatus(result.status)
   } catch (error) {
     process.stdout.write(JSON.stringify({ status: 'ERROR', authorized: false, reasons: [error.message] }) + '\n')

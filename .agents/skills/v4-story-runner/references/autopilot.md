@@ -289,7 +289,8 @@ happened while it was idle: it reports and stops.
 
 When the outcome is an owner decision (owner review or owner-authorized
 rework), the Lead leaves the exact verify payload (with its `preview`) and the
-unchanged verify result in the Story worktree's ignored scratch directory as
+verify result (written by the verify command's `--result-out <path>`, byte-identical
+to the old stdout; stdout then carries only a compact summary) in the Story worktree's ignored scratch directory as
 `.agent-state/v4-scratch/<e>-<s>-<slice>-verify.json` and `…-verify-result.json`,
 and reports its proposed obligation evidence and any extra review commands. The
 owner's operation payload is built by `owner-payload.mjs` for the owner; a Lead

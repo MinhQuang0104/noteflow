@@ -175,7 +175,9 @@ non-empty strings); the resolution is reported to the owner in the morning.
 Review-prep child (chain driver, `AI_REVIEW_REQUIRED`): the child does only the
 verify half. It leaves the exact verify payload and the unchanged verify result at
 the paths `handoffPaths` gives (`.agent-state/v4-scratch/<story>-<slice>-verify.json`
-and `-verify-result.json`) and the commands it ran for the Plan verification
+and `-verify-result.json`; run verify with `--result-out <the result path>`, which
+writes the full result there and prints only a compact summary, never copy stdout
+with the Write tool and never Read a whole result JSON: Grep or Read with offset/limit) and the commands it ran for the Plan verification
 obligations as `.agent-state/v4-scratch/<story>-<slice>-review-commands.json`
 (`[{ command, exit_code, tool, environment }]`). It never records a review and
 never runs `autopilot-status` itself.
