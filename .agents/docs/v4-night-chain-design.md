@@ -268,6 +268,17 @@ Any violation stops the whole run, as in the MVP.
 
 Story Canvas reads the same `report.json`.
 
+Monitor a run with `node .agents/scripts/v4-overnight.mjs summary [--run <id>]` (about 15 lines: outcome, stop, owner action, cost per session). Cost is split by kind: child and reviewer sessions are real `total_cost_usd` values; worker (Orca) sessions are recorded as `UNKNOWN` because the driver never receives their claude JSON.
+
+### Lead token rules for running a chain
+
+- Monitor with the `summary` command; never read the full `report.md`/`report.json`, run logs or `child-*.json`.
+- One fresh Lead session per phase (design, build, pilot); do not carry one session across phases.
+- Delegate every code fix to a Sonnet subagent; the Lead does not edit code.
+- Read big files with grep plus offset/limit (at most ~80 lines); take only summary lines from test output.
+- Review diffs with `--stat` first, then selected hunks.
+- Stop at a commit boundary and hand off when the context exceeds ~150K tokens.
+
 ## 11. Impact on existing components
 
 | Component | Change | Size |

@@ -10,7 +10,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
-import { buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
+import { addCost, costsByKind, buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
 
 // Night chain C4b: the chain driver with real git and every external (claude, orca, docker, the registry, the Runner and the
 // AI reviewer) replaced by a scripted double.
@@ -250,6 +250,33 @@ test('AI review: APPROVE continues the loop; CHANGES_REQUIRED applies the kernel
   assert.deepEqual(history.entries.map(item => [item.seq, item.slice, item.verdict]), [[1, 'A', 'CHANGES_REQUIRED'], [2, 'A', 'APPROVE']])
   assert.deepEqual(history.entries[0].findings.map(item => item.uid), ['R1-F-1', 'R1-F-2'])
   assert.ok(history.entries.every(item => item.run_id && item.at))
+})
+
+test('chain cost accounting splits child, reviewer and unknown worker cost', t => {
+  const log = { costUsd: 0 }
+  addCost(log, 'child', 'implement_slice', 0.4)
+  addCost(log, 'reviewer', 'ai-review/A', 0.3)
+  addCost(log, 'reviewer', 'ai-review/A', undefined)
+  assert.equal(log.costUsd, 0.7)
+  assert.deepEqual(log.sessions.map(item => item.usd), [0.4, 0.3, null])
+  const costs = costsByKind(log.sessions, 2)
+  assert.deepEqual([costs.child.usd, costs.reviewer.usd, costs.reviewer.unknownSessions], [0.4, 0.3, 1])
+  assert.equal(costs.worker.status, 'UNKNOWN')
+  assert.match(costs.worker.reason, /Orca/)
+  assert.equal(costsByKind([], 0).worker.status, 'NONE')
+})
+
+test('chain run records the reviewer cost next to the child cost in the report', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), review(), gate)
+  w.script.children.push(implement('backend/app/F1.php'), { effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'RECORDED', reasons: [], verdict: 'APPROVE', cost_usd: 1.25 })
+  w.run()
+  const stats = w.story('9.1').stats
+  assert.equal(stats.costs.reviewer.usd, 1.25)
+  assert.equal(stats.costs.child.usd, 1)
+  assert.equal(stats.costUsd, 2.25)
+  assert.ok(stats.sessions.some(item => item.kind === 'reviewer' && item.step === 'ai-review/A'))
 })
 
 test('driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree', t => {
@@ -607,7 +634,7 @@ test('the report has the five sections with the merge commit, AI-approved slices
   assert.match(text, /AI-approved slices: A \(model opus, session sess-1, flags: SECURITY/)
   assert.match(text, /SPEC_AMBIGUITY F-1 in slice A: use UTC \(AC-2\)/)
   assert.match(text, /Plan maintenance 1: extra file .*executors: A agy->claude/)
-  assert.match(text, /Story 9\.1 \(PROVISIONAL_DONE\): slices 1, rework rounds 0, review sessions 0, minutes 0, child cost USD 0\.5/)
+  assert.match(text, /Story 9\.1 \(PROVISIONAL_DONE\): slices 1, rework rounds 0, review sessions 0, minutes 0, cost: child USD 0\.5, reviewer USD 0, worker none, known total USD 0\.5/)
   assert.match(text, /ANCHORS \(Story 9\.1\)/)
   assert.equal(w.report.stories[0].decisions.aiReviews[0].model, 'opus')
   assert.equal(renderChainReport(w.report), text)

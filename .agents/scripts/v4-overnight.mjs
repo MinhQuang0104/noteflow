@@ -477,6 +477,48 @@ export function renderReport(report) {
   return `${lines.join('\n')}\n`
 }
 
+// Compact (about 15 lines) view of a run report for the Lead: outcome, per Story stop and owner action, spend per session. Works for chain and plain reports.
+export function renderRunSummary(report) {
+  const usd = value => (value === null || value === undefined ? 'unknown' : `$${Number(value).toFixed(2)}`)
+  const lines = [`Run ${report.runId}${report.chainId ? ` (chain ${report.chainId})` : ''}: ${report.summary || 'unfinished'}${report.runStop ? ` RUN STOP: ${report.runStop.join(', ')}` : ''}`]
+  let total = 0
+  let recorded = false
+  const unknownWorker = []
+  for (const story of (report.stories ?? []).slice(0, 5)) {
+    const stop = story.stop ?? {}
+    const reasons = (stop.reasons ?? []).join(', ')
+    lines.push(`Story ${story.id}: ${story.outcome ?? stop.kind ?? 'NOT_RUN'}${reasons ? `; stop ${reasons}` : ''}${stop.next_action?.kind ? `; next ${stop.next_action.kind}` : ''}`)
+    const todo = story.outcome === 'PROVISIONAL_DONE' ? 'Human Gate: review and approve or reject the Story'
+      : stop.ownerAction ?? (stop.kind === 'HUMAN_STOP' ? 'resume Story after the human stop' : null)
+    if (todo) lines.push(`  owner: ${String(todo).slice(0, 220)}`)
+    const sessions = story.stats?.sessions ?? []
+    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
+    total += Number(story.stats?.costUsd) || 0
+    if (sessions.some(item => item.usd !== null && item.usd !== undefined) || Number(story.stats?.costUsd) > 0) recorded = true
+    if (story.stats?.costs?.worker?.status === 'UNKNOWN') unknownWorker.push(`${story.id} (${story.stats.costs.worker.slices} slice(s))`)
+  }
+  if ((report.stories ?? []).length > 5) lines.push(`... ${report.stories.length - 5} more Stories in report.md`)
+  lines.push(`${recorded ? `Known cost total ${usd(total)}` : 'cost: not recorded in this report'}${unknownWorker.length ? `; worker cost UNKNOWN for ${unknownWorker.join(', ')} (not readable by the driver)` : ''}`)
+  return `${lines.join('\n')}\n`
+}
+
+export function latestReportFile(root, runId) {
+  const base = path.join(root, STATE_DIR)
+  if (!existsSync(base)) return null
+  const names = runId ? [runId] : readdirSync(base).sort().reverse()
+  for (const name of names) {
+    const file = path.join(base, name, 'report.json')
+    if (existsSync(file)) return file
+  }
+  return null
+}
+
+function summarize(root, runId) {
+  const file = latestReportFile(root, runId)
+  if (!file) return { status: 'INVALID', reasons: [runId ? `NO_REPORT_FOR_RUN:${runId}` : 'NO_RUN_REPORT'] }
+  return { status: 'SUMMARY', text: renderRunSummary(JSON.parse(readFileSync(file, 'utf8'))) }
+}
+
 export function run(ctx) {
   const runId = ctx.now().toISOString().replace(/[:.]/g, '-')
   const runDir = path.join(ctx.root, STATE_DIR, runId)
@@ -539,12 +581,14 @@ function main(argv) {
   for (let index = 0; index < tail.length; index += 2) {
     const [flag, value] = [tail[index], tail[index + 1]]
     if (flag === '--chain' && verb === 'run') { options.chain = true; index -= 1 }
+    else if (flag === '--run' && value && verb === 'summary') options.run = value
     else if (flag === '--queue' && value) options.queue = value
     else if (flag === '--deadline' && value && !Number.isNaN(Date.parse(value))) options.deadline = new Date(value)
     else if (flag === '--max-actions' && /^[1-9]\d{0,2}$/.test(value ?? '')) options.maxActions = Number(value)
-    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
+    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | summary [--run <id>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
   }
   const root = path.resolve(spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim())
+  if (verb === 'summary') return summarize(root, options.run)
   const ctx = context(root, options)
   if (verb === 'prepare') return prepare(ctx, path.resolve(root, options.queue ?? `${STATE_DIR}/queue.json`))
   if (verb === 'run' && options.chain) return runChain(ctx)
@@ -555,6 +599,7 @@ function main(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let result
   try { result = main(process.argv.slice(2)) } catch (error) { result = { status: 'ERROR', reasons: [error.message] } }
+  if (result.status === 'SUMMARY') { process.stdout.write(result.text); process.exit(0) }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   process.exitCode = ['READY', 'DONE'].includes(result.status) ? 0 : 1
 }
