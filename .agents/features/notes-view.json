@@ -17,7 +17,12 @@
     "tests/e2e/note-autosave.spec.ts",
     "frontend/src/components/NoteSearchOverlay.vue",
     "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
-    "tests/e2e/note-search.spec.ts"
+    "tests/e2e/note-search.spec.ts",
+    "frontend/src/components/NoteMoveDialog.vue",
+    "frontend/src/components/NoteDeleteDialog.vue",
+    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+    "tests/e2e/note-move-delete.spec.ts"
   ],
   "anchor_blobs": {
     "frontend/src/views/NotesView.vue": "c2b1dde94b34e1166ac25376f7d4a2f86e479836",
@@ -33,6 +38,11 @@
     "tests/e2e/note-autosave.spec.ts": "cabd9dfa981eff02a6c96135796d480abdf445f3",
     "frontend/src/components/NoteSearchOverlay.vue": "73ddcc14c7e479a0bb43b5fc5735df1b691d357d",
     "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "bba554fbf0c223cd1942f962783f79d3b9b54c74",
-    "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7"
+    "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7",
+    "frontend/src/components/NoteMoveDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/NoteDeleteDialog.vue": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "tests/e2e/note-move-delete.spec.ts": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }

@@ -24,7 +24,14 @@
     "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php",
     "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
     "backend/tests/Feature/NoteSearchTest.php",
-    "backend/tests/Feature/NoteSearchApiTest.php"
+    "backend/tests/Feature/NoteSearchApiTest.php",
+    "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+    "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+    "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+    "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+    "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+    "backend/tests/Feature/NoteMoveDeleteTest.php",
+    "backend/tests/Feature/NoteMoveDeleteApiTest.php"
   ],
   "anchor_blobs": {
     "backend/database/migrations/2026_11_14_010000_add_content_to_notes_table.php": "efafa0b66f835454d2ae8dcec830d41eda5e1ddc",
@@ -47,6 +54,13 @@
     "backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php": "99cd89e2ce6952794109be5fa82abf817e6048b9",
     "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php": "e7506973f2864d9d1aaafdad8b27eb0cc0d5b762",
     "backend/tests/Feature/NoteSearchTest.php": "682df7ef10edc200e97eaf42512e0ec428644cb5",
-    "backend/tests/Feature/NoteSearchApiTest.php": "247576348a677a9da435a400c39b1cd5610aa43c"
+    "backend/tests/Feature/NoteSearchApiTest.php": "247576348a677a9da435a400c39b1cd5610aa43c",
+    "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/tests/Feature/NoteMoveDeleteTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "backend/tests/Feature/NoteMoveDeleteApiTest.php": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
   }
 }
