@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,7 @@ import { buildLeadPayload } from './lead-payload.mjs'
 import { exitCodeForStatus } from './v4-story-runner.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
 import { resolveClaude } from './v4-overnight.mjs'
+import { runStreamed } from './v4-child-stream.mjs'
 import { MODEL_TIERS } from './v4-model-tiers.mjs'
 import { REVIEW_STATUSES, openFindings, previousReview, readReviewHistory, reviewHistoryPath, unchangedScope, unexplainedNewFindings } from './v4-ai-review-history.mjs'
 
@@ -34,10 +35,14 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const stop = (status, reasons, extra = {}) => ({ status, reasons: Array.isArray(reasons) ? reasons : [reasons], ...extra })
 
 function defaultExec(command, args, options = {}) {
-  const result = spawnSync(command, args, {
-    cwd: options.cwd, input: options.input, encoding: 'utf8', windowsHide: true,
-    timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024
-  })
+  const fd = options.stdoutFile ? openSync(options.stdoutFile, 'w') : null
+  let result
+  try {
+    result = spawnSync(command, args, {
+      cwd: options.cwd, input: options.input, encoding: 'utf8', windowsHide: true,
+      timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024, ...(fd === null ? {} : { stdio: ['pipe', fd, 'pipe'] })
+    })
+  } finally { if (fd !== null) closeSync(fd) }
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error?.code ?? null }
 }
 
@@ -118,10 +123,11 @@ function checkPriorFindings(verdict, priorFindings) {
   return { reasons: [], stillPresent }
 }
 
-function runClaude(deps, worktree, prompt, model, timeoutMs) {
+function runClaude(deps, worktree, prompt, model, timeoutMs, streamFile) {
   const args = ['-p', '--model', model, '--restricted', '--tools', REVIEWER_TOOLS, '--settings', path.join(worktree, SETTINGS),
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
-  const result = deps.exec(deps.claude, args, { cwd: worktree, input: prompt, timeoutMs })
+  const options = { cwd: worktree, input: prompt, timeoutMs }
+  const result = streamFile ? runStreamed(deps.exec, deps.claude, args, { ...options, streamFile }) : deps.exec(deps.claude, args, options)
   let parsed = null
   try { parsed = JSON.parse(result.stdout) } catch {}
   return { result, parsed }
@@ -191,7 +197,7 @@ function reviewOnce(options, deps = {}) {
     const stem = path.join(scratch, `${storyId.replace('.', '-')}-${sliceId}-ai-review`)
     writeFileSync(`${stem}-prompt.txt`, prompt)
 
-    const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.timeoutMs ?? 1800000)
+    const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.timeoutMs ?? 1800000, options.streamFile)
     writeFileSync(`${stem}-output.json`, result.stdout || result.stderr || '')
     if (Number.isFinite(Number(parsed?.total_cost_usd))) deps.meta.costUsd = Number(parsed.total_cost_usd)
     // The detail lets the night chain driver tell an account usage limit (a pause) from a real failure.
@@ -233,7 +239,7 @@ function resolveClaudeForReview(env = process.env) {
   return env.AI_REVIEWER_CLAUDE || resolveClaude(env)
 }
 
-const USAGE = 'USAGE: v4-ai-reviewer <epic.story> <slice> --worktree <path> [--verify-result <file>] [--verify-payload <file>] [--commands-file <json>] [--lead-generation <n>] [--history-file <path>] [--model <id>]'
+const USAGE = 'USAGE: v4-ai-reviewer <epic.story> <slice> --worktree <path> [--verify-result <file>] [--verify-payload <file>] [--commands-file <json>] [--lead-generation <n>] [--history-file <path>] [--stream-file <path>] [--model <id>]'
 
 function main(argv) {
   const [storyId, sliceId, ...tail] = argv
@@ -247,6 +253,7 @@ function main(argv) {
     else if (flag === '--commands-file') options.commands = readJson(path.resolve(value))
     else if (flag === '--lead-generation' && /^[1-9]\d*$/.test(value)) options.leadGeneration = Number(value)
     else if (flag === '--history-file') options.historyFile = value
+    else if (flag === '--stream-file') options.streamFile = path.resolve(value)
     else if (flag === '--model') options.model = value
     else return stop('INVALID', USAGE)
     index++
