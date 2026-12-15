@@ -15,6 +15,7 @@ import { handoffPaths } from './v4-plan-template.mjs'
 import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { modelFor } from './v4-model-tiers.mjs'
+import { showChild } from './v4-child-stream.mjs'
 import { briefPointer } from './v4-child-brief.mjs'
 import { anchorPlanPaths, commitPlanPathAnchors, refreshChainAnchors, revertMaps } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
@@ -270,10 +271,10 @@ export function costsByKind(sessions = [], workerSlices = 0) {
   return kinds
 }
 
-function runChild(ctx, run, story, label, prompt, state) {
+function runChild(ctx, run, story, label, prompt, state, viewLabel = label) {
   return withUsageLimit(ctx, run, story, label, state, resumed => {
     run.counter += 1
-    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label)
+    const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label, viewLabel)
     addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model)
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
@@ -426,7 +427,13 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
       log.reviewSessions += 1
       // Driver tool: the driver's own reviewer copy, not the one pinned in an older Story worktree (it records through the Story's pinned kernel).
-      const result = driverNode(ctx, story.worktree, 'v4-ai-reviewer.mjs', args, REVIEWER_TIMEOUT_MS)
+      let streamArgs = []
+      if (ctx.view) {
+        const streamFile = path.join(run.dir, `review-${log.reviewSessions}-${story.id}-${slice}.stream.jsonl`)
+        showChild(ctx, story.worktree, streamFile, `${story.id} review ${slice} #${log.reviewSessions}`)
+        streamArgs = ['--stream-file', streamFile]
+      }
+      const result = driverNode(ctx, story.worktree, 'v4-ai-reviewer.mjs', [...args, ...streamArgs], REVIEWER_TIMEOUT_MS)
       const violations = safetyViolations(ctx, state)
       return violations.length ? { stopRun: violations } : { result, limit: limitOf(result) }
     })
@@ -564,7 +571,7 @@ function storyLoop(ctx, run, story, state) {
       const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id, resume: resumed })
       briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
       return childPrompt(story, status, head, { resume: resumed, brief })
-    }, state)
+    }, state, [kind, status.next_action?.target ?? status.next_action?.slice_id].filter(Boolean).join('/'))
     log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...(briefInfo ? { brief: briefInfo } : {}), ...child.summary })
     if (child.stopRun) { log.stop = { kind: 'RUN_STOP', reasons: child.stopRun }; return log }
     if (child.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
@@ -789,6 +796,7 @@ export function runChain(ctx) {
   const { chainBranch } = getBranching(ctx)
   const report = { kind: 'chain', runId, chainId: null, startedAt: ctx.now().toISOString(), finishedAt: null, summary: '', runStop: null, hints: [], stories: [], events: [] }
   const run = { dir: runDir, counter: 0, events: report.events, report }
+  ctx.viewEvents = report.events
   const finish = () => {
     report.finishedAt = ctx.now().toISOString()
     const count = outcome => report.stories.filter(item => item.outcome === outcome).length

@@ -76,6 +76,7 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
     }
     if (command === 'docker') return ok('27.0')
     if (command === 'orca') {
+      if (args[0] === 'terminal') return w.script.terminal?.(args) ?? ok(`{"handle":"term_${w.calls.length}"}`)
       const get = flag => args[args.indexOf(flag) + 1]
       const id = get('--name').replace('story-', '').replace('-', '.')
       const made = spawnSync('git', ['worktree', 'add', '-q', '-b', get('--branch'), w.wt(id), get('--base-branch')], { cwd: root, encoding: 'utf8', windowsHide: true })

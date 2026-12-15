@@ -154,6 +154,21 @@ function fakeDeps(f, { text, claudeFails = false, noSession = false } = {}) {
 }
 const options = f => ({ worktree: f.root, storyId: '9.1', sliceId: 'A', commands: [E2E] })
 
+test('with a stream file the reviewer asks for stream-json and still parses the verdict from the result line', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const deps = fakeDeps(f)
+    const streamFile = path.join(f.root, '.agent-state', 'review.stream.jsonl')
+    mkdirSync(path.dirname(streamFile), { recursive: true })
+    const result = runAiReview({ ...options(f), streamFile }, deps)
+    assert.equal(result.status, 'RECORDED', JSON.stringify(result))
+    const [call] = deps.calls
+    assert.equal(call.args[call.args.indexOf('--output-format') + 1], 'stream-json')
+    assert.ok(call.args.includes('--verbose'))
+    assert.match(readFileSync(streamFile, 'utf8'), /sess-fake/)
+  } finally { f.cleanup() }
+})
+
 test('the launcher runs a fresh read-only Opus session, records its APPROVE as ai_reviewer and reports the receipt', () => {
   const f = pendingReview({ authorization: () => ({}) })
   try {

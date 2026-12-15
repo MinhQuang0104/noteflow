@@ -4,11 +4,12 @@
 // never runs owner operations, never integrates and never pushes.
 import { spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modelFor } from './v4-model-tiers.mjs'
 import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules } from './v4-child-brief.mjs'
+import { runStreamed, showChild } from './v4-child-stream.mjs'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
@@ -42,10 +43,15 @@ export function storyToken(storyId) {
 }
 
 export function defaultExec(command, args, options = {}) {
-  const result = spawnSync(command, args, {
-    cwd: options.cwd, input: options.input, env: options.env, encoding: 'utf8', windowsHide: true,
-    timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024,
-  })
+  // stdoutFile: stdout goes straight into that file, so it can be followed while the process runs.
+  const fd = options.stdoutFile ? openSync(options.stdoutFile, 'w') : null
+  let result
+  try {
+    result = spawnSync(command, args, {
+      cwd: options.cwd, input: options.input, env: options.env, encoding: 'utf8', windowsHide: true,
+      timeout: options.timeoutMs ?? 120000, maxBuffer: 64 * 1024 * 1024, ...(fd === null ? {} : { stdio: ['pipe', fd, 'pipe'] }),
+    })
+  } finally { if (fd !== null) closeSync(fd) }
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error?.code ?? null }
 }
 
@@ -345,18 +351,25 @@ export function childResult(text) {
 export function spawnChild(ctx, runDir, story, status, head, index, log) {
   const kind = status.next_action?.kind
   const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id })
-  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief }), index, kind).summary
+  const slice = status.next_action?.target ?? status.next_action?.slice_id
+  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief }), index, kind, slice ? `${kind}/${slice}` : kind).summary
   return brief ? { ...summary, brief: { chars: brief.chars, tokens: brief.tokens } } : summary
 }
 
 // Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
 // `kind` (or a `kind/slice` label) picks the model from the shared tier table.
-export function launchChild(ctx, runDir, story, prompt, index, kind) {
+export function launchChild(ctx, runDir, story, prompt, index, kind, label = kind) {
   const model = modelFor(kind, ctx.childModels)
   const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
-  const result = ctx.exec(ctx.claude, args, { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs })
+  const options = { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs }
+  let result
+  if (ctx.view) {
+    const streamFile = path.join(runDir, `child-${index}-${story.id}.stream.jsonl`)
+    showChild(ctx, story.worktree, streamFile, `${story.id} ${String(label).replace('_slice', '').replace(/[_/]/g, ' ')} #${index}`)
+    result = runStreamed(ctx.exec, ctx.claude, args, { ...options, streamFile })
+  } else result = ctx.exec(ctx.claude, args, options)
   writeFileSync(path.join(runDir, `child-${index}-${story.id}.json`), result.stdout || result.stderr || '')
   let parsed = null
   try { parsed = JSON.parse(result.stdout) } catch {}
@@ -484,6 +497,7 @@ export function renderReport(report) {
     if (denials.length) lines.push(`- Permission denials: ${denials.join(' | ')}`)
     lines.push('')
   }
+  if (report.events?.length) lines.push('## Run events', '', ...report.events.map(event => `- ${event.at} ${event.kind}: ${event.detail}`), '')
   return `${lines.join('\n')}\n`
 }
 
@@ -542,6 +556,7 @@ export function run(ctx) {
     writeFileSync(path.join(runDir, 'report.md'), renderReport(report))
     return { status: report.runStop ? 'RUN_STOPPED' : 'DONE', report: path.join(runDir, 'report.md') }
   }
+  if (ctx.view) ctx.viewEvents = report.events = []
   const statePath = path.join(ctx.root, STATE_DIR, 'state.json')
   if (!existsSync(statePath)) { report.runStop = ['NOT_PREPARED']; return finish() }
   const preflightReasons = preflight(ctx)
@@ -577,7 +592,7 @@ export function run(ctx) {
 
 function context(root, options = {}) {
   return {
-    root, exec: defaultExec, now: () => new Date(), claude: resolveClaude(), orca: 'orca',
+    root, view: !options.noView, exec: defaultExec, now: () => new Date(), claude: resolveClaude(), orca: 'orca',
     npm: process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'npm'] : ['npm'],
     deadline: options.deadline ?? new Date(Date.now() + 8 * 3600 * 1000),
     maxActions: options.maxActions ?? (options.chain ? 80 : 20), childTimeoutMs: options.childTimeoutMs ?? 3 * 3600 * 1000,
@@ -591,11 +606,12 @@ function main(argv) {
   for (let index = 0; index < tail.length; index += 2) {
     const [flag, value] = [tail[index], tail[index + 1]]
     if (flag === '--chain' && verb === 'run') { options.chain = true; index -= 1 }
+    else if (flag === '--no-view' && verb === 'run') { options.noView = true; index -= 1 }
     else if (flag === '--run' && value && verb === 'summary') options.run = value
     else if (flag === '--queue' && value) options.queue = value
     else if (flag === '--deadline' && value && !Number.isNaN(Date.parse(value))) options.deadline = new Date(value)
     else if (flag === '--max-actions' && /^[1-9]\d{0,2}$/.test(value ?? '')) options.maxActions = Number(value)
-    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | summary [--run <id>] | run [--chain] [--deadline <iso>] [--max-actions <n>]'] }
+    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | summary [--run <id>] | run [--chain] [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
   }
   const root = path.resolve(spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim())
   if (verb === 'summary') return summarize(root, options.run)
@@ -603,7 +619,7 @@ function main(argv) {
   if (verb === 'prepare') return prepare(ctx, path.resolve(root, options.queue ?? `${STATE_DIR}/queue.json`))
   if (verb === 'run' && options.chain) return runChain(ctx)
   if (verb === 'run') return run(ctx)
-  return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--deadline <iso>] [--max-actions <n>]'] }
+  return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
