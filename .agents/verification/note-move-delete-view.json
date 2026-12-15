@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "featureId": "note-move-delete-view",
+  "featureMap": ".agents/features/note-move-delete-view.json",
+  "cwd": "frontend",
+  "checks": [
+    {
+      "id": "map",
+      "cwd": ".",
+      "argv": [
+        "node",
+        ".agents/scripts/check-feature-map.mjs",
+        "check",
+        ".agents/features/note-move-delete-view.json"
+      ]
+    },
+    {
+      "id": "type-check",
+      "argv": [
+        "npm",
+        "run",
+        "type-check"
+      ]
+    },
+    {
+      "id": "lint",
+      "argv": [
+        "npm",
+        "run",
+        "lint"
+      ]
+    },
+    {
+      "id": "mapped-tests",
+      "argv": [
+        "npm",
+        "run",
+        "test:unit",
+        "--",
+        "--run",
+        "src/components/__tests__/NoteMoveDialog.spec.ts",
+        "src/components/__tests__/NoteDeleteDialog.spec.ts"
+      ]
+    }
+  ],
+  "unresolved": [
+    "E2E (tests/e2e/note-move-delete.spec.ts) runs longer than the 120 s check limit and is a Plan verification obligation run by the Lead after the slice checkpoint."
+  ]
+}
