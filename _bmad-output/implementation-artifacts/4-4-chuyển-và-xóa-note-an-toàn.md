@@ -1,7 +1,7 @@
 ---
 story_id: "4.4"
 title: Chuyển và xóa note an toàn
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 4.4: Chuyển và xóa note an toàn
