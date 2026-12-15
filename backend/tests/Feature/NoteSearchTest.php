@@ -228,7 +228,7 @@ test('the migration keeps existing notes searchable without a backfill step', fu
     expect(noteSearchIds($owner, 'HOC TIENG ANH'))->toBe([$existing])
         ->and(noteSearchIds($owner, 'truoc'))->toBe([$existing])
         ->and(Schema::getColumnListing('notes'))->toEqualCanonicalizing([
-            'id', 'owner_id', 'notebook_id', 'title', 'body', 'row_version', 'created_at', 'updated_at',
+            'id', 'owner_id', 'notebook_id', 'title', 'body', 'row_version', 'content_version', 'membership_version', 'created_at', 'updated_at',
         ]);
 });
 

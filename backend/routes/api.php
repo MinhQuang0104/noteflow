@@ -103,3 +103,11 @@ Route::post('/v1/notes', [NoteController::class, 'store'])
 Route::patch('/v1/notes/{id}', [NoteController::class, 'update'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('notes.update');
+
+Route::post('/v1/notes/{id}/move', [NoteController::class, 'move'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('notes.move');
+
+Route::delete('/v1/notes/{id}', [NoteController::class, 'destroy'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('notes.destroy');

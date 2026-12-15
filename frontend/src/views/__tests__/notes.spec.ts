@@ -627,6 +627,8 @@ test('the first typing pause with content sends exactly one create and later pau
     body: 'Nội dung ghi chú đầu tiên',
     label: 'Nội dung ghi chú đầu tiên',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T09:00:00Z',
     updated_at: '2026-11-14T09:00:00Z',
   }
@@ -766,6 +768,8 @@ test('switching note with a pending change opens the next note at once and saves
     body: 'Nội dung note 1',
     label: 'Note 1',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T09:00:00Z',
     updated_at: '2026-11-14T09:00:00Z',
   }
@@ -776,6 +780,8 @@ test('switching note with a pending change opens the next note at once and saves
     body: 'Nội dung note 2',
     label: 'Note 2',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T08:00:00Z',
     updated_at: '2026-11-14T08:00:00Z',
   }
@@ -868,6 +874,8 @@ test('the note list shows the server label and a short excerpt ordered by most r
     body: 'First body line used as label\nSecond line excerpt information here',
     label: 'First body line used as label',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T10:00:00Z',
     updated_at: '2026-11-14T10:00:00Z',
   }
@@ -878,6 +886,8 @@ test('the note list shows the server label and a short excerpt ordered by most r
     body: 'Older note description body excerpt',
     label: 'Older Note Title',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T08:00:00Z',
     updated_at: '2026-11-14T08:00:00Z',
   }
@@ -949,6 +959,8 @@ test('regression F-42B-1: switching while a create is in flight opens the next n
       body: 'Existing Body',
       label: 'Existing Note',
       row_version: 1,
+      content_version: 1,
+      membership_version: 1,
       created_at: '2026-11-14T08:00:00Z',
       updated_at: '2026-11-14T08:00:00Z',
     }
@@ -1022,6 +1034,8 @@ test('regression F-42B-1: switching while a create is in flight opens the next n
       body: '',
       label: 'Brand New Note',
       row_version: 1,
+      content_version: 1,
+      membership_version: 1,
       created_at: '2026-11-14T09:00:00Z',
       updated_at: '2026-11-14T09:00:00Z',
     }
@@ -1054,6 +1068,8 @@ test('regression F-42B-2: a failed save of a note that was left is marked and an
     body: 'Body 1 Original',
     label: 'Note 1 Original',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T09:00:00Z',
     updated_at: '2026-11-14T09:00:00Z',
   }
@@ -1064,6 +1080,8 @@ test('regression F-42B-2: a failed save of a note that was left is marked and an
     body: 'Body 2 Original',
     label: 'Note 2 Original',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T08:00:00Z',
     updated_at: '2026-11-14T08:00:00Z',
   }
@@ -1191,6 +1209,8 @@ test('mounting with ?new=1 consumes query once, preserves typed body after save,
     body: 'Nội dung ghi chú đầu tiên từ Today',
     label: 'Nội dung ghi chú đầu tiên từ Today',
     row_version: 1,
+    content_version: 1,
+    membership_version: 1,
     created_at: '2026-11-14T09:00:00Z',
     updated_at: '2026-11-14T09:00:00Z',
   }
@@ -1252,6 +1272,8 @@ const serverNote = (id: string, title: string, body: string, rowVersion = 1): No
   body,
   label: title,
   row_version: rowVersion,
+  content_version: rowVersion,
+  membership_version: 1,
   created_at: '2026-11-14T09:00:00Z',
   updated_at: '2026-11-14T09:00:00Z',
 })

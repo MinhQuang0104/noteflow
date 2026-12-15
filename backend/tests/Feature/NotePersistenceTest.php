@@ -57,7 +57,9 @@ function noteSqlStateOf(callable $statement): ?string
 }
 
 test('the migration keeps existing notes with an empty title and body and row_version 1', function () {
+    $versions = require database_path('migrations/2026_11_28_020000_add_component_versions_to_notes_table.php');
     $migration = require database_path('migrations/2026_11_14_010000_add_content_to_notes_table.php');
+    $versions->down();
     $migration->down();
     expect(Schema::hasColumns('notes', ['title', 'body', 'row_version']))->toBeFalse();
 
@@ -66,6 +68,7 @@ test('the migration keeps existing notes with an empty title and body and row_ve
     $existing = [notePersistenceNote($owner->id, $notebookId), notePersistenceNote($owner->id, $notebookId)];
 
     $migration->up();
+    $versions->up();
 
     $rows = DB::table('notes')->whereIn('id', $existing)->get();
     expect($rows)->toHaveCount(2);
@@ -76,8 +79,53 @@ test('the migration keeps existing notes with an empty title and body and row_ve
             ->and($row->notebook_id)->toBe($notebookId);
     }
     expect(Schema::getColumnListing('notes'))->toEqualCanonicalizing([
-        'id', 'owner_id', 'notebook_id', 'title', 'body', 'row_version', 'created_at', 'updated_at',
+        'id', 'owner_id', 'notebook_id', 'title', 'body', 'row_version', 'content_version', 'membership_version', 'created_at', 'updated_at',
     ]);
+});
+
+test('the component version migration keeps every note with content_version equal to its row_version and membership_version 1', function () {
+    $migration = require database_path('migrations/2026_11_28_020000_add_component_versions_to_notes_table.php');
+    $migration->down();
+    expect(Schema::hasColumns('notes', ['content_version']))->toBeFalse()
+        ->and(Schema::hasColumns('notes', ['membership_version']))->toBeFalse();
+
+    $owner = User::factory()->owner()->create();
+    $notebookId = notePersistenceNotebook($owner->id);
+    $existing = [
+        notePersistenceNote($owner->id, $notebookId, ['title' => 'Mới', 'row_version' => 1]),
+        notePersistenceNote($owner->id, $notebookId, ['title' => 'Đã sửa', 'body' => 'x', 'row_version' => 7]),
+        notePersistenceNote($owner->id, $notebookId, ['body' => 'Rất nhiều lần', 'row_version' => 42]),
+    ];
+    $before = DB::table('notes')->whereIn('id', $existing)->orderBy('id')->get()->keyBy('id');
+
+    $migration->up();
+
+    $rows = DB::table('notes')->whereIn('id', $existing)->get();
+    expect($rows)->toHaveCount(3);
+    foreach ($rows as $row) {
+        $old = $before[$row->id];
+        expect((int) $row->content_version)->toBe((int) $old->row_version)
+            ->and((int) $row->membership_version)->toBe(1)
+            ->and((int) $row->row_version)->toBe((int) $old->row_version)
+            ->and($row->title)->toBe($old->title)
+            ->and($row->body)->toBe($old->body)
+            ->and($row->notebook_id)->toBe($notebookId)
+            ->and($row->updated_at)->toBe($old->updated_at);
+    }
+
+    expect(noteSqlStateOf(fn () => notePersistenceNote($owner->id, $notebookId, ['content_version' => 0])))->toBe('23514')
+        ->and(noteSqlStateOf(fn () => notePersistenceNote($owner->id, $notebookId, ['membership_version' => 0])))->toBe('23514')
+        ->and(DB::table('notes')->count())->toBe(3);
+});
+
+test('PostgreSQL still restricts deleting a notebook that has notes', function () {
+    $owner = User::factory()->owner()->create();
+    $notebookId = notePersistenceNotebook($owner->id);
+    $noteId = notePersistenceNote($owner->id, $notebookId, ['title' => 'Giữ vở']);
+
+    expect(noteSqlStateOf(fn () => DB::table('notebooks')->where('id', $notebookId)->delete()))->toBe('23503')
+        ->and(DB::table('notebooks')->where('id', $notebookId)->exists())->toBeTrue()
+        ->and(DB::table('notes')->where('id', $noteId)->exists())->toBeTrue();
 });
 
 test('PostgreSQL still rejects a note in another owner\'s notebook', function () {

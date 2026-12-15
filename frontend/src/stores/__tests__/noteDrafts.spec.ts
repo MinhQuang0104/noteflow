@@ -1,10 +1,12 @@
+import { QueryClient } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as authApi from '../../api/auth'
 import * as challengesApi from '../../api/challenges'
+import type { Notebook, NotebookListResult } from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
-import type { Note, NoteMutationResult } from '../../api/notes'
+import type { Note, NoteDeletionResult, NoteListResult, NoteMutationResult } from '../../api/notes'
 import { useAccountStore } from '../account'
 import { useAuthStore } from '../auth'
 import { NOTE_SAVE_DELAY_MS, useNoteDraftsStore } from '../noteDrafts'
@@ -12,7 +14,15 @@ import { useSyncStore } from '../sync'
 
 const NOTEBOOK = 'notebook-1'
 
-function note(id: string, title: string, body: string, rowVersion: number, notebookId = NOTEBOOK): Note {
+function note(
+  id: string,
+  title: string,
+  body: string,
+  rowVersion: number,
+  notebookId = NOTEBOOK,
+  contentVersion = rowVersion,
+  membershipVersion = 1,
+): Note {
   return {
     id,
     notebook_id: notebookId,
@@ -20,6 +30,8 @@ function note(id: string, title: string, body: string, rowVersion: number, noteb
     body,
     label: title || body || 'Ghi chú không tiêu đề',
     row_version: rowVersion,
+    content_version: contentVersion,
+    membership_version: membershipVersion,
     created_at: '2026-11-28T08:00:00Z',
     updated_at: '2026-11-28T08:00:00Z',
   }
@@ -34,7 +46,7 @@ function versionConflict(current: Note): notesApi.NoteApiError {
     message: 'Version conflict',
     code: 'version_conflict',
     resource_id: current.id,
-    current_version: current.row_version,
+    current_version: current.content_version,
     current_snapshot: current,
   })
 }
@@ -1008,4 +1020,296 @@ describe('useNoteDraftsStore', () => {
       expect(Object.keys(store.drafts)).toHaveLength(0)
     })
   })
+
+  describe('component versions, move and delete', () => {
+    const TARGET = 'notebook-2'
+    let queryClient: QueryClient
+
+    function notebook(id: string, noteCount: number): Notebook {
+      return {
+        id,
+        name: id,
+        is_default: id === NOTEBOOK,
+        row_version: 1,
+        note_count: noteCount,
+        created_at: '2026-11-28T08:00:00Z',
+        updated_at: '2026-11-28T08:00:00Z',
+      }
+    }
+
+    function deletion(noteId: string, notebookId = NOTEBOOK): NoteDeletionResult {
+      return { deleted_note_id: noteId, notebook_id: notebookId, account_revision: 13, data_epoch: 4 }
+    }
+
+    function listIds(notebookId: string): string[] | undefined {
+      return queryClient.getQueryData<NoteListResult>(['notes', notebookId])?.notes.map((n) => n.id)
+    }
+
+    function counts(): Record<string, number> {
+      const list = queryClient.getQueryData<NotebookListResult>(['notebooks'])?.notebooks ?? []
+      return Object.fromEntries(list.map((nb) => [nb.id, nb.note_count]))
+    }
+
+    /** note-a (row 5) and note-b in the source list, note-c in the target list, all lists cached. */
+    function seed(): Note {
+      const noteA = note('note-a', 'A', 'original', 5)
+      drafts.hydrate(noteA)
+      queryClient.setQueryData<NoteListResult>(['notes', NOTEBOOK], { notes: [noteA, note('note-b', 'B', '', 1)] })
+      queryClient.setQueryData<NoteListResult>(['notes', TARGET], { notes: [note('note-c', 'C', '', 1, TARGET)] })
+      queryClient.setQueryData<NotebookListResult>(['notebooks'], { notebooks: [notebook(NOTEBOOK, 2), notebook(TARGET, 1)] })
+      return noteA
+    }
+
+    function moved(rowVersion: number, contentVersion: number, body = 'original'): Note {
+      return note('note-a', 'A', body, rowVersion, TARGET, contentVersion, 2)
+    }
+
+    beforeEach(() => {
+      queryClient = new QueryClient()
+      drafts.setQueryClient(queryClient)
+    })
+
+    it('sends the content_version, not the row_version, as base_version of a content save', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'edited', 10, TARGET, 5, 3)))
+      drafts.hydrate(note('note-a', 'A', 'original', 9, TARGET, 4, 3))
+
+      drafts.editDraft('note-a', { body: 'edited' })
+      drafts.flush('note-a')
+      await settle()
+
+      expect(update).toHaveBeenCalledWith('note-a', {
+        command_id: 'command-1', data_epoch: 4, base_version: 4, title: 'A', body: 'edited',
+      })
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', acknowledgedVersion: 10 })
+    })
+
+    it('runs a move beside an in-flight content save, keeps the draft on the same note ID and moves the list caches and counts', async () => {
+      seed()
+      const save = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockReturnValueOnce(save.promise)
+      const move = vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(moved(6, 5)))
+      const record = drafts.getDraft('note-a')
+
+      drafts.editDraft('note-a', { body: 'typed before the move' })
+      drafts.flush('note-a')
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')?.status).toBe('saving')
+
+      const outcome = await drafts.moveNote('note-a', TARGET)
+
+      expect(outcome).toEqual({ ok: true, note: moved(6, 5) })
+      expect(move).toHaveBeenCalledWith('note-a', {
+        command_id: 'command-2', data_epoch: 4, base_membership_version: 1, notebook_id: TARGET,
+      })
+      expect(drafts.getDraft('note-a')).toBe(record)
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        noteId: 'note-a', notebookId: TARGET, body: 'typed before the move', status: 'saving', clientRevision: 1,
+      })
+      expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+      expect(listIds(TARGET)).toEqual(['note-a', 'note-c'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 1, [TARGET]: 2 })
+
+      // The content save was sent with the content_version and still succeeds after the move.
+      expect(update.mock.calls[0]![1]).toMatchObject({ base_version: 5, body: 'typed before the move' })
+      save.resolve(mutation(moved(7, 6, 'typed before the move')))
+      await settle()
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        status: 'saved', notebookId: TARGET, acknowledgedClientRevision: 1, acknowledgedVersion: 7,
+      })
+      expect(update).toHaveBeenCalledOnce()
+    })
+
+    it('marks the save saved when the server ran it before the move but its acknowledgement arrives after the move', async () => {
+      seed()
+      const save = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockReturnValueOnce(save.promise)
+      vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(moved(7, 6, 'saved first')))
+
+      drafts.editDraft('note-a', { body: 'saved first' })
+      drafts.flush('note-a')
+      await settle()
+      expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+
+      save.resolve(mutation(note('note-a', 'A', 'saved first', 6, NOTEBOOK, 6, 1)))
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+      await settle()
+
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        status: 'saved', notebookId: TARGET, acknowledgedVersion: 7, acknowledgedClientRevision: 1, body: 'saved first',
+      })
+      expect(update).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ['a stale membership version', () => versionConflictOn(note('note-a', 'A', 'original', 6, 'notebook-3', 5, 2), 'membership'), 'conflict'],
+      ['an unknown or foreign target notebook', () => new notesApi.NoteApiError('Notebook not found', 404), 'not_found'],
+      ['a closed write fence', () => new notesApi.NoteApiError('Locked', 423, { message: 'Locked', code: 'write_fence_active' }), 'blocked'],
+      ['a stale data epoch', () => new notesApi.NoteApiError('Epoch', 409, { message: 'Epoch', code: 'stale_data_epoch' }), 'stale_context'],
+      ['an unknown outcome', () => new TypeError('Failed to fetch'), 'unknown'],
+      ['a server failure', () => new notesApi.NoteApiError('Server Error', 500), 'unknown'],
+    ] as const)('keeps the note, its notebook and its draft and never reports success after %s', async (_label, error, reason) => {
+      seed()
+      vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(error())
+      drafts.editDraft('note-a', { body: 'unsaved' })
+
+      const outcome = await drafts.moveNote('note-a', TARGET)
+
+      expect(outcome.ok).toBe(false)
+      expect(outcome).toMatchObject({ reason })
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        notebookId: NOTEBOOK, body: 'unsaved', acknowledgedVersion: 5, status: 'dirty',
+      })
+      expect(drafts.getDraft('note-a')?.acknowledgedNote?.notebook_id).toBe(NOTEBOOK)
+      expect(listIds(NOTEBOOK)).toEqual(['note-a', 'note-b'])
+      expect(listIds(TARGET)).toEqual(['note-c'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 2, [TARGET]: 1 })
+    })
+
+    it('never reports a move whose acknowledgement names another notebook or note as success', async () => {
+      seed()
+      vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(note('note-a', 'A', 'original', 6, 'notebook-3', 5, 2)))
+
+      const outcome = await drafts.moveNote('note-a', TARGET)
+
+      expect(outcome).toMatchObject({ ok: false, reason: 'unknown' })
+      expect(drafts.getDraft('note-a')?.notebookId).toBe(NOTEBOOK)
+      expect(listIds(NOTEBOOK)).toEqual(['note-a', 'note-b'])
+    })
+
+    it('refuses a move of a brand-new note that the server has not created', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote')
+      const clientId = drafts.createDraft(NOTEBOOK)!
+
+      expect(await drafts.moveNote(clientId, TARGET)).toMatchObject({ ok: false, reason: 'unavailable' })
+      expect(move).not.toHaveBeenCalled()
+    })
+
+    it('cancels the pending save, sends the acknowledged versions and drops the draft and caches only after the delete is acknowledged', async () => {
+      seed()
+      const update = vi.spyOn(notesApi, 'updateNote')
+      const response = deferred<NoteDeletionResult>()
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockReturnValueOnce(response.promise)
+
+      drafts.editDraft('note-a', { body: 'draft that will be lost' })
+      const outcome = drafts.deleteNote('note-a')
+      await settle()
+
+      expect(remove).toHaveBeenCalledWith('note-a', {
+        command_id: 'command-1', data_epoch: 4, base_content_version: 5, base_membership_version: 1,
+      })
+      // Not acknowledged yet: the note, its draft and the caches are all still there.
+      expect(drafts.getDraft('note-a')).toMatchObject({ body: 'draft that will be lost' })
+      expect(listIds(NOTEBOOK)).toEqual(['note-a', 'note-b'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 2, [TARGET]: 1 })
+
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+      await settle()
+      expect(update).not.toHaveBeenCalled()
+
+      response.resolve(deletion('note-a'))
+      expect(await outcome).toEqual({ ok: true, deletedNoteId: 'note-a', notebookId: NOTEBOOK })
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(Object.values(drafts.drafts).some((record) => record.noteId === 'note-a')).toBe(false)
+      expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 1, [TARGET]: 1 })
+      expect(drafts.hasUnsavedNotes()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+      await settle()
+      expect(update).not.toHaveBeenCalled()
+    })
+
+    it('waits for an in-flight save to settle and then sends the versions it acknowledged', async () => {
+      seed()
+      const save = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockReturnValueOnce(save.promise)
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockResolvedValueOnce(deletion('note-a'))
+
+      drafts.editDraft('note-a', { body: 'in flight' })
+      drafts.flush('note-a')
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+
+      const outcome = drafts.deleteNote('note-a')
+      await settle()
+      expect(remove).not.toHaveBeenCalled()
+
+      save.resolve(mutation(note('note-a', 'A', 'in flight', 6)))
+      expect(await outcome).toMatchObject({ ok: true })
+      expect(remove).toHaveBeenCalledWith('note-a', expect.objectContaining({ base_content_version: 6, base_membership_version: 1 }))
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(update).toHaveBeenCalledOnce()
+    })
+
+    it('waits for an in-flight move and sends its membership_version', async () => {
+      seed()
+      const move = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'moveNote').mockReturnValueOnce(move.promise)
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockResolvedValueOnce(deletion('note-a', TARGET))
+
+      const moving = drafts.moveNote('note-a', TARGET)
+      await settle()
+      const deleting = drafts.deleteNote('note-a')
+      await settle()
+      expect(remove).not.toHaveBeenCalled()
+
+      move.resolve(mutation(moved(6, 5)))
+      expect((await moving).ok).toBe(true)
+      expect(await deleting).toEqual({ ok: true, deletedNoteId: 'note-a', notebookId: TARGET })
+      expect(remove).toHaveBeenCalledWith('note-a', expect.objectContaining({ base_content_version: 5, base_membership_version: 2 }))
+      expect(listIds(TARGET)).toEqual(['note-c'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 1, [TARGET]: 1 })
+    })
+
+    it.each([
+      ['a stale version', () => versionConflictOn(note('note-a', 'A', 'changed elsewhere', 6, NOTEBOOK, 6, 1), 'row'), 'conflict'],
+      ['a note deleted elsewhere', () => new notesApi.NoteApiError('Note not found', 404), 'not_found'],
+      ['a closed write fence', () => new notesApi.NoteApiError('Locked', 423, { message: 'Locked', code: 'write_fence_active' }), 'blocked'],
+      ['an unknown outcome', () => new TypeError('Failed to fetch'), 'unknown'],
+    ] as const)('keeps the note, its draft and the caches after %s and resumes the autosave', async (_label, error, reason) => {
+      seed()
+      vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(error())
+      const update = vi.spyOn(notesApi, 'updateNote').mockResolvedValueOnce(mutation(note('note-a', 'A', 'kept draft', 6)))
+      drafts.editDraft('note-a', { body: 'kept draft' })
+
+      const outcome = await drafts.deleteNote('note-a')
+
+      expect(outcome).toMatchObject({ ok: false, reason })
+      expect(drafts.getDraft('note-a')).toMatchObject({ noteId: 'note-a', notebookId: NOTEBOOK, body: 'kept draft', status: 'dirty' })
+      expect(listIds(NOTEBOOK)).toEqual(['note-a', 'note-b'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 2, [TARGET]: 1 })
+
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+    })
+
+    it('never reports a delete as done when its acknowledgement belongs to another session', async () => {
+      seed()
+      const response = deferred<NoteDeletionResult>()
+      vi.spyOn(notesApi, 'deleteNote').mockReturnValueOnce(response.promise)
+
+      const outcome = drafts.deleteNote('note-a')
+      await settle()
+      auth.generation = 4
+      response.resolve(deletion('note-a'))
+
+      expect(await outcome).toMatchObject({ ok: false, reason: 'stale_context' })
+      expect(listIds(NOTEBOOK)).toEqual(['note-a', 'note-b'])
+      expect(counts()).toEqual({ [NOTEBOOK]: 2, [TARGET]: 1 })
+    })
+  })
 })
+
+function versionConflictOn(current: Note, compared: 'membership' | 'row'): notesApi.NoteApiError {
+  return new notesApi.NoteApiError('Version conflict', 409, {
+    message: 'Version conflict',
+    code: 'version_conflict',
+    resource_id: current.id,
+    current_version: compared === 'membership' ? current.membership_version : current.row_version,
+    current_snapshot: current,
+  })
+}
