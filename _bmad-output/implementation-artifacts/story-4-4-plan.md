@@ -25,7 +25,7 @@ risk:
   flags: [security, concurrency, migration, public_contract, destructive]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5]
     depends_on: []
     executor: lead
@@ -45,6 +45,14 @@ slices:
       - NoteConcurrencyTest proves a concurrent move and content save of the same note both succeed on their own versions, two concurrent moves on the same base leave one winner and one version conflict, and a concurrent delete and content save leave either the deleted note or the saved note with a refused stale delete, never a partial state
       - NoteMoveDeleteApiTest, NoteApiTest and NoteContractTest cover guest 401, another owner's note or notebook 404, unknown fields 422, missing or negative versions 422, every problem code and the content_version and membership_version fields in every note response against the OpenAPI schemas
       - noteDrafts.spec.ts proves content saves send content_version as base_version, a move runs beside an in-flight content save and keeps the draft on the same note ID, a successful move moves the note between notebook list caches and note counts, a delete cancels the pending save, waits for an in-flight save and sends the acknowledged versions, the draft and caches are dropped only after the delete is acknowledged, and a failed, stale or unknown move or delete keeps the note, its notebook and its draft and never reports success
+    baseline_commit: 3f45a2d31d14ebea3f7c0bf865166b858b8eb2fc
+    checkpoint_commit: 5f8c020f61067102282ba5846ca057c826e0b700
+    subject_digest: sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536
+    changed_paths_sha256: sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-4/A-implementation.json
+        digest: sha256:69feee90e831aa0b0fced9cd7606ebceb04c1fd6c2bb4e6d1f7e114fea488aff
   - id: B
     status: pending
     task_refs: [T-6]
@@ -66,7 +74,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
