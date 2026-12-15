@@ -33,9 +33,9 @@ slices:
       level: HIGH
       flags: [security, concurrency, migration, public_contract, destructive]
     scope:
-      paths: [backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php, backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php, backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php, backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php, backend/app/Http/Controllers/NoteController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/NoteMoveDeleteTest.php, backend/tests/Feature/NoteMoveDeleteApiTest.php, backend/tests/Feature/NoteUseCasesTest.php, backend/tests/Feature/NoteConcurrencyTest.php, backend/tests/Feature/NotePersistenceTest.php, backend/tests/Feature/NoteApiTest.php, backend/tests/Contract/NoteContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts]
+      paths: [backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php, backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php, backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php, backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php, backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php, backend/app/Http/Controllers/NoteController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/NoteMoveDeleteTest.php, backend/tests/Feature/NoteMoveDeleteApiTest.php, backend/tests/Feature/NoteUseCasesTest.php, backend/tests/Feature/NoteConcurrencyTest.php, backend/tests/Feature/NotePersistenceTest.php, backend/tests/Feature/NoteApiTest.php, backend/tests/Feature/NoteSearchTest.php, backend/tests/Feature/NotebookPersistenceTest.php, backend/tests/Contract/NoteContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/__tests__/notes.spec.ts]
     verification_obligations:
-      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the unchanged notebook tests
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings, including the notebook tests
       - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
       - npm run contract:validate and npm run contract:check in frontend
       - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/notes.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts in frontend
@@ -95,6 +95,12 @@ content_version, so no consumer field is renamed; a move to the current
 notebook converges without a step; a stale move or delete only keeps the note
 and its draft with a notice, and Story 4.5 owns the choice and the remote
 delete rules.
+
+Plan maintenance (Lead, night chain, 2026-12-15): the two new notes columns and
+the two required Note fields break three existing consumer tests that assert the
+exact notes columns or build Note objects, so slice A also edits NoteSearchTest,
+NotebookPersistenceTest and the notes view spec (adding the two fields only).
+No acceptance criterion changes.
 
 Sequencing: this Story follows Stories 4.3 and 4.6. Its migration is ordered
 after the Story 4.6 search migration, and slice A edits NoteController,
