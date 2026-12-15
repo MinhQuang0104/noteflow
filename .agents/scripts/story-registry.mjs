@@ -365,7 +365,9 @@ export function markProvisionalDone(root, storyId, generation, chainMergeCommit,
       if (!tip || tip.status !== 0 || !contains(chainMergeCommit, tip.stdout.trim())) return failure('BLOCKED', 'CHAIN_MERGE_NOT_ON_CHAIN')
       mkdirSync(path.join(locations.directory, 'provisional'), { recursive: true })
       const provisional = { schemaVersion: 1, storyId, state: 'PROVISIONAL_DONE', chain_id: record.chain.chainId, chainBaseCommit: record.chain.chainBaseCommit,
-        chain_merge_commit: chainMergeCommit, story_final_commit: storyFinalCommit, branch: record.branch, markedAt: new Date().toISOString() }
+        chain_merge_commit: chainMergeCommit, story_final_commit: storyFinalCommit, branch: record.branch, markedAt: new Date().toISOString(),
+        // The morning Human Gate has no claim: owner-payload finds the checkout and its pin here.
+        worktree: record.worktree, controlPlaneCommit: record.controlPlaneCommit }
       atomicRecord(path.join(locations.directory, 'provisional', `${storyId}.json`), provisional)
       unlinkSync(locations.record)
       if (existsSync(locations.record)) return failure('STALE', 'GENERATION_FENCED')

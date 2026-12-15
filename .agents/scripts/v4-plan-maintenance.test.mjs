@@ -234,6 +234,20 @@ test('loadChainDecisionReport reads records and review receipts from a Story che
   } finally { f.cleanup() }
 })
 
+test('loadChainDecisionReport includes first-attempt receipts and orders them by slice, then attempt', () => {
+  const { f } = maintained()
+  try {
+    const dir = path.join(f.root, '_bmad-output/implementation-artifacts/receipts/story-9-1')
+    mkdirSync(dir, { recursive: true })
+    for (const [name, slice] of [['B-review.json', 'B'], ['A-review-attempt-10.json', 'A'], ['A-review-attempt-2.json', 'A'], ['A-review.json', 'A'], ['A-review-2.json', 'A']]) {
+      const attempt = /attempt-(\d+)/.exec(name)?.[1]
+      writeFileSync(path.join(dir, name), JSON.stringify({ slice_id: slice, ...(attempt ? { attempt_id: Number(attempt) } : {}), judgment: 'APPROVE', reviewer: AI, findings: [] }))
+    }
+    assert.deepEqual(loadChainDecisionReport(f.root, '9.1').aiReviews.map(item => [path.posix.basename(item.receipt), item.attempt_id]),
+      [['A-review.json', 1], ['A-review-attempt-2.json', 2], ['A-review-attempt-10.json', 10], ['B-review.json', 1]])
+  } finally { f.cleanup() }
+})
+
 for (const block of ['human_approval', 'planning_approval', 'autopilot', 'readiness']) test(`maintenance refuses with PLAN_MAINTENANCE_TOUCHES_AUTHORITY when the ${block} block differs`, () => {
   const f = chainFixture()
   try {

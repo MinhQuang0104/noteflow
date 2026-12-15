@@ -218,7 +218,8 @@ chain-authorized Story:
 - **Approve.** In the morning, for each `PROVISIONAL_DONE` Story in chain
   order, the owner gives the existing Human Gate approval of the exact scope.
   The Lead then runs `complete_story` on the Story branch and the driver merges
-  that completion commit into `chain` again.
+  that completion commit into `chain` again. No claim is needed for these
+  steps, so the Lead does not re-claim the Story.
 - **Promote.** `promote-chain --through <story>` creates branch
   `promote/<story>` at the chain commit right after that Story's completion
   merge and opens a pull request into `develop`. It is allowed only when every
@@ -368,6 +369,9 @@ Deviations from the sections above, as built:
 - Maintenance refresh skips records that need no scope change: a record with empty `paths_added` and `paths_removed` is logged `NO_SCOPE_CHANGE`, and one whose paths the claim's `declaredScope` already reflects is logged `ALREADY_APPLIED`; neither calls `refresh-scope`, so an old record no longer parks a later run with `MAINTENANCE_RECORD_NOT_CURRENT` after the Plan moved. Only a record that still changes the scope is sent, and a stale one still parks.
 - Slice time window (pilot 2026-12-13): a slice with a `baseline_commit` descending from the authorized head measures `elapsed_minutes` from its own first commit after that baseline (scope-path filter, else the first commit after it), so a later slice sharing scope paths with an earlier one no longer inherits the earlier slice's start. Budget-stop owner text now says a new `authorize` only reaches Stories started after it.
 - Driver tools come from the driver, kernel commands from the Story pin (pilot 2026-12-13): the AI reviewer runs by absolute path from the driver's own script directory (`driverNode`), with cwd = the Story worktree, so a Story started before a driver change cannot reject a newer reviewer flag (`--history-file` made Story 4.3 park with `AI_REVIEW_INVALID`). `story-registry`, `v4-story-runner` and `check-*` still run the copy pinned in the Story worktree; the reviewer records through that pinned kernel.
+- Claim-free morning gate: the `PROVISIONAL_DONE` record also stores `worktree` and `controlPlaneCommit`. With no claim, `owner-payload.mjs` `scope-form`, `approve-scope` and `complete` take the Story worktree and pin from that record (an older record: the worktree checked out on its `branch`, and `chainBaseCommit` as pin). The payload has no `generation` and is marked provisional. A claim, when one exists, is used as before; every other owner-payload operation still needs one.
+- Report: "AI-approved slices" also reads first-attempt receipts (`<slice>-review.json`), not only `<slice>-review-attempt-<n>.json`. For a Story finished in an earlier run of the same chain, the stats say so and show chain totals from that chain's earlier `report.json` files (rework rounds, review sessions, minutes, known cost).
+- Stale pinned kernel: when the driver resumes a claimed chain Story whose `controlPlaneCommit` differs from the chain tip in `.agents/scripts` or `.agents/config`, it adds the Run event `PINNED_KERNEL_STALE` (number of changed kernel files and the first five names; `unknown` if git fails). Warning only; the Story is not parked.
 
 Pilot (two Stories with a real dependency) ran 2026-12-13; see §16. The rest of Epic 4 and 5 is not yet run.
 
@@ -387,9 +391,10 @@ Lessons, with their state:
   the driver anchors them (`PLAN_PATHS_ANCHORED`, token lever 3). Confirm on the next run.
 - **A started Story keeps its pinned kernel.** Kernel fixes merged mid-Story do not reach it (`BUDGET_TIME`,
   reviewer `USAGE`); only driver-side code and a new owner authorization do. Rule: merge every kernel fix
-  before the chain starts its Stories. Open: a driver warning when a Story's pinned kernel lags `develop`.
+  before the chain starts its Stories. The driver now warns (`PINNED_KERNEL_STALE`) when it resumes a Story
+  whose pinned kernel differs from the chain tip.
 - **Owner decisions that move scope go into the target Plan at once.** The 4.3 split moved epoch-quarantine
-  recovery to Story 4.5; it must be written into the 4.5 Plan before 4.5 is queued (open).
+  recovery to Story 4.5; the owner then placed it in Story 6.4 (restore), and the 4.5 Plan records that (PR #52).
 - **Child and worker prompts name exact commands.** A child refused undocumented Orca commands. Fixed (PR #44).
 - **Never write git config while a chain run is live** (`git push -u`, `branch --set-upstream`,
   `orca worktree create`): the run stops with `GITCONFIG`. Push without `-u`, create worktrees after the run.
@@ -401,13 +406,12 @@ Lessons, with their state:
 - **AI review is useful but not stable.** Three runs on unchanged code gave three different verdicts; one
   approved while known defects were present. Mitigated by review memory (PR #39) and `missed_reason`
   (lever 7). The Human Gate stays the authority: read the AI review history, not only the final verdict.
-- **Morning gate needs the claim back.** The claim is released at `PROVISIONAL_DONE`, but `owner-payload`
-  `scope-form`, `approve-scope` and `complete` need one (`REGISTRY_CLAIM_REQUIRED`). Workaround used: the Lead
-  re-claims (`story-registry.mjs claim <id> --worktree <path> --lead-vendor claude --session <id>`), one
-  Story at a time because both hold `e2e-db`, and releases with `--generation N --merged` after
-  `record-complete`. Open: make the morning flow claim-free or have it re-claim itself.
-- **Report gaps.** 4.6 showed "AI-approved slices: none" although slice A was AI-reviewed; stats show `n/a`
-  for Stories finished in an earlier run (open).
+- **Morning gate needs the claim back.** In the pilot, `owner-payload` refused `scope-form`, `approve-scope`
+  and `complete` after the claim was released (`REGISTRY_CLAIM_REQUIRED`), so the Lead had to re-claim each
+  Story. Fixed: the morning gate is claim-free (§15), and Stories awaiting approval no longer conflict on
+  `e2e-db`.
+- **Report gaps.** 4.6 showed "AI-approved slices: none" although slice A was AI-reviewed; stats showed `n/a`
+  for Stories finished in an earlier run. Fixed (§15).
 - **AC evidence is fallback only** (receipt-level PASS: 10 of 10 for 4.3, 7 of 7 for 4.6, none structured).
   Weak for a Story with a migration and a contract change; consider requiring structured evidence for
   HIGH-risk ACs.
@@ -415,7 +419,7 @@ Lessons, with their state:
   run measure Sonnet verify quality, context at a child's first action (target under 40K) and runs per
   Story (target 1–2).
 
-Checklist before the next chain run: the claim and report gaps fixed; open Plan notes written (4.5);
+Checklist before the next chain run: claim and report gaps (done); open Plan notes written (4.5, done);
 every kernel fix merged and `chain` synced with `develop`; fresh usage quota, Docker up, no other heavy
 suite; during the run no git config writes; in the morning read the report and AI review history, then
 approve Stories one by one in chain order.

@@ -82,7 +82,9 @@ the Plan wins.
   The owner gives the existing Human Gate approval on the Story branch, the Lead
   runs `complete_story` there, then `node .agents/scripts/v4-chain.mjs
   record-complete <id>` merges that commit into `chain` (`--no-ff`) and marks the
-  record `COMPLETED`.
+  record `COMPLETED`. The owner-payload steps `scope-form`, `approve-scope` and
+  `complete` need no claim: they read the `PROVISIONAL_DONE` record. Do not
+  re-claim before `record-complete`.
 - **Promote.** `node .agents/scripts/v4-chain.mjs promote --through <id>` (Lead or
   driver) needs every Story up to `<id>` done and no merely `PROVISIONAL_DONE`
   Story below that commit; it pushes only `promote/<id>` and opens the pull

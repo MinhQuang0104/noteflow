@@ -12,6 +12,7 @@ import { decideReviewOutcome } from './v4-review-policy.mjs'
 import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { readRegistryRecord, registryPaths } from './story-registry.mjs'
+import { readProvisionalRecord } from './v4-chain-authorization.mjs'
 import { Refusal, changeEvidence, handoffPaths, isObject, pinned, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
 
 export { evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './v4-plan-template.mjs'
@@ -105,6 +106,24 @@ function claimedContext(root, storyId, choice) {
   return { record, ...worktreeContext(record.worktree, storyId, choice, record.controlPlaneCommit) }
 }
 
+function branchWorktree(root, branch) {
+  for (const block of gitOutput(root, ['worktree', 'list', '--porcelain']).split(/\r?\n\r?\n/)) {
+    if (/^branch refs\/heads\/(.+)$/m.exec(block)?.[1] === branch) return /^worktree (.+)$/m.exec(block)?.[1] ?? null
+  }
+  return null
+}
+
+// Night chain: PROVISIONAL_DONE releases the claim, so only the morning Human Gate operations fall back to the
+// provisional record. A claimed Story is handled exactly as everywhere else.
+function gateContext(root, storyId, choice) {
+  const loaded = readRegistryRecord(root, storyId)
+  const record = loaded.reasons?.[0] === 'REGISTRY_CLAIM_REQUIRED' ? readProvisionalRecord(root, storyId) : null
+  if (!record) return claimedContext(root, storyId, choice)
+  const worktree = record.worktree ?? branchWorktree(root, record.branch)
+  if (!worktree || !existsSync(worktree)) refuse('BLOCKED', 'WORKTREE_ORPHANED')
+  return { provisional: true, ...worktreeContext(worktree, storyId, choice, record.controlPlaneCommit ?? record.chainBaseCommit) }
+}
+
 function requireClean(context) {
   if (gitOutput(context.worktree, ['status', '--porcelain', '--untracked-files=all'])) refuse('BLOCKED', 'DIRTY_WORKTREE')
 }
@@ -121,7 +140,7 @@ const runner = (context, storyId, ...args) =>
   ({ cwd: context.worktree, script: RUNNER, args: ['run', storyId, '--expected-head', context.head, ...args] })
 const ready = (operation, storyId, context, summary, steps, extra = {}) => ({
   status: 'READY', reasons: [], operation, storyId, worktree: context.worktree, head: context.head,
-  ...(context.record ? { generation: context.record.generation } : {}), pin: context.pin, summary, steps, ...extra
+  ...(context.record ? { generation: context.record.generation } : {}), ...(context.provisional ? { provisional: true } : {}), pin: context.pin, summary, steps, ...extra
 })
 
 // ---------- Verification handoff and change evidence ----------
@@ -381,7 +400,7 @@ const completionCheck = (context, storyId) =>
   pinned(context.worktree, '.agents/scripts/check-story-completion.mjs', ['check', storyId, '--expected-head', context.head])
 
 function scopeForm(root, storyId, choice) {
-  const context = claimedContext(root, storyId, choice)
+  const context = gateContext(root, storyId, choice)
   if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
   return ready('scope-form', storyId, context, { completion: completionCheck(context, storyId) }, [])
 }
@@ -390,7 +409,7 @@ function scopeForm(root, storyId, choice) {
 function approveScope(root, storyId, choice) {
   if (choice.disclosuresAcknowledged !== true) refuse('BLOCKED', 'DISCLOSURES_NOT_ACKNOWLEDGED')
   if (choice.expectedHead === undefined) refuse('INVALID', 'REVIEWED_HEAD_REQUIRED')
-  const context = claimedContext(root, storyId, choice)
+  const context = gateContext(root, storyId, choice)
   if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
   if (context.plan.human_approval) refuse('BLOCKED', 'HUMAN_APPROVAL_PRESENT')
   requireClean(context)
@@ -400,7 +419,7 @@ function approveScope(root, storyId, choice) {
 }
 
 function complete(root, storyId, choice) {
-  const context = claimedContext(root, storyId, choice)
+  const context = gateContext(root, storyId, choice)
   if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
   if (!context.plan.human_approval) refuse('BLOCKED', 'HUMAN_GATE_PENDING')
   requireClean(context)
