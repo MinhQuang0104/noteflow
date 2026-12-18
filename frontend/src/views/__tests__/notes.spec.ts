@@ -1589,4 +1589,170 @@ test('an unknown or foreign note ID in the query falls back to the list', async 
   view.wrapper.unmount()
 })
 
+// Story 4.4: move and delete from the editor's note menu.
+async function setupManage() {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  return {
+    ...view,
+    find,
+    async openAction(testId: 'note-menu-move' | 'note-menu-delete') {
+      await view.click('note-menu-button')
+      await view.click(testId)
+    },
+  }
+}
+
+test('the editor header menu offers "Chuyển đến…" and "Xóa ghi chú"', async () => {
+  const view = await setupManage()
+
+  expect(view.find('note-menu').exists()).toBe(false)
+  await view.click('note-menu-button')
+  expect(view.find('note-menu-move').text()).toBe('Chuyển đến…')
+  expect(view.find('note-menu-delete').text()).toBe('Xóa ghi chú')
+
+  view.wrapper.unmount()
+})
+
+test('a successful move keeps the editor open with its draft and switches the list to the target notebook', async () => {
+  const moved: Note = { ...noteA, notebook_id: regularNotebook.id, row_version: 2, membership_version: 2 }
+  const moveSpy = vi.spyOn(notesApi, 'moveNote').mockResolvedValue({ note: moved, account_revision: 2, data_epoch: 1 })
+  const view = await setupManage()
+  // The server lists the moved note in its new notebook.
+  vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async (notebookId) => ({
+    notes: notebookId === regularNotebook.id ? [moved] : [noteA, noteB],
+  }))
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp chưa lưu')
+  await view.openAction('note-menu-move')
+  expect(view.find('note-move-option-' + defaultNotebook.id).exists()).toBe(false)
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(moveSpy).toHaveBeenCalledTimes(1)
+  expect(moveSpy).toHaveBeenCalledWith(noteA.id, expect.objectContaining({
+    notebook_id: regularNotebook.id,
+    base_membership_version: 1,
+  }))
+  expect(view.find('note-move-dialog').exists()).toBe(false)
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.body().value).toBe('Bản nháp chưa lưu')
+  expect(view.wrapper.get('[data-testid="editor-notebook-name"]').text()).toBe('Dự án Alpha')
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
+  expect(view.router.currentRoute.value.query).toMatchObject({ notebook: regularNotebook.id, note: noteA.id })
+
+  view.wrapper.unmount()
+})
+
+test('a failed or stale move keeps the note in its notebook with its draft and shows no success', async () => {
+  const moveSpy = vi.spyOn(notesApi, 'moveNote').mockRejectedValue(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
+  const view = await setupManage()
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp chưa lưu')
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(moveSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-move-dialog').exists()).toBe(true)
+  expect(view.find('note-move-error').text()).toContain('Ghi chú chưa được chuyển')
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Ghi chú nhanh')
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
+  expect(view.body().value).toBe('Bản nháp chưa lưu')
+  expect(view.wrapper.text()).not.toContain('Đã chuyển')
+
+  // A stale version carries the current note; the note still stays where it was.
+  moveSpy.mockRejectedValue(new notesApi.NoteApiError('Ghi chú đã thay đổi.', 409, {
+    message: 'Ghi chú đã thay đổi.',
+    code: 'version_conflict',
+    resource_id: noteA.id,
+    current_version: 2,
+    current_snapshot: { ...noteA, notebook_id: defaultNotebook.id, row_version: 2, membership_version: 2 },
+  }))
+  await view.click('note-move-confirm')
+  expect(view.find('note-move-error').text()).toContain('thay đổi ở nơi khác')
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Ghi chú nhanh')
+  expect(view.body().value).toBe('Bản nháp chưa lưu')
+
+  view.wrapper.unmount()
+})
+
+test('a confirmed delete selects the adjacent note and moves the focus there', async () => {
+  const deleteSpy = vi.spyOn(notesApi, 'deleteNote').mockResolvedValue({
+    deleted_note_id: noteA.id,
+    notebook_id: defaultNotebook.id,
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const view = await setupManage()
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp sẽ mất')
+  await view.openAction('note-menu-delete')
+  expect(view.find('note-delete-label').text()).toBe('Ghi chú A')
+  expect(view.find('note-delete-notebook').text()).toBe('Ghi chú nhanh')
+  expect(view.find('note-delete-draft-warning').exists()).toBe(true)
+  expect(document.activeElement).toBe(view.find('note-delete-cancel').element)
+  expect(deleteSpy).not.toHaveBeenCalled()
+
+  await view.click('note-delete-confirm')
+  expect(deleteSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-delete-dialog').exists()).toBe(false)
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(false)
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(document.activeElement).toBe(view.find(`note-item-${noteB.id}`).element)
+
+  view.wrapper.unmount()
+})
+
+test('deleting the only note selects the empty notebook state and moves the focus there', async () => {
+  vi.spyOn(notesApi, 'deleteNote').mockResolvedValue({
+    deleted_note_id: noteA.id,
+    notebook_id: defaultNotebook.id,
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const view = await setupManage()
+  vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async () => ({ notes: [noteA] }))
+  await queryClient.refetchQueries({ queryKey: ['notes', defaultNotebook.id] })
+  await flushPromises()
+  expect(view.find(`note-row-${noteB.id}`).exists()).toBe(false)
+
+  await view.openAction('note-menu-delete')
+  expect(view.find('note-delete-draft-warning').exists()).toBe(false)
+  await view.click('note-delete-confirm')
+
+  expect(view.find('notebook-notes-empty').exists()).toBe(true)
+  expect(view.find('note-title-input').exists()).toBe(false)
+  expect(document.activeElement).toBe(view.find('empty-create-note-button').element)
+
+  view.wrapper.unmount()
+})
+
+test('cancelling a delete changes nothing and a failed delete keeps the note, its draft and the selection', async () => {
+  const deleteSpy = vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
+  const view = await setupManage()
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Bản nháp giữ lại')
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-cancel')
+  expect(deleteSpy).not.toHaveBeenCalled()
+  expect(view.find('note-delete-dialog').exists()).toBe(false)
+  expect(document.activeElement).toBe(view.find('note-menu-button').element)
+  expect(view.body().value).toBe('Bản nháp giữ lại')
+
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-confirm')
+  expect(deleteSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-delete-error').text()).toContain('Ghi chú chưa bị xóa')
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.body().value).toBe('Bản nháp giữ lại')
+
+  view.wrapper.unmount()
+})
+
 

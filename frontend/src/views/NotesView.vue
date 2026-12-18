@@ -14,7 +14,9 @@ import {
   type NotebookListResult,
 } from '../api/notebooks'
 import { getNotebookNotes, type Note, type NoteListResult } from '../api/notes'
+import NoteDeleteDialog from '../components/NoteDeleteDialog.vue'
 import NoteEditor from '../components/NoteEditor.vue'
+import NoteMoveDialog from '../components/NoteMoveDialog.vue'
 import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
@@ -381,6 +383,111 @@ function showPane(target: 'notebooks' | 'list') {
   // The reconcile after this tick replaces a discarded new note; do not put it in the location.
   if (noteKey.value && !drafts.getDraft(noteKey.value)) noteKey.value = null
   writeLocation('push')
+}
+
+// Move and delete of the open note, from the editor's note menu.
+const noteDialog = ref<'move' | 'delete' | null>(null)
+/** The note the open dialog is about; the dialog is modal, so it stays the open note. */
+const noteDialogKey = ref<string | null>(null)
+const noteDialogBusy = ref(false)
+const noteDialogError = ref<string | null>(null)
+const noteItemRefs = new Map<string, HTMLElement>()
+const emptyCreateRef = ref<HTMLButtonElement | null>(null)
+const createNoteButtonRef = ref<HTMLButtonElement | null>(null)
+
+function setNoteItemRef(id: string, el: unknown) {
+  if (el instanceof HTMLElement) noteItemRefs.set(id, el)
+  else noteItemRefs.delete(id)
+}
+
+const managedDraft = computed<NoteDraftRecord | null>(() =>
+  noteDialogKey.value ? drafts.getDraft(noteDialogKey.value) ?? null : null,
+)
+const managedLabel = computed(() => {
+  const record = managedDraft.value
+  return record ? record.acknowledgedNote?.label ?? draftLabel(record) : ''
+})
+const managedNotebookName = computed(() => {
+  const record = managedDraft.value
+  return orderedNotebooks.value.find((nb) => nb.id === record?.notebookId)?.name ?? ''
+})
+/** Text that the server has not saved yet is lost with the note. */
+const managedHasDraft = computed(() => managedDraft.value !== null && managedDraft.value.status !== 'saved')
+
+function openNoteDialog(kind: 'move' | 'delete') {
+  if (!noteKey.value) return
+  noteDialogKey.value = noteKey.value
+  noteDialogError.value = null
+  noteDialogBusy.value = false
+  noteDialog.value = kind
+}
+
+function closeNoteDialog() {
+  noteDialog.value = null
+  noteDialogKey.value = null
+  noteDialogError.value = null
+}
+
+// A dialog never outlives the note it is about.
+watch(noteKey, (key) => {
+  if (noteDialog.value && !noteDialogBusy.value && key !== noteDialogKey.value) closeNoteDialog()
+})
+
+async function handleMoveNote(targetNotebookId: string) {
+  const key = noteDialogKey.value
+  if (!key || noteDialogBusy.value) return
+  noteDialogBusy.value = true
+  noteDialogError.value = null
+  try {
+    const outcome = await drafts.moveNote(key, targetNotebookId)
+    if (!outcome.ok) {
+      noteDialogError.value = outcome.reason === 'conflict'
+        ? 'Ghi chú đã thay đổi ở nơi khác nên chưa được chuyển. Ghi chú và bản nháp vẫn ở cuốn vở cũ.'
+        : `Ghi chú chưa được chuyển. ${outcome.message}`
+      return
+    }
+    closeNoteDialog()
+    // The editor stays open on the same note; the list context follows it to the target notebook.
+    // The acknowledgement already moved the draft, so the selection may have fallen back meanwhile.
+    selectedId.value = outcome.note.notebook_id
+    noteKey.value = outcome.note.id
+    writeLocation('replace')
+  } finally {
+    noteDialogBusy.value = false
+  }
+}
+
+async function handleDeleteNote() {
+  const key = noteDialogKey.value
+  if (!key || noteDialogBusy.value) return
+  const listed = notes.value
+  const index = listed.findIndex((n) => n.id === key)
+  const adjacent = index === -1 ? null : listed[index + 1] ?? listed[index - 1] ?? null
+
+  noteDialogBusy.value = true
+  noteDialogError.value = null
+  try {
+    const outcome = await drafts.deleteNote(key)
+    if (!outcome.ok) {
+      noteDialogError.value = outcome.reason === 'conflict'
+        ? 'Ghi chú đã thay đổi ở nơi khác nên chưa bị xóa. Ghi chú và bản nháp vẫn còn.'
+        : `Ghi chú chưa bị xóa. ${outcome.message}`
+      return
+    }
+    closeNoteDialog()
+
+    // The adjacent note, or the empty notebook state, takes over the selection and the focus,
+    // whatever the list fallback selected while the note was being dropped.
+    if (adjacent) drafts.hydrate(adjacent)
+    noteKey.value = adjacent ? adjacent.id : null
+    if (isNarrow.value) pane.value = 'list'
+    writeLocation('replace')
+    await nextTick()
+    const target = adjacent ? noteItemRefs.get(adjacent.id) : emptyCreateRef.value ?? createNoteButtonRef.value
+    target?.focus()
+  } finally {
+    noteDialogBusy.value = false
+  }
 }
 
 // Leaving the route or the workspace never waits for a save.
@@ -977,6 +1084,7 @@ async function retryLoad() {
               </span>
             </div>
             <button
+              ref="createNoteButtonRef"
               type="button"
               data-testid="create-note-button"
               class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 shrink-0"
@@ -1048,6 +1156,7 @@ async function retryLoad() {
                 :class="noteKey === note.id ? 'bg-indigo-50/70 border border-indigo-200/60' : 'hover:bg-slate-50'"
               >
                 <button
+                  :ref="(el) => setNoteItemRef(note.id, el)"
                   type="button"
                   :data-testid="'note-item-' + note.id"
                   class="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
@@ -1098,12 +1207,16 @@ async function retryLoad() {
             :visible="showEditor"
             :show-back="isNarrow"
             @back="showPane('list')"
+            @move-request="openNoteDialog('move')"
+            @delete-request="openNoteDialog('delete')"
           />
           <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
             <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
             <button
+              ref="emptyCreateRef"
               type="button"
-              class="mt-3 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+              data-testid="empty-create-note-button"
+              class="mt-3 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
               @click="handleCreateNote"
             >
               + Ghi chú mới
@@ -1118,6 +1231,27 @@ async function retryLoad() {
         </div>
       </section>
     </div>
+
+    <NoteMoveDialog
+      v-if="noteDialog === 'move' && managedDraft"
+      :notebooks="orderedNotebooks"
+      :current-notebook-id="managedDraft.notebookId"
+      :note-label="managedLabel"
+      :busy="noteDialogBusy"
+      :error="noteDialogError"
+      @confirm="handleMoveNote"
+      @cancel="closeNoteDialog"
+    />
+    <NoteDeleteDialog
+      v-if="noteDialog === 'delete' && managedDraft"
+      :note-label="managedLabel"
+      :notebook-name="managedNotebookName"
+      :has-draft="managedHasDraft"
+      :busy="noteDialogBusy"
+      :error="noteDialogError"
+      @confirm="handleDeleteNote"
+      @cancel="closeNoteDialog"
+    />
 
     <!-- Confirm Delete Dialog -->
     <dialog
