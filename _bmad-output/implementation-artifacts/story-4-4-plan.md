@@ -77,7 +77,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-6]
     depends_on: [A]
     executor: claude
@@ -94,10 +94,18 @@ slices:
       - NoteDeleteDialog.spec.ts proves the dialog names the note label and notebook and says there is no trash, adds a warning that the unsaved draft will be lost only when the note has one, focuses "Hủy" by default, traps focus, cancelling or Escape sends nothing and changes nothing, and confirming sends one delete
       - notes.spec.ts proves the editor header menu offers "Chuyển đến…" and "Xóa ghi chú", a successful move keeps the editor open with its draft and switches the list context to the target notebook, a failed or stale move keeps the note in the source notebook with its draft and no success message, a confirmed delete selects the adjacent note or the empty notebook state and moves focus there, and a failed delete keeps the note, its draft and the selection
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-move-delete.spec.ts (move a note with an unsaved edit and see it in the target notebook with its text after reload, cancel a delete and see no change, delete a note with a draft after the draft warning and see it gone after reload with focus on the adjacent note) and the existing notes e2e
+    baseline_commit: a0d1b0707618d50c25186c3df3e6b4ed9e42e271
+    checkpoint_commit: 051f7a3b80b145cd624d186a71e88eac1e3fb9a3
+    subject_digest: sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536
+    changed_paths_sha256: sha256:0e8d94a01e05d8d1f109d8e7380569e909cd4a180a5591fbd4bff73a59c6323a
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-4/B-implementation.json
+        digest: sha256:4c1b1013f44dff913f53204f57cb53b9f8f1034ad000e5bf8f471f24685aa4b1
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 autopilot:
   schema_version: 1
