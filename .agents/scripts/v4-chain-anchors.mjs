@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url'
 // anchor pull request of earlier Stories. Only `anchor_blobs` values are rewritten, in place, so a map keeps its layout.
 // A missing file is never dropped or invented: it stays stale and is reported, as `check-feature-map.mjs` reports it.
 
-export const FEATURES_DIRECTORY = '.agents/features'
+import { FEATURES_DIRECTORY, commonDirectoryDepth, featureMaps, recipeMaps } from './v4-recipe-coverage.mjs'
+
+export { FEATURES_DIRECTORY, featureMaps }
 const SHA = /^[0-9a-fA-F]{40}$/
 
 function git(root, args) {
@@ -27,12 +29,6 @@ export function currentBlob(root, anchor) {
   if (!existsSync(file) || !statSync(file).isFile()) return null
   const result = git(root, ['hash-object', '--', file])
   return result.status === 0 && SHA.test(result.stdout) ? result.stdout.toLowerCase() : null
-}
-
-/** Feature-map files (repo-relative, sorted) under `.agents/features`. */
-export function featureMaps(root) {
-  const directory = path.join(root, FEATURES_DIRECTORY)
-  return existsSync(directory) ? readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(name => `${FEATURES_DIRECTORY}/${name}`) : []
 }
 
 /**
@@ -73,28 +69,6 @@ const CONTROL_PREFIXES = ['.agents/', '.claude/', '_bmad-output/', '.github/']
 
 function planSlices(plan) { return Array.isArray(plan?.slices) ? plan.slices : [] }
 const slicePaths = slice => (Array.isArray(slice?.scope?.paths) ? slice.scope.paths : []).filter(item => typeof item === 'string')
-
-function directoryOf(file) { return file.split('/').slice(0, -1) }
-function commonDirectoryDepth(a, b) {
-  const left = directoryOf(a), right = directoryOf(b)
-  let depth = 0
-  while (depth < left.length && depth < right.length && left[depth] === right[depth]) depth++
-  return depth
-}
-
-// Feature maps the enabled recipes point at (the ones `coveredPaths` counts); every map when there is no readable registry.
-function recipeMaps(root) {
-  const all = featureMaps(root)
-  try {
-    const registry = JSON.parse(readFileSync(path.join(root, '.agents/verification/registry.json'), 'utf8'))
-    const used = new Set()
-    for (const entry of registry.recipes ?? []) {
-      if (entry?.enabled === false) continue
-      used.add(String(JSON.parse(readFileSync(path.join(root, entry.path), 'utf8')).featureMap).replaceAll('\\', '/'))
-    }
-    return all.filter(item => used.has(item))
-  } catch { return all }
-}
 
 function loadMap(root, relative) {
   const file = path.join(root, relative)

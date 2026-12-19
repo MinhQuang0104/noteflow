@@ -47,7 +47,9 @@ function isAncestor(root, ancestor, descendant) {
   return spawnSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], { cwd: root, windowsHide: true }).status === 0
 }
 
-function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, required = true) {
+// `content` false (history attempts, loosening P5a): only the structural shape of the ref is checked (path, digest format, file
+// present). The bytes are not re-hashed; they stay in git at the attempt's checkpoint, which is the audit trail.
+function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, required = true, content = true) {
   const ref = attempt.receipt_refs?.[kind]
   if (!ref) {
     if (required) invalid(`ATTEMPT_${kind.toUpperCase()}_RECEIPT_REQUIRED`)
@@ -58,7 +60,7 @@ function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, re
   const file = safePath(root, ref.path)
   if (!file || !DIGEST.test(ref.digest ?? '')) invalid('INVALID_ATTEMPT_RECEIPT_REF')
   else if (!existsSync(file)) invalid('INVALID_ATTEMPT_RECEIPT_FILE')
-  else {
+  else if (content) {
     const loaded = readReceiptForAttempt(root, plan, slice.id, attempt, kind)
     for (const error of loaded.errors) {
       if (error === 'RECEIPT_DIGEST_MISMATCH' || error.endsWith('_MISMATCH')) stale(`ATTEMPT_${error}`)
@@ -95,7 +97,7 @@ function validateAttemptMetadata(root, plan, slice, invalid, stale) {
       invalid('INVALID_ATTEMPT_RECEIPTS')
       continue
     }
-    for (const kind of attemptReceiptKinds(attempt.status)) validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale)
+    for (const kind of attemptReceiptKinds(attempt.status)) validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, true, false)
     for (const kind of Object.keys(attempt.receipt_refs)) {
       if (!['implementation', 'verification', 'review'].includes(kind)) invalid('INVALID_ATTEMPT_RECEIPT_REF')
     }

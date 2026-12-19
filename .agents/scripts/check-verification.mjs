@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { queuedSpawnOptions, queueStop } from './heavy-run.mjs'
+import { nearestByDirectory } from './v4-recipe-coverage.mjs'
 
 const STATUS_CODE = { PASS: 0, FAIL: 1, INCOMPLETE: 2, ERROR: 3 }
 const REGISTRY = '.agents/verification/registry.json'
@@ -219,10 +220,13 @@ function pushReason(evidence, reason) {
 
 // Soft scope: a changed path the slice's soft policy admitted (a test file outside the slice scope) needs no
 // recipe coverage, so it is not UNMAPPED_CHANGED_PATH. `soft` is a path predicate from scope-policy.mjs.
-function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPaths, soft = null) {
+// Derived coverage (loosening P5a): a changed path inside a slice scope of the Plan that no map covers is mapped in memory to
+// the recipe whose covered paths are nearest by directory; `derived` is `{ path: featureId }`. `inScope` is a path predicate.
+function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPaths, soft = null, derived = {}, inScope = null) {
   const { recipe, anchors, coveredPaths } = selected
   const mapped = new Set(anchors)
-  const covered = new Set(coveredPaths)
+  const derivedHere = changedPaths.filter(changed => derived[changed] === selected.featureId)
+  const covered = new Set([...coveredPaths, ...derivedHere])
   const matchedPaths = changedPaths.filter(changed => mapped.has(changed))
   const coveredChangedPaths = changedPaths.filter(changed => covered.has(changed))
   const unmatchedPaths = changedPaths.filter(changed => !covered.has(changed) && !soft?.(changed))
@@ -235,6 +239,7 @@ function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPat
     coveredPaths: coveredChangedPaths,
     unmatchedPaths,
     dependencyOnlyPaths,
+    derived_coverage: derivedHere.map(item => ({ path: item, recipe: selected.featureId })),
     map: { status: 'SKIPPED', expectedChangedAnchors: [], unexplainedDrift: [], missingAnchors: [] },
     checks: recipe.checks.map(check => ({ id: check.id, status: 'SKIPPED', exitCode: null, summary: 'Not run' })),
     escalationReasons: [],
@@ -247,11 +252,16 @@ function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPat
   if (!matchedPaths.length) return evidence
 
   const mapCheck = recipe.checks[0]
+  let scopeMissing = []
   const mapRun = executeCheck(root, selected, mapCheck, subject, cache)
   try {
     evidence.map = classifyMapResult(mapRun.exitCode, mapRun.output, changedPaths, anchors, priorChangedPaths)
+    // An anchor of the current slice scope that does not exist yet is not an error (loosening P5a).
+    scopeMissing = evidence.map.missingAnchors.filter(anchor => inScope?.(anchor))
+    const blockingMissing = evidence.map.missingAnchors.filter(anchor => !inScope?.(anchor))
+    if (scopeMissing.length) evidence.map.scopeMissingAnchors = scopeMissing
     const expectedOnly = evidence.map.status === 'STALE' &&
-      !evidence.map.unexplainedDrift.length && !evidence.map.missingAnchors.length
+      !evidence.map.unexplainedDrift.length && !blockingMissing.length
     evidence.checks[0] = {
       id: mapCheck.id,
       status: evidence.map.status === 'VALID' || expectedOnly ? 'PASS' :
@@ -270,7 +280,7 @@ function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPat
     pushReason(evidence, evidence.map.status)
     return evidence
   }
-  if (evidence.map.missingAnchors.length) pushReason(evidence, 'MISSING_ANCHOR')
+  if (evidence.map.missingAnchors.length > scopeMissing.length) pushReason(evidence, 'MISSING_ANCHOR')
   if (evidence.map.unexplainedDrift.length) pushReason(evidence, 'UNEXPLAINED_DRIFT')
 
   let failed = false
@@ -316,6 +326,7 @@ function aggregateResults(results, changedPaths, soft = null) {
   const matchedPaths = unionPaths(results, 'matchedPaths')
   const coveredPaths = unionPaths(results, 'coveredPaths')
   const unmatchedPaths = changedPaths.filter(pathValue => !coveredPaths.includes(pathValue) && !soft?.(pathValue))
+  const derivedCoverage = results.flatMap(result => result.derived_coverage ?? [])
   const checks = []
   const byEvidence = new Map()
   for (const recipe of results) {
@@ -350,6 +361,7 @@ function aggregateResults(results, changedPaths, soft = null) {
     matchedPaths,
     coveredPaths,
     unmatchedPaths,
+    derived_coverage: derivedCoverage,
     recipes: results,
     checks,
     escalationReasons,
@@ -372,9 +384,22 @@ export function verifyChangedPaths(root, selector, inputPaths, options = {}) {
   } catch {
     return errorEvidence('INVALID_REGISTRY', changedPaths, selector === 'auto' ? null : selector)
   }
+  const scopePaths = Array.isArray(options.sliceScope) ? options.sliceScope.filter(item => typeof item === 'string').map(item => item.replace(/\/+$/, '')) : []
+  const inScope = scopePaths.length ? file => scopePaths.some(item => file === item || file.startsWith(`${item}/`)) : null
+  const soft = typeof options.soft === 'function' ? options.soft : null
+  const derived = {}
+  if (inScope) {
+    const known = new Set(entries.flatMap(entry => entry.coveredPaths))
+    for (const changed of changedPaths) {
+      if (known.has(changed) || !inScope(changed) || soft?.(changed)) continue
+      const recipe = nearestByDirectory(changed, entries.map(entry => ({ id: entry.featureId, covered: entry.coveredPaths })))
+      if (recipe) derived[changed] = recipe
+    }
+  }
   let applicable
   if (selector === 'auto') {
     applicable = entries.filter(entry => changedPaths.some(changed => entry.anchors.includes(changed)))
+    if (applicable.length) applicable = entries.filter(entry => applicable.includes(entry) || changedPaths.some(changed => derived[changed] === entry.featureId))
     if (!applicable.length) {
       return {
         featureId: null, changedPaths, matchedPaths: [], coveredPaths: [], unmatchedPaths: changedPaths,
@@ -389,8 +414,7 @@ export function verifyChangedPaths(root, selector, inputPaths, options = {}) {
   const subject = options.subject ?? null
   const cache = new Map()
   const prior = Array.isArray(options.priorChangedPaths) ? options.priorChangedPaths.map(canonical) : []
-  const soft = typeof options.soft === 'function' ? options.soft : null
-  const results = applicable.map(entry => runRecipe(root, entry, changedPaths, subject, cache, prior, soft))
+  const results = applicable.map(entry => runRecipe(root, entry, changedPaths, subject, cache, prior, soft, derived, inScope))
   return results.length === 1 ? results[0] : aggregateResults(results, changedPaths, soft)
 }
 

@@ -139,7 +139,7 @@ reports record the model per session.
 | Script / file | Decides |
 |---|---|
 | `check-slice-implementation.mjs`, `check-slice-verification.mjs` | Readiness and verification of a slice |
-| `check-verification.mjs` + `.agents/verification/*.json` + `registry.json` | Recipe routing; `PASS` / `FAIL` / `INCOMPLETE` / `ERROR` |
+| `check-verification.mjs` + `.agents/verification/*.json` + `registry.json` | Recipe routing; `PASS` / `FAIL` / `INCOMPLETE` / `ERROR`. Loosening P5a: with `options.sliceScope`, an uncovered in-scope path gets in-memory `derived_coverage` (nearest recipe by directory, shared `v4-recipe-coverage.mjs`, also used by `v4-chain-anchors.mjs`) and an in-scope missing anchor is `map.scopeMissingAnchors`, not `MISSING_ANCHOR`; `v4-separated-plan.mjs` no longer re-hashes history-attempt receipts |
 | `check-feature-map.mjs` + `.agents/features/*.json` | Feature map anchors (self-invalidating on file change) |
 | `check-escalation.mjs` | `NO_REVIEW` vs `REVIEW_REQUIRED` |
 | `prepare-change-evidence.mjs` | Bounded diff evidence for review (≤4 inline paths; an evidence set holds ≤16 paths, units ≤240 lines). A larger review carries 2–8 consecutive sets (≤128 paths, F-41-1) |
