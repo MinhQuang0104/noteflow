@@ -172,6 +172,20 @@ payload never carries it. Under a covered chain a `SPEC_AMBIGUITY` finding the
 Lead resolves carries `resolution: { decision, rationale }` (exactly those two
 non-empty strings); the resolution is reported to the owner in the morning.
 
+Owner decision on an AI finding. Only the owner closes a `NEEDS_HUMAN_DECISION`
+finding, by the owner's own rework (`owner-payload.mjs rework`, input
+`{ "findingsBy": "owner", "findings": [...] }`). The finding keeps the id the AI
+history gave it (`R<seq>-<id>`, e.g. `R1-F-2`) and adds
+`owner_decision: { decision, rationale }` (exactly those two non-empty strings).
+It is valid only on `NEEDS_HUMAN_DECISION` under the `human` reviewer
+(`REVIEW_OWNER_DECISION_INVALID` otherwise; `lead-payload.mjs rework` refuses the
+key with `OWNER_DECISION_FORBIDDEN`). The policy then lets that rework proceed
+(`REWORK`, reason `OWNER_DECISIONS_APPLIED`) when VALID findings remain, and a
+`SPEC_AMBIGUITY` finding with the owner's `resolution` counts as resolved. The
+decision is committed in `<slice>-rework-attempt-<n>.json`. Example for Story
+4.5 slice A:
+`{"findingsBy":"owner","findings":[{"id":"R1-F-1","class":"VALID",...},{"id":"R1-F-2","class":"NEEDS_HUMAN_DECISION","summary":"...","paths":["frontend/src/stores/noteDrafts.ts"],"owner_decision":{"decision":"keep the rule for Story 4.5","rationale":"move versus delete is planned as a later Story"}},{"id":"R1-F-3","class":"SPEC_AMBIGUITY","summary":"...","paths":["..."],"resolution":{"decision":"...","rationale":"..."}}]}`
+
 Review-prep child (chain driver, `AI_REVIEW_REQUIRED`): the child does only the
 verify half. It leaves the exact verify payload and the unchanged verify result at
 the paths `handoffPaths` gives (`.agent-state/v4-scratch/<story>-<slice>-verify.json`

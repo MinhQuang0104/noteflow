@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { receiptDigest, validOwnerDecision, validateReviewPayload } from './check-artifact-contract.mjs'
 
 // Durable AI review history (night chain, .agents/docs/v4-night-chain-design.md section 15). The kernel records only an
 // APPROVE, so a CHANGES_REQUIRED verdict would be forgotten and the next fresh reviewer would start blind. The chain driver
@@ -52,10 +53,10 @@ const intersects = (left, right) => left.some(a => right.some(b => covers(a, b))
 /**
  * Earlier findings still open for a slice: VALID or NEEDS_HUMAN_DECISION findings of this Story that no later entry marked
  * FIXED, and that belong to the same slice or whose paths intersect the slice scope. Carried copies are skipped; their
- * original is the finding.
+ * original is the finding. `decided` are the uids the owner decided (see readOwnerDecisions): they are closed by the owner, not open.
  */
-export function openFindings(history, { slice, scope = [] }) {
-  const fixed = new Set()
+export function openFindings(history, { slice, scope = [], decided = [] }) {
+  const fixed = new Set(decided)
   for (const entry of history.entries) for (const status of entry.prior_findings ?? []) if (status.status === 'FIXED') fixed.add(status.id)
   const open = []
   for (const entry of history.entries) {
@@ -86,3 +87,33 @@ export function unexplainedNewFindings(findings, changedFiles) {
     !item.paths.some(file => changedFiles.some(changed => covers(file, changed) || covers(changed, file))) &&
     !(typeof item.missed_reason === 'string' && item.missed_reason.trim())).map(item => item.id)
 }
+
+/**
+ * Findings the owner decided, from the committed rework receipts of the Story (`<slice>-rework-attempt-<n>.json` written by the owner's
+ * rework, `owner-payload.mjs rework` with findingsBy owner). The history file itself is never edited: an owner decision is evidence
+ * of the commit, so a receipt counts only when its reviewer is `human`, its findings are valid and its digest matches.
+ * Returns [{ id, slice, attempt, summary, paths, decision, rationale, receipt }], the latest decision of an id winning.
+ */
+export function readOwnerDecisions(worktree, storyId) {
+  const relative = `_bmad-output/implementation-artifacts/receipts/story-${storyId.replace('.', '-')}`
+  const directory = path.join(worktree, relative)
+  if (!existsSync(directory)) return []
+  const found = new Map()
+  const names = readdirSync(directory).flatMap(name => { const match = /^(.+)-rework-attempt-(\d+)\.json$/.exec(name); return match ? [{ name, attempt: Number(match[2]) }] : [] })
+  for (const { name, attempt } of names.sort((a, b) => a.attempt - b.attempt)) {
+    let receipt
+    try { receipt = JSON.parse(readFileSync(path.join(directory, name), 'utf8')) } catch { continue }
+    if (!receipt || receipt.kind !== 'rework' || receipt.reviewer?.type !== 'human' || !Array.isArray(receipt.findings) ||
+        receipt.findings_digest !== receiptDigest(receipt.findings)) continue
+    if (validateReviewPayload({ judgment: 'CHANGES_REQUIRED', reviewer: receipt.reviewer, findings: receipt.findings }).length) continue
+    for (const finding of receipt.findings) {
+      if (finding.class !== 'NEEDS_HUMAN_DECISION' || !validOwnerDecision(finding.owner_decision)) continue
+      found.set(finding.id, { id: finding.id, slice: receipt.slice_id, attempt, summary: finding.summary, paths: finding.paths,
+        decision: finding.owner_decision.decision, rationale: finding.owner_decision.rationale, receipt: `${relative}/${name}` })
+    }
+  }
+  return [...found.values()]
+}
+
+/** The owner decisions that concern a slice: its own, or on paths that intersect its scope. */
+export const ownerDecisionsFor = (decisions, { slice, scope = [] }) => decisions.filter(item => item.slice === slice || intersects(item.paths ?? [], scope))

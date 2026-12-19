@@ -11,7 +11,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { classifyFinalizationRecovery } from './check-story-finalization.mjs'
 import { canonicalPaths } from './finalization-contract.mjs'
 import { Refusal, assertIndependentFindings, buildReworkRequest, handoffPaths } from './v4-plan-template.mjs'
-import { appendReviewEntry, buildReviewEntry, readReviewHistory } from './v4-ai-review-history.mjs'
+import { appendReviewEntry, buildReviewEntry, readOwnerDecisions, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { showChild } from './v4-child-stream.mjs'
 import { briefPointer, modelFor } from './v4-child-brief.mjs'
@@ -676,8 +676,10 @@ function storyEntry(ctx, log, extra = {}) {
       costs: costsByKind(log.sessions, extra.workerSlices ?? 0), sessions: log.sessions ?? [] } }
 }
 
+// `ownerDecisions` are the findings the owner decided in its own rework (committed in the rework receipts), reported apart from the agents' decisions.
 function decisionsFor(worktree, id) {
-  try { return worktree && existsSync(worktree) ? loadChainDecisionReport(worktree, id) : { maintenance: [], specAmbiguityResolutions: [], aiReviews: [] } } catch { return { maintenance: [], specAmbiguityResolutions: [], aiReviews: [] } }
+  const none = { maintenance: [], specAmbiguityResolutions: [], aiReviews: [], ownerDecisions: [] }
+  try { return worktree && existsSync(worktree) ? { ...loadChainDecisionReport(worktree, id), ownerDecisions: readOwnerDecisions(worktree, id) } : none } catch { return none }
 }
 
 function sliceInfo(worktree, id) {
@@ -756,12 +758,13 @@ export function renderChainReport(report) {
   let any = false
   for (const story of report.stories) {
     const d = story.decisions
-    if (!d || !(d.aiReviews.length || d.maintenance.length || d.specAmbiguityResolutions.length)) continue
+    if (!d || !(d.aiReviews.length || d.maintenance.length || d.specAmbiguityResolutions.length || (d.ownerDecisions ?? []).length)) continue
     any = true
     lines.push(`### Story ${story.id}`, '')
     for (const item of d.aiReviews) lines.push(`- AI review of slice ${item.slice_id} (attempt ${item.attempt_id}): ${item.judgment}; findings: ${item.findings.map(finding => `${finding.id}=${finding.class}`).join(', ') || 'none'}`)
     for (const item of d.maintenance) lines.push(`- Plan maintenance ${item.n}: ${item.reason} (paths added: ${item.paths_added.join(', ') || 'none'}; slices: ${item.slices_changed.join(', ') || 'none'}; executors: ${item.executors_changed.map(change => `${change.slice} ${change.from}->${change.to}`).join(', ') || 'none'})`)
     for (const item of d.specAmbiguityResolutions) lines.push(`- SPEC_AMBIGUITY ${item.finding_id} in slice ${item.slice_id}: ${item.resolution.decision} (${item.resolution.rationale})`)
+    for (const item of d.ownerDecisions ?? []) lines.push(`- Owner decision on ${item.id} in slice ${item.slice} (attempt ${item.attempt}, binding for later AI reviews): ${item.decision} (${item.rationale}); receipt ${item.receipt}`)
     lines.push('')
   }
   if (!any) lines.push('None.', '')

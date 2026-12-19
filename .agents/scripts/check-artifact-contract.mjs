@@ -163,6 +163,11 @@ function validResolution(value) {
     nonEmpty(value.decision) && nonEmpty(value.rationale)
 }
 
+// An owner decision closes a NEEDS_HUMAN_DECISION finding: `owner_decision: { decision, rationale }`, the same two-string shape as a
+// resolution. It is valid only on that class and only under a `human` reviewer, i.e. the owner's own rework (`owner-payload.mjs rework`
+// with findingsBy owner); an AI reviewer or the Lead never carries one. `finding.id` is the history uid of the finding it decides.
+export const validOwnerDecision = validResolution
+
 export function validateReviewPayload(review, executor = 'lead', { chain = false } = {}) {
   const errors = []
   const reviewer = review?.reviewer
@@ -183,6 +188,8 @@ export function validateReviewPayload(review, executor = 'lead', { chain = false
         ((Object.hasOwn(item, 'resolution') || (chain && item.class === 'SPEC_AMBIGUITY')) && !validResolution(item.resolution))) ||
         new Set(findings?.map?.(item => item?.id)).size !== findings?.length) errors.push('REVIEW_FINDINGS_INVALID')
     else {
+      if (findings.some(item => Object.hasOwn(item, 'owner_decision') &&
+          !(item.class === 'NEEDS_HUMAN_DECISION' && reviewer?.type === 'human' && validOwnerDecision(item.owner_decision)))) errors.push('REVIEW_OWNER_DECISION_INVALID')
       const decision = reviewDecision(review)
       if (decision.error) errors.push(decision.error)
       else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE' && !(reviewer?.type === 'ai_reviewer' && item.class === 'SPEC_AMBIGUITY'))) errors.push('REVIEW_FINDINGS_OPEN')
@@ -289,6 +296,9 @@ export const REWORK_RECEIPT_READERS = {
     if (!Array.isArray(receipt.findings) || !receipt.findings.length || receipt.findings_digest !== receiptDigest(receipt.findings) ||
         !Array.isArray(receipt.rework_paths) || !receipt.rework_paths.length) errors.push('INVALID_RECEIPT_PAYLOAD')
     if (receipt.reviewer !== null && validateReviewPayload({ reviewer: receipt.reviewer }, slice?.executor ?? 'lead').length) errors.push('REVIEWER_INVALID')
+    // An owner decision in the committed findings must come from the human reviewer of this receipt.
+    if (Array.isArray(receipt.findings) && receipt.findings.some(item => item && typeof item === 'object' && Object.hasOwn(item, 'owner_decision')) &&
+        validateReviewPayload({ judgment: 'CHANGES_REQUIRED', reviewer: receipt.reviewer, findings: receipt.findings }, slice?.executor ?? 'lead').length) errors.push('REWORK_OWNER_DECISION_INVALID')
     return errors
   }
 }
