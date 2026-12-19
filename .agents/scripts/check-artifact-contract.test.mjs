@@ -142,6 +142,31 @@ test('AGY receipt in attempt history binds worker evidence to the slice executor
   } finally { cleanup() }
 })
 
+// V4 loosening P0 (2026-12-19): growing the slice scope later must not invalidate earlier worker evidence.
+test('worker scope gate within a grown slice scope stays valid', () => {
+  const { root, p, cleanup } = agyReceiptCase(() => {}, planValue => { planValue.slices[0].scope = { paths: ['src/', 'tests/e2e/quick-note.spec.ts'] } })
+  try { assert.deepEqual(validateReceipt(root, p, 'A', 'implementation'), []) } finally { cleanup() }
+})
+
+test('worker scope gate allowing a path outside the slice scope is still a mismatch', () => {
+  const { root, p, cleanup } = agyReceiptCase(receipt => { receipt.worker.scope_gate.allowed = ['src/', 'lib/'] })
+  try { assert.ok(validateReceipt(root, p, 'A', 'implementation').includes('WORKER_EVIDENCE_MISMATCH')) } finally { cleanup() }
+})
+
+// validateAttemptRef (v4-separated-plan) loads every history attempt through readReceiptForAttempt, so this is the
+// check a history attempt gets after a scope addition.
+test('history attempt whose gate predates a scope addition has no worker evidence mismatch', () => {
+  const { root, p, cleanup } = agyReceiptCase()
+  try {
+    const slice = p.slices[0]
+    const attempt = { attempt_id: 1, status: 'checkpointed', baseline_commit: slice.baseline_commit,
+      checkpoint_commit: slice.checkpoint_commit, subject_digest: slice.subject_digest,
+      changed_paths_sha256: slice.changed_paths_sha256, receipt_refs: structuredClone(slice.receipt_refs) }
+    slice.scope = { paths: ['src/', 'tests/e2e/quick-note.spec.ts'] }
+    assert.deepEqual(readReceiptForAttempt(root, p, 'A', attempt, 'implementation').errors, [])
+  } finally { cleanup() }
+})
+
 test('AGY implementation receipt requires worker evidence', () => {
   const { root, p, cleanup } = agyReceiptCase(receipt => delete receipt.worker)
   try { assert.ok(validateReceipt(root, p, 'A', 'implementation').includes('WORKER_EVIDENCE_MISSING')) } finally { cleanup() }

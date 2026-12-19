@@ -123,10 +123,11 @@ export function attemptReceiptPath(storyId, sliceId, attemptId, kind) {
   return `_bmad-output/implementation-artifacts/receipts/story-${storyId.replace('.', '-')}/${sliceId}-${kind}-attempt-${attemptId}.json`
 }
 
-function equalPathList(left, right) {
-  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false
-  const a = [...left].sort(), b = [...right].sort()
-  return a.every((value, index) => value === b[index])
+// The worker's gate must stay within the slice scope; the scope may grow later without invalidating old evidence.
+function pathListWithin(allowed, scope) {
+  if (!Array.isArray(allowed) || !Array.isArray(scope)) return false
+  const set = new Set(scope)
+  return allowed.every(value => set.has(value))
 }
 
 function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
@@ -140,7 +141,7 @@ function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
     const gate = worker.scope_gate
     if (worker.executor !== slice.executor || !gate || typeof gate !== 'object' || Array.isArray(gate) ||
         gate.status !== 'PASS' || gate.base !== receipt.baseline_commit ||
-        !equalPathList(gate.allowed, slice.scope?.paths)) errors.push('WORKER_EVIDENCE_MISMATCH')
+        !pathListWithin(gate.allowed, slice.scope?.paths)) errors.push('WORKER_EVIDENCE_MISMATCH')
   } else if (Object.hasOwn(receipt, 'worker')) {
     errors.push('WORKER_EVIDENCE_UNEXPECTED')
   }
