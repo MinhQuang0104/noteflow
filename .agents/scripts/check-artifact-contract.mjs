@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { reviewDecision } from './v4-finalization-contract.mjs'
+import { reviewDecision } from './finalization-contract.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/

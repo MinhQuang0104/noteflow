@@ -118,7 +118,7 @@ test('overnight child settings allow exactly the finalize helper command and sti
 })
 
 test('AGY contract move uses the K7 helper instead of inline node eval', () => {
-  const executor = read('.agents/skills/v4-story-runner/references/agy-executor.md')
+  const executor = read('.agents/skills/v4-story-runner/references/worker-executor.md')
   assert.match(executor, /node \.agents\/scripts\/move-worker-contract\.mjs move <absolute worktree> <task-id> <n>/)
   assert.doesNotMatch(executor, /node -e/)
   assert.ok(allow.includes('Bash(node .agents/scripts/move-worker-contract.mjs *)'))

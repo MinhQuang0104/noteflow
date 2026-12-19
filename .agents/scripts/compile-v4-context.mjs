@@ -37,7 +37,7 @@ const ACTIONS = new Map([
     lazy: [
       '.agents/skills/v4-story-runner/references/implementation-techniques.md',
       '.agents/skills/v4-story-runner/references/runner-payloads.md',
-      '.agents/skills/v4-story-runner/references/agy-executor.md',
+      '.agents/skills/v4-story-runner/references/worker-executor.md',
       '.agents/skills/v4-story-runner/references/recovery.md',
     ],
     stop: [
@@ -233,7 +233,7 @@ function actionSources(root, action) {
     path: relative,
     trigger: relative.endsWith('autopilot.md')
       ? AUTOPILOT_TRIGGER
-      : relative.endsWith('agy-executor.md')
+      : relative.endsWith('worker-executor.md')
       ? 'Load only when the current slice declares a worker executor (agy or claude).'
       : relative.endsWith('recovery.md')
       ? 'Load only when a partial, locked, or recovery-required transaction is observed.'

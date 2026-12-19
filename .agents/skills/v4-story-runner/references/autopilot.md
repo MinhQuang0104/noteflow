@@ -203,7 +203,7 @@ The link is append-only and idempotent, refuses Story and integration branches
 (`DETOUR_BRANCH_NOT_ALLOWED`), keeps the generation, and stores no PR state.
 `status --json` returns it in `detours`.
 
-Plan maintenance that only adds scope paths (no removed path, executor change or other slice edit, same normative digest and AC) is a Lead action under an active Plan `autopilot` block (`revoked: false`) as well as under a chain: `v4-plan-maintenance.mjs record` writes the record against the autopilot's `authorized_head`, and a product-intent change is still refused. Consumer test files outside a slice scope need no maintenance: the soft-scope policy admits them (see `agy-executor.md`).
+Plan maintenance that only adds scope paths (no removed path, executor change or other slice edit, same normative digest and AC) is a Lead action under an active Plan `autopilot` block (`revoked: false`) as well as under a chain: `v4-plan-maintenance.mjs record` writes the record against the autopilot's `authorized_head`, and a product-intent change is still refused. Consumer test files outside a slice scope need no maintenance: the soft-scope policy admits them (see `worker-executor.md`).
 
 The claim's `declaredScope` is fixed at claim time. After an owner-approved Plan
 maintenance commit adds scope paths, AGY dispatch reports `SCOPE_UNDECLARED`

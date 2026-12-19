@@ -1,5 +1,5 @@
 // Moves a delivered AGY worker contract out of the worker scope into its attempt evidence.
-// Replaces the inline `node -e` move in agy-executor.md step 6 (overnight runner K7).
+// Replaces the inline `node -e` move in worker-executor.md step 6 (overnight runner K7).
 import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

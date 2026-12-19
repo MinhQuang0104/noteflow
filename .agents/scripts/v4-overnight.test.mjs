@@ -5,11 +5,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
-  authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, generateChildSettings, humanEvidence,
-  latestReportFile, preflight, prepare, renderRunSummary, prepareStory, run, runStory, validateQueue,
+  baselineViolations, captureBaseline, childPrompt, childResult, generateChildSettings, humanEvidence,
+  latestReportFile, preflight, renderRunSummary,
 } from './v4-overnight.mjs'
-
-const OWNER_OPERATIONS = /--approve-exact-scope|record-owner-review|--authorize-autopilot|--revoke-autopilot|--extend-autopilot|complete_story|complete-story|integrate-story|--takeover|refresh-scope|\bpush\b/
 
 function planText(extra = '') {
   return `---\nschema_version: 2\nstory_id: "9.1"\nslices:\n  - id: A\n    status: pending\n    scope:\n      paths: [backend/app/Feature.php]\n${extra}---\n# Plan\n`
@@ -105,45 +103,6 @@ function ok(stdout, status = 0) {
   return { status, stdout: `${stdout}\n`, stderr: '', error: null }
 }
 
-const cont = (kind, slice = 'A') => ({ status: 'CONTINUE', next_action: { kind, slice_id: slice }, reasons: [] })
-
-test('overnight queue validation rejects malformed, duplicate and unknown-key entries', () => {
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4', budgets: { max_rework_per_slice: 2 }, checks: ['npm run type-check'] }] }), [])
-  assert.deepEqual(validateQueue({ schemaVersion: 2, stories: [] }), ['QUEUE_INVALID'])
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2-4' }] }), ['QUEUE_ENTRY_INVALID:2-4'])
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4' }, { id: '2.4' }] }), ['QUEUE_DUPLICATE:2.4'])
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4', planDigest: 'x' }] }), ['QUEUE_ENTRY_INVALID:2.4'])
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4', budgets: { minutes: 9 } }] }), ['QUEUE_BUDGETS_INVALID:2.4'])
-  assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4', checks: [''] }] }), ['QUEUE_CHECKS_INVALID:2.4'])
-})
-
-test('overnight prepare no longer refuses a Plan path that no recipe covers (derived coverage replaces the refusal) and keeps earlier prepared Stories', () => {
-  const f = fixture()
-  try {
-    f.write(f.root, '_bmad-output/implementation-artifacts/story-9-1-plan.md', planText().replace('[backend/app/Feature.php]', '[backend/app/Feature.php, backend/app/Other.php]'))
-    f.write(f.root, '.agent-state/overnight/queue.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '9.1' }, { id: '9.2' }] }))
-    const { ctx, calls } = fakeContext(f)
-    const result = prepare(ctx, path.join(f.root, '.agent-state/overnight/queue.json'))
-    assert.equal(result.status, 'READY')
-    assert.deepEqual(result.stories.map(story => [story.id, story.status, story.reasons]), [
-      ['9.1', 'PREPARED', undefined], ['9.2', 'REFUSED', ['PLAN_MISSING']]])
-    assert.equal(calls.some(call => call.command === 'orca'), true)
-    assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, '.agent-state/overnight/state.json'), 'utf8')).stories.map(story => story.id), ['9.1'])
-    const earlier = { id: '8.1', worktree: f.worktree, generation: 3, session: 'old' }
-    f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [earlier] }))
-    f.write(f.root, '.agent-state/overnight/queue.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '8.1' }, { id: '9.2' }] }))
-    const again = prepare(ctx, path.join(f.root, '.agent-state/overnight/queue.json'))
-    assert.deepEqual(again.stories.map(story => story.status), ['ALREADY_PREPARED', 'REFUSED'])
-    assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, '.agent-state/overnight/state.json'), 'utf8')).stories, [earlier])
-  } finally { f.cleanup() }
-})
-
-test('overnight authorize command is printed for the owner with the Runner authorization shape', () => {
-  const command = authorizeCommand('2.4', 'a'.repeat(40), { max_rework_per_slice: 2 })
-  assert.match(command, /^node (?:[A-Za-z]:)?\/.+\/\.agents\/scripts\/v4-story-runner\.mjs run 2\.4 --expected-head a{40} --authorize-autopilot '/)
-  assert.deepEqual(JSON.parse(/'(.+)'$/.exec(command)[1]), { action: 'authorize_autopilot', story_id: '2.4', budgets: { max_rework_per_slice: 2 }, lead_vendor: 'claude' })
-})
-
 test('overnight child result parsing takes the last result line and defaults to unknown', () => {
   assert.deepEqual(childResult('x\nOVERNIGHT_RESULT DONE first\nmore\nOVERNIGHT_RESULT HUMAN_REVIEW_REQUIRED same lead review'), { status: 'HUMAN_REVIEW_REQUIRED', reason: 'same lead review' })
   assert.deepEqual(childResult('no marker'), { status: 'UNKNOWN', reason: 'no result line' })
@@ -168,7 +127,7 @@ test('overnight child prompt spells allowlisted check commands and forbids chain
 // stopped, although orca orchestration/terminal are allowlisted.
 test('overnight child prompt spells the allowlisted orca forms for AGY slices', () => {
   const prompt = childPrompt({ id: '4.1', worktree: 'C:/w/story-4-1', generation: 1 }, { next_action: { kind: 'implement_slice' } }, 'abc')
-  for (const text of ['references/agy-transport.md', 'orca orchestration <subcommand> and orca terminal <subcommand>', 'Do not probe with orca --help'])
+  for (const text of ['references/worker-executor.md', 'references/claude-worker-transport.md', 'orca orchestration <subcommand> and orca terminal <subcommand>', 'Do not probe with orca --help'])
     assert.ok(prompt.includes(text), text)
   // 2026-11-14: the slice B verify child skipped the Plan's post-checkpoint e2e obligation (7 failures).
   for (const text of ['run every Plan verification obligation that no check spec holds', 'scripts/local.ps1 e2e, after verify', 'never report HUMAN_REVIEW_REQUIRED while an obligation fails or was not run', 'cite every obligation in review.obligation_evidence'])
@@ -232,140 +191,6 @@ test('overnight baseline flags main moves, forged human evidence, git hooks and 
   } finally { f.cleanup() }
 })
 
-test('overnight story loop runs one restricted child per CONTINUE and stops at the reported human stop', () => {
-  const f = fixture()
-  try {
-    const { ctx, calls, story } = fakeContext(f, {
-      heads: ['1'.repeat(40), '2'.repeat(40), '3'.repeat(40)],
-      statuses: [cont('implement_slice'), cont('verify_slice')],
-      children: [{ status: 'DONE' }, { status: 'HUMAN_REVIEW_REQUIRED', reason: 'SAME_LEAD_REVIEW' }],
-      checks: ['npm run type-check'],
-    })
-    const baseline = captureBaseline(ctx, [story])
-    const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), baseline, { value: 0 })
-    assert.deepEqual(log.stop, { kind: 'HUMAN_STOP', reasons: ['HUMAN_REVIEW_REQUIRED'], detail: 'SAME_LEAD_REVIEW', next_action: { kind: 'verify_slice', slice_id: 'A' } })
-    assert.deepEqual(log.actions.map(action => [action.kind, action.status]), [['implement_slice', 'DONE'], ['verify_slice', 'HUMAN_REVIEW_REQUIRED']])
-    const children = calls.filter(call => call.command === 'claude')
-    assert.equal(children.length, 2)
-    assert.deepEqual(children.map(child => child.args[child.args.indexOf('--model') + 1]), ['claude-opus-5-5', 'claude-sonnet-5-5'])
-    assert.deepEqual(log.actions.map(action => action.model), ['claude-opus-5-5', 'claude-sonnet-5-5'])
-    for (const child of children) {
-      assert.deepEqual(child.args.slice(0, 2), ['-p', '--model'])
-      assert.deepEqual(child.args.slice(3, 6), ['--restricted', '--tools', 'Bash,Read,Edit,Write,Glob,Grep'])
-      assert.equal(path.dirname(child.args[child.args.indexOf('--settings') + 1]).startsWith(f.root), true)
-      assert.equal(path.basename(child.args[child.args.indexOf('--settings') + 1]), 'settings.json')
-      assert.ok(child.args.includes('--permission-prompts') && child.args.includes('none') && child.args.includes('--strict-mcp-config'))
-      assert.deepEqual(child.args.slice(child.args.indexOf('--allowedTools') + 1), ['Bash(npm run type-check)'])
-      assert.equal(child.cwd, f.worktree)
-      assert.match(child.input, /--lead-generation 1/)
-    }
-    const heartbeats = calls.filter(call => call.args[0]?.endsWith('story-registry.mjs') && call.args[1] === 'heartbeat').map(call => call.args.at(-1))
-    assert.deepEqual(heartbeats, ['IMPLEMENTING', 'REVIEWING', 'WAITING_HUMAN'])
-    assert.equal(calls.some(call => OWNER_OPERATIONS.test(call.args.join(' '))), false)
-  } finally { f.cleanup() }
-})
-
-test('overnight story loop stops on kernel STOP, no progress, deadline and baseline violation', () => {
-  const f = fixture()
-  try {
-    let { ctx, story } = fakeContext(f, { statuses: [{ status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }] })
-    let baseline = captureBaseline(ctx, [story])
-    assert.equal(runStory(ctx, story, f.root, baseline, { value: 0 }).stop.kind, 'HUMAN_STOP')
-
-    ;({ ctx, story } = fakeContext(f, { statuses: [cont('implement_slice'), cont('implement_slice')] }))
-    assert.deepEqual(runStory(ctx, story, f.root, captureBaseline(ctx, [story]), { value: 0 }).stop.reasons, ['NO_PROGRESS'])
-
-    ;({ ctx, story } = fakeContext(f, { statuses: [cont('implement_slice')], deadline: new Date('2026-11-08T00:00:00Z') }))
-    assert.deepEqual(runStory(ctx, story, f.root, captureBaseline(ctx, [story]), { value: 0 }).stop, { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] })
-
-    ;({ ctx, story } = fakeContext(f, { heads: ['1'.repeat(40), '2'.repeat(40)], statuses: [cont('implement_slice'), cont('verify_slice')],
-      children: [{ status: 'DONE', effect: state => { state.integration = 'x'.repeat(40) } }] }))
-    baseline = captureBaseline(ctx, [story])
-    assert.deepEqual(runStory(ctx, story, f.root, baseline, { value: 0 }).stop, { kind: 'RUN_STOP', reasons: ['INTEGRATION_BRANCH'] })
-  } finally { f.cleanup() }
-})
-
-test('overnight run writes a report and spawns nothing when preflight fails or nothing is prepared', () => {
-  const f = fixture()
-  try {
-    let { ctx, calls } = fakeContext(f)
-    let result = run(ctx)
-    assert.equal(result.status, 'RUN_STOPPED')
-    assert.match(readFileSync(result.report, 'utf8'), /NOT_PREPARED/)
-    f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '9.1', worktree: f.worktree, generation: 1, session: 's' }] }))
-    ;({ ctx, calls } = fakeContext(f, { docker: false }))
-    result = run(ctx)
-    assert.equal(result.status, 'RUN_STOPPED')
-    assert.match(readFileSync(result.report, 'utf8'), /DOCKER_UNAVAILABLE/)
-    assert.equal(calls.some(call => call.command === 'claude'), false)
-    ;({ ctx, calls } = fakeContext(f, { statuses: [{ status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }] }))
-    result = run(ctx)
-    assert.equal(result.status, 'DONE')
-    const report = readFileSync(result.report, 'utf8')
-    assert.match(report, /### Story 9\.1: HUMAN_STOP/)
-    assert.match(report, /Next action: complete_story/)
-    assert.ok(existsSync(result.report.replace('report.md', 'report.json')))
-    f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [
-      { id: '9.1', worktree: f.worktree, generation: 1, session: 's' }, { id: '7.7', worktree: f.worktree, generation: 2, session: 'x' }] }))
-    ;({ ctx, calls } = fakeContext(f))
-    result = run(ctx)
-    assert.match(readFileSync(result.report, 'utf8'), /### Story 7\.7: RELEASED/)
-    assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, '.agent-state/overnight/state.json'), 'utf8')).stories.map(story => story.id), ['9.1'])
-  } finally { f.cleanup() }
-})
-
-test('overnight story loop stops on an abnormal child end and reports the dirty inventory', () => {
-  const f = fixture()
-  try {
-    // Story 4.2 run 2: the child ended on api_error and left untracked slice files.
-    const dirty = ' M backend/routes/api.php\n?? backend/app/Feature.php'
-    let { ctx, story } = fakeContext(f, { statuses: [cont('implement_slice')], dirty,
-      children: [{ status: 'UNKNOWN', terminal_reason: 'api_error' }] })
-    let log = runStory(ctx, story, f.root, captureBaseline(ctx, [story]), { value: 0 })
-    assert.equal(log.stop.kind, 'BLOCKED')
-    assert.deepEqual(log.stop.reasons, ['CHILD_ENDED:api_error'])
-    assert.deepEqual(log.stop.dirty, [' M backend/routes/api.php', '?? backend/app/Feature.php'])
-    assert.equal(log.actions[0].terminal_reason, 'api_error')
-
-    ;({ ctx, story } = fakeContext(f, { statuses: [cont('implement_slice'), cont('implement_slice')], dirty,
-      children: [{ status: 'UNKNOWN', terminal_reason: 'completed' }] }))
-    log = runStory(ctx, story, f.root, captureBaseline(ctx, [story]), { value: 0 })
-    assert.deepEqual(log.stop.reasons, ['NO_PROGRESS'])
-    assert.equal(log.stop.terminal_reason, 'completed')
-    assert.equal(log.stop.dirty.length, 2)
-
-    f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '9.1', worktree: f.worktree, generation: 1, session: 's' }] }))
-    ;({ ctx } = fakeContext(f, { statuses: [cont('implement_slice')], dirty, children: [{ status: 'UNKNOWN', terminal_reason: 'api_error' }] }))
-    const report = readFileSync(run(ctx).report, 'utf8')
-    assert.match(report, /Reasons: CHILD_ENDED:api_error/)
-    assert.match(report, /Uncommitted in the worktree \(resume or discard is your decision\):  M backend\/routes\/api\.php \| \?\? backend\/app\/Feature\.php/)
-    assert.match(childPrompt(story, { next_action: { kind: 'implement_slice' } }, 'a'), /may hold uncommitted changes.*v4-reconcile\.mjs/)
-  } finally { f.cleanup() }
-})
-
-test('overnight run stops before any child when a prepared Story has stopped test containers', () => {
-  const f = fixture()
-  try {
-    f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '9.1', worktree: f.worktree, generation: 1, session: 's' }] }))
-    const containers = [
-      `noteflow-test-abc-postgres-test-1|exited|${f.worktree.replace(/\//g, '\\')}`,
-      `noteflow-test-abc-backend-test-1|exited|${f.worktree}\\`,
-      `noteflow-test-def-backend-test-1|exited|${path.join(f.root, 'other')}`,
-      `noteflow-local-backend-1|exited|${f.worktree}`
-    ].join('\n')
-    let { ctx, calls } = fakeContext(f, { containers })
-    let result = run(ctx)
-    assert.equal(result.status, 'RUN_STOPPED')
-    const report = readFileSync(result.report, 'utf8')
-    assert.match(report, /TEST_CONTAINERS_STOPPED:9\.1/)
-    assert.ok(report.includes('Story 9.1: docker start noteflow-test-abc-backend-test-1 noteflow-test-abc-postgres-test-1'), report)
-    assert.equal(calls.some(call => call.command === 'claude'), false)
-    ;({ ctx } = fakeContext(f, { containers: containers.replace(/exited/g, 'running'),
-      statuses: [{ status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story' } }] }))
-    assert.equal(run(ctx).status, 'DONE')
-  } finally { f.cleanup() }
-})
-
 test('overnight preflight on a canonical checkout that is on main yields CANONICAL_NOT_ON_INTEGRATION and on develop it does not', () => {
   const f = fixture()
   try {
@@ -374,26 +199,6 @@ test('overnight preflight on a canonical checkout that is on main yields CANONIC
 
     const { ctx: onDevelop } = fakeContext(f, { branchCurrent: 'develop' })
     assert.deepEqual(preflight(onDevelop), [])
-  } finally { f.cleanup() }
-})
-
-test('prepareStory passes --base-branch develop --branch feature/story-9-1', () => {
-  const f = fixture()
-  try {
-    const { ctx, calls } = fakeContext(f)
-    const result = prepareStory(ctx, { id: '9.1' }, 'session-1')
-    assert.equal(result.status, 'PREPARED')
-    const orcaCall = calls.find(call => call.command === 'orca')
-    assert.ok(orcaCall, 'orca worktree create was invoked')
-    assert.deepEqual(orcaCall.args, [
-      'worktree', 'create',
-      '--name', 'story-9-1',
-      '--repo', `path:${f.root}`,
-      '--base-branch', 'develop',
-      '--branch', 'feature/story-9-1',
-      '--setup', 'skip',
-      '--json',
-    ])
   } finally { f.cleanup() }
 })
 
@@ -410,36 +215,6 @@ test('a moved integration branch yields INTEGRATION_BRANCH in baselineViolations
 
 // PB-2 (2026-12-12): each child is a fresh Claude process, so at a phase
 // boundary the driver rebinds the registry to a new driver session and goes on.
-test('overnight driver resumes a fresh session at a phase boundary and passes the registry session to autopilot-status', () => {
-  const f = fixture()
-  try {
-    const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], boundary: 'implement_slice:A', next_action: { kind: 'implement_slice', slice_id: 'A' } }
-    const { ctx, calls, story } = fakeContext(f, { statuses: [boundary, cont('implement_slice')], children: [{ status: 'HUMAN_REQUIRED', reason: 'stop' }] })
-    const baseline = captureBaseline(ctx, [story])
-    const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), baseline, { value: 0 })
-    assert.equal(log.stop.kind, 'HUMAN_STOP')
-    assert.deepEqual(log.actions.map(action => action.kind), ['implement_slice'])
-    const scripts = calls.filter(call => call.command === process.execPath).map(call => call.args.slice(1))
-    const statuses = scripts.filter(args => args[0] === 'autopilot-status')
-    const resume = scripts.find(args => args[0] === 'resume')
-    const fresh = resume[resume.indexOf('--session') + 1]
-    assert.match(fresh, /^overnight-/)
-    assert.equal(statuses[0][statuses[0].indexOf('--session') + 1], 's')
-    assert.equal(statuses[1][statuses[1].indexOf('--session') + 1], fresh)
-    assert.doesNotMatch(calls.find(call => call.command === 'claude').input, /Run: node .agents\/scripts\/v4-story-runner.mjs autopilot-status/)
-  } finally { f.cleanup() }
-})
-
-test('overnight driver stops BLOCKED when a phase-boundary resume is refused', () => {
-  const f = fixture()
-  try {
-    const boundary = { status: 'STOP', reasons: ['PHASE_BOUNDARY'], next_action: { kind: 'verify_slice', slice_id: 'B' } }
-    const { ctx, story } = fakeContext(f, { statuses: [boundary], resumeResult: '{"status":"BLOCKED","reasons":["RESUME_NOT_AT_BOUNDARY"]}' })
-    const log = runStory(ctx, story, mkdtempSync(path.join(f.root, 'run-')), captureBaseline(ctx, [story]), { value: 0 })
-    assert.deepEqual(log.stop, { kind: 'BLOCKED', reasons: ['RESUME_FAILED', 'RESUME_NOT_AT_BOUNDARY'], next_action: { kind: 'verify_slice', slice_id: 'B' } })
-  } finally { f.cleanup() }
-})
-
 test('run summary renders a compact view with owner action and cost per session', () => {
   const text = renderRunSummary({ runId: 'r1', chainId: 'c1', summary: '2 Stories: 1 PROVISIONAL_DONE, 1 PARKED, 0 SKIPPED.', runStop: null, stories: [
     { id: '4.3', outcome: 'PROVISIONAL_DONE', stop: { kind: 'PROVISIONAL_DONE', reasons: [] }, stats: { costUsd: 1.5, sessions: [{ kind: 'child', step: 'verify_slice', usd: 1 }, { kind: 'reviewer', step: 'ai-review/A', usd: 0.5 }], costs: { worker: { status: 'NONE' } } } },
@@ -496,4 +271,9 @@ test('child settings are generated per run: the relative .agents/scripts allow i
   assert.deepEqual(deny, template.permissions.deny)
   assert.equal(allow.length, template.permissions.allow.length)
   assert.ok(allow.includes('Bash(orca orchestration *)'))
+})
+
+test('overnight child prompt tells the child its worktree may hold uncommitted changes and points to the reconcile tool', () => {
+  const prompt = childPrompt({ id: '9.1', worktree: 'C:/w/story-9-1', generation: 1 }, { next_action: { kind: 'implement_slice' } }, 'a')
+  assert.match(prompt, /may hold uncommitted changes.*v4-reconcile\.mjs/)
 })

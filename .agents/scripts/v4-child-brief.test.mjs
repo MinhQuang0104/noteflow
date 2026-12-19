@@ -81,10 +81,11 @@ test('sections are chosen by kind', () => {
   assert.match(names('finalize_story', 'A'), /actions\/finalize-story\.md/)
   assert.match(names('complete_story', 'A'), /actions\/complete-story\.md/)
   assert.doesNotMatch(names('implement_slice', 'A'), /transport/)
-  assert.match(names('implement_slice', 'B'), /agy-executor\.md/)
+  assert.match(names('implement_slice', 'B'), /worker-executor\.md/)
   assert.match(names('implement_slice', 'B'), /claude-worker-transport\.md/)
   assert.doesNotMatch(names('implement_slice', 'B'), /agy-transport\.md/)
-  assert.match(names('verify_slice', 'C'), /agy-transport\.md/)
+  assert.match(names('verify_slice', 'C'), /claude-worker-transport\.md/)
+  assert.doesNotMatch(names('verify_slice', 'C'), /agy-transport\.md/)
   assert.doesNotMatch(names('review_prep', 'B'), /transport/)
   assert.doesNotMatch(names('finalize_story', 'B'), /transport/)
   for (const kind of KINDS) {

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import {
   inferCanonicalApplicability, noReviewFinalReady, receiptKindsForAttemptStatus, reviewDecision, reviewEvidenceFreshness
-} from './v4-finalization-contract.mjs'
+} from './finalization-contract.mjs'
 
 const digest = value => 'sha256:' + createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex')
 
@@ -38,7 +38,7 @@ test('canonical applicability is inferred only from complete validated recipe pr
 })
 
 test('review receipt dialect separates schema 2, bound schema 1 and legacy schema 1 receipts', async () => {
-  const { reviewReceiptDialect, REVIEW_RECEIPT_SCHEMA_VERSION } = await import('./v4-finalization-contract.mjs')
+  const { reviewReceiptDialect, REVIEW_RECEIPT_SCHEMA_VERSION } = await import('./finalization-contract.mjs')
   assert.equal(REVIEW_RECEIPT_SCHEMA_VERSION, 2)
   const bound = { judgment: 'APPROVE', evidence_refs: [], scope_digest: 'sha256:' + '0'.repeat(64) }
   assert.equal(reviewReceiptDialect({ schema_version: 2, ...bound }), 'bound')
@@ -53,7 +53,7 @@ test('review receipt dialect separates schema 2, bound schema 1 and legacy schem
 })
 
 test('legacy review freshness still binds approval, checkpoint, risk and declared freshness', async () => {
-  const { legacyReviewFreshness } = await import('./v4-finalization-contract.mjs')
+  const { legacyReviewFreshness } = await import('./finalization-contract.mjs')
   const risk = 'sha256:' + 'a'.repeat(64)
   const legacy = { schema_version: 1, verdict: 'APPROVE', reviewed_commit: 'c'.repeat(40), risk_context_digest: risk, freshness: { status: 'FRESH_CANDIDATE' } }
   assert.equal(legacyReviewFreshness(legacy, 'c'.repeat(40), risk).status, 'FRESH_CANDIDATE')

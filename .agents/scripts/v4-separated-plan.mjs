@@ -2,10 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { attemptReceiptPath, inspectStory, normativeDigest, readReceipt, readReceiptForAttempt, validateTaskSlices, validateReceipt } from './check-artifact-contract.mjs'
-import { validateFinalizationReceipt } from './finalization-contract.mjs'
+import { noReviewFinalReady, validateFinalizationReceipt } from './finalization-contract.mjs'
 import { normalizeAllowed } from './check-worker-scope.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
-import { noReviewFinalReady } from './v4-finalization-contract.mjs'
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/
 const SHA = /^[0-9a-f]{40,64}$/

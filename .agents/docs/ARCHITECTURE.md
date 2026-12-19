@@ -35,7 +35,7 @@ Roles:
 | Lead | Codex or Claude, mixable per Story, switchable mid-Story | Routing, context compile, scope gate, checkpoints, verification, review, integration command |
 | Worker | Claude Code worker (`claude-sonnet-5-5`, effort medium) via Orca terminal, since 2026-12-12; Antigravity (AGY) kept for existing `executor: agy` Plans | Implementing one `executor: claude` (or `agy`) slice inside its contract; never commits, never accepts |
 | Orca | desktop orchestrator | Worktrees, terminals, task/dispatch messaging to the worker |
-| Overnight driver | `v4-overnight.mjs` plus one headless `claude -p` child per action | Replaces the owner typing "continue" between autopilot steps; heartbeat, night tripwire, morning report; never runs owner operations, never integrates, never pushes |
+| Overnight driver | `v4-overnight.mjs run --chain` plus one headless `claude -p` child per action | Replaces the owner typing "continue" between autopilot steps; heartbeat, night tripwire, morning report; never runs owner operations, never integrates, never pushes |
 
 Principles that shape everything else:
 
@@ -81,18 +81,9 @@ If owner-approved Plan maintenance adds scope paths after the claim, the claim's
 owner runs the additive `story-registry refresh-scope`; takeover does not
 refresh it.
 
-Overnight variant (`v4-overnight.mjs`, design in
-`v4-overnight-runner-design.md`): the owner runs `prepare` in the evening
-(validate Plan and recipe coverage → Orca worktree from `develop` → claim →
-`start_story` → print the `--authorize-autopilot` command for the owner to
-run). `run` then loops `autopilot-status` per Story unattended, spawning one
-restricted `claude -p` child per `CONTINUE` action, and checks the night
-baseline after each child (including overnight tripwires on the integration
-branch: `INTEGRATION_BRANCH` and `CANONICAL_NOT_ON_INTEGRATION`). Every human
-stop, the Human Gate, `complete_story` and `integrate-story` stay with the owner
-in the morning.
+Overnight queue mode (`prepare` / plain `run`, design in `v4-overnight-runner-design.md`) was removed in loosening P6b (owner decision Q2: only the night chain runs). The helpers the chain still uses (baseline, child launch, preflight, report summary) stay in `v4-overnight.mjs`; the night baseline tripwires (`INTEGRATION_BRANCH`, `CANONICAL_NOT_ON_INTEGRATION`) are unchanged. Every human stop, the Human Gate, `complete_story` and `integrate-story` stay with the owner in the morning.
 
-Night chain variant (`v4-overnight.mjs run --chain`, design in
+Night chain (`v4-overnight.mjs run --chain`, design in
 `v4-night-chain-design.md`): the owner commits one chain authorization
 (`v4-chain.mjs authorize`); the driver then runs the listed Stories in order, each
 from the `chain` tip, lets a fresh AI reviewer approve HIGH and same-Lead MEDIUM
@@ -102,7 +93,7 @@ Human Gate moves to the morning (`complete_story`, `record-complete`), and
 `revoke` are the owner's undo and kill switch.
 
 Model tiers: child `claude -p` sessions get `--model` from the one table in
-`.agents/scripts/v4-model-tiers.mjs` (implement, rework and AI review on Opus 5.5;
+`MODEL_TIERS` in `.agents/scripts/v4-child-brief.mjs` (implement, rework and AI review on Opus 5.5;
 verify and finalize on Sonnet 5.5). `ctx.childModels` overrides a known kind, and
 reports record the model per session.
 
@@ -117,7 +108,7 @@ reports record the model per session.
 | `.agents/context/{control-plane,context-routing,verification-context}.md` | L1 modules for migration-lane work |
 | `.agents/skills/v4-story-runner/SKILL.md` | Story entry: bootstrap, CLI contract, exit codes, shared invariants |
 | `.agents/skills/v4-story-runner/actions/*.md` | One contract per action (`start`, `reconcile-lifecycle`, `implement`, `verify`, `finalize`, `complete`) |
-| `.agents/skills/v4-story-runner/references/*.md` | Lazy: `autopilot`, `agy-executor` (worker executors), `agy-transport`, `claude-worker-transport`, `recovery`, `implementation-techniques`, `runner-payloads` (payload recipes for `implement_slice` / `verify_slice`, also named by the overnight child prompt; not authority) |
+| `.agents/skills/v4-story-runner/references/*.md` | Lazy: `autopilot`, `worker-executor` (worker executors; `executor: agy` Plans are still read), `claude-worker-transport` (the Antigravity transport is archived in `docs/agent-architecture/archive/agy-transport.md`), `recovery`, `implementation-techniques`, `runner-payloads` (payload recipes for `implement_slice` / `verify_slice`, also named by the overnight child prompt; not authority) |
 
 ### Execution kernel (`.agents/scripts/`)
 
@@ -129,8 +120,7 @@ reports record the model per session.
 | `v4-metadata-recovery.mjs`, `finalization-recovery.mjs` | Explicit recovery paths (`RECOVERY_REQUIRED` is not replay permission) |
 | `check-story-plan.mjs`, `v4-separated-plan.mjs` | Plan validation and freshness |
 | `check-artifact-contract.mjs` | Plan/receipt contract per `v4-artifact-contract.md`: normative digest, receipt digests, receipt reads per attempt (worker binding taken from the slice, F-41-2), the Plan-obligation evidence ledger (`validateObligationEvidence`) and versioned rework-receipt reads (`readReworkReceipt`) |
-| `v4-finalization-contract.mjs` | Shared review contract: review decisions, evidence-ref order and `scope_digest` freshness (one evidence set or consecutive split sets, F-41-1), canonical-verification applicability (incl. multi-recipe aggregates) |
-| `finalization-contract.mjs` | Finalization receipt validation and completion-block rendering for finalize / completion checks |
+| `finalization-contract.mjs` | Finalization receipt validation and completion-block rendering for finalize / completion checks; also the shared review contract merged from `v4-finalization-contract.mjs` (P6b): review decisions, evidence-ref order and `scope_digest` freshness (one evidence set or consecutive split sets, F-41-1), canonical-verification applicability (incl. multi-recipe aggregates), `digestValue`, `canonicalPaths` |
 | `start-story.mjs`, `finalize-story.mjs`, `complete-story.mjs`, `reconcile-story-lifecycle.mjs` | Lifecycle actions |
 | `compile-v4-context.mjs` | Per-action compiled projection (the main token saving) |
 
@@ -153,10 +143,10 @@ reports record the model per session.
 |---|---|
 | `build-worker-contract.mjs` + `.agents/templates/worker-contract.md` | Contract from the compiled projection; scope = slice `scope.paths` |
 | `v4-worker-executors.mjs` | Worker executors (`claude`, `agy`), the pinned Claude worker model and effort, its per-attempt `dontAsk` permission settings and launch command (the builder returns them as `launch` for a `claude` slice) |
-| `.agents/skills/v4-story-runner/references/agy-executor.md`, `claude-worker-transport.md`, `agy-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
+| `.agents/skills/v4-story-runner/references/worker-executor.md`, `claude-worker-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
 | `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done`; an unallowed test-file add or modify that `scope-policy.mjs` classifies SOFT goes to `admitted` instead of a violation (a delete still fails) |
 | `scope-policy.mjs` + `.agents/config/scope-policy.json` | Soft scope (loosening P3): `classifyPath` → IN_SCOPE / SOFT / HARD. Soft globs are test files (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`); hard are migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth paths, every `hot-paths.json` entry and the authority paths, and a hard rule beats a soft glob. A slice flagged auth, security, migration, destructive or concurrency admits nothing. Used by the scope gate, `v4-action-kernel.mjs` (`scope_gate.admitted`, owned-path check, recheck), `check-story-finalization.mjs` (`UNRELATED_WORKTREE_DRIFT`) and `check-verification.mjs` (`UNMAPPED_CHANGED_PATH`) |
-| `move-worker-contract.mjs` | K7 helper: after the scope gate passes, moves the delivered `.orca-contract/contract.md` to `.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md`; refuses to overwrite attempt evidence. Replaces the inline `node -e` move (`agy-executor.md` step 6) so overnight children need no `node -e` |
+| `move-worker-contract.mjs` | K7 helper: after the scope gate passes, moves the delivered `.orca-contract/contract.md` to `.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md`; refuses to overwrite attempt evidence. Replaces the inline `node -e` move (`worker-executor.md` step 6) so overnight children need no `node -e` |
 | `.agents/schemas/worker-*.schema.json` | Worker report/state shapes |
 
 ### Parallel Stories and integration
@@ -171,11 +161,11 @@ reports record the model per session.
 | `integrate-story.mjs` + `.agents/config/integration-checks.json` | PR-based `propose` (preflight scratch merge, push, PR into develop) and `land` (verify merged PR, fast-forward develop, release claim) |
 | `release.mjs` | Release lifecycle: `promote` (develop → main PR), `tag-rc`, `release` (main → prod PR), `publish` (GitHub release) |
 
-### Overnight queue runner (`.agents/scripts/`)
+### Night driver (`.agents/scripts/`)
 
 | File | Role |
 |---|---|
-| `v4-overnight.mjs` | Driver. `prepare` (owner present): per queued Story refuse a missing Plan, uncovered recipe paths or an existing worktree, then Orca worktree → claim → `start-story` → `npm ci` where needed → print the authorize command. `run` (unattended): preflight (exited `noteflow-test-*` containers of a prepared Story stop the run with `TEST_CONTAINERS_STOPPED:<story>` and the `docker start` command), sequential per-Story loop on `autopilot-status`, one child per action, heartbeat, baseline check, `NO_PROGRESS` stop, `CHILD_ENDED:<reason>` stop for a child whose `terminal_reason` is not `completed` (both stops list the worktree's uncommitted paths), deadline, report |
+| `v4-overnight.mjs` | Driver entry and shared helpers (loosening P6b removed the non-chain queue mode: `prepare`, plain `run`, `runStory`). CLI: `run --chain` and `summary [--run <id>]`. Helpers the chain uses: `preflight` (`.agent-state/active-run.json` must be `IDLE`, canonical checkout on the integration branch and clean), `captureBaseline` / `baselineViolations` (night tripwire), `launchChild` and `childPrompt` (one restricted `claude -p` child per action, model from `MODEL_TIERS`), `createStoryWorktree`, `dirtyInventory`, `renderRunSummary` |
 | `v4-reconcile.mjs` | Read-only (loosening P1): `classifyStory(worktree, storyId, {exec})` / `v4-reconcile.mjs <story-id> --json` → `CLEAN`, `WIP_IN_SCOPE`, `WIP_OUT_OF_SCOPE` (via `scope-policy.mjs` `classifyPath`), `WORKER_LIVE`, `WORKER_DEAD` (Orca Task without `worker_done`, latest Dispatch not `live` and its terminal absent from `orca terminal list`; 15 min grace only if a timestamp exists; a failing Orca call is never dead) with the WIP digest. Used by the chain driver before every child and by an interactive Lead's resume |
 | `v4-overnight-chain.mjs` | Chain driver (`run --chain`): preflight and sync of `develop` into `chain`, sequential Stories from the chain tip, a reconcile before every child (in-scope WIP continued, a dead worker redispatched at most 2×), AI review steps, usage-limit pauses that move the deadline (cap 8 h; past the deadline `USAGE_LIMIT_SUSPENDED` + `limit-pause.json`), merge into `chain`, anchor refresh, PARKED/SKIPPED graph, whole-chain revocation stop, report. Passes `--session` to `autopilot-status` and resumes a fresh session at `PHASE_BOUNDARY` |
 | `v4-chain.mjs` | Chain operations: `authorize`, `reject`, `revoke` (owner only, denied to the Lead and children) and `record-complete`, `promote --through` (Lead or driver; promote only creates `promote/<id>` and the pull request) |
@@ -271,7 +261,7 @@ Boundaries:
 | Transaction locks | `<git-common-dir>/noteflow-v4-transactions/` | Mutual exclusion |
 | V3 pointer | `.agent-state/active-run.json` (canonical checkout) | Must be `IDLE` for Story work and migration lane |
 | Worker runtime | `.agent-state/v4-auto/workers/…` (incl. moved `contract-attempt-<n>.md`), Orca task/dispatch | Ephemeral, gitignored |
-| Overnight runtime | Canonical checkout `.agent-state/overnight/`: owner's `queue.json`, prepared Stories in `state.json`, per run `<run-id>/report.md`, `report.json` (for tooling) and `child-*.json` | Gitignored. The report is a summary for the owner, not evidence; a child's `OVERNIGHT_RESULT` line is untrusted and only ever stops a Story |
+| Overnight runtime | Canonical checkout `.agent-state/overnight/`: per run `<run-id>/report.md`, `report.json` (for tooling) and `child-*.json` | Gitignored. The report is a summary for the owner, not evidence; a child's `OVERNIGHT_RESULT` line is untrusted and only ever stops a Story |
 | Lead payload scratch | Story worktree `.agent-state/v4-scratch/` (payload files; the overnight child prompt falls back to `rework-<e>-<s>-<slice>.json` here only for a rework applied before rework receipts existed) | Gitignored working files; never evidence until the Runner accepts them |
 | Session memory | Claude/Codex chat, Claude auto memory | Never evidence |
 
@@ -334,11 +324,11 @@ Boundaries:
 | 2026-10-25 | Do not add long-term agent memory; experience store stays dormant | owner discussion (not recorded elsewhere) |
 | 2026-11-08 | Build the overnight queue runner MVP (every human stop kept); the fully automatic `auto` branch lane is deferred to stage 2, revisited only with MVP run data | `v4-overnight-runner-design.md` Status, `v4-auto-lane-stage2-deferred.md` |
 | 2026-11-08 | M0-1 backend verification recipes are written on demand at Story planning time on `main`, before `start_story`; `prepare` refuses uncovered slice paths | `v4-overnight-runner-design.md` §7 |
-| 2026-11-08 | M0-2 after a concurrency smoke, `scripts/local.ps1 test` no longer infers `backend-test-db`; `e2e-db` stays | same §7; `references/agy-executor.md` |
+| 2026-11-08 | M0-2 after a concurrency smoke, `scripts/local.ps1 test` no longer infers `backend-test-db`; `e2e-db` stays | same §7; `references/worker-executor.md` |
 | 2026-11-08 | M0-3 `prepare` creates Story worktrees through Orca | same §7 |
 | 2026-11-14 | Claims widen only through the owner-only, additive `refresh-scope`; the Lead never runs it | `references/autopilot.md` |
 | 2026-11-21 | Approval needs evidence for every Plan verification obligation (kernel, not prompt), closing the M3 run 6 gap | `v4-overnight-runner-design.md` §10.5; `references/runner-payloads.md` |
-| 2026-11-21 | A rework is a recorded decision: `apply-rework` commits a rework receipt with the findings | same §11.4; `references/agy-executor.md` |
+| 2026-11-21 | A rework is a recorded decision: `apply-rework` commits a rework receipt with the findings | same §11.4; `references/worker-executor.md` |
 | 2026-11-28 | GitFlow Lite: prod ← main (rc) ← develop ← feature/docs/chore/arch/fix via GitHub PRs, merge commits only, owner merges | .agents/docs/gitflow/README.md |
 | 2026-12-01 | Heavy test queue after the CPU overload incident: one full suite at a time, 6 of 12 threads; a Linux run on the exact commit is the `test:v4` gate, no full Windows rerun. Local `test:v4` runs in a capped Linux container (measured 932/932 in 105 s, host CPU 42% average, against 664-912 s on Windows); green-tree receipts are the approved next phase, not built | owner decision; `AGENTS.md` Heavy tests |
 | 2026-11-29 | D2 amended: AGY model Gemini 3.8 Flash → Gemini 4 Hydrogen (Medium, Orchestrator off); Story 2.5 finishes on 3.8 Flash, later Stories use Hydrogen | `v4-auto-design.md` D2 amendment |
@@ -347,6 +337,7 @@ Boundaries:
 | 2026-12-12 | Night chain proposed (not built): Stories stack on a rolling `chain` branch; HIGH slices approved by a driver-spawned AI reviewer; the Human Gate is taken later from a report (`PROVISIONAL_DONE`); approved Stories are promoted into `develop` in chain order; broad Lead Plan maintenance on the chain; replaces stage 2 as the next step | `v4-night-chain-design.md` |
 | 2026-12-19 | Loosening P4: a Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story worktree; its branch copy of `.agents/scripts` never executes. The pin enforcement is removed (`pinStatus`, `CONTROL_PLANE_DRIFT`, `policy-drift`, `PINNED_KERNEL_STALE`; `controlPlaneCommit` is informational) and the child settings are generated per run with absolute kernel paths. A Plan whose schema the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED` | `v4-loosen-design.md` P4 |
 | 2026-12-19 | Loosening P6c (design only, no code change): shrink the finalization/recovery stack (4,713 LOC in 11 files) to about 2,850 by deriving state from git and the committed Plan instead of replaying journals; six steps, hard lines unchanged | `v4-loosen-p6c-design.md` |
+| 2026-12-19 | Loosening P6b: queue mode of `v4-overnight.mjs` removed (owner Q2); `v4-finalization-contract.mjs` merged into `finalization-contract.mjs`, `v4-child-view.mjs` into `v4-child-stream.mjs` (`node v4-child-stream.mjs view <file>`), `v4-model-tiers.mjs` into `v4-child-brief.mjs`; `agy-executor.md` is now `worker-executor.md`, `agy-transport.md` archived, `AgyScopeGateError`/`inspectAgyScope` renamed to worker names (emitted `AGY_SCOPE_*` reasons kept for old receipts); `executor: agy` Plans are still read | `v4-loosen-design.md` §P6 |
 
 ## 7. Current state and known gaps
 
@@ -395,7 +386,7 @@ Boundaries:
 | Question | Read |
 |---|---|
 | Why V4 Auto looks like this | `.agents/docs/v4-auto-design.md` |
-| Overnight queue runner MVP (built; M3 pilot in §10, M4 Story 4.2 data in §11) | `.agents/docs/v4-overnight-runner-design.md`; driver `.agents/scripts/v4-overnight.mjs`, child settings `.agents/config/overnight-settings.json` |
+| Overnight queue runner MVP (built; queue mode removed in P6b, the night chain replaced it; M3 pilot in §10, M4 Story 4.2 data in §11) | `.agents/docs/v4-overnight-runner-design.md`; driver `.agents/scripts/v4-overnight.mjs`, child settings `.agents/config/overnight-settings.json` |
 | How to build Runner payloads (Lead and overnight children) | `.agents/skills/v4-story-runner/references/runner-payloads.md` (not authority) |
 | Story Canvas: the Story process on a web board (this repo's part P1 built; the board is in the tool repo) | `.agents/docs/v4-story-canvas-design.md` |
 | Deferred fully-automatic `auto` branch lane (stage 2) | `.agents/docs/v4-auto-lane-stage2-deferred.md` |

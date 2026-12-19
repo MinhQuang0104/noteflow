@@ -1,8 +1,11 @@
 ### Claude worker loop operations
 
-Load only for a slice that declares `executor: claude`, from step 4 of
-`agy-executor.md`. The bounded delivery, scope gate, corrections and stops in
-that file apply unchanged; this file replaces only the Antigravity transport.
+Load only for a slice that declares a worker executor, from step 4 of
+`worker-executor.md`. The bounded delivery, scope gate, corrections and stops in
+that file apply; this file holds the transport: terminal delivery, liveness, the
+signal table and the correction loop. An `executor: agy` Plan slice is delivered
+the same way (the Antigravity transport is archived in
+`docs/agent-architecture/archive/agy-transport.md`).
 
 The worker is a Claude Code session on `claude-sonnet-5-5` at effort `medium`
 (D2 amendment 2026-12-12), pinned in `.agents/scripts/v4-worker-executors.mjs`.
@@ -19,7 +22,7 @@ defect: the settings allowed each Plan check verbatim, prose included
 (`npm run type-check in frontend`), so the worker could run none of the real
 check commands and escalated. The settings now allow only the command inside
 each check (below); the Lead still reruns every check in step 7 of
-`agy-executor.md`.
+`worker-executor.md`.
 
 The Lead builds the contract once before creating the worker terminal only to
 learn `launch.command`, then rebuilds it with the real preamble returned by the
@@ -29,7 +32,9 @@ dispatch: the settings file is the same both times, and the second build's
 Delivery recipe, one attempt:
 
 1. Dry-run every verification command once in the worker worktree at the
-   dispatch base, as for AGY (`agy-transport.md`, step 2), and create the Orca
+   dispatch base (record command, directory and exit code; failing assertions are
+   acceptable at base, a usage or load error is a contract defect to fix first),
+   and create the Orca
    Run and Task if absent, with exactly these commands:
    - `orca orchestration run-create --objective "Story <id> slice <slice>: <one-line slice goal> (Claude worker)" --json`
      returns the Run ID (`run_…`) and binds it to this Lead session;
@@ -38,7 +43,7 @@ Delivery recipe, one attempt:
    A correction attempt reuses both IDs (`orca orchestration task-list --json`
    finds the Task by its title). The worktree selector for every `orca`
    command below is `path:<absolute Story worktree path>`.
-2. Build the contract (`agy-executor.md`, step 3). Its result carries
+2. Build the contract (`worker-executor.md`, step 3). Its result carries
    `launch.command`, for example
    `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings .agent-state/v4-auto/workers/<task-id>/claude-settings-attempt-<n>.json`.
    Use that command verbatim; never add flags or edit the settings file.
@@ -70,21 +75,47 @@ prompt: the worker must send an `escalation`. As with AGY, the guardrails that
 decide acceptance are the isolated worktree, the contract scope, the mechanical
 scope gate and Lead review, not the permission list.
 
-Liveness, the signal table, the mechanical scope gate and the bounded
-implement/review loop are those of `agy-transport.md`; read "Antigravity
-session" there as "Claude worker session". A correction attempt rebuilds the
-contract and settings for the new attempt number; restart the worker with the
-new `launch.command` when the settings changed, otherwise send one line into
-the same session.
+Liveness: a context-only Dispatch has no Orca liveness projection. The contract
+requires the preamble heartbeat cadence. After three consecutive empty waits or
+15 minutes without a heartbeat or message, read one bounded screen. Visible
+progress means keep waiting; a local prompt means NEEDS_HUMAN. Screen output is
+diagnosis, never completion. A crashed or exited worker without `worker_done` is
+`WORKER_DEAD` (below).
+
+| Signal | Owner | Action |
+|---|---|---|
+| Operational question answerable from the contract, BMAD, code or tests without changing AC/scope | Lead | Reply with the cited source |
+| Product/AC ambiguity, BMAD conflict, or an answer that would change scope | Human | Reply "stop and report blocked"; classify SPEC_AMBIGUITY or NEEDS_HUMAN_DECISION |
+| Technical failure (`escalation`, `worker_done --outcome failed`, failing checks) | Lead | Diagnose from report, diff and rerun checks; correction attempt on the same Task |
+| Security, destructive, irreversible, credential, network-install or out-of-scope write need | Human | NEEDS_HUMAN; no correction attempt |
+| Crash/exit without `worker_done` (`WORKER_DEAD`) | Lead | Redispatch the same Task with `--resume-wip`, WIP kept; at most 2 restarts per attempt |
+| Local permission, trust or sign-in prompt | Human | NEEDS_HUMAN |
+| Message for a stale or non-current Dispatch | Lead | Ignore for lifecycle; duplicates follow DUPLICATE_WORKERS |
+
+Bounded implement/review loop: worker attempt -> mechanical scope gate (step 5 of
+`worker-executor.md`) -> Lead review -> correction contract on the same Task with
+an incremented attempt and a new context-only Dispatch. A `worker_done` sets the
+Orca Task `completed`, which only records the worker's claim, and Orca refuses to
+dispatch a completed Task (`task_not_startable`); after the review decision the
+Lead reopens it with `orca orchestration task-update --status ready --result
+"<review finding IDs>"`. Correction contracts carry only VALID findings;
+SPEC_AMBIGUITY and NEEDS_HUMAN_DECISION findings go to the human and are named
+to the worker only as out of bounds. At most three corrections per Task;
+exhaustion is NEEDS_HUMAN. A passing review ends the loop at the existing
+finalization/Human Gate; the loop never approves, merges, integrates or marks a
+Story done, and worker reports never substitute for Lead review. A correction
+attempt rebuilds the contract and settings for the new attempt number; restart
+the worker with the new `launch.command` when the settings changed, otherwise
+send one line into the same session.
 
 `orca orchestration task-list` and `worker-list` show only the Run bound to the calling terminal: when `.orca-contract/contract.md` exists, `v4-reconcile.mjs` reads `Task ID` and `Run ID` from it and queries `--run <run-id>`; a Task not found that way, or unreadable ids, is `UNKNOWN` (treated as live, never redispatched), never "no worker".
 
 A stopped worker: the Task exists, no `worker_done` arrived and `v4-reconcile.mjs` reports `WORKER_DEAD` (the Task has no `worker_done`, its latest Dispatch (`orca orchestration worker-list --json`, by `taskId`) is not `live` and its terminal handle is absent from `orca terminal list --worktree path:<Story worktree> --json`; `unverifiable` liveness alone does not matter, because a terminal that is gone cannot come back, so no timestamp is needed, and if one exists the 15 minute grace applies; a failing or unparseable Orca call is never dead). Do not discard the worktree. Reopen the same Task, rebuild the contract with `--resume-wip` (it adds a section telling the new session that the uncommitted changes are its earlier work), start a new terminal and Dispatch and supervise as usual. At most 2 restarts per attempt; a third death is `NEEDS_HUMAN`. The scope gate still compares against the original dispatch base.
 
-Worker evidence for the Runner payload is the AGY shape with
-`executor: "claude"`; the Runner rejects a `worker.executor` that differs from
+Worker evidence for the Runner payload has the shape
+`executor: "claude"` (or `"agy"` for an old Plan); the Runner rejects a `worker.executor` that differs from
 the slice's executor.
 
 Review independence: a Lead reviewing a Claude worker's diff counts as an
-independent review, as for AGY, because the worker session authored it. The
+independent review, because the worker session authored it. The
 owner may still ask for a different-vendor Lead (D4) on MEDIUM slices.

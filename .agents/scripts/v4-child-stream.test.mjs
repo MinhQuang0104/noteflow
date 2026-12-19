@@ -12,7 +12,7 @@ import { detectUsageLimit } from './v4-overnight-chain.mjs'
 import { DEFAULT_STORIES, cont, gate, implement, ok, review, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const VIEWER = path.join(HERE, 'v4-child-view.mjs')
+const VIEWER = path.join(HERE, 'v4-child-stream.mjs')
 
 const lines = (...events) => `${events.map(event => typeof event === 'string' ? event : JSON.stringify(event)).join('\n')}\n`
 const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'did work\nOVERNIGHT_RESULT DONE ok', terminal_reason: 'completed', total_cost_usd: 0.25, permission_denials: [] }
@@ -82,7 +82,7 @@ test('a viewed child opens an Orca tab on its stream file and closes the previou
   const streamFile = path.join(dir, 'child-1-4.4.stream.jsonl')
   const [create, claude] = calls
   assert.deepEqual(create.args.slice(0, 6), ['terminal', 'create', '--worktree', `path:${dir}`, '--title', '4.4 implement A #1'])
-  assert.equal(create.args[create.args.indexOf('--command') + 1], `node "${VIEWER}" "${streamFile}"`)
+  assert.equal(create.args[create.args.indexOf('--command') + 1], `node "${VIEWER}" view "${streamFile}"`)
   assert.equal(claude.args[claude.args.indexOf('--output-format') + 1], 'stream-json')
   launchChild(ctx, dir, story, 'p', 2, 'implement_slice/B')
   const close = calls.filter(call => call.args[1] === 'close')
@@ -132,7 +132,7 @@ test('a viewed chain run tabs the children and the AI reviewer and reports one u
 test('the child viewer prints tool calls and the result line, then exits', t => {
   const file = path.join(temp(t), 'child.stream.jsonl')
   writeFileSync(file, STREAM)
-  const result = spawnSync(process.execPath, [VIEWER, file], { encoding: 'utf8', windowsHide: true, timeout: 20000 })
+  const result = spawnSync(process.execPath, [VIEWER, 'view', file], { encoding: 'utf8', windowsHide: true, timeout: 20000 })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /^> Bash git status$/m)
   assert.match(result.stdout, /^== result: success cost USD 0\.25 ==$/m)
