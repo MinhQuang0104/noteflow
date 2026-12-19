@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:e4a673574a22866ba71ecd92bc37600944ba3ebf363f77e810336bbb1d378a9f
 sprint_key: 4-5-giải-quyết-conflict-note-và-remote-delete
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -164,8 +164,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-4-5/finalization.json
+  receipt_digest: sha256:d9b1f3aac109c9dfc08bb4de18b118475ad50637095a421bf703acf84e23629f
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:8910e2d369d331eba7aa495a021dd279cd6c8bd41ec4e60075e96edf2b6f749a
+  implementation_commit_set_digest: sha256:e3130410935b2c414904af2c4ebcb76afe26977ab20eac0abd951ba24867ea18
+  final_scoped_tree_digest: sha256:985d916db55b4ddde9141df3122cf5c3c444092140054904a5d48d1334341d34
+  prepared_from_head: de167acb27875583cc83e77299df199068189281
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 

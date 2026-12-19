@@ -1,7 +1,7 @@
 ---
 story_id: "4.5"
 title: Giải quyết conflict note và remote delete
-status: in-progress
+status: review
 ---
 
 # Story 4.5: Giải quyết conflict note và remote delete
@@ -66,3 +66,48 @@ As a chủ tài khoản, I want kiểm soát thay đổi note đồng thời, So
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 - ux: docs/ux/ux-spec.md#12-responsive-behavior
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-4-5/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-5/A-verification-attempt-2.json (sha256:583bfae9add63b1daa0ade5aaa5e2461e70af64b49332220f1b8de782c3a63e7); _bmad-output/implementation-artifacts/receipts/story-4-5/B-verification-attempt-2.json (sha256:f22929e1e14ac0302eb2597e1d87ec33c3edf625dee2ab8a8fa23605dd13bcf6)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-5/A-verification-attempt-2.json (sha256:583bfae9add63b1daa0ade5aaa5e2461e70af64b49332220f1b8de782c3a63e7); _bmad-output/implementation-artifacts/receipts/story-4-5/B-verification-attempt-2.json (sha256:f22929e1e14ac0302eb2597e1d87ec33c3edf625dee2ab8a8fa23605dd13bcf6)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-5/A-verification-attempt-2.json (sha256:583bfae9add63b1daa0ade5aaa5e2461e70af64b49332220f1b8de782c3a63e7); _bmad-output/implementation-artifacts/receipts/story-4-5/B-verification-attempt-2.json (sha256:f22929e1e14ac0302eb2597e1d87ec33c3edf625dee2ab8a8fa23605dd13bcf6)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** stale whole-note save **When** title/body đã đổi từ thiết bị khác **Then** giữ draft và saved snapshot để owner chọn, không auto-merge.
+- Evidenced behavior: **Given** note bị remote delete **When** local save tới sau **Then** không recreate; giữ draft trong session với retry disabled và thông báo rõ.
+- Evidenced behavior: **Given** owner resolve conflict **When** save lựa chọn với current version **Then** lưu đúng snapshot chọn và devices hội tụ.
+
+### File List
+
+- backend/tests/Feature/NoteMoveDeleteTest.php
+- frontend/src/api/__tests__/notes.spec.ts
+- frontend/src/api/notes.ts
+- frontend/src/components/NoteConflictDialog.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/__tests__/NoteConflictDialog.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/note-conflict.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
