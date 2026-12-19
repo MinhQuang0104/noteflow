@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:8d221cce57f865a1a83b45cfa813d709f40b696971dd842bb277c8d9d0887700
 sprint_key: 4-4-chuyển-và-xóa-note-an-toàn
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -172,9 +172,7 @@ human_approval:
   approved_commit: "27b3ecbc669fcbc1c29c056b0a2641773a8df127"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 autopilot:
   schema_version: 1
   authorized_at: "2026-12-15T05:17:23.694Z"
