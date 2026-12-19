@@ -187,6 +187,15 @@ export class NoteApiError<TProblem extends NoteProblemDetails = NoteProblemDetai
   }
 }
 
+/**
+ * True for a 404 answer: the note (or, for a create, its notebook) does not
+ * exist for the owner. It is distinct from a network failure, which never
+ * produces a NoteApiError, and from a 422 validation error.
+ */
+export function isNoteNotFoundError(error: unknown): error is NoteApiError {
+  return error instanceof NoteApiError && error.status === 404
+}
+
 interface ProblemParsers<TProblem extends NoteProblemDetails> {
   /** Parses a 409 or 423 problem body. */
   state?: (value: unknown) => TProblem | undefined
