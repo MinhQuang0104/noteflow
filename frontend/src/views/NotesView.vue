@@ -14,6 +14,7 @@ import {
   type NotebookListResult,
 } from '../api/notebooks'
 import { getNotebookNotes, type Note, type NoteListResult } from '../api/notes'
+import NoteConflictDialog from '../components/NoteConflictDialog.vue'
 import NoteDeleteDialog from '../components/NoteDeleteDialog.vue'
 import NoteEditor from '../components/NoteEditor.vue'
 import NoteMoveDialog from '../components/NoteMoveDialog.vue'
@@ -324,6 +325,7 @@ const pendingDrafts = computed(() =>
 function draftMark(record: NoteDraftRecord | undefined): string | null {
   if (!record || record.status === 'saved') return null
   if (record.status === 'conflict') return 'Xung đột'
+  if (record.status === 'remote_deleted') return 'Đã bị xóa'
   if (record.status === 'error' || record.status === 'blocked') return 'Lỗi lưu'
   return 'Chưa lưu'
 }
@@ -340,7 +342,7 @@ const showEditor = computed(() => !isNarrow.value || effectivePane.value === 'ed
 /** Failed saves of notes whose editor is not on screen. */
 const failedElsewhere = computed(() =>
   ownDrafts.value.filter((record) =>
-    ['error', 'blocked', 'conflict', 'quarantined'].includes(record.status) &&
+    ['error', 'blocked', 'conflict', 'quarantined', 'remote_deleted'].includes(record.status) &&
     (record !== openDraft.value || !showEditor.value),
   ),
 )
@@ -488,6 +490,99 @@ async function handleDeleteNote() {
   } finally {
     noteDialogBusy.value = false
   }
+}
+
+// Whole-note conflict dialog: it belongs to the open note only and never covers another note.
+const conflictKey = ref<string | null>(null)
+const conflictBusy = ref(false)
+const conflictError = ref<string | null>(null)
+
+const conflictDraft = computed<NoteDraftRecord | null>(() =>
+  conflictKey.value ? drafts.getDraft(conflictKey.value) ?? null : null,
+)
+const conflictSnapshot = computed(() => conflictDraft.value?.conflictSnapshot ?? null)
+const conflictOpen = computed(() =>
+  conflictKey.value !== null && conflictKey.value === noteKey.value && conflictSnapshot.value !== null,
+)
+
+function hasConflict(record: NoteDraftRecord | undefined): boolean {
+  return record?.status === 'conflict' && record.conflictSnapshot !== null
+}
+
+function openConflictDialog() {
+  const key = noteKey.value
+  if (!key || !hasConflict(drafts.getDraft(key))) return
+  conflictKey.value = key
+  conflictError.value = null
+  conflictBusy.value = false
+}
+
+function closeConflictDialog() {
+  conflictKey.value = null
+  conflictError.value = null
+}
+
+/** From the list marker: the note opens in the editor first, then its own dialog. */
+function openConflictFromList(note: Note) {
+  handleSelectNote(note)
+  openConflictDialog()
+}
+
+// The dialog never outlives the note it is about, nor the conflict itself.
+watch(noteKey, (key) => {
+  if (conflictKey.value !== null && key !== conflictKey.value) closeConflictDialog()
+})
+watch(conflictSnapshot, (snapshot) => {
+  if (conflictKey.value !== null && snapshot === null && !conflictBusy.value) closeConflictDialog()
+})
+
+async function handleConflictConfirm(payload: {
+  choice: 'local' | 'saved'
+  expectedContentVersion: number
+  expectedClientRevision: number
+}) {
+  const key = conflictKey.value
+  if (!key || conflictBusy.value) return
+  conflictBusy.value = true
+  conflictError.value = null
+  try {
+    const outcome = await drafts.resolveConflict(
+      key,
+      payload.choice,
+      payload.expectedContentVersion,
+      payload.expectedClientRevision,
+    )
+    if (outcome === 'resolved') {
+      closeConflictDialog()
+    } else if (outcome === 'conflict') {
+      conflictError.value = 'Ghi chú lại thay đổi ở nơi khác. Hãy xem bản đã lưu mới và chọn lại.'
+    } else if (outcome === 'pending') {
+      conflictError.value = 'Chưa xác định được kết quả lưu. Xác nhận lại sẽ gửi lại đúng yêu cầu cũ.'
+    } else if (outcome === 'failed') {
+      conflictError.value = 'Chưa lưu được lựa chọn. Bản nháp và bản đã lưu vẫn được giữ.'
+    } else {
+      conflictError.value = 'Bản xung đột không còn khớp. Chưa có gì được lưu; hãy chọn lại.'
+    }
+  } finally {
+    conflictBusy.value = false
+    // A resolved or vanished conflict leaves nothing to show.
+    if (conflictKey.value !== null && !hasConflict(drafts.getDraft(conflictKey.value))) closeConflictDialog()
+  }
+}
+
+/** The owner confirmed closing a remote-deleted draft: it is dropped and the view moves on. */
+async function handleDiscardRemoteDeleted() {
+  const key = noteKey.value
+  if (!key || !drafts.discardRemoteDeleted(key)) return
+  const remaining = notes.value.filter((n) => n.id !== key)
+  const next = remaining[0] ?? null
+  if (next) drafts.hydrate(next)
+  noteKey.value = next ? next.id : null
+  if (isNarrow.value) pane.value = 'list'
+  writeLocation('replace')
+  await nextTick()
+  const target = next ? noteItemRefs.get(next.id) : emptyCreateRef.value ?? createNoteButtonRef.value
+  target?.focus()
 }
 
 // Leaving the route or the workspace never waits for a save.
@@ -1155,11 +1250,12 @@ async function retryLoad() {
                 class="rounded-lg p-2.5 transition"
                 :class="noteKey === note.id ? 'bg-indigo-50/70 border border-indigo-200/60' : 'hover:bg-slate-50'"
               >
+                <div class="flex items-start gap-2">
                 <button
                   :ref="(el) => setNoteItemRef(note.id, el)"
                   type="button"
                   :data-testid="'note-item-' + note.id"
-                  class="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+                  class="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
                   @click="handleSelectNote(note)"
                 >
                   <div class="flex items-center justify-between gap-2">
@@ -1171,7 +1267,7 @@ async function retryLoad() {
                       {{ note.label }}
                     </span>
                     <span
-                      v-if="draftMark(drafts.getDraft(note.id))"
+                      v-if="draftMark(drafts.getDraft(note.id)) && !hasConflict(drafts.getDraft(note.id))"
                       :data-testid="'note-mark-' + note.id"
                       class="shrink-0 text-[10px] font-semibold text-amber-700"
                     >
@@ -1186,6 +1282,18 @@ async function retryLoad() {
                     {{ getExcerpt(note.body) }}
                   </p>
                 </button>
+                <!-- A conflict marker opens that note's own conflict dialog. -->
+                <button
+                  v-if="hasConflict(drafts.getDraft(note.id))"
+                  type="button"
+                  :data-testid="'note-conflict-marker-' + note.id"
+                  :aria-label="'Giải quyết xung đột ghi chú ' + note.label"
+                  class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-amber-700"
+                  @click="openConflictFromList(note)"
+                >
+                  Xung đột
+                </button>
+                </div>
               </li>
             </ul>
           </div>
@@ -1209,6 +1317,8 @@ async function retryLoad() {
             @back="showPane('list')"
             @move-request="openNoteDialog('move')"
             @delete-request="openNoteDialog('delete')"
+            @conflict-request="openConflictDialog"
+            @discard-request="handleDiscardRemoteDeleted"
           />
           <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
             <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
@@ -1232,6 +1342,19 @@ async function retryLoad() {
       </section>
     </div>
 
+    <NoteConflictDialog
+      v-if="conflictOpen && conflictDraft && conflictSnapshot"
+      :local-title="conflictDraft.title"
+      :local-body="conflictDraft.body"
+      :saved-title="conflictSnapshot.title"
+      :saved-body="conflictSnapshot.body"
+      :saved-content-version="conflictSnapshot.content_version"
+      :client-revision="conflictDraft.clientRevision"
+      :busy="conflictBusy"
+      :error="conflictError"
+      @confirm="handleConflictConfirm"
+      @close="closeConflictDialog"
+    />
     <NoteMoveDialog
       v-if="noteDialog === 'move' && managedDraft"
       :notebooks="orderedNotebooks"

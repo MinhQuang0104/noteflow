@@ -1755,4 +1755,247 @@ test('cancelling a delete changes nothing and a failed delete keeps the note, it
   view.wrapper.unmount()
 })
 
+// Story 4.5: whole-note conflict dialog and remote-delete notice.
+const LOCAL_BODY = 'Bản nháp trên máy này'
+const savedSnapshot: Note = {
+  ...noteA,
+  title: 'Ghi chú A từ thiết bị khác',
+  body: 'Nội dung đã lưu từ thiết bị khác',
+  label: 'Ghi chú A từ thiết bị khác',
+  row_version: 2,
+  content_version: 2,
+}
+
+function versionConflict(snapshot: Note) {
+  return new notesApi.NoteApiError('Ghi chú đã thay đổi.', 409, {
+    message: 'Ghi chú đã thay đổi.',
+    code: 'version_conflict',
+    resource_id: snapshot.id,
+    current_version: snapshot.content_version,
+    current_snapshot: snapshot,
+  })
+}
+
+/** Note A has an edit whose save the server refused as a conflict with `savedSnapshot`. */
+async function setupConflict() {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict(savedSnapshot))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+  return { ...view, find, updateSpy }
+}
+
+test('a conflict shows a notice in its editor and a marker on its list row, without opening the dialog', async () => {
+  const view = await setupConflict()
+
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-conflict-notice').exists()).toBe(true)
+  expect(view.find('note-conflict-open').text()).toBe('Giải quyết xung đột')
+  expect(view.find(`note-conflict-marker-${noteA.id}`).text()).toBe('Xung đột')
+  expect(view.find(`note-conflict-marker-${noteB.id}`).exists()).toBe(false)
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  // The draft stays as typed; nothing is merged.
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  view.wrapper.unmount()
+})
+
+test('the dialog shows both versions, no default choice, and Escape closes it without a change', async () => {
+  const view = await setupConflict()
+
+  await view.click('note-conflict-open')
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  expect(view.find('note-conflict-local-body').text()).toBe(LOCAL_BODY)
+  expect(view.find('note-conflict-saved-title').text()).toBe(savedSnapshot.title)
+  expect(view.find('note-conflict-saved-body').text()).toBe(savedSnapshot.body)
+  expect((view.find('note-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
+
+  await view.find('note-conflict-dialog').trigger('keydown', { key: 'Escape' })
+  await flushPromises()
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-conflict-notice').exists()).toBe(true)
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  view.wrapper.unmount()
+})
+
+test('choosing the saved version shows the saved text marked saved without sending a request', async () => {
+  const view = await setupConflict()
+
+  await view.click('note-conflict-open')
+  await view.find('note-conflict-choice-saved').setValue()
+  await view.click('note-conflict-confirm')
+
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  expect(view.find('note-conflict-notice').exists()).toBe(false)
+  expect(view.find(`note-conflict-marker-${noteA.id}`).exists()).toBe(false)
+  expect(view.title().value).toBe(savedSnapshot.title)
+  expect(view.body().value).toBe(savedSnapshot.body)
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+
+  view.wrapper.unmount()
+})
+
+test('choosing the local version shows "Đã lưu" only after the acknowledgement', async () => {
+  const view = await setupConflict()
+  let acknowledge!: (value: Awaited<ReturnType<typeof notesApi.updateNote>>) => void
+  view.updateSpy.mockReturnValueOnce(new Promise((resolve) => { acknowledge = resolve }))
+
+  await view.click('note-conflict-open')
+  await view.find('note-conflict-choice-local').setValue()
+  await view.click('note-conflict-confirm')
+
+  // One whole-note save on top of the saved snapshot the owner saw; not acknowledged yet.
+  expect(view.updateSpy).toHaveBeenCalledTimes(2)
+  expect(view.updateSpy).toHaveBeenLastCalledWith(noteA.id, expect.objectContaining({
+    base_version: savedSnapshot.content_version,
+    title: noteA.title,
+    body: LOCAL_BODY,
+  }))
+  expect(view.find('note-save-status').text()).toBe('Đang lưu…')
+  expect(view.find('note-save-status').text()).not.toBe('Đã lưu')
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+
+  acknowledge({
+    note: { ...savedSnapshot, title: noteA.title, body: LOCAL_BODY, row_version: 3, content_version: 3 },
+    account_revision: 3,
+    data_epoch: 1,
+  })
+  await flushPromises()
+
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  expect(view.find('note-conflict-notice').exists()).toBe(false)
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  view.wrapper.unmount()
+})
+
+test('a server change after the choice shows a new conflict with the newer saved version', async () => {
+  const view = await setupConflict()
+  const newer: Note = { ...savedSnapshot, body: 'Bản lưu mới hơn nữa', row_version: 3, content_version: 3 }
+  view.updateSpy.mockRejectedValueOnce(versionConflict(newer))
+
+  await view.click('note-conflict-open')
+  await view.find('note-conflict-choice-local').setValue()
+  await view.click('note-conflict-confirm')
+
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  expect(view.find('note-conflict-error').text()).toContain('lại thay đổi ở nơi khác')
+  expect(view.find('note-conflict-saved-body').text()).toBe('Bản lưu mới hơn nữa')
+  expect((view.find('note-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
+
+  view.wrapper.unmount()
+})
+
+test('the dialog opens from the list marker on that note only and never over another open note', async () => {
+  const view = await setupConflict()
+
+  // Another note is open: no dialog and no conflict notice cover it.
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  expect(view.find('note-conflict-notice').exists()).toBe(false)
+  expect(view.find(`note-conflict-marker-${noteA.id}`).exists()).toBe(true)
+
+  // The marker brings its own note into the editor first, then opens its dialog.
+  await view.click(`note-conflict-marker-${noteA.id}`)
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  expect(view.find('note-conflict-local-body').text()).toBe(LOCAL_BODY)
+
+  // Leaving that note closes the dialog instead of keeping it over another note.
+  await view.find('note-conflict-close').trigger('click')
+  await view.click('note-conflict-open')
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
+  expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})
+
+async function setupRemoteDeleted() {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+    .mockRejectedValue(new notesApi.NoteApiError('Không tìm thấy ghi chú.', 404))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+  return { ...view, find, updateSpy }
+}
+
+test('a remote-deleted note shows the notice with its text read-only and no further save', async () => {
+  const view = await setupRemoteDeleted()
+
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-remote-deleted-notice').text()).toContain('đã bị xóa ở thiết bị khác')
+  expect(view.find(`note-mark-${noteA.id}`).text()).toBe('Đã bị xóa')
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.body().value).toBe(LOCAL_BODY)
+  expect(view.title().readOnly).toBe(true)
+  expect(view.body().readOnly).toBe(true)
+  expect(view.find('note-menu-button').exists()).toBe(false)
+  expect(view.find('note-conflict-notice').exists()).toBe(false)
+
+  // Typing into it changes nothing and sends nothing.
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Gõ thêm')
+  expect(useNoteDraftsStore().getDraft(noteA.id)?.body).toBe(LOCAL_BODY)
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+
+  view.wrapper.unmount()
+})
+
+test('the copy action copies the title and body of the remote-deleted draft', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const view = await setupRemoteDeleted()
+
+  await view.click('note-remote-deleted-copy')
+
+  expect(writeText).toHaveBeenCalledWith(`Ghi chú A\n\n${LOCAL_BODY}`)
+  expect(view.find('note-remote-deleted-copy-status').text()).toContain('Đã sao chép')
+
+  writeText.mockRejectedValueOnce(new Error('denied'))
+  await view.click('note-remote-deleted-copy')
+  expect(view.find('note-remote-deleted-copy-status').text()).toContain('Không sao chép được')
+
+  view.wrapper.unmount()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('closing a remote-deleted draft asks to discard it and then removes the note from the view', async () => {
+  const view = await setupRemoteDeleted()
+
+  await view.click('note-remote-deleted-close')
+  expect(view.find('note-remote-deleted-confirm').exists()).toBe(true)
+  // Keeping it changes nothing.
+  await view.click('note-remote-deleted-keep')
+  expect(view.find('note-remote-deleted-confirm').exists()).toBe(false)
+  expect(view.find('note-remote-deleted-notice').exists()).toBe(true)
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  await view.click('note-remote-deleted-close')
+  await view.click('note-remote-deleted-discard')
+
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(false)
+  expect(view.find('note-remote-deleted-notice').exists()).toBe(false)
+  expect(useNoteDraftsStore().getDraft(noteA.id)).toBeUndefined()
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+
+  view.wrapper.unmount()
+})
+
 
