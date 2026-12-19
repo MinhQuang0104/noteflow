@@ -196,6 +196,9 @@ test('builder emits a Claude worker contract with pinned model, settings and lau
     assert.equal(settings.permissions.defaultMode, 'dontAsk')
     assert.ok(settings.permissions.allow.includes('Bash(node --test src/a.test.js)'))
     assert.ok(settings.permissions.allow.includes('Edit'))
+    // Windows workers often pick the PowerShell tool for worker_done (Story 4.5): both shells may run orca orchestration, never orca terminal.
+    for (const rule of ['Bash(orca orchestration *)', 'PowerShell(orca orchestration *)']) assert.ok(settings.permissions.allow.includes(rule), rule)
+    assert.equal(settings.permissions.allow.some(rule => /orca terminal/.test(rule)), false)
     for (const denied of ['Bash(git commit*)', 'Bash(git push*)', 'Bash(gh *)', 'Bash(orca terminal *)', 'Bash(node .agents/scripts/v4-story-runner.mjs*)']) {
       assert.ok(settings.permissions.deny.includes(denied), denied)
     }

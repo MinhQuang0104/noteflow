@@ -85,6 +85,11 @@ the Plan wins.
   record `COMPLETED`. The owner-payload steps `scope-form`, `approve-scope` and
   `complete` need no claim: they read the `PROVISIONAL_DONE` record. Do not
   re-claim before `record-complete`.
+  After a manual `finalize-story.mjs finalize` outside the chain driver,
+  `record-complete` refuses `NO_PROVISIONAL_RECORD`, because only the driver merges
+  the Story into `chain` and marks it `PROVISIONAL_DONE`. Rerun the chain
+  (`node .agents/scripts/v4-overnight.mjs run --chain`) so the driver does that
+  BEFORE the owner runs the Human Gate.
 - **Promote.** `node .agents/scripts/v4-chain.mjs promote --through <id>` (Lead or
   driver) needs every Story up to `<id>` done and no merely `PROVISIONAL_DONE`
   Story below that commit; it pushes only `promote/<id>` and opens the pull
