@@ -62,7 +62,7 @@ The receipt is digest-bound to the Plan, so it is the authority; the Plan can
 only add a review requirement (`review.required: true`), never waive one. This
 is stricter than the original wording for Stories without slice risk, where
 `sliceReviewRequired` alone never reads the receipt. Shared helper:
-`noReviewFinalReady` in `v4-finalization-contract.mjs` (with
+`noReviewFinalReady` in `finalization-contract.mjs` (with
 `sliceReviewRequired` moved there).
 
 T1 observation (real `prepareAction` → `checkpointImplementation` →
@@ -94,7 +94,7 @@ separated-plan tests).
   for anything else.
 - Keep `REVIEW_RECEIPT_REQUIRED` for `reviewed` without a review receipt.
 - Rule 2's receipt cross-check may live in a shared helper (exported from
-  `check-story-finalization.mjs` or moved to `v4-finalization-contract.mjs`);
+  `check-story-finalization.mjs` or moved to `finalization-contract.mjs`);
   do not duplicate `sliceReviewRequired`.
 
 ### T3 — Finalization
@@ -109,7 +109,7 @@ Files: `check-story-finalization.mjs`, `check-story-finalization.test.mjs`.
   receipt state). Rewrite the P2.1 tests that built that state to use the real
   `verified` + `review.required: false` shape.
 - Receipt kinds already follow status (`receiptKindsForStatus` in
-  `v4-finalization-contract.mjs`: `verified` → implementation + verification);
+  `finalization-contract.mjs`: `verified` → implementation + verification);
   confirm the finalization receipt, Done Gate summary and scope digests accept
   a `verified` slice without other changes, or stop and report.
 

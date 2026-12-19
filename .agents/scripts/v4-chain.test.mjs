@@ -45,7 +45,7 @@ test('authorize creates the chain branch and worktree and commits the authorizat
   assert.equal(auth.approver_type, 'human')
   assert.deepEqual(auth.forbidden_review_flags, [])
   assert.deepEqual(auth.stories, [{ id: '9.1', sprint_key: '9-1-fresh', plan_normative_digest: f.plan.story.normative_digest,
-    budgets: { max_rework_per_slice: 2, max_minutes_per_slice: 120 } }])
+    budgets: { max_rework_per_slice: 2, max_minutes_per_slice: 120, max_extension_minutes_per_slice: 120 } }])
 })
 
 test('authorize stores the chosen expiry and forbidden flags and reuses the chain worktree', t => {
@@ -75,7 +75,7 @@ test('re-authorize keeps the chain id and replaces the file with the new queue',
   assert.equal(second.chainId, 'night-1')
   assert.equal(second.replaced, true)
   const auth = JSON.parse(readFileSync(path.join(f.worktree, CHAIN_AUTHORIZATION_PATH), 'utf8'))
-  assert.deepEqual(auth.stories[0].budgets, { max_slices: 1, max_rework_per_slice: 3, max_minutes_per_slice: 30 })
+  assert.deepEqual(auth.stories[0].budgets, { max_slices: 1, max_rework_per_slice: 3, max_minutes_per_slice: 30, max_extension_minutes_per_slice: 120 })
   assert.equal(git(f.root, 'rev-parse', 'chain~1'), first.commit)
 })
 

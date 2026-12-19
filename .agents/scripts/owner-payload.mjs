@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -13,7 +12,7 @@ import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { readRegistryRecord, registryPaths } from './story-registry.mjs'
 import { readProvisionalRecord } from './v4-chain-authorization.mjs'
-import { Refusal, changeEvidence, handoffPaths, isObject, pinned, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
+import { Refusal, buildReworkRequest, changeEvidence, handoffPaths, isObject, kernelPath, kernelScript, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
 
 export { evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './v4-plan-template.mjs'
 
@@ -27,15 +26,13 @@ const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
 const VENDORS = ['codex', 'claude']
 const JUDGMENTS = ['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED']
-const RUNNER = '.agents/scripts/v4-story-runner.mjs'
-const REGISTRY = '.agents/scripts/story-registry.mjs'
-// Only code that an owner operation executes is pinned. Feature maps and verification
-// recipes are Story-owned data that the diff review and the kernel already cover.
-const PINNED_PATHS = ['.agents/scripts', '.agents/config']
+// Every command runs the canonical kernel by absolute path; a Story's branch copy of the scripts never executes.
+const RUNNER = kernelPath('v4-story-runner.mjs')
+const REGISTRY = kernelPath('story-registry.mjs')
 export const PAYLOAD_FILE = '{{PAYLOAD_FILE}}'
-// The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5). The kernel default allows no
-// rework, and an authorization cannot be raised afterwards.
-export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120 })
+// The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5), plus the ceiling for the Lead's own time extensions (V4 loosening P2,
+// decision Q6: 120 minutes). The kernel default allows no rework and no extension, and an authorization cannot be raised afterwards.
+export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120, max_extension_minutes_per_slice: 120 })
 
 const text = value => typeof value === 'string' && value.trim().length > 0
 
@@ -53,31 +50,6 @@ function gitOutput(root, args, failure) {
   return result.stdout.trim()
 }
 
-/**
- * The executed control-plane code of a Story checkout must be code the owner already
- * accepted: the commit pinned at claim, or the integration-branch commit the Story last
- * merged (a detour PR changes it mid-Story).
- */
-export function pinStatus(worktree, controlPlaneCommit = null) {
-  const untracked = gitOutput(worktree, ['ls-files', '--others', '--exclude-standard', '--', ...PINNED_PATHS])
-  if (untracked) return { status: 'DRIFT', basis: null, paths: untracked.split(/\r?\n/) }
-  const { integrationBranch } = loadBranching()
-  const candidates = controlPlaneCommit ? [['controlPlaneCommit', controlPlaneCommit]] : []
-  for (const ref of [`refs/heads/${integrationBranch}`, `refs/remotes/origin/${integrationBranch}`]) {
-    if (git(worktree, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status !== 0) continue
-    const base = git(worktree, ['merge-base', 'HEAD', ref])
-    if (base.status === 0) candidates.push([ref, base.stdout.trim()])
-  }
-  let paths = []
-  for (const [basis, commit] of candidates) {
-    const diff = git(worktree, ['diff', '--no-ext-diff', '--name-only', commit, '--', ...PINNED_PATHS])
-    if (diff.status !== 0) continue
-    paths = diff.stdout.split(/\r?\n/).filter(Boolean)
-    if (!paths.length) return { status: 'PINNED', basis, commit, paths: [] }
-  }
-  return { status: 'DRIFT', basis: null, paths }
-}
-
 // ---------- Story context ----------
 
 function readPlan(worktree, storyId) {
@@ -87,15 +59,13 @@ function readPlan(worktree, storyId) {
   return { source, plan: frontmatter(source) }
 }
 
-function worktreeContext(worktree, storyId, choice, controlPlaneCommit = null) {
+function worktreeContext(worktree, storyId, choice) {
   if (!pointerIdle(worktree)) refuse('BLOCKED', 'V3_POINTER_NOT_IDLE')
   const checkout = storyCheckoutState(worktree, storyId)
   if (checkout.status !== 'READY') refuse(checkout.status, checkout.reasons?.[0] ?? 'WRONG_CHECKOUT')
-  const pin = pinStatus(worktree, controlPlaneCommit)
-  if (pin.status !== 'PINNED') refuse('BLOCKED', 'CONTROL_PLANE_DRIFT', { paths: pin.paths })
   const head = gitOutput(worktree, ['rev-parse', 'HEAD'])
   if (choice.expectedHead !== undefined && choice.expectedHead !== head) refuse('STALE', 'EXPECTED_HEAD_MISMATCH', { head })
-  return { worktree: path.resolve(worktree), head, pin, ...readPlan(worktree, storyId) }
+  return { worktree: path.resolve(worktree), head, ...readPlan(worktree, storyId) }
 }
 
 function claimedContext(root, storyId, choice) {
@@ -103,7 +73,7 @@ function claimedContext(root, storyId, choice) {
   if (loaded.status !== 'READY') refuse(loaded.status, loaded.reasons[0])
   const { record } = loaded
   if (!existsSync(record.worktree)) refuse('BLOCKED', 'WORKTREE_ORPHANED')
-  return { record, ...worktreeContext(record.worktree, storyId, choice, record.controlPlaneCommit) }
+  return { record, ...worktreeContext(record.worktree, storyId, choice) }
 }
 
 function branchWorktree(root, branch) {
@@ -121,7 +91,7 @@ function gateContext(root, storyId, choice) {
   if (!record) return claimedContext(root, storyId, choice)
   const worktree = record.worktree ?? branchWorktree(root, record.branch)
   if (!worktree || !existsSync(worktree)) refuse('BLOCKED', 'WORKTREE_ORPHANED')
-  return { provisional: true, ...worktreeContext(worktree, storyId, choice, record.controlPlaneCommit ?? record.chainBaseCommit) }
+  return { provisional: true, ...worktreeContext(worktree, storyId, choice) }
 }
 
 function requireClean(context) {
@@ -140,7 +110,7 @@ const runner = (context, storyId, ...args) =>
   ({ cwd: context.worktree, script: RUNNER, args: ['run', storyId, '--expected-head', context.head, ...args] })
 const ready = (operation, storyId, context, summary, steps, extra = {}) => ({
   status: 'READY', reasons: [], operation, storyId, worktree: context.worktree, head: context.head,
-  ...(context.record ? { generation: context.record.generation } : {}), ...(context.provisional ? { provisional: true } : {}), pin: context.pin, summary, steps, ...extra
+  ...(context.record ? { generation: context.record.generation } : {}), ...(context.provisional ? { provisional: true } : {}), summary, steps, ...extra
 })
 
 // ---------- Verification handoff and change evidence ----------
@@ -157,7 +127,7 @@ function runPrepare(context, storyId, request) {
   try {
     const file = path.join(directory, 'prepare.json')
     writeFileSync(file, JSON.stringify(request))
-    return pinned(context.worktree, RUNNER, ['run', storyId, '--expected-head', context.head, '--operation', 'prepare', '--input', file])
+    return kernelScript(context.worktree, 'v4-story-runner.mjs', ['run', storyId, '--expected-head', context.head, '--operation', 'prepare', '--input', file])
   } finally { rmSync(directory, { recursive: true, force: true }) }
 }
 
@@ -266,7 +236,7 @@ function claim(root, storyId, choice) {
 function start(root, storyId, choice) {
   const context = claimedContext(root, storyId, choice)
   if (context.plan.next_action?.kind !== 'start_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
-  const checked = pinned(context.worktree, '.agents/scripts/start-story.mjs', ['check', storyId, '--expected-head', context.head])
+  const checked = kernelScript(context.worktree, 'start-story.mjs', ['check', storyId, '--expected-head', context.head])
   if (checked.status !== 'READY') refuse(checked.status, checked.reasons?.[0] ?? 'START_NOT_READY', { startReasons: checked.reasons ?? [] })
   return ready('start', storyId, context, { fingerprint: checked.fingerprint },
     [{ id: 'start', ...runner(context, storyId, '--start-fingerprint', checked.fingerprint) }])
@@ -386,10 +356,7 @@ function rework(root, storyId, choice) {
   if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
   const policy = reviewPolicy(handoff, context.plan, findings, reviewer)
   if (autopilotActive(context.plan) && policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
-  const payload = { story_id: storyId, slice_id: sliceId, action: 'rework_slice', expected_head: context.head,
-    transaction_id: `owner-rework-${randomUUID()}`, maintenance_authorization: 'V4_LITE_REWORK',
-    old_checkpoint_commit: slice.checkpoint_commit, old_receipt_digest: slice.receipt_refs?.implementation?.digest,
-    rework_paths: pending.changed_paths, findings, reviewer, policy, plan_template: reworkPlanTemplate(context.source, storyId, sliceId) }
+  const payload = buildReworkRequest({ storyId, sliceId, source: context.source, head: context.head, findings, reviewer, policy, paths: pending.changed_paths, prefix: 'owner' })
   const fence = autopilotActive(context.plan) ? ['--lead-generation', String(context.record.generation)] : []
   const step = operation => ({ id: operation, ...runner(context, storyId, '--operation', operation, '--input', PAYLOAD_FILE, ...fence), payload })
   return ready('rework', storyId, context, { ...reviewSummary(handoff, policy), findingsBy: choice.findingsBy, findings },
@@ -397,7 +364,7 @@ function rework(root, storyId, choice) {
 }
 
 const completionCheck = (context, storyId) =>
-  pinned(context.worktree, '.agents/scripts/check-story-completion.mjs', ['check', storyId, '--expected-head', context.head])
+  kernelScript(context.worktree, 'check-story-completion.mjs', ['check', storyId, '--expected-head', context.head])
 
 function scopeForm(root, storyId, choice) {
   const context = gateContext(root, storyId, choice)

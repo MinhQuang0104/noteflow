@@ -1,7 +1,7 @@
 import { digest, stableDigest, fixture, run, withFixture, expectStatus } from './check-story-finalization-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 // The persisted NO_REVIEW shape (P2.2): `verified`, no review receipt, no Plan
@@ -135,4 +135,17 @@ test('LOW slice review bound to slice risk digest fails Story risk freshness', (
     reviewRiskDigest: stableDigest({ level: 'LOW' }) }]
 }, f => {
   expectStatus(run(f), 'BLOCKED', 3, 'REVIEW_FRESHNESS_INVALID:A')
+}))
+
+// V4 loosening P3: a dirty test file the soft-scope policy admits is not unrelated worktree drift.
+test('a dirty soft test file is not UNRELATED_WORKTREE_DRIFT, a dirty source file still is', () => withFixture({}, f => {
+  const write = (relative, content) => {
+    mkdirSync(path.dirname(path.join(f.root, relative)), { recursive: true })
+    writeFileSync(path.join(f.root, relative), content)
+  }
+  write('tests/e2e/quick-note.spec.ts', 'consumer test\n')
+  expectStatus(run(f), 'READY', 0)
+  write('src/unrelated.txt', 'drift\n')
+  const drift = run(f)
+  assert.ok(drift.json.reasons.includes('UNRELATED_WORKTREE_DRIFT:src/unrelated.txt'), JSON.stringify(drift.json))
 }))

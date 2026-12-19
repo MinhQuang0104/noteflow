@@ -25,7 +25,7 @@ export function sh(cwd, ...args) {
 // `slices` (optional) lists the Plan slices as { id, executor, paths, dependsOn }; without it the Plan has the one lead slice A over `file`.
 export function planText(id, key, { dependsOn = [], file, slices }) {
   const body = (slices ?? [{ id: 'A', paths: [file] }]).map(slice => `  - id: ${slice.id}\n    status: pending\n${slice.executor ? `    executor: ${slice.executor}\n` : ''}${slice.dependsOn?.length ? `    depends_on: [${slice.dependsOn.join(', ')}]\n` : ''}    scope:\n      paths: [${slice.paths.join(', ')}]\n`).join('')
-  return `---\nschema_version: 2\nstory_id: "${id}"\nsprint_key: ${key}\nreadiness:\n  status: READY\n  dependency_sprint_keys: [${dependsOn.join(', ')}]\nrisk:\n  level: HIGH\n  flags: [SECURITY]\nslices:\n${body}next_action:\n  kind: implement_slice\n  target: A\n---\n# Plan ${id}\n`
+  return `---\nschema_version: 2\nstory_id: "${id}"\nsprint_key: ${key}\nreadiness:\n  status: READY\n  dependency_sprint_keys: [${dependsOn.join(', ')}]\nrisk:\n  level: HIGH\n  flags: [SECURITY]\ncurrent_slice: A\nslices:\n${body}next_action:\n  kind: implement_slice\n  target: A\n---\n# Plan ${id}\n`
 }
 
 export const DEFAULT_STORIES = [{ id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }, { id: '9.2', key: '9-2-two', file: 'backend/app/F2.php', dependsOn: ['9-1-one'] }]
@@ -59,7 +59,7 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
   write(root, '.agent-state/active-run.json', '{"status":"IDLE"}')
   develop.after?.({ root, chainRoot, write, sh })
 
-  const w = { base, root, chainRoot, write, sh, calls: [], registry: new Map(), runner: [], reviewerCalls: [], clock: { now: NOW.getTime(), sleeps: [] },
+  const w = { base, root, chainRoot, write, sh, calls: [], registry: new Map(), runner: [], reviewerCalls: [], actions: [], clock: { now: NOW.getTime(), sleeps: [] },
     script: { status: {}, children: [], reviewers: [], runner: {}, registry: {}, classify: 'HUMAN_GATE_PENDING' }, generation: 1 }
   w.cleanup = () => { spawnSync('git', ['worktree', 'prune'], { cwd: root }); rmSync(base, { recursive: true, force: true }) }
   t.after(w.cleanup)
@@ -77,6 +77,8 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
     if (command === 'docker') return ok('27.0')
     if (command === 'orca') {
       if (args[0] === 'terminal') return w.script.terminal?.(args) ?? ok(`{"handle":"term_${w.calls.length}"}`)
+      // `w.script.orca(args)` answers `orca orchestration ...` with a JSON body; unscripted, Orca is unreachable.
+      if (args[0] === 'orchestration') { const body = w.script.orca?.(args); return body ? ok(JSON.stringify(body)) : { status: 1, stdout: '', stderr: 'orca unreachable', error: null } }
       const get = flag => args[args.indexOf(flag) + 1]
       const id = get('--name').replace('story-', '').replace('-', '.')
       const made = spawnSync('git', ['worktree', 'add', '-q', '-b', get('--branch'), w.wt(id), get('--base-branch')], { cwd: root, encoding: 'utf8', windowsHide: true })
@@ -120,9 +122,11 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
           if (record.chain) { const dir = path.join(root, '.git/noteflow-v4-runs/stories'); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(record)) }
           return ok(JSON.stringify({ status: 'APPLIED', record }))
         }
-        if (rest[0] === 'refresh-scope') {
-          const record = w.registry.get(rest[1]), file = rest[rest.indexOf('--chain-maintenance') + 1]
-          record.scopeRefreshes.push({ chainMaintenance: Number(/maintenance-(\d+)\.json$/.exec(file)[1]) })
+        // The driver derives the claim scope from the committed Plan (V4 loosening P2); unscripted, nothing changed.
+        if (rest[0] === 'refresh-scope') return ok('{"status":"NONE","reasons":["SCOPE_CURRENT"]}')
+        if (rest[0] === 'record-action') {
+          const action = { kind: rest[rest.indexOf('--kind') + 1], detail: JSON.parse(rest[rest.indexOf('--detail') + 1]), generation: Number(rest[rest.indexOf('--generation') + 1]) }
+          w.actions.push(action)
           return ok('{"status":"APPLIED"}')
         }
         if (rest[0] === 'mark-provisional-done') {
@@ -156,7 +160,14 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
 
 export const cont = (kind = 'implement_slice', target = 'A') => ({ status: 'CONTINUE', reasons: [], next_action: { kind, target } })
 export const gate = { status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story', target: 'story' } }
-export const review = (target = 'A') => ({ status: 'STOP', reasons: ['AI_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target } })
+// `rework` is the rework budget the kernel reports with the stop (used of max).
+export const review = (target = 'A', rework = { used: 0, max: 3 }) => ({ status: 'STOP', reasons: ['AI_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target },
+  budgets_remaining: { rework: { ...rework, remaining: Math.max(0, rework.max - rework.used) } } })
+// BUDGET_TIME with `ceiling` minutes of owner ceiling and `granted` of it already used.
+export const timeStop = (target = 'A', { ceiling = 120, granted = 0, elapsed = 130, max = 120 } = {}) => ({ status: 'STOP', reasons: ['BUDGET_TIME'], next_action: { kind: 'implement_slice', target },
+  budgets_remaining: { time: { elapsed_minutes: elapsed, max_minutes: max, remaining_minutes: 0, extension: { ceiling, granted, remaining: Math.max(0, ceiling - granted) } } } })
+// A child that leaves uncommitted work (a usage-limit or crash leftover) instead of committing it.
+export const leaveWip = (file, text = 'wip\n') => ({ effect: (w, cwd) => w.write(cwd, file, text) })
 export const implement = (file, text = 'x\n') => ({ effect: (w, cwd) => w.commit(cwd, file, text, `implement ${file}`) })
 export const writeHandoff = (id, slice) => (w, cwd) => {
   const dir = path.join(cwd, '.agent-state/v4-scratch')

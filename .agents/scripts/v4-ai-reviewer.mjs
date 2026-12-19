@@ -10,7 +10,7 @@ import { exitCodeForStatus } from './v4-story-runner.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
 import { resolveClaude } from './v4-overnight.mjs'
 import { runStreamed } from './v4-child-stream.mjs'
-import { MODEL_TIERS } from './v4-model-tiers.mjs'
+import { MODEL_TIERS } from './v4-child-brief.mjs'
 import { REVIEW_STATUSES, openFindings, previousReview, readReviewHistory, reviewHistoryPath, unchangedScope, unexplainedNewFindings } from './v4-ai-review-history.mjs'
 
 // AI reviewer launcher (night chain C1, .agents/docs/v4-night-chain-design.md §4). It starts a fresh,
@@ -134,7 +134,7 @@ function runClaude(deps, worktree, prompt, model, timeoutMs, streamFile) {
 }
 
 function defaultRecord(worktree, storyId, head, file, leadGeneration) {
-  const result = spawnSync(process.execPath, ['.agents/scripts/v4-story-runner.mjs', 'run', storyId, '--expected-head', head,
+  const result = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'v4-story-runner.mjs'), 'run', storyId, '--expected-head', head,
     '--operation', 'record-review', '--input', file, ...(leadGeneration ? ['--lead-generation', String(leadGeneration)] : [])],
   { cwd: worktree, encoding: 'utf8', windowsHide: true, timeout: 300000, maxBuffer: 64 * 1024 * 1024 })
   try { return JSON.parse(result.stdout.trim().split(/\r?\n/).pop()) } catch { return stop('ERROR', 'RECORD_OUTPUT_UNPARSEABLE') }

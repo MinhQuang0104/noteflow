@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
+import { softClassifier } from './scope-policy.mjs'
 import {
   inspectStory,
   normativeDigest,
@@ -12,9 +13,10 @@ import {
   readReceiptForAttempt,
   validateTaskSlices
 } from './check-artifact-contract.mjs'
-import { stableFinalizationDigest, validateFinalizationReceipt } from './finalization-contract.mjs'
 import {
   inferCanonicalApplicability,
+  stableFinalizationDigest,
+  validateFinalizationReceipt,
   LEGACY_REVIEW_RECEIPT_CUTOFF,
   legacyReviewFreshness,
   noReviewFinalReady,
@@ -23,7 +25,7 @@ import {
   reviewEvidenceFreshness,
   reviewReceiptDialect,
   sliceReviewRequired
-} from './v4-finalization-contract.mjs'
+} from './finalization-contract.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40,64}$/
@@ -429,7 +431,7 @@ export function deriveScope(root, storyId, storyPath, slices, expectedHead, resu
   return scope
 }
 
-function inspectWorkingTree(root, result, scopePaths, metadataPaths = []) {
+function inspectWorkingTree(root, result, scopePaths, metadataPaths = [], riskFlags = []) {
   const staged = gitPaths(root, ['diff', '--cached', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_STAGED_PATHS_FAILED')
   const unstaged = gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_UNSTAGED_PATHS_FAILED')
   const untracked = gitPaths(root, ['ls-files', '--others', '--exclude-standard', '--'], 'GIT_UNTRACKED_PATHS_FAILED')
@@ -441,7 +443,9 @@ function inspectWorkingTree(root, result, scopePaths, metadataPaths = []) {
   result.scope.excluded_worktree_paths = excluded
   const relevant = dirty.filter(item => scope.has(item))
   if (relevant.length) issue(result, 'WORKING_SCOPE_DRIFT', 'stale')
-  const unexpected = dirty.filter(item => !scope.has(item) && !allowedMetadata.has(item) &&
+  // Soft scope: dirty test files the policy admits are not unrelated drift (any flagged slice turns this off).
+  const soft = softClassifier({ sliceScope: scopePaths, sliceFlags: riskFlags })
+  const unexpected = dirty.filter(item => !scope.has(item) && !allowedMetadata.has(item) && !soft(item) &&
     item !== 'AGENTS.md' && !item.startsWith('.agents/') && !item.startsWith('docs/superpowers/') &&
     !item.startsWith('_bmad-output/implementation-artifacts/receipts/') &&
     !item.startsWith('.agent-state/v4-observations/'))
@@ -891,7 +895,8 @@ export function inspectFinalization(root, storyId, expectedHead) {
   aggregateAcEvidence(story, plan, details, result)
 
   const scope = deriveScope(root, storyId, plan.story.path, details, expectedHead, result)
-  inspectWorkingTree(root, result, scope.paths.map(item => item.path), [planPath, plan.story.path])
+  const riskFlags = [...(plan.risk?.flags ?? []), ...(plan.slices ?? []).flatMap(slice => slice?.risk?.flags ?? [])]
+  inspectWorkingTree(root, result, scope.paths.map(item => item.path), [planPath, plan.story.path], riskFlags)
   checkHumanApproval(plan, result)
   const recovery = classifyFinalizationRecovery(root, storyId, expectedHead)
   result.recovery_classification = recovery.classification

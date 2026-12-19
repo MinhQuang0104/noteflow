@@ -30,7 +30,7 @@ function seedSources(fixture) {
     '.agents/docs/v4-artifact-contract.md',
     '.agents/skills/v4-story-runner/actions/implement-slice.md',
     '.agents/skills/v4-story-runner/references/implementation-techniques.md', '.agents/skills/v4-story-runner/references/runner-payloads.md',
-    '.agents/skills/v4-story-runner/references/agy-executor.md',
+    '.agents/skills/v4-story-runner/references/worker-executor.md',
     '.agents/skills/v4-story-runner/references/recovery.md',
   ]) write(fixture.root, relative, `fixture instruction: ${relative}\n`)
   write(fixture.root, '.agents/templates/worker-contract.md', TEMPLATE)
@@ -130,6 +130,8 @@ test('builder emits a deterministic AGY contract from projected context', () => 
     assert.match(bytes, /"Worker role" section only/)
     assert.match(bytes, /sha256=SHA256_HEX_OF_THAT_REPORT_FILE/)
     assert.doesNotMatch(bytes, /V3 policy\./)
+    assert.match(bytes, /soft globs[^]*outside your scope are admitted and recorded/)
+    assert.match(bytes, /everything else outside scope fails the gate/)
 
     const second = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
     assert.equal(second.status, 0, second.stderr)
@@ -275,5 +277,23 @@ test('builder keeps the Antigravity contract and emits no launch for an agy slic
     assert.equal(result.json.executor, 'agy')
     assert.equal(Object.hasOwn(result.json, 'launch'), false)
     assert.match(readFileSync(out, 'utf8'), /V3\.2 Antigravity loop; Run run-1/)
+  } finally { fixture.cleanup() }
+})
+
+test('--resume-wip adds the resumed-work section and changes nothing else about the contract', () => {
+  const { fixture, preamble, expectedHead } = agyFixture()
+  try {
+    const out = path.join(fixture.root, '.orca-contract', 'contract.md')
+    const plain = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
+    assert.equal(plain.status, 0, JSON.stringify(plain))
+    const plainBytes = readFileSync(out, 'utf8')
+    assert.doesNotMatch(plainBytes, /Resumed work/)
+    const resumed = run(fixture, [...buildArgs(fixture, preamble, out, expectedHead), '--resume-wip'])
+    assert.equal(resumed.status, 0, JSON.stringify(resumed))
+    const bytes = readFileSync(out, 'utf8')
+    assert.ok(bytes.startsWith(plainBytes))
+    assert.match(bytes.slice(plainBytes.length), /## Resumed work[^]*earlier work[^]*continue from them, do not redo them, and stay within the expected scope/)
+    assert.notEqual(resumed.json.contract_sha256, plain.json.contract_sha256)
+    assert.deepEqual(resumed.json.allow, plain.json.allow)
   } finally { fixture.cleanup() }
 })

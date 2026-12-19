@@ -358,7 +358,7 @@ for (const [name, edit, reason] of [
   } finally { fixture.cleanup() }
 })
 
-test('unsupported schema', () => withFixture(f => editPlan(f, 'schema_version: 1', 'schema_version: 3'), 'INVALID', 3, 'UNSUPPORTED_SCHEMA'))
+test('unsupported schema', () => withFixture(f => editPlan(f, 'schema_version: 1', 'schema_version: 3'), 'INVALID', 3, 'PLAN_SCHEMA_UNSUPPORTED'))
 test('story ID mismatch', () => withFixture(f => editPlan(f, 'story_id: "9.1"', 'story_id: "9.2"'), 'INVALID', 3, 'STORY_ID_MISMATCH'))
 test('missing Plan', () => { const f = fixture(); try { assert.equal(check(f.root, '9.2').json.status, 'INVALID') } finally { rmSync(f.root, { recursive: true, force: true }) } })
 test('missing source', () => withFixture(f => rmSync(path.join(f.root, 'docs/product/epics.md')), 'INVALID', 3, 'SOURCE_MISSING'))
@@ -491,4 +491,17 @@ test('every judgment flag a Plan risk flag maps to is accepted by check-escalati
   assert.equal(canonicalRiskFlag('time_invariant'), 'TIME_INVARIANT')
   assert.equal(canonicalRiskFlag(' Time-Invariant '), 'TIME_INVARIANT')
   assert.equal(canonicalRiskFlag('clock_drift'), null)
+})
+
+test('autopilot budgets accept the optional max_extension_minutes_per_slice within 0-480 and reject the rest', () => {
+  const budgets = extra => `  budgets:\n    max_slices: 1\n    max_rework_per_slice: 1\n    max_minutes_per_slice: 60\n${extra}`
+  const block = f => extra => `autopilot:\n  schema_version: 1\n  authorized_at: "2026-10-08T00:00:00.000Z"\n  authorized_plan_digest: sha256:${'a'.repeat(64)}\n  authorized_head: ${f.sha}\n${budgets(extra)}  lead_vendor: claude\n  revoked: false\nblockers: []`
+  for (const [extra, ok] of [['', true], ['    max_extension_minutes_per_slice: 120\n', true], ['    max_extension_minutes_per_slice: 0\n', true], ['    max_extension_minutes_per_slice: 481\n', false], ['    max_extension_minutes_per_slice: -1\n', false], ['    max_extension_minutes_per_slice: 1.5\n', false], ['    max_surprise: 1\n', false]]) {
+    const f = fixture()
+    try {
+      editPlan(f, 'blockers: []', block(f)(extra))
+      const reasons = check(f.root).json.reasons ?? []
+      assert.equal(reasons.includes('AUTOPILOT_INVALID'), !ok, `${extra} ${JSON.stringify(reasons)}`)
+    } finally { rmSync(f.root, { recursive: true, force: true }) }
+  }
 })

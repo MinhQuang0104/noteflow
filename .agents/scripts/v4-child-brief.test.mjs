@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { CHILD_SAFETY_RULES, RULE_DIRTY_FRESH, RULE_DIRTY_RESUME, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
+import { CHILD_SAFETY_RULES, RULE_DIRTY_RECONCILE, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
 import { childPrompt } from './v4-overnight.mjs'
 import { reviewPrepPrompt } from './v4-overnight-chain.mjs'
 
@@ -23,14 +23,15 @@ const story = { id: '9.1', worktree: REPO, generation: 3 }
 const statusFor = (kind, target) => ({ status: 'CONTINUE', reasons: [], next_action: { kind: kind === 'review_prep' ? 'verify_slice' : kind, target } })
 const render = (kind, target, resume = false) => renderChildBrief({ worktree: REPO, story, status: statusFor(kind, target), head: 'abc123', kind, slice: target, resume, planText: PLAN, dirty: [' M backend/app/A.php'] })
 
-test('every kind carries every child safety rule and the matching dirty-worktree variant, in the brief and the prompt', () => {
+test('every kind carries every child safety rule and the one reconcile rule, in the brief and the prompt', () => {
   for (const kind of KINDS) for (const target of ['A', 'B', 'C']) for (const resume of [false, true]) {
     const brief = render(kind, target, resume)
     const rules = childSafetyRules(story, { resume })
     for (const rule of CHILD_SAFETY_RULES) assert.ok(brief.includes(rule), `${kind}/${target} brief misses a rule: ${rule.slice(0, 50)}`)
     for (const rule of rules) assert.ok(brief.includes(rule), `${kind}/${target}/${resume} brief misses ${rule.slice(0, 50)}`)
-    assert.ok(brief.includes(resume ? RULE_DIRTY_RESUME : RULE_DIRTY_FRESH))
-    assert.equal(brief.includes(resume ? RULE_DIRTY_FRESH : RULE_DIRTY_RESUME), false)
+    assert.ok(brief.includes(RULE_DIRTY_RECONCILE))
+    assert.match(RULE_DIRTY_RECONCILE, /v4-reconcile\.mjs.*WIP_IN_SCOPE.*never delete.*WIP_OUT_OF_SCOPE/)
+    assert.doesNotMatch(RULE_DIRTY_RECONCILE, /the owner decides whether to resume or discard/)
     const prompt = childPrompt(story, statusFor(kind, target), 'abc123', { resume, brief: { relative: '.agent-state/v4-scratch/child-brief-x.md' } })
     for (const rule of rules) assert.ok(prompt.includes(rule), `prompt misses ${rule.slice(0, 50)}`)
   }
@@ -80,10 +81,11 @@ test('sections are chosen by kind', () => {
   assert.match(names('finalize_story', 'A'), /actions\/finalize-story\.md/)
   assert.match(names('complete_story', 'A'), /actions\/complete-story\.md/)
   assert.doesNotMatch(names('implement_slice', 'A'), /transport/)
-  assert.match(names('implement_slice', 'B'), /agy-executor\.md/)
+  assert.match(names('implement_slice', 'B'), /worker-executor\.md/)
   assert.match(names('implement_slice', 'B'), /claude-worker-transport\.md/)
   assert.doesNotMatch(names('implement_slice', 'B'), /agy-transport\.md/)
-  assert.match(names('verify_slice', 'C'), /agy-transport\.md/)
+  assert.match(names('verify_slice', 'C'), /claude-worker-transport\.md/)
+  assert.doesNotMatch(names('verify_slice', 'C'), /agy-transport\.md/)
   assert.doesNotMatch(names('review_prep', 'B'), /transport/)
   assert.doesNotMatch(names('finalize_story', 'B'), /transport/)
   for (const kind of KINDS) {

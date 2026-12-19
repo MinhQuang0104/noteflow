@@ -4,23 +4,25 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontmatter } from './check-story-plan.mjs'
 import { validateObligationEvidence, validateReviewPayload } from './check-artifact-contract.mjs'
-import { actionFingerprint } from './v4-action-kernel.mjs'
-import { exitCodeForStatus, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
+import { actionFingerprint, reworkDependents } from './v4-action-kernel.mjs'
+import { exitCodeForStatus, extensionInput, leadAuthority, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
+import { decideReviewOutcome } from './v4-review-policy.mjs'
 import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
-import { Refusal, changeEvidence, checkpointPlanTemplate, handoffPaths, isObject, planRelative, refuse, reviewPlanTemplate, same }
+import { Refusal, assertIndependentFindings, buildReworkRequest, changeEvidence, checkpointPlanTemplate, handoffPaths, isObject, kernelPath, planRelative, refuse, reviewPlanTemplate, same }
   from './v4-plan-template.mjs'
 
-// Builds the Lead's own Runner payload files (implement_slice, verify_slice, record-review) from
+// Builds the Lead's own Runner payload files (implement_slice, verify_slice, record-review, and under an authorization rework and extend) from
 // the Story checkout and a small Lead evidence file, so a session no longer copies a per-Story
 // builder from an earlier scratchpad. It writes only the payload file, never runs the Runner and
 // never builds an owner operation (that is owner-payload.mjs, which a Lead never runs). Every
 // refusal is early feedback; the Story's own kernel decides. Recipes: runner-payloads.md.
 
 const STORY_ID = /^\d+\.\d+$/
-const OPERATIONS = ['implement', 'verify', 'review']
+const OPERATIONS = ['implement', 'verify', 'review', 'rework', 'extend']
+const HUMAN = Object.freeze({ type: 'human', vendor: null, independent: false })
 const JUDGMENTS = ['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED']
 const VENDORS = ['codex', 'claude']
-const RUNNER = '.agents/scripts/v4-story-runner.mjs'
+const RUNNER = kernelPath('v4-story-runner.mjs')
 const MAX_TIMEOUT_MS = 120000
 const USAGE = 'LEAD_PAYLOAD_USAGE'
 
@@ -213,7 +215,68 @@ function review(context, storyId, input) {
   return payload
 }
 
-const BUILDERS = { implement, verify, review }
+// ---------- Lead recovery actions (V4 loosening P2) ----------
+// Only under a valid Plan `autopilot` authorization or a covering chain authorization, within its budgets, and each followed by a
+// `record-action` command so the report lists it. The kernel and the registry remain authoritative; a refusal here is early feedback.
+
+const REGISTRY = kernelPath('story-registry.mjs')
+const recordCommand = (storyId, generation, kind, detail) =>
+  ['node', REGISTRY, 'record-action', storyId, '--generation', String(generation), '--kind', kind, '--detail', `'${JSON.stringify(detail)}'`].join(' ')
+
+function requireAuthority(context, storyId) {
+  const authority = leadAuthority(context.root, storyId)
+  if (authority.status !== 'READY') refuse('BLOCKED', authority.reasons[0] ?? 'NO_AUTHORIZATION')
+  return authority
+}
+
+/**
+ * input: { findingsBy: 'ai_reviewer' | 'human' | 'lead', findings, reviewer? } (reviewer: the AI reviewer's own object, required for
+ * ai_reviewer). Refuses the Lead's own review of a Lead-authored slice (REWORK_SELF_REVIEW_FORBIDDEN) and a spent rework budget.
+ */
+function rework(context, storyId, input, options) {
+  const authority = requireAuthority(context, storyId)
+  if (!options.leadGeneration) refuse('INVALID', 'LEAD_GENERATION_REQUIRED')
+  if (authority.budgets.rework.remaining <= 0) refuse('BLOCKED', 'BUDGET_REWORK', { rework: authority.budgets.rework })
+  requireStep(context, 'verify_slice', 'checkpointed')
+  if (dirtyPaths(context.root).length) refuse('BLOCKED', 'DIRTY_WORKTREE')
+  if (!['ai_reviewer', 'human', 'lead'].includes(input.findingsBy)) refuse('INVALID', 'FINDINGS_AUTHOR_REQUIRED')
+  if (!Array.isArray(input.findings) || !input.findings.length) refuse('INVALID', 'REVIEW_FINDINGS_REQUIRED')
+  const { executor, sliceId, slice } = context
+  const reviewer = input.findingsBy === 'human' ? { ...HUMAN }
+    : input.findingsBy === 'lead' ? { type: 'lead', vendor: authority.record?.lead?.vendor ?? 'claude', independent: isWorkerExecutor(executor) }
+      : isObject(input.reviewer) ? { ...input.reviewer, type: 'ai_reviewer' } : refuse('INVALID', 'REVIEWER_REQUIRED')
+  assertIndependentFindings(reviewer, executor)
+  const errors = validateReviewPayload({ judgment: 'CHANGES_REQUIRED', reviewer, findings: input.findings }, executor, { chain: authority.kind === 'chain' })
+  if (errors.length) refuse(errors[0] === 'REVIEW_FINDINGS_OPEN' ? 'BLOCKED' : 'INVALID', errors[0])
+  if (!input.findings.some(item => item.class === 'VALID')) refuse('BLOCKED', 'REWORK_NOT_ALLOWED', { policy: 'no VALID finding' })
+  const { pending } = verifyHandoff(context, storyId, {})
+  if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
+  const policy = decideReviewOutcome({ risk: { level: pending.risk, flags: pending.judgment_flags ?? [] }, executor, reviewer, findings: input.findings,
+    verification: pending.verification, focusedEvidence: pending.focused_evidence ?? [], attemptId: slice.current_attempt?.attempt_id ?? 1, autopilot: true })
+  if (policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
+  // Deterministic, so a rebuilt payload keeps the preview of its prepare call (withPreview compares the bodies).
+  const transactionId = `lead-rework-${actionFingerprint({ head: context.head, sliceId, findings: input.findings, reviewer }).replace(/^sha256:/, '').slice(0, 24)}`
+  const request = buildReworkRequest({ storyId, sliceId, source: context.source, head: context.head, findings: input.findings, reviewer, policy, paths: pending.changed_paths, prefix: 'lead', transactionId })
+  const attempt = (slice.current_attempt?.attempt_id ?? 1) + 1
+  const detail = { slice: sliceId, attempt, findings: request.findings.map(item => item.id), reviewer: reviewer.type, budget: { used: attempt - 1, max: authority.budgets.rework.max } }
+  return { payload: request, record: recordCommand(storyId, options.leadGeneration, 'REWORK', detail) }
+}
+
+/** input: { minutes }. A Plan-autopilot Story is extended by the owner operation `--extend-autopilot`; a chain Story by the registry. */
+function extend(context, storyId, input, options) {
+  const authority = requireAuthority(context, storyId)
+  if (!options.leadGeneration) refuse('INVALID', 'LEAD_GENERATION_REQUIRED')
+  const extension = { action: 'extend_autopilot', story_id: storyId, slice_id: context.plan.current_slice, minutes: input.minutes }
+  const accepted = extensionInput(extension, storyId, { ...context.plan, autopilot: authority.authority }, { ceiling: true, record: authority.record })
+  if (accepted.error) refuse('INVALID', accepted.error, { extension: authority.budgets.time.extension })
+  const detail = { slice: accepted.slice_id, minutes: accepted.minutes, ceiling: authority.budgets.time.extension.ceiling, granted: authority.budgets.time.extension.granted + accepted.minutes }
+  const record = recordCommand(storyId, options.leadGeneration, 'EXTEND', detail)
+  const grant = authority.kind === 'autopilot'
+    ? [['node', RUNNER, 'run', storyId, '--expected-head', context.head, '--extend-autopilot', `'${JSON.stringify(extension)}'`].join(' ')] : []
+  return { slice: accepted.slice_id, minutes: accepted.minutes, kind: authority.kind, next: [...grant, record] }
+}
+
+const BUILDERS = { implement, verify, review, rework }
 const defaultOut = (operation, storyId, sliceId) => {
   const paths = handoffPaths(storyId, sliceId)
   return operation === 'verify' ? paths.payload : paths.payload.replace(/-verify\.json$/, `-${operation}.json`)
@@ -227,14 +290,20 @@ export function buildLeadPayload(root, operation, storyId, input = {}, options =
     if (!isObject(input)) refuse('INVALID', 'INPUT_INVALID')
     if (options.leadGeneration !== undefined && !(Number.isSafeInteger(options.leadGeneration) && options.leadGeneration > 0)) refuse('INVALID', 'LEAD_GENERATION_INVALID')
     const context = storyContext(path.resolve(root), storyId)
+    if (operation === 'extend') {
+      const built = extend(context, storyId, input, options)
+      return { status: 'READY', reasons: [], operation, storyId, sliceId: built.slice, head: context.head, minutes: built.minutes, authority: built.kind, next: built.next }
+    }
     const out = path.resolve(context.root, options.out ?? defaultOut(operation, storyId, context.sliceId))
-    const payload = withPreview(out, BUILDERS[operation](context, storyId, input))
+    const built = BUILDERS[operation](context, storyId, input, options)
+    const payload = withPreview(out, operation === 'rework' ? built.payload : built)
     mkdirSync(path.dirname(out), { recursive: true })
     writeFileSync(out, JSON.stringify(payload, null, 2) + '\n')
     const command = (op) => runnerCommand(context, storyId, op, out, options.leadGeneration)
     const next = operation === 'review' ? [command('record-review')]
-      : payload.preview ? [command(operation === 'implement' ? 'checkpoint' : 'verify')]
-        : [command('prepare'), `add the returned preview to ${out} (rerun this builder), then ${operation === 'implement' ? 'checkpoint' : 'verify'}`]
+      : operation === 'rework' ? [...(payload.preview ? [] : [command('prepare-rework'), `add the returned preview to ${out} (rerun this builder with --preview-from)`]), command('apply-rework'), built.record]
+        : payload.preview ? [command(operation === 'implement' ? 'checkpoint' : 'verify')]
+          : [command('prepare'), `add the returned preview to ${out} (rerun this builder), then ${operation === 'implement' ? 'checkpoint' : 'verify'}`]
     return { status: 'READY', reasons: [], operation, storyId, sliceId: context.sliceId, head: context.head, out,
       preview: Boolean(payload.preview), ...(operation === 'implement' ? { ownedPaths: payload.owned_paths.length } : {}),
       ...(operation === 'verify' ? { resultFile: path.resolve(context.root, handoffPaths(storyId, context.sliceId).result) } : {}), next }
@@ -255,13 +324,14 @@ export function attachPreview(file, prepareResult) {
 function main(argv) {
   const [operation, storyId, ...tail] = argv
   const options = {}
-  let inputFile, prepareFile
+  let inputFile, prepareFile, minutes
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], value = tail[index + 1]
     if (flag === '--input' && value && !inputFile) inputFile = tail[++index]
     else if (flag === '--out' && value && !options.out) options.out = tail[++index]
     else if (flag === '--lead-generation' && /^[1-9]\d*$/.test(value ?? '') && options.leadGeneration === undefined) options.leadGeneration = Number(tail[++index])
     else if (flag === '--preview-from' && value && !prepareFile) prepareFile = tail[++index]
+    else if (flag === '--minutes' && /^[1-9]\d*$/.test(value ?? '') && minutes === undefined) minutes = Number(tail[++index])
     else return { status: 'INVALID', reasons: [USAGE] }
   }
   if (!operation || !storyId) return { status: 'INVALID', reasons: [USAGE] }
@@ -269,6 +339,7 @@ function main(argv) {
   if (inputFile) {
     try { input = JSON.parse(readFileSync(path.resolve(inputFile), 'utf8')) } catch { return { status: 'INVALID', reasons: ['INPUT_INVALID'] } }
   }
+  if (minutes !== undefined) input = { ...input, minutes }
   const root = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim()
   if (prepareFile) {
     // Attaches the preview first, so one call finishes the two-step operation's payload.

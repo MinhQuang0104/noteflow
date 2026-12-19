@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { softClassifier } from './scope-policy.mjs'
 
 // Mechanical V3 worker scope gate: every path changed since the dispatch base must
 // fall inside the contract's allowed scope. It never accepts work; PASS only means
@@ -15,7 +16,7 @@ const SHA256 = /^[0-9a-f]{64}$/
 const CONTRACT_PATH = '.orca-contract/contract.md'
 const DELIVERY_PATHS = new Set([CONTRACT_PATH, '.orca-contract/checks.json'])
 const MAX_OUTPUT = 64 * 1024 * 1024
-const USAGE = 'USAGE: check --worktree <path> --base <sha> --allow <path|dir/> [--allow ...] [--contract-sha256 <hex>] [--forbid-commits]'
+const USAGE = 'USAGE: check --worktree <path> --base <sha> --allow <path|dir/> [--allow ...] [--contract-sha256 <hex>] [--forbid-commits] [--risk-flag <flag>]'
 
 function git(root, args) {
   return spawnSync('git', ['-c', 'core.quotepath=off', ...args], {
@@ -77,7 +78,7 @@ function contractDigest(root) {
 export function inspectScope(worktree, base, allowedInput, options = {}) {
   const result = {
     schema: SCHEMA, status: 'ERROR', worktree, base, head: null, commitsSinceBase: null,
-    allowed: [], changed: [], violations: [], reasons: [], limitations: ['gitignored paths are not inspected']
+    allowed: [], admitted: [], changed: [], violations: [], reasons: [], limitations: ['gitignored paths are not inspected']
   }
   const allowed = allowedInput.map(normalizeAllowed)
   if (!SHA.test(base ?? '') || !allowed.length || allowed.includes(null) ||
@@ -104,6 +105,11 @@ export function inspectScope(worktree, base, allowedInput, options = {}) {
     for (const entry of result.changed) {
       if (DELIVERY_PATHS.has(entry.path) && entry.sources.includes('untracked')) continue
       if (!isAllowed(entry.path, result.allowed)) {
+        // Soft scope: an unallowed test-file add or modify is admitted and recorded; a delete still fails.
+        if (typeof options.soft === 'function' && !entry.sources.includes('deleted') && options.soft(entry.path)) {
+          result.admitted.push(entry.path)
+          continue
+        }
         result.violations.push({ path: entry.path, reason: entry.sources.includes('deleted') ? 'OUT_OF_SCOPE_DELETE' : 'OUT_OF_SCOPE_CHANGE' })
       }
     }
@@ -113,6 +119,7 @@ export function inspectScope(worktree, base, allowedInput, options = {}) {
         result.violations.push({ path: CONTRACT_PATH, reason: digest === null ? 'CONTRACT_MISSING' : 'CONTRACT_MODIFIED' })
       }
     }
+    result.admitted.sort()
     result.status = result.violations.length ? 'FAIL' : 'PASS'
   } catch (error) {
     if (!(error instanceof ScopeError)) throw error
@@ -124,7 +131,7 @@ export function inspectScope(worktree, base, allowedInput, options = {}) {
 
 export function parseArguments(argv) {
   const [verb, ...rest] = argv
-  const parsed = { worktree: null, base: null, allowed: [], contractSha256: null, forbidCommits: false }
+  const parsed = { worktree: null, base: null, allowed: [], riskFlags: [], contractSha256: null, forbidCommits: false }
   if (verb !== 'check') return null
   for (let index = 0; index < rest.length; index++) {
     const flag = rest[index]
@@ -137,6 +144,7 @@ export function parseArguments(argv) {
     if (flag === '--worktree' && parsed.worktree === null) parsed.worktree = value
     else if (flag === '--base' && parsed.base === null) parsed.base = value
     else if (flag === '--allow') parsed.allowed.push(value)
+    else if (flag === '--risk-flag') parsed.riskFlags.push(value)
     else if (flag === '--contract-sha256' && parsed.contractSha256 === null) parsed.contractSha256 = value
     else return null
   }
@@ -149,7 +157,8 @@ function main() {
     return { schema: SCHEMA, status: 'INVALID', violations: [], reasons: [USAGE] }
   }
   return inspectScope(path.resolve(parsed.worktree), parsed.base, parsed.allowed, {
-    contractSha256: parsed.contractSha256, forbidCommits: parsed.forbidCommits
+    contractSha256: parsed.contractSha256, forbidCommits: parsed.forbidCommits,
+    soft: softClassifier({ sliceScope: parsed.allowed, sliceFlags: parsed.riskFlags })
   })
 }
 

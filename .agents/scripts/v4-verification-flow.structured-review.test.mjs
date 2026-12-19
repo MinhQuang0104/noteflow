@@ -8,7 +8,7 @@ import path from 'node:path'
 import { receiptDigest, validateReceipt } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { recordSliceReview, verifySlice } from './v4-action-kernel.mjs'
-import { digestValue } from './v4-finalization-contract.mjs'
+import { digestValue } from './finalization-contract.mjs'
 import { transactionIdentity } from './v4-slice-transaction.mjs'
 
 test('kernel-written review receipts round-trip through the finalization gate', async () => {

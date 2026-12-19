@@ -141,9 +141,8 @@ that lists the Story:
 - a dependency in `dependency_sprint_keys` is satisfied by `done`, **or** by
   `review` when the registry says `PROVISIONAL_DONE` on this chain and the
   dependency's chain merge commit is an ancestor of `HEAD`;
-- `controlPlaneCommit` is pinned to the chain commit the Story starts from.
-  Control-plane changes reach the chain only through sync (§6), so a running
-  Story keeps its pin.
+- `controlPlaneCommit` records the chain commit the Story starts from. It is informational (P4): a Story always
+  runs the canonical kernel, the chain worktree's `.agents/scripts` after the sync (§6), by absolute path.
 
 ## 4. AI reviewer
 
@@ -209,7 +208,7 @@ chain-authorized Story:
 - **Sync.** At every run start the driver merges `develop` into `chain`. A
   conflict stops the run for the owner (never resolved automatically), as
   `MERGE_CONFLICT` today.
-- **Anchors.** After each Story merge the driver commits a feature-map anchor
+- **Anchors.** (Loosening P2/P5b: no pre-Story anchoring of new Plan paths; claim scope is derived from the committed Plan by `refresh-scope --derive`; the report has a "Lead actions" section.) After each Story merge the driver commits a feature-map anchor
   refresh on `chain` (`chore(chain): refresh anchors after <id>`). This replaces
   the separate anchor pull request per Story.
 
@@ -233,13 +232,21 @@ chain-authorized Story:
 
 ## 8. Usage limit (NC-7)
 
-Headless children end when the account hits its usage limit; today the driver
-stops that Story with `CHILD_ENDED:<reason>`. In chain mode the driver
-recognizes the limit result, waits until the reset time it reports (or polls
-rarely with backoff when none is given), and reruns the same action with a
-fresh child. Partial uncommitted work from the ended child is kept only if the
-resume guidance (MVP §11.4 item 4) accepts it; otherwise the run parks the
-Story with the inventory listed.
+Headless children end when the account hits its usage limit. In chain mode the
+driver (`withUsageLimit`) recognizes the limit result, waits until the reset time
+it reports (or backs off 15/30/60 min when none is given), and reruns the same
+action with a fresh child. The pause is not run time: after each sleep the run
+deadline moves by the time slept (cap 8 h of pauses per run). When the reset lies
+past the deadline, or the pauses would pass the cap, the run stops with
+`USAGE_LIMIT_SUSPENDED` (a run stop, not a Story park) and writes
+`<git-common-dir>/noteflow-v4-runs/limit-pause.json` (`resetAt`, `story`, `label`);
+a later `run --chain` waits until `resetAt` before its first child and clears the
+file. Partial uncommitted work from the ended child is kept: before every child the
+driver reconciles (`v4-reconcile.mjs`): in-scope WIP is continued by the next
+child, changed WIP counts as progress, WIP outside the scope parks the Story with
+the path list, and a dead worker is redispatched on its Task (≤ 2 restarts per
+attempt). The slice time budget counts active minutes from the registry ledger, so
+pauses and idle nights never burn it.
 
 ## 9. Safety model
 
@@ -368,11 +375,10 @@ Deviations from the sections above, as built:
 - Review-prep for AI review is a restricted child that only runs the verify half and leaves the handoff plus a `...-review-commands.json`.
 - Maintenance refresh skips records that need no scope change: a record with empty `paths_added` and `paths_removed` is logged `NO_SCOPE_CHANGE`, and one whose paths the claim's `declaredScope` already reflects is logged `ALREADY_APPLIED`; neither calls `refresh-scope`, so an old record no longer parks a later run with `MAINTENANCE_RECORD_NOT_CURRENT` after the Plan moved. Only a record that still changes the scope is sent, and a stale one still parks.
 - Slice time window (pilot 2026-12-13): a slice with a `baseline_commit` descending from the authorized head measures `elapsed_minutes` from its own first commit after that baseline (scope-path filter, else the first commit after it), so a later slice sharing scope paths with an earlier one no longer inherits the earlier slice's start. Budget-stop owner text now says a new `authorize` only reaches Stories started after it.
-- Driver tools come from the driver, kernel commands from the Story pin (pilot 2026-12-13): the AI reviewer runs by absolute path from the driver's own script directory (`driverNode`), with cwd = the Story worktree, so a Story started before a driver change cannot reject a newer reviewer flag (`--history-file` made Story 4.3 park with `AI_REVIEW_INVALID`). `story-registry`, `v4-story-runner` and `check-*` still run the copy pinned in the Story worktree; the reviewer records through that pinned kernel.
+- Canonical kernel (P4, replaces the pilot 2026-12-13 pin rule): every kernel command (`story-registry`, `v4-story-runner`, `start-story`, `check-*`) runs `<kernelDir>/<script>` by absolute path with cwd = the Story worktree. `kernelDir` is the chain worktree's `.agents/scripts` once the sync has merged the integration branch, else the canonical checkout's. The AI reviewer (`driverNode`) runs the driver's own copy. A Story's branch copy of `.agents/scripts` never executes. The child settings are generated per run (`<run dir>/settings.json`) from `overnight-settings.json` with the same absolute paths and no relative `.agents/scripts` allow.
 - Claim-free morning gate: the `PROVISIONAL_DONE` record also stores `worktree` and `controlPlaneCommit`. With no claim, `owner-payload.mjs` `scope-form`, `approve-scope` and `complete` take the Story worktree and pin from that record (an older record: the worktree checked out on its `branch`, and `chainBaseCommit` as pin). The payload has no `generation` and is marked provisional. A claim, when one exists, is used as before; every other owner-payload operation still needs one.
 - Report: "AI-approved slices" also reads first-attempt receipts (`<slice>-review.json`), not only `<slice>-review-attempt-<n>.json`. For a Story finished in an earlier run of the same chain, the stats say so and show chain totals from that chain's earlier `report.json` files (rework rounds, review sessions, minutes, known cost).
-- Stale pinned kernel: when the driver resumes a claimed chain Story whose `controlPlaneCommit` differs from the chain tip in `.agents/scripts` or `.agents/config`, it adds the Run event `PINNED_KERNEL_STALE` (number of changed kernel files and the first five names; `unknown` if git fails). Warning only; the Story is not parked.
-- Live view: the children and the AI reviewer stream to `<run dir>/*.stream.jsonl` and `v4-child-view.mjs` shows the latest one in an Orca terminal tab (`child-*.json` keeps the final result line). `run --no-view` turns it off. If the tab cannot be opened the run adds `CHILD_VIEW_UNAVAILABLE` once and goes on headless.
+- Live view: the children and the AI reviewer stream to `<run dir>/*.stream.jsonl` and `v4-child-stream.mjs view <file>` shows the latest one in an Orca terminal tab (`child-*.json` keeps the final result line). `run --no-view` turns it off. If the tab cannot be opened the run adds `CHILD_VIEW_UNAVAILABLE` once and goes on headless.
 
 Pilot (two Stories with a real dependency) ran 2026-12-13; see §16. The rest of Epic 4 and 5 is not yet run.
 
@@ -388,12 +394,10 @@ the Claude worker slice, AI review finding real defects (draft overwrite on crea
 
 Lessons, with their state:
 
-- **Anchor new Plan paths before a run.** `RECIPE_COVERAGE_MISSING` stopped both Stories at start. Fixed:
-  the driver anchors them (`PLAN_PATHS_ANCHORED`, token lever 3). Confirm on the next run.
-- **A started Story keeps its pinned kernel.** Kernel fixes merged mid-Story do not reach it (`BUDGET_TIME`,
-  reviewer `USAGE`); only driver-side code and a new owner authorization do. Rule: merge every kernel fix
-  before the chain starts its Stories. The driver now warns (`PINNED_KERNEL_STALE`) when it resumes a Story
-  whose pinned kernel differs from the chain tip.
+- **Plan paths need no anchor commit.** `RECIPE_COVERAGE_MISSING` used to stop Stories at start; the driver then anchored them (`PLAN_PATHS_ANCHORED`). Loosening P5b removed both: coverage is derived and the driver no longer commits anchors before a Story (it still refreshes anchors after each merge).
+- **A started Story used to keep its pinned kernel** (`BUDGET_TIME`, reviewer `USAGE`). Fixed by P4: every command
+  runs the canonical kernel, so a kernel fix merged to `develop` reaches a running Story at the next chain sync.
+  The `PINNED_KERNEL_STALE` warning is gone.
 - **Owner decisions that move scope go into the target Plan at once.** The 4.3 split moved epoch-quarantine
   recovery to Story 4.5; the owner then placed it in Story 6.4 (restore), and the 4.5 Plan records that (PR #52).
 - **Child and worker prompts name exact commands.** A child refused undocumented Orca commands. Fixed (PR #44).

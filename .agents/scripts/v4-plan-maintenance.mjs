@@ -66,6 +66,24 @@ export function diffPlans(before, after) {
     slices_changed: [...changed].sort(), executors_changed: executors }
 }
 
+/**
+ * Reasons an autopilot Story's maintenance is more than additive scope: a removed path, an executor change, or any slice
+ * whose shape differs once its scope paths are ignored. Empty means the only change is paths added.
+ */
+export function scopeOnlyViolations(before, after) {
+  const diff = diffPlans(before, after)
+  const reasons = []
+  if (diff.paths_removed.length) reasons.push('PATHS_REMOVED')
+  if (diff.executors_changed.length) reasons.push('EXECUTOR_CHANGED')
+  const stripScope = slice => sliceShape({ ...slice, scope: { ...(slice?.scope ?? {}), paths: [] } })
+  const bySlice = plan => new Map((plan.slices ?? []).map(slice => [slice.id, slice]))
+  const oldSlices = bySlice(before), newSlices = bySlice(after)
+  for (const id of new Set([...oldSlices.keys(), ...newSlices.keys()])) {
+    if (!oldSlices.has(id) || !newSlices.has(id) || stripScope(oldSlices.get(id)) !== stripScope(newSlices.get(id))) reasons.push(`SLICE_CHANGED:${id}`)
+  }
+  return reasons
+}
+
 function existingNumbers(root, storyId) {
   const directory = path.join(root, DIRECTORY)
   if (!existsSync(directory)) return []
@@ -97,7 +115,6 @@ export function recordPlanMaintenance(root, storyId, { reason, beforeCommit, now
     if (!STORY_ID.test(storyId ?? '') || !text(reason) || !text(beforeCommit)) return refuse('INVALID', 'PLAN_MAINTENANCE_INPUT_INVALID')
     root = path.resolve(root)
     const start = storyChainStart(root, storyId)
-    if (!start) return refuse('BLOCKED', 'CHAIN_NOT_COVERED', { detail: ['CHAIN_NOT_STARTED'] })
     const before = git(root, ['rev-parse', '--verify', '--quiet', `${beforeCommit}^{commit}`]).stdout.trim()
     if (!SHA.test(before)) return refuse('INVALID', 'PLAN_MAINTENANCE_BEFORE_UNRESOLVED')
     const relative = planPath(storyId)
@@ -106,19 +123,33 @@ export function recordPlanMaintenance(root, storyId, { reason, beforeCommit, now
     if (beforeText === null || afterText === null) return refuse('BLOCKED', 'PLAN_MISSING')
     const beforePlan = frontmatter(beforeText), afterPlan = frontmatter(afterText)
 
+    // A chain-covered Story is maintained against its chain base. A Story with an active Plan autopilot block (not
+    // revoked) may record a scope-only change against its authorized head: no owner step remains for scope growth.
+    const autopilot = afterPlan.autopilot
+    const autopilotActive = isObject(autopilot) && autopilot.revoked === false && SHA.test(autopilot.authorized_head ?? '')
+    if (!start && !autopilotActive) return refuse('BLOCKED', 'CHAIN_NOT_COVERED', { detail: ['CHAIN_NOT_STARTED'] })
+    const baseCommit = start ? start.chainBaseCommit : autopilot.authorized_head
+
     // Product intent is BMAD-owned: the Story parks instead of the Lead widening it.
     if (beforePlan.story?.normative_digest !== afterPlan.story?.normative_digest) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['STORY_NORMATIVE_DIGEST_CHANGED'] })
-    if (showAt(root, start.chainBaseCommit, EPICS_PATH) !== showAt(root, 'HEAD', EPICS_PATH)) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['EPICS_CHANGED'] })
+    if (showAt(root, baseCommit, EPICS_PATH) !== showAt(root, 'HEAD', EPICS_PATH)) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['EPICS_CHANGED'] })
     const storyFile = afterPlan.story?.path
     const acs = commit => { const source = text(storyFile) ? showAt(root, commit, storyFile) : null; return source === null ? null : JSON.stringify(inspectStory(source).ac) }
-    if (acs(start.chainBaseCommit) !== acs('HEAD')) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['STORY_ACCEPTANCE_CRITERIA_CHANGED'] })
+    if (acs(baseCommit) !== acs('HEAD')) return refuse('BLOCKED', 'PLAN_MAINTENANCE_CHANGES_PRODUCT_INTENT', { detail: ['STORY_ACCEPTANCE_CRITERIA_CHANGED'] })
 
     // Authority blocks are owner evidence or kernel-owned state: maintenance may never rewrite them.
     const touched = AUTHORITY_BLOCKS.filter(key => stableJson(beforePlan[key]) !== stableJson(afterPlan[key]))
     if (touched.length) return refuse('BLOCKED', 'PLAN_MAINTENANCE_TOUCHES_AUTHORITY', { detail: touched })
 
-    const coverage = storyChainCoverage(root, storyId, afterPlan.story?.normative_digest)
-    if (!coverage.covered) return refuse('BLOCKED', 'CHAIN_NOT_COVERED', { detail: coverage.reasons })
+    let coverage
+    if (start) {
+      coverage = storyChainCoverage(root, storyId, afterPlan.story?.normative_digest)
+      if (!coverage.covered) return refuse('BLOCKED', 'CHAIN_NOT_COVERED', { detail: coverage.reasons })
+    } else {
+      const notScopeOnly = scopeOnlyViolations(beforePlan, afterPlan)
+      if (notScopeOnly.length) return refuse('BLOCKED', 'PLAN_MAINTENANCE_NOT_SCOPE_ONLY', { detail: notScopeOnly })
+      coverage = { chainId: `autopilot:${autopilot.authorized_head.slice(0, 12)}` }
+    }
     const checked = validateStoryPlan(root, storyId)
     if (!checked.valid || checked.status !== 'READY') return refuse(checked.status === 'READY' ? 'INVALID' : checked.status, 'PLAN_INVALID', { detail: checked.reasons })
     if (sha256(beforeText) === sha256(afterText)) return refuse('NONE', 'PLAN_MAINTENANCE_NO_CHANGE')
