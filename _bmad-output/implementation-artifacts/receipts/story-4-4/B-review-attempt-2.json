@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "story_id": "4.4",
+  "slice_id": "B",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "9d70111f8864db58a7f9a3be3e5faa25e44669f7",
+  "baseline_commit": "eaefd3b269f55dfacf2d913ab3c6b007578743ed",
+  "subject_digest": "sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536",
+  "created_from_head": "9d70111f8864db58a7f9a3be3e5faa25e44669f7",
+  "changed_paths_sha256": "sha256:c904048a73730107c709ca8328e0791a0ba3eae59f363a58653b4951096c108b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "powershell",
+      "environment": "story-4-4 worktree, Windows 11, 118 passed"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base eaefd3b269f55dfacf2d913ab3c6b007578743ed --head 9d70111f8864db58a7f9a3be3e5faa25e44669f7 --path tests/e2e/quick-note.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Reviewed the correction diff (tests/e2e/quick-note.spec.ts, +6 lines): adds content_version: 1 and membership_version: 1 to the three Note mocks, exactly as finding F-4.4-B-1 requires and nothing else. Focused checks (type-check, lint, unit specs) PASS in verify; the full e2e suite now passes 118/118 including quick-note and note-move-delete specs."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:d3d116a6c9b71c96772bf4c21c2112ff794f041558c12dd870835ad5d5916a6f"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "hunk_index": 1,
+      "body_digest": "sha256:7e3f33ac474ef4c0d595128f37ef7924f6421588f5e0d7e432b1dc2aada5f79c"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "hunk_index": 2,
+      "body_digest": "sha256:7942b9120aaea8767907e38684cfcaabd65cd1a31ebee2b4ff575796602fead4"
+    }
+  ],
+  "scope_digest": "sha256:5d060533f06f1b62d586d16a35eefe095ba511cae1b6f41fd85b1cd14c7b7c67",
+  "risk_context_digest": "sha256:c68a31bf1eda81537feedd1300095cb9fa7d471d2b3f28542ebba36f9e8de150",
+  "reviewed_commit": "9d70111f8864db58a7f9a3be3e5faa25e44669f7",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/NoteMoveDialog.spec.ts src/components/__tests__/NoteDeleteDialog.spec.ts src/views/__tests__/notes.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-move-delete-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "NoteMoveDialog.spec.ts proves the dialog lists only the other notebooks of the owner, \"Chuyển\" is disabled until a target is chosen, cancelling or Escape sends nothing, confirming sends one move, focus is trapped while open and returns to the note menu on close, and a failure shows that the note was not moved",
+      "evidence": [
+        {
+          "check": "frontend-move-delete-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "NoteDeleteDialog.spec.ts proves the dialog names the note label and notebook and says there is no trash, adds a warning that the unsaved draft will be lost only when the note has one, focuses \"Hủy\" by default, traps focus, cancelling or Escape sends nothing and changes nothing, and confirming sends one delete",
+      "evidence": [
+        {
+          "check": "frontend-move-delete-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the editor header menu offers \"Chuyển đến…\" and \"Xóa ghi chú\", a successful move keeps the editor open with its draft and switches the list context to the target notebook, a failed or stale move keeps the note in the source notebook with its draft and no success message, a confirmed delete selects the adjacent note or the empty notebook state and moves focus there, and a failed delete keeps the note, its draft and the selection",
+      "evidence": [
+        {
+          "check": "frontend-move-delete-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-move-delete.spec.ts (move a note with an unsaved edit and see it in the target notebook with its text after reload, cancel a delete and see no change, delete a note with a draft after the draft warning and see it gone after reload with focus on the adjacent note) and the existing notes e2e",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "note-move-delete-view",
+  "purpose": "Story 4.4 slice B note move and delete dialogs, their unit tests and the note move/delete e2e. Kept apart from notes-view so that its placeholder anchors (files slice B creates) never block the verification of a slice that only touches notes-view.",
+  "scope_boundary": "Proves the move and delete dialog unit tests, type-check and lint; does not prove e2e, the notes view, backend behavior or the client.",
+  "covered_paths": [
+    "frontend/src/components/NoteMoveDialog.vue",
+    "frontend/src/components/NoteDeleteDialog.vue",
+    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+    "tests/e2e/note-move-delete.spec.ts"
+  ],
+  "anchor_blobs": {
+    "frontend/src/components/NoteMoveDialog.vue": "0be906691102b3a33c0d0389a7d50625b1d476fa",
+    "frontend/src/components/NoteDeleteDialog.vue": "189ea2f504c217e554ed88c099c8c99f4723e619",
+    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts": "b041cc397160a6c4338d6f7cc52b20bec12e843d",
+    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts": "aa43d496063cd75f8e67fe629d80cceb5e59553c",
+    "tests/e2e/note-move-delete.spec.ts": "70e3b12ca9d60f5f88aa46116b968131b6e4f1a7"
+  }
+}

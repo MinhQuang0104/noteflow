@@ -1107,9 +1107,13 @@ paths:
       summary: Replace the title and body of a note
       description: >-
         Title and body are stored exactly as sent. Clearing all text keeps the
-        note, labelled "Không tiêu đề". An update without a real change keeps
-        row_version and account_revision. A stale base_version returns the
-        current snapshot.
+        note, labelled "Không tiêu đề". base_version is the content_version the
+        client last saw, so a move of the same note never makes the update
+        stale. A real change advances content_version, row_version and
+        account_revision once and keeps membership_version; an update without a
+        real change keeps them all. A stale base_version is a version_conflict
+        whose current_version is the content_version, with the current
+        snapshot.
       security:
         - sanctumCookie: []
       requestBody:
@@ -1141,6 +1145,127 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '404':
           description: Note not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/NoteUpdateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: deleteNote
+      summary: Permanently delete a note
+      description: >-
+        The command travels in the JSON body. The note row is removed: there is
+        no trash, restore or soft-delete state. The delete is refused with a
+        version_conflict carrying the current snapshot, without deleting, when
+        base_content_version or base_membership_version is stale; its
+        current_version is the row_version. A real delete advances
+        account_revision once; an identical command replays its stored
+        acknowledgement and a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteNoteRequest'
+      responses:
+        '200':
+          description: Note deleted or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteDeletionResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Note not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/NoteUpdateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/notes/{id}/move:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: moveNote
+      summary: Move a note to another notebook of the owner
+      description: >-
+        The note keeps its id, title, body and content_version and belongs to
+        exactly one notebook. A real move advances membership_version,
+        row_version and account_revision once. A move to the notebook the note
+        is already in converges without a step. An unknown or another owner's
+        note or notebook is not found. A stale base_membership_version is a
+        version_conflict whose current_version is the membership_version, with
+        the current snapshot. An identical command replays its stored
+        acknowledgement; a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveNoteRequest'
+      responses:
+        '200':
+          description: Note moved, already in the target notebook, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Note or target notebook not found for this owner
           headers:
             Cache-Control:
               $ref: '#/components/headers/PrivateNoStore'
@@ -1241,7 +1366,7 @@ components:
           schema:
             $ref: '#/components/schemas/NotebookDeleteProblemDetails'
     NoteUpdateProblemDetails:
-      description: Note update conflict or state problem
+      description: Note update, move or delete version conflict, or state problem
       headers:
         Cache-Control:
           $ref: '#/components/headers/PrivateNoStore'
@@ -2482,6 +2607,9 @@ components:
         read and never stored into title: the trimmed title when it has a
         non-whitespace character, otherwise the first body line with a
         non-whitespace character (trimmed), otherwise "Không tiêu đề".
+        content_version versions title and body, membership_version versions
+        the notebook, and row_version is the whole-resource revision that
+        advances with either.
       required:
         - id
         - notebook_id
@@ -2489,6 +2617,8 @@ components:
         - body
         - label
         - row_version
+        - content_version
+        - membership_version
         - created_at
         - updated_at
       properties:
@@ -2510,6 +2640,14 @@ components:
         row_version:
           type: integer
           minimum: 1
+        content_version:
+          type: integer
+          minimum: 1
+          description: Version of title and body; PATCH base_version and DELETE base_content_version compare with it.
+        membership_version:
+          type: integer
+          minimum: 1
+          description: Version of the notebook membership; move and DELETE base_membership_version compare with it.
         created_at:
           type: string
           format: date-time
@@ -2588,12 +2726,81 @@ components:
         base_version:
           type: integer
           minimum: 1
+          description: The content_version the client last saw for the note.
         title:
           type: string
           maxLength: 255
         body:
           type: string
           maxLength: 100000
+    MoveNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_membership_version
+        - notebook_id
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_membership_version:
+          type: integer
+          minimum: 1
+          description: The membership_version the client last saw for the note.
+        notebook_id:
+          type: string
+          format: uuid
+          description: The target notebook of the same owner.
+    DeleteNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_content_version
+        - base_membership_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_content_version:
+          type: integer
+          minimum: 1
+          description: The acknowledged content_version of the note.
+        base_membership_version:
+          type: integer
+          minimum: 1
+          description: The acknowledged membership_version of the note.
+    NoteDeletionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_note_id
+        - notebook_id
+        - account_revision
+        - data_epoch
+      properties:
+        deleted_note_id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+          description: The notebook the note belonged to when it was deleted.
+        account_revision:
+          type: integer
+          minimum: 1
+        data_epoch:
+          type: integer
+          minimum: 1
     NoteConflictProblemDetails:
       type: object
       additionalProperties: false

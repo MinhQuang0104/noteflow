@@ -6,6 +6,9 @@ export type NoteListResult = components['schemas']['NoteListResult']
 export type NoteMutationResult = components['schemas']['NoteMutationResult']
 export type CreateNoteRequest = components['schemas']['CreateNoteRequest']
 export type UpdateNoteRequest = components['schemas']['UpdateNoteRequest']
+export type MoveNoteRequest = components['schemas']['MoveNoteRequest']
+export type DeleteNoteRequest = components['schemas']['DeleteNoteRequest']
+export type NoteDeletionResult = components['schemas']['NoteDeletionResult']
 export type StateProblemDetails = components['schemas']['StateProblemDetails']
 export type NoteConflictProblemDetails = components['schemas']['NoteConflictProblemDetails']
 export type NoteContentProblemDetails = components['schemas']['NoteContentProblemDetails']
@@ -22,7 +25,9 @@ export { generateCommandId }
 export const NOTE_SEARCH_MAX_RESULTS = 50
 export const NOTE_SEARCH_MAX_QUERY_LENGTH = 200
 
-const noteKeys = ['id', 'notebook_id', 'title', 'body', 'label', 'row_version', 'created_at', 'updated_at'] as const
+const noteKeys = [
+  'id', 'notebook_id', 'title', 'body', 'label', 'row_version', 'content_version', 'membership_version', 'created_at', 'updated_at',
+] as const
 const searchResultKeys = ['id', 'notebook_id', 'notebook_name', 'label', 'snippet', 'row_version'] as const
 
 const stateProblemCodes: ReadonlySet<string> = new Set(['stale_data_epoch', 'idempotency_key_reused', 'write_fence_active'])
@@ -60,6 +65,8 @@ export function isNote(value: unknown): value is Note {
     typeof value.body === 'string' &&
     isNonEmptyString(value.label) &&
     isPositiveInteger(value.row_version) &&
+    isPositiveInteger(value.content_version) &&
+    isPositiveInteger(value.membership_version) &&
     isNonEmptyString(value.created_at) &&
     isNonEmptyString(value.updated_at)
 }
@@ -73,6 +80,14 @@ export function isNoteMutationResult(value: unknown): value is NoteMutationResul
   return isRecord(value) && hasExactKeys(value, ['note', 'account_revision', 'data_epoch']) &&
     isNote(value.note) &&
     isNonNegativeInteger(value.account_revision) &&
+    isPositiveInteger(value.data_epoch)
+}
+
+export function isNoteDeletionResult(value: unknown): value is NoteDeletionResult {
+  return isRecord(value) && hasExactKeys(value, ['deleted_note_id', 'notebook_id', 'account_revision', 'data_epoch']) &&
+    isNonEmptyString(value.deleted_note_id) &&
+    isNonEmptyString(value.notebook_id) &&
+    isPositiveInteger(value.account_revision) &&
     isPositiveInteger(value.data_epoch)
 }
 
@@ -109,13 +124,24 @@ function parseContentProblem(value: unknown): NoteContentProblemDetails | undefi
   return { message: value.message, code: 'note_empty' }
 }
 
-function parseConflictProblem(value: unknown): NoteConflictProblemDetails | undefined {
+/**
+ * The version a conflict reports is the one the command compared:
+ * content_version for an update, membership_version for a move and
+ * row_version for a delete, which checks both components.
+ */
+type ConflictVersion = (note: Note) => number
+
+const contentVersionOf: ConflictVersion = (note) => note.content_version
+const membershipVersionOf: ConflictVersion = (note) => note.membership_version
+const rowVersionOf: ConflictVersion = (note) => note.row_version
+
+function parseConflictProblem(value: unknown, versionOf: ConflictVersion): NoteConflictProblemDetails | undefined {
   if (!isRecord(value) || !hasExactKeys(value, ['message', 'code', 'resource_id', 'current_version', 'current_snapshot']) ||
     value.code !== 'version_conflict' || typeof value.message !== 'string' ||
     !isNonEmptyString(value.resource_id) || !isPositiveInteger(value.current_version) ||
     !isNote(value.current_snapshot) ||
     value.current_snapshot.id !== value.resource_id ||
-    value.current_snapshot.row_version !== value.current_version) {
+    versionOf(value.current_snapshot) !== value.current_version) {
     return undefined
   }
   return {
@@ -128,7 +154,15 @@ function parseConflictProblem(value: unknown): NoteConflictProblemDetails | unde
 }
 
 export function parseNoteUpdateProblem(value: unknown): NoteUpdateProblemDetails | undefined {
-  return parseStateProblem(value) ?? parseConflictProblem(value)
+  return parseStateProblem(value) ?? parseConflictProblem(value, contentVersionOf)
+}
+
+export function parseNoteMoveProblem(value: unknown): NoteUpdateProblemDetails | undefined {
+  return parseStateProblem(value) ?? parseConflictProblem(value, membershipVersionOf)
+}
+
+export function parseNoteDeleteProblem(value: unknown): NoteUpdateProblemDetails | undefined {
+  return parseStateProblem(value) ?? parseConflictProblem(value, rowVersionOf)
 }
 
 function parseValidationError(value: unknown): ValidationError | undefined {
@@ -260,10 +294,38 @@ export async function createNote(payload: CreateNoteRequest): Promise<NoteMutati
   }, { state: parseStateProblem, unprocessable: parseContentProblem })
 }
 
-/** Replaces title and body at base_version; a stale version carries the current note. */
+/**
+ * Replaces title and body at base_version, which is the content_version; a
+ * move of the same note never makes it stale. A stale version carries the
+ * current note.
+ */
 export async function updateNote(id: string, payload: UpdateNoteRequest): Promise<NoteMutationResult> {
   return request<NoteMutationResult, NoteUpdateProblemDetails>(`/api/v1/notes/${encodeURIComponent(id)}`, isNoteMutationResult, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   }, { state: parseNoteUpdateProblem })
+}
+
+/**
+ * Moves a note to another notebook of the owner at base_membership_version.
+ * The note keeps its id and content; a stale version carries the current note
+ * and an unknown note or notebook is a 404.
+ */
+export async function moveNote(id: string, payload: MoveNoteRequest): Promise<NoteMutationResult> {
+  return request<NoteMutationResult, NoteUpdateProblemDetails>(`/api/v1/notes/${encodeURIComponent(id)}/move`, isNoteMutationResult, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }, { state: parseNoteMoveProblem })
+}
+
+/**
+ * Permanently deletes a note at its acknowledged content and membership
+ * versions; there is no trash. A stale version carries the current note and
+ * nothing is deleted.
+ */
+export async function deleteNote(id: string, payload: DeleteNoteRequest): Promise<NoteDeletionResult> {
+  return request<NoteDeletionResult, NoteUpdateProblemDetails>(`/api/v1/notes/${encodeURIComponent(id)}`, isNoteDeletionResult, {
+    method: 'DELETE',
+    body: JSON.stringify(payload),
+  }, { state: parseNoteDeleteProblem })
 }

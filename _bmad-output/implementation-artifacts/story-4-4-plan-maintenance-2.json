@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "chain_id": "epic4-pilot",
+  "n": 2,
+  "reason": "Slice B scope adds tests/e2e/quick-note.spec.ts: F-4.4-B-1 needs its Note mocks updated (content_version, membership_version); Plan risk flags turn soft admission off",
+  "before_plan_sha256": "3f0a4df0bb37c653eb8c2f619f99f211ee183bd10ae2b0871fb73ec85d2cacdc",
+  "after_plan_sha256": "ed0c122383d378c72695b1306ce1494a1f4bec5b6c56df9713dd16896a063582",
+  "paths_added": [
+    "tests/e2e/quick-note.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "B"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-19T07:54:54.530Z"
+}

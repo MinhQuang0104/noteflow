@@ -1,0 +1,2812 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "5f8c020f61067102282ba5846ca057c826e0b700",
+  "baseline_commit": "3f45a2d31d14ebea3f7c0bf865166b858b8eb2fc",
+  "subject_digest": "sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536",
+  "created_from_head": "5f8c020f61067102282ba5846ca057c826e0b700",
+  "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+  "commands": [
+    {
+      "command": "check:backend-note-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:composer-analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    },
+    {
+      "command": "check:frontend-note-unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-4-4 worktree, branch feature/story-4-4\",\"os\":\"Windows 11\",\"runtime\":\"Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+      "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+      "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+      "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+      "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteApiTest.php",
+      "backend/tests/Feature/NoteConcurrencyTest.php",
+      "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+      "backend/tests/Feature/NoteMoveDeleteTest.php",
+      "backend/tests/Feature/NotePersistenceTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "backend/tests/Feature/NoteUseCasesTest.php",
+      "backend/tests/Feature/NotebookPersistenceTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/__tests__/notes.spec.ts"
+    ],
+    "matchedPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+      "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+      "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+      "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+      "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteApiTest.php",
+      "backend/tests/Feature/NoteConcurrencyTest.php",
+      "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+      "backend/tests/Feature/NoteMoveDeleteTest.php",
+      "backend/tests/Feature/NotePersistenceTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "backend/tests/Feature/NoteUseCasesTest.php",
+      "backend/tests/Feature/NotebookPersistenceTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/__tests__/notes.spec.ts"
+    ],
+    "coveredPaths": [
+      "backend/app/Http/Controllers/NoteController.php",
+      "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+      "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+      "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+      "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+      "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+      "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/NoteContractTest.php",
+      "backend/tests/Feature/NoteApiTest.php",
+      "backend/tests/Feature/NoteConcurrencyTest.php",
+      "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+      "backend/tests/Feature/NoteMoveDeleteTest.php",
+      "backend/tests/Feature/NotePersistenceTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "backend/tests/Feature/NoteUseCasesTest.php",
+      "backend/tests/Feature/NotebookPersistenceTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/notes.spec.ts",
+      "frontend/src/api/notes.ts",
+      "frontend/src/api/schema.generated.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/__tests__/notes.spec.ts"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:062e2dd3554f6db378ffd00914e5759cc21cee25db1f0798e074782c5a3f9e78"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:6e8992faafb0faad9d8a9f3d6c4113a68336df37123e2b208c5642c15d391198"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "backend/tests/Feature/NotebookPersistenceTest.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:33756ff15e131022f22438db3dbe0ca448a83b614d40324238b38620e97c6ab6"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-e06e61ba7f2f-backend-test-1  Healthy",
+            "evidence_ref": "sha256:8958179c5ac6a2024f47086307c442418b0171cb5b436781f7d7ed11632bbb05"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Woohoo! Your API description is valid. 🎉",
+            "evidence_ref": "sha256:3b9678448d025d26053eacfc57046dd70739f814404920b8517b7dbcdfb8af6d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:9586a8bfcf3e1e8af33238765df323e4eaf17c156c9c2d0d05d8140af7e96665"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:bce395aa72b55e71fb132e39d2f89b2817b7a7a87657b5d7ea390cc8b8a4d623"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/views/__tests__/notes.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:8eb3891aeed531686ca6b128f47060f68b6f1a8fdf309203f101c5fd90035745"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:5fdad798b9039037c658ca21aabb92fdf0955034fd3418eb30f2ea4fd9be02dc"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  4 passed (4)",
+            "evidence_ref": "sha256:e6eaa4b95c9ee56835fbe3e95495276fd42b8bb2939d81d1a47d21a75c0fc042"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/app/Http/Controllers/NoteController.php",
+            "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+            "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+            "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+            "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+            "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+            "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+            "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+            "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+            "backend/routes/api.php",
+            "backend/tests/Contract/NoteContractTest.php",
+            "backend/tests/Feature/NoteApiTest.php",
+            "backend/tests/Feature/NoteConcurrencyTest.php",
+            "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+            "backend/tests/Feature/NoteMoveDeleteTest.php",
+            "backend/tests/Feature/NotePersistenceTest.php",
+            "backend/tests/Feature/NoteSearchTest.php",
+            "backend/tests/Feature/NoteUseCasesTest.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:bfda1379b1c8b9b16c45a72ebf8cabc7e1ffb9776bf3908e8f8acb514744fbf9"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-e06e61ba7f2f-backend-test-1  Healthy",
+            "evidence_ref": "sha256:8958179c5ac6a2024f47086307c442418b0171cb5b436781f7d7ed11632bbb05"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Woohoo! Your API description is valid. 🎉",
+            "evidence_ref": "sha256:3b9678448d025d26053eacfc57046dd70739f814404920b8517b7dbcdfb8af6d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/notes.spec.ts",
+            "frontend/src/api/notes.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ab561ce96fb16be7506b82474400fee844b650bd78f0767d6a37330b7db138e2"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:8c457c2e0536690f1775cd61136107122a35cf0eb94af265bfad7960a820d370"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:d204e3e4ac746152c60e1ef3af1c64222df0ffe2101d4b5d70f82fe02a752647"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-e06e61ba7f2f-backend-test-1  Healthy",
+            "evidence_ref": "sha256:8958179c5ac6a2024f47086307c442418b0171cb5b436781f7d7ed11632bbb05"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Woohoo! Your API description is valid. 🎉",
+            "evidence_ref": "sha256:3b9678448d025d26053eacfc57046dd70739f814404920b8517b7dbcdfb8af6d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:e474373202b7f608576e2d4dd8ddd8ca417f9b0ad4586686b018acaad7c40e48"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:e951e95a749106ba9c7d68751af59e964cd1afbf2f61de0e7423844213261f75"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/notes.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/notes.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/notes.ts",
+            "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+            "frontend/src/stores/noteDrafts.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:34e538f689320469782a4aba40e3b438910dea5dd7e2c87275bbfa43a0581e09"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:5fdad798b9039037c658ca21aabb92fdf0955034fd3418eb30f2ea4fd9be02dc"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:f324f7a217b6b16befc8b64f3bf88098856861a1b51be60682c80c45fadf4bd4"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-e06e61ba7f2f-backend-test-1  Healthy",
+            "evidence_ref": "sha256:8958179c5ac6a2024f47086307c442418b0171cb5b436781f7d7ed11632bbb05"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Woohoo! Your API description is valid. 🎉",
+            "evidence_ref": "sha256:3b9678448d025d26053eacfc57046dd70739f814404920b8517b7dbcdfb8af6d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/api/schema.generated.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/NoteController.php",
+          "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+          "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+          "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+          "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+          "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+          "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/NoteContractTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NotebookPersistenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/api/notes.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:dfa0082cbb57d08c1675e98e680e59e9acd25afa1e8f7a526ab7cbe63a23e5df"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:062e2dd3554f6db378ffd00914e5759cc21cee25db1f0798e074782c5a3f9e78",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:9fee5a49af4147d56a48f44358ef1342373f851caaa46b81f7126cbd51eea18c",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-view",
+          "notes-client",
+          "challenges-client",
+          "note-drafts",
+          "events-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:6e8992faafb0faad9d8a9f3d6c4113a68336df37123e2b208c5642c15d391198",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:af3bfc4a1c5daea543e3a16844cab38dc862638366ff9d61e8c5ba25577c4989",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:33756ff15e131022f22438db3dbe0ca448a83b614d40324238b38620e97c6ab6",
+        "recipe_refs": [
+          "notebooks-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-e06e61ba7f2f-backend-test-1  Healthy",
+        "evidence_ref": "sha256:8958179c5ac6a2024f47086307c442418b0171cb5b436781f7d7ed11632bbb05",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Woohoo! Your API description is valid. 🎉",
+        "evidence_ref": "sha256:3b9678448d025d26053eacfc57046dd70739f814404920b8517b7dbcdfb8af6d",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:9586a8bfcf3e1e8af33238765df323e4eaf17c156c9c2d0d05d8140af7e96665",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:bce395aa72b55e71fb132e39d2f89b2817b7a7a87657b5d7ea390cc8b8a4d623",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:8eb3891aeed531686ca6b128f47060f68b6f1a8fdf309203f101c5fd90035745",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:5fdad798b9039037c658ca21aabb92fdf0955034fd3418eb30f2ea4fd9be02dc",
+        "recipe_refs": [
+          "notes-view",
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  4 passed (4)",
+        "evidence_ref": "sha256:e6eaa4b95c9ee56835fbe3e95495276fd42b8bb2939d81d1a47d21a75c0fc042",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:bfda1379b1c8b9b16c45a72ebf8cabc7e1ffb9776bf3908e8f8acb514744fbf9",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ab561ce96fb16be7506b82474400fee844b650bd78f0767d6a37330b7db138e2",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:8c457c2e0536690f1775cd61136107122a35cf0eb94af265bfad7960a820d370",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:d204e3e4ac746152c60e1ef3af1c64222df0ffe2101d4b5d70f82fe02a752647",
+        "recipe_refs": [
+          "challenges-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:e474373202b7f608576e2d4dd8ddd8ca417f9b0ad4586686b018acaad7c40e48",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:e951e95a749106ba9c7d68751af59e964cd1afbf2f61de0e7423844213261f75",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:34e538f689320469782a4aba40e3b438910dea5dd7e2c87275bbfa43a0581e09",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:f324f7a217b6b16befc8b64f3bf88098856861a1b51be60682c80c45fadf4bd4",
+        "recipe_refs": [
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:dfa0082cbb57d08c1675e98e680e59e9acd25afa1e8f7a526ab7cbe63a23e5df",
+        "recipe_refs": [
+          "events-client"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 18668,
+      "command_digest": "sha256:7d257709657710c69c9753581a10d6db09c66bc0e468fd3126892d5cffb28887",
+      "output_digest": "sha256:9c77a103a1f117757e84e9f587a98151bb4751af76b12974c678150190e10b9d",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\NoteLabelTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label is the trimmed title when the title has a non-whitespace\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma whitespace-only title falls back to the first body line with a non-whitespace character, trimmed\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mleading blank body lines are skipped, with LF, CRLF and CR line breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma note with no non-whitespace text is labelled Không tiêu đề\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label never changes the title or body it is derived from\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mguests are unauthenticated on every note endpoint\u001b[39m\u001b[90m                   \u001b[39m \u001b[90m0.53s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-owner identity is forbidden on every note endpoint\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-2 and AC-4: create, list and update return the note with its lab\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-3: a create with a blank title and body is refused with note_emp\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90manother owner's note or notebook and malformed ids are not found\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90munknown fields, including a label or a row_version, are rejected wi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtitle, body and command fields return field errors\u001b[39m\u001b[90m                  \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe request body is the source, so surrounding whitespace and empty\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mstale version, stale epoch, write fence and idempotency reuse retur\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.12s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteConcurrency",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Contract/NoteContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:17b158cf32a6f01622aec94f0d9d02b9ac982efbeed13d24bbeee9fa5aef02b9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:18.649Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-bbad11b95e6e0aee3992dbebf9794354a20c5b06af5ff4af",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-bbad11b95e6e0aee3992dbebf9794354a20c5b06af5ff4af.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1666,
+      "command_digest": "sha256:c2d260d79ab7627e4df8e017ac12427c48ec76b468d22bc03853389d0bb07af9",
+      "output_digest": "sha256:b93f2181fd33b87534885380b288765b28ce32cc4716b9aaae4462790cc40cd7",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  .......................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 175 files",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c6fc2f1785d47347c4d1457178ca924b7390e5825d10ef424c0fa435177bb4b7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:37.641Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-139fd4ef2e21d49a8018f10e6b15116aaf9f79e4e29ed73c",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-139fd4ef2e21d49a8018f10e6b15116aaf9f79e4e29ed73c.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "composer-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1743,
+      "command_digest": "sha256:50200f824f241ce6d1ad3a4144e539afcb083c20087b2042147216aa134facf5",
+      "output_digest": "sha256:f6ea7a1d0d08ec65b0844ab3a5461ea903d7c967da0f306c1cf60b8e6eaf7d90",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/89 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 89/89 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5f8d4187bea3b4ff34f0abec0eafe83ff9b61bd3923ebf46c0295bfaf36add8"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:39.656Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-04b623cd61a9d0ae3b373dd84c3b5958baf9f55ace08c655",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-04b623cd61a9d0ae3b373dd84c3b5958baf9f55ace08c655.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2995,
+      "command_digest": "sha256:d6224138890b48a6ee8137db2b7f780d631a8d3748ff61892a6bfc2e97fa03c7",
+      "output_digest": "sha256:910543a7463ff6beaea3b0772d4fa57f8b8a45bb21b8c7f8062ee1328a509dc8",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    ╔═══════════════════════════════════════════════════════╗\n    ║                                                       ║\n    ║  A new version of Redocly CLI (2.92.0) is available.  ║\n    ║  Update now: `npm i -g @redocly/cli@latest`.          ║\n    ║  Changelog: https://redocly.com/docs/cli/changelog/   ║\n    ║                                                       ║\n    ╚═══════════════════════════════════════════════════════╝\n\nvalidating ..\\contracts\\openapi.yaml...\n..\\contracts\\openapi.yaml: validated in 75ms\n\nWoohoo! Your API description is valid. 🎉",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:41.765Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-adda5157d0d5dbcb050510747b63630ee55e7963360223bb",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-adda5157d0d5dbcb050510747b63630ee55e7963360223bb.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 663,
+      "command_digest": "sha256:73d795764022945d5837afc6f9238aa42d3ffd119bfb1262edc2c18a390a3f10",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:45.075Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-41a50f3d9673186ccb6bdff95553343b9599608814380742",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-41a50f3d9673186ccb6bdff95553343b9599608814380742.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7940,
+      "command_digest": "sha256:7f9fc6518bfe67f01ab4a68a5a6d6bc7d8bea6ddfe651265f52628618d87dd32",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:46.066Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-eab326863f9a3416cb00833aec9a1a69614fa223d38128f7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-eab326863f9a3416cb00833aec9a1a69614fa223d38128f7.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3815,
+      "command_digest": "sha256:c6be5432dc71d476765eef27f93645b1010280ff749d8c654ad524123171ab54",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:54.363Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-f4969b8344a75fc3a37a5c58f15f1ca352276e4309067a07",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-f4969b8344a75fc3a37a5c58f15f1ca352276e4309067a07.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-note-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4240,
+      "command_digest": "sha256:ca2852020a5590cec6e909001332ed3d778a0f6906eb4150bca4a5022655e927",
+      "output_digest": "sha256:e76ade868bf18613cca9e407f72b888aac9065363483a4106e13a321a8057fd7",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/notes.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4/frontend\n\n\n Test Files  3 passed (3)\n      Tests  133 passed (133)\n   Start at  15:13:59\n   Duration  3.12s (environment 65%, tests 16%, transform 10%, import 9%)",
+      "subject": {
+        "commit": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4ea637f5c06048c48a6daf2b972139e335d320ceb7a61ca09bc269ddfdb3520f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:58.528Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-36eec9ed5a04ea3317a7edcbd2273440780d0c82a8734407",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-36eec9ed5a04ea3317a7edcbd2273440780d0c82a8734407.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/NoteController.php",
+        "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php",
+        "backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php",
+        "backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php",
+        "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php",
+        "backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php",
+        "backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/NoteContractTest.php",
+        "backend/tests/Feature/NoteApiTest.php",
+        "backend/tests/Feature/NoteConcurrencyTest.php",
+        "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+        "backend/tests/Feature/NoteMoveDeleteTest.php",
+        "backend/tests/Feature/NotePersistenceTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "backend/tests/Feature/NoteUseCasesTest.php",
+        "backend/tests/Feature/NotebookPersistenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/notes.spec.ts",
+        "frontend/src/api/notes.ts",
+        "frontend/src/api/schema.generated.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-note-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 18668,
+      "command_digest": "sha256:7d257709657710c69c9753581a10d6db09c66bc0e468fd3126892d5cffb28887",
+      "output_digest": "sha256:9c77a103a1f117757e84e9f587a98151bb4751af76b12974c678150190e10b9d",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\NoteLabelTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label is the trimmed title when the title has a non-whitespace\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma whitespace-only title falls back to the first body line with a non-whitespace character, trimmed\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mleading blank body lines are skipped, with LF, CRLF and CR line breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma note with no non-whitespace text is labelled Không tiêu đề\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label never changes the title or body it is derived from\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mguests are unauthenticated on every note endpoint\u001b[39m\u001b[90m                   \u001b[39m \u001b[90m0.53s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non-owner identity is forbidden on every note endpoint\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-2 and AC-4: create, list and update return the note with its lab\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-3: a create with a blank title and body is refused with note_emp\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90manother owner's note or notebook and malformed ids are not found\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90munknown fields, including a label or a row_version, are rejected wi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtitle, body and command fields return field errors\u001b[39m\u001b[90m                  \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe request body is the source, so surrounding whitespace and empty\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mstale version, stale epoch, write fence and idempotency reuse retur\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.12s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteConcurrency",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteMoveDeleteTest.php",
+          "backend/tests/Feature/NoteMoveDeleteApiTest.php",
+          "backend/tests/Feature/NoteConcurrencyTest.php",
+          "backend/tests/Feature/NotePersistenceTest.php",
+          "backend/tests/Feature/NoteUseCasesTest.php",
+          "backend/tests/Feature/NoteApiTest.php",
+          "backend/tests/Contract/NoteContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:17b158cf32a6f01622aec94f0d9d02b9ac982efbeed13d24bbeee9fa5aef02b9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:18.649Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-bbad11b95e6e0aee3992dbebf9794354a20c5b06af5ff4af",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-bbad11b95e6e0aee3992dbebf9794354a20c5b06af5ff4af.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1666,
+      "command_digest": "sha256:c2d260d79ab7627e4df8e017ac12427c48ec76b468d22bc03853389d0bb07af9",
+      "output_digest": "sha256:b93f2181fd33b87534885380b288765b28ce32cc4716b9aaae4462790cc40cd7",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  .......................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 175 files",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c6fc2f1785d47347c4d1457178ca924b7390e5825d10ef424c0fa435177bb4b7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:37.641Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-139fd4ef2e21d49a8018f10e6b15116aaf9f79e4e29ed73c",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-139fd4ef2e21d49a8018f10e6b15116aaf9f79e4e29ed73c.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "composer-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1743,
+      "command_digest": "sha256:50200f824f241ce6d1ad3a4144e539afcb083c20087b2042147216aa134facf5",
+      "output_digest": "sha256:f6ea7a1d0d08ec65b0844ab3a5461ea903d7c967da0f306c1cf60b8e6eaf7d90",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/89 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 89/89 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5f8d4187bea3b4ff34f0abec0eafe83ff9b61bd3923ebf46c0295bfaf36add8"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:39.656Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-04b623cd61a9d0ae3b373dd84c3b5958baf9f55ace08c655",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-04b623cd61a9d0ae3b373dd84c3b5958baf9f55ace08c655.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2995,
+      "command_digest": "sha256:d6224138890b48a6ee8137db2b7f780d631a8d3748ff61892a6bfc2e97fa03c7",
+      "output_digest": "sha256:910543a7463ff6beaea3b0772d4fa57f8b8a45bb21b8c7f8062ee1328a509dc8",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    ╔═══════════════════════════════════════════════════════╗\n    ║                                                       ║\n    ║  A new version of Redocly CLI (2.92.0) is available.  ║\n    ║  Update now: `npm i -g @redocly/cli@latest`.          ║\n    ║  Changelog: https://redocly.com/docs/cli/changelog/   ║\n    ║                                                       ║\n    ╚═══════════════════════════════════════════════════════╝\n\nvalidating ..\\contracts\\openapi.yaml...\n..\\contracts\\openapi.yaml: validated in 75ms\n\nWoohoo! Your API description is valid. 🎉",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:41.765Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-adda5157d0d5dbcb050510747b63630ee55e7963360223bb",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-adda5157d0d5dbcb050510747b63630ee55e7963360223bb.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 663,
+      "command_digest": "sha256:73d795764022945d5837afc6f9238aa42d3ffd119bfb1262edc2c18a390a3f10",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:45.075Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-41a50f3d9673186ccb6bdff95553343b9599608814380742",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-41a50f3d9673186ccb6bdff95553343b9599608814380742.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7940,
+      "command_digest": "sha256:7f9fc6518bfe67f01ab4a68a5a6d6bc7d8bea6ddfe651265f52628618d87dd32",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:46.066Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-eab326863f9a3416cb00833aec9a1a69614fa223d38128f7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-eab326863f9a3416cb00833aec9a1a69614fa223d38128f7.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3815,
+      "command_digest": "sha256:c6be5432dc71d476765eef27f93645b1010280ff749d8c654ad524123171ab54",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:54.363Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-f4969b8344a75fc3a37a5c58f15f1ca352276e4309067a07",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-f4969b8344a75fc3a37a5c58f15f1ca352276e4309067a07.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-note-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4240,
+      "command_digest": "sha256:ca2852020a5590cec6e909001332ed3d778a0f6906eb4150bca4a5022655e927",
+      "output_digest": "sha256:e76ade868bf18613cca9e407f72b888aac9065363483a4106e13a321a8057fd7",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/notes.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4/frontend\n\n\n Test Files  3 passed (3)\n      Tests  133 passed (133)\n   Start at  15:13:59\n   Duration  3.12s (environment 65%, tests 16%, transform 10%, import 9%)",
+      "subject": {
+        "kind": "commit",
+        "value": "5f8c020f61067102282ba5846ca057c826e0b700"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-4-4 worktree, branch feature/story-4-4",
+        "os": "Windows 11",
+        "runtime": "Windows Node and worktree backend-test container noteflow-test-e06e61ba7f2f-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/notes.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-4-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4ea637f5c06048c48a6daf2b972139e335d320ceb7a61ca09bc269ddfdb3520f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-15T08:13:58.528Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-36eec9ed5a04ea3317a7edcbd2273440780d0c82a8734407",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-4-4\\.agent-state\\v4-observations\\events\\hook-check_finished-36eec9ed5a04ea3317a7edcbd2273440780d0c82a8734407.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4",
+      "T-5"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "backend-note-tests",
+      "pint",
+      "composer-analyse",
+      "contract-validate",
+      "contract-check",
+      "type-check",
+      "lint",
+      "frontend-note-unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:d404f3de4608ee27967c62b2f8f9d6cb007cae7fc8d1bfef9f205c03ce2be3cc"
+}

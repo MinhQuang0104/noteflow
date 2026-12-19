@@ -15,7 +15,9 @@ set, receipt identities/freshness, task-to-slice and AC coverage, upstream Epic,
 lifecycle projections, and the exact final implementation path/tree digests.
 Canonical `INCOMPLETE` or `NOT_APPLICABLE` disclosures remain unchanged.
 
-Run `.agents/scripts/finalize-story.mjs` once. It stages and commits exactly
+Run exactly `node .agents/scripts/finalize-story.mjs finalize <epic.story> --expected-head <sha>`
+once, with no other flag (the verb `finalize` is required; the night-chain allowlist
+admits only this form). It stages and commits exactly
 the Story completion metadata, immutable `story_finalization` receipt, Plan
 lifecycle projection, and sprint Story entry. The transaction ends at
 `review`, sets Plan execution to `complete`, persists

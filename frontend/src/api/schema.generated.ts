@@ -312,6 +312,8 @@ export interface components {
       "body": string
       "label": string
       "row_version": number
+      "content_version": number
+      "membership_version": number
       "created_at": string
       "updated_at": string
     }
@@ -336,6 +338,24 @@ export interface components {
       "base_version": number
       "title": string
       "body": string
+    }
+    "MoveNoteRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_membership_version": number
+      "notebook_id": string
+    }
+    "DeleteNoteRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_content_version": number
+      "base_membership_version": number
+    }
+    "NoteDeletionResult": {
+      "deleted_note_id": string
+      "notebook_id": string
+      "account_revision": number
+      "data_epoch": number
     }
     "NoteConflictProblemDetails": {
       "message": string
@@ -1420,6 +1440,126 @@ export interface operations {
       "base_version": number
       "title": string
       "body": string
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["NoteMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["NoteUpdateProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "deleteNote": {
+    path: "/api/v1/notes/{id}"
+    method: "DELETE"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_content_version": number
+      "base_membership_version": number
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["NoteDeletionResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["NoteUpdateProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "moveNote": {
+    path: "/api/v1/notes/{id}/move"
+    method: "POST"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_membership_version": number
+      "notebook_id": string
     }
       }
     }
