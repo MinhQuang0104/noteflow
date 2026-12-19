@@ -189,8 +189,7 @@ reports record the model per session.
 
 | File | Status |
 |---|---|
-| `benchmark-v4*.mjs`, `measure-v4-instruction-context.mjs`, `run-v4-architecture-corpus.mjs` | Instruction-byte and corpus measurement |
-| `v4-experience.mjs`, `v4-evolution.mjs`, `v4-observations.mjs` | Built and tested, **dormant** (see §7) |
+| `v4-observations.mjs` | Write-only observation ledger the kernel, runner, check executor and context compiler call (`v4-observation-contract.md`); write failures never fail an action. The benchmark, instruction-measurement, corpus-runner, experience and evolution scripts and contracts were deleted (loosening P6a) |
 | `heavy-run.mjs`, `heavy-container.mjs`, `.agents/config/heavy-tests.json` | Machine-wide heavy test queue: one full suite at a time across all worktrees (named-pipe lock, FIFO tickets in `%LOCALAPPDATA%/noteflow-heavy`), below-normal priority, half of the CPU threads (host processes only; the Docker test services of `compose.local.yaml` carry their own `cpus` limits); bypassed in GitHub Actions. Used by `test:v4`, `local.ps1 test`/`e2e` and Playwright; `test:v4` runs through `heavy-container.mjs`: a tree snapshot taken before queueing, piped into a digest-pinned Node container (4 CPUs, no mount, no network, in-memory disk), no Windows fallback; suites of worktrees older than it are only detected, not queued |
 | `v4-test-inventory.mjs`, `.agents/scripts/v4-test-names.json` | `test:v4` name-inventory guard (committed list of top-level test names) |
 
@@ -356,8 +355,9 @@ Boundaries:
   ledger, rework receipts (both 2026-11-21) and the `reviewer.type` docs fix
   are built; the rest are not decided.
 - **Optional, not built:** P4 stateless driver (re-invoke Lead per event).
-- **Dormant:** experience / evolution stores have produced zero entries;
-  observation hooks stopped recording after 2026-09-30.
+- **Removed (loosening P6a):** the experience / evolution stores (zero entries
+  produced), benchmark and corpus tooling were deleted; observations are a
+  write-only ledger.
 - **Open items** (`v4-auto-design.md` §9): exact autopilot budgets; whether HIGH
   needs cross-vendor review; Orca `worker-start` still blocked
   (`agent_prompt_blocked`), so compat-terminal stays the default.
@@ -396,7 +396,7 @@ Boundaries:
 | How a phase was built and gated | `.agents/docs/v4-auto/README.md`, `p*.md`, `g*-runbook.md` |
 | Kernel interface | `.agents/docs/v4-action-kernel.md` |
 | Plan / receipt schema | `.agents/docs/v4-artifact-contract.md` |
-| Benchmark, experience, evolution, observation | `.agents/docs/v4-*-contract.md` |
+| Observation ledger | `.agents/docs/v4-observation-contract.md` |
 | V4 Lite origin and acceptance | `.agents/docs/v4-lite-migration.md`, `docs/agent-architecture/` |
 | Test-suite performance | `.agents/docs/v4-auto/perf-*.md` |
 | External ideas evaluated against this architecture | `docs/agent-research/README.md` (not authority) |

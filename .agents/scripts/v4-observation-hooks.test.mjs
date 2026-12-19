@@ -12,8 +12,6 @@ import {
   recordActionFinished,
   recordActionStarted,
   recordContextDelivered,
-  recordSessionCheckpoint,
-  recordSessionClosed,
   recordStoryCompleted,
   recordStoryReviewSnapshot,
 } from './v4-observations.mjs'
@@ -90,22 +88,12 @@ test('hook IDs are idempotent while a new attempt can create a new event', () =>
   assert.equal(readObservationEvents(fixture.root).length, 3)
 }))
 
-test('session checkpoints stay PARTIAL/UNKNOWN and close does not claim provider session truth', () => withFixture(fixture => {
-  const checkpoint = recordSessionCheckpoint(fixture.root, {
-    story_id: fixture.storyId, session_id: null, attempt_id: 'window-1',
-    payload: { window_id: 'window-1', boundary: 'lead-yield', provider_session_id: null },
-    provenance: { kind: 'host_observation', source: 'fixture' },
-  })
-  const closed = recordSessionClosed(fixture.root, {
-    story_id: fixture.storyId, session_id: null, attempt_id: 'window-1-close',
-    payload: { window_id: 'window-1', boundary: 'graceful-close', provider_session_id: null },
-    provenance: { kind: 'host_observation', source: 'fixture' },
-  })
-  assert.equal(checkpoint.status, 'RECORDED')
-  assert.equal(closed.status, 'RECORDED')
-  const events = readObservationEvents(fixture.root, { story_id: fixture.storyId })
-  assert.deepEqual(events.map(event => event.coverage), ['PARTIAL', 'PARTIAL'])
-  assert.equal(events.every(event => event.session_id === null), true)
+test('a hook write failure never throws and reports a coverage gap', () => withFixture(fixture => {
+  writeFileSync(path.join(fixture.root, '.agent-state/v4-observations'), 'not-a-directory')
+  const result = recordActionStarted(fixture.root, { story_id: fixture.storyId, action: 'verify_slice', attempt_id: 'fail-1' })
+  assert.equal(result.status, 'ERROR')
+  assert.equal(result.coverage, 'UNKNOWN')
+  assert.equal(recordActionFinished('/nonexistent-root-for-hook', { attempt_id: 'fail-2' }).status, 'ERROR')
 }))
 
 test('review snapshot requires real finalization and completed event requires fresh approval', () => withFixture(fixture => {
