@@ -581,6 +581,7 @@
   "in-progress to review with complete gates",
   "in-scope tracked, staged and untracked changes pass",
   "independence is computed from executor, never asserted by the caller",
+  "instruction sources come from the kernel checkout, so a Story worktree with older docs still compiles",
   "integrate verb is retired and returns INVALID with INTEGRATE_RETIRED",
   "interactive Lead settings deny the chain owner operations and the AI reviewer but may run promote and record-complete",
   "interrupted metadata recovery rejects a changed receipt and preserves partial state",
