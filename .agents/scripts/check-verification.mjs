@@ -217,13 +217,15 @@ function pushReason(evidence, reason) {
   if (!evidence.escalationReasons.includes(reason)) evidence.escalationReasons.push(reason)
 }
 
-function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPaths) {
+// Soft scope: a changed path the slice's soft policy admitted (a test file outside the slice scope) needs no
+// recipe coverage, so it is not UNMAPPED_CHANGED_PATH. `soft` is a path predicate from scope-policy.mjs.
+function runRecipe(root, selected, changedPaths, subject, cache, priorChangedPaths, soft = null) {
   const { recipe, anchors, coveredPaths } = selected
   const mapped = new Set(anchors)
   const covered = new Set(coveredPaths)
   const matchedPaths = changedPaths.filter(changed => mapped.has(changed))
   const coveredChangedPaths = changedPaths.filter(changed => covered.has(changed))
-  const unmatchedPaths = changedPaths.filter(changed => !covered.has(changed))
+  const unmatchedPaths = changedPaths.filter(changed => !covered.has(changed) && !soft?.(changed))
   const dependencyOnlyPaths = changedPaths.filter(changed => mapped.has(changed) && !covered.has(changed))
   const evidence = {
     schema_version: 1,
@@ -310,10 +312,10 @@ function unionPaths(results, field) {
   return [...new Set(results.flatMap(result => result[field] ?? []))].sort()
 }
 
-function aggregateResults(results, changedPaths) {
+function aggregateResults(results, changedPaths, soft = null) {
   const matchedPaths = unionPaths(results, 'matchedPaths')
   const coveredPaths = unionPaths(results, 'coveredPaths')
-  const unmatchedPaths = changedPaths.filter(pathValue => !coveredPaths.includes(pathValue))
+  const unmatchedPaths = changedPaths.filter(pathValue => !coveredPaths.includes(pathValue) && !soft?.(pathValue))
   const checks = []
   const byEvidence = new Map()
   for (const recipe of results) {
@@ -387,8 +389,9 @@ export function verifyChangedPaths(root, selector, inputPaths, options = {}) {
   const subject = options.subject ?? null
   const cache = new Map()
   const prior = Array.isArray(options.priorChangedPaths) ? options.priorChangedPaths.map(canonical) : []
-  const results = applicable.map(entry => runRecipe(root, entry, changedPaths, subject, cache, prior))
-  return results.length === 1 ? results[0] : aggregateResults(results, changedPaths)
+  const soft = typeof options.soft === 'function' ? options.soft : null
+  const results = applicable.map(entry => runRecipe(root, entry, changedPaths, subject, cache, prior, soft))
+  return results.length === 1 ? results[0] : aggregateResults(results, changedPaths, soft)
 }
 
 function main() {

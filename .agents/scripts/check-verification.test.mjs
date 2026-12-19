@@ -88,6 +88,28 @@ test('routes mapped-only, unmapped-only, and mixed scope without dropping change
   }
 })
 
+// V4 loosening P3: a soft-admitted test file needs no recipe coverage; other unmapped paths still do.
+test('soft-admitted changed paths are not UNMAPPED_CHANGED_PATH', () => {
+  const fixture = createRegistryFixture()
+  try {
+    const soft = file => file === 'tests/e2e/quick-note.spec.ts'
+    const admitted = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'tests/e2e/quick-note.spec.ts'], { subject: 'fixture', soft })
+    assert.equal(admitted.status, 'PASS')
+    assert.deepEqual(admitted.changedPaths, ['src/a.ts', 'tests/e2e/quick-note.spec.ts'])
+    assert.deepEqual(admitted.unmatchedPaths, [])
+    assert.equal(admitted.escalationReasons.includes('UNMAPPED_CHANGED_PATH'), false)
+
+    const other = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'src/unknown.ts'], { subject: 'fixture', soft })
+    assert.deepEqual(other.unmatchedPaths, ['src/unknown.ts'])
+    assert.ok(other.escalationReasons.includes('UNMAPPED_CHANGED_PATH'))
+
+    const without = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'tests/e2e/quick-note.spec.ts'], { subject: 'fixture' })
+    assert.ok(without.escalationReasons.includes('UNMAPPED_CHANGED_PATH'))
+  } finally {
+    fixture.cleanup()
+  }
+})
+
 test('aggregates multiple recipes, preserves raw recipe output, and deduplicates shared checks', () => {
   const fixture = createRegistryFixture()
   try {

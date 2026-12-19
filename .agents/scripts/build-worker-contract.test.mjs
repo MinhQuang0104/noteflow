@@ -130,6 +130,8 @@ test('builder emits a deterministic AGY contract from projected context', () => 
     assert.match(bytes, /"Worker role" section only/)
     assert.match(bytes, /sha256=SHA256_HEX_OF_THAT_REPORT_FILE/)
     assert.doesNotMatch(bytes, /V3 policy\./)
+    assert.match(bytes, /soft globs[^]*outside your scope are admitted and recorded/)
+    assert.match(bytes, /everything else outside scope fails the gate/)
 
     const second = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
     assert.equal(second.status, 0, second.stderr)

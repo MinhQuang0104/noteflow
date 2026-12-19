@@ -154,7 +154,8 @@ reports record the model per session.
 | `build-worker-contract.mjs` + `.agents/templates/worker-contract.md` | Contract from the compiled projection; scope = slice `scope.paths` |
 | `v4-worker-executors.mjs` | Worker executors (`claude`, `agy`), the pinned Claude worker model and effort, its per-attempt `dontAsk` permission settings and launch command (the builder returns them as `launch` for a `claude` slice) |
 | `.agents/skills/v4-story-runner/references/agy-executor.md`, `claude-worker-transport.md`, `agy-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
-| `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done` |
+| `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done`; an unallowed test-file add or modify that `scope-policy.mjs` classifies SOFT goes to `admitted` instead of a violation (a delete still fails) |
+| `scope-policy.mjs` + `.agents/config/scope-policy.json` | Soft scope (loosening P3): `classifyPath` → IN_SCOPE / SOFT / HARD. Soft globs are test files (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`); hard are migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth paths, every `hot-paths.json` entry and the authority paths, and a hard rule beats a soft glob. A slice flagged auth, security, migration, destructive or concurrency admits nothing. Used by the scope gate, `v4-action-kernel.mjs` (`scope_gate.admitted`, owned-path check, recheck), `check-story-finalization.mjs` (`UNRELATED_WORKTREE_DRIFT`) and `check-verification.mjs` (`UNMAPPED_CHANGED_PATH`) |
 | `move-worker-contract.mjs` | K7 helper: after the scope gate passes, moves the delivered `.orca-contract/contract.md` to `.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md`; refuses to overwrite attempt evidence. Replaces the inline `node -e` move (`agy-executor.md` step 6) so overnight children need no `node -e` |
 | `.agents/schemas/worker-*.schema.json` | Worker report/state shapes |
 
@@ -180,7 +181,7 @@ reports record the model per session.
 | `v4-chain-authorization.mjs` | Validates and reads the committed chain authorization (trusted at the Story's chain base), revocations from the chain tip, and the provisional records |
 | `v4-ai-reviewer.mjs` | Launches the fresh read-only AI reviewer session and records its verdict through `record-review` as `ai_reviewer`; settings in `.agents/config/ai-reviewer-settings.json` |
 | `.agents/config/ai-reviewer-settings.json` | Read-only permission allowlist of the AI reviewer session |
-| `v4-plan-maintenance.mjs` | Lead Plan maintenance records (NC-4) and the report of maintenance, SPEC_AMBIGUITY resolutions and AI reviews |
+| `v4-plan-maintenance.mjs` | Lead Plan maintenance records (NC-4) and the report of maintenance, SPEC_AMBIGUITY resolutions and AI reviews; a scope-only change (paths added) is also recordable for a Story with an active Plan `autopilot` block, against its `authorized_head` |
 | `v4-chain-anchors.mjs` | Feature-map anchor refresh commit on `chain` after each Story merge |
 | `.agents/config/overnight-settings.json` | Child permission allowlist and deny list (owner operations incl. `--extend-autopilot`, `refresh-scope`, destructive git, `node -e`, network installs, `.env` reads, Edit of `.agents/**`, `.claude/**`, `_bmad-output/**`). Used with `claude -p --restricted --permission-prompts none`; its hash is part of the night baseline |
 | `move-worker-contract.mjs` | K7, the only kernel addition for the runner (see Worker path) |
