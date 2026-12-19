@@ -1424,7 +1424,8 @@ function verificationDescriptorFromPreview(root, request, preview, recovery = fa
 }
 
 function runEscalation(root, risk, verification, judgmentFlags) {
-  const script = safeFile(root, '.agents/scripts/check-escalation.mjs')
+  // Loosening P4: the running (canonical) kernel's own copy, never the Story branch copy.
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-escalation.mjs')
   const result = spawnSync(process.execPath, [script], {
     cwd: root,
     input: JSON.stringify({ risk, verification, judgmentFlags }),
@@ -1441,7 +1442,7 @@ function runEscalation(root, risk, verification, judgmentFlags) {
 }
 
 function produceChangeEvidence(root, preview) {
-  const script = path.resolve(root, '.agents/scripts/prepare-change-evidence.mjs')
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prepare-change-evidence.mjs')
   if (!existsSync(script)) return null
   const result = spawnSync(process.execPath, [script, '--comparison', 'explicit-pair', '--base', preview.baseline_commit,
     '--head', preview.checkpoint_commit, ...preview.changed_paths.flatMap(relative => ['--path', relative])], {
