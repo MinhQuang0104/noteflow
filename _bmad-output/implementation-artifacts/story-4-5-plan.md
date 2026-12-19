@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, shared_boundary]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -43,14 +43,26 @@ slices:
       - notes.spec.ts proves the notes client reports a 404 on a content save as a not-found error distinct from network and validation errors
       - noteDrafts.spec.ts proves a draft quarantined for another auth generation or data epoch stays quarantined with its title and body kept, conflict resolution and remote-delete marking never change its status or release it, and no request is sent for it
       - NoteMoveDeleteTest proves a content update and the replay of a command after the note is deleted return not found or the stored acknowledgement and never insert a note, and the note count stays unchanged
-    baseline_commit: ea411850a175a89bb4a5a698fbb41e46da416a68
-    checkpoint_commit: 4d2c09d50edd63d09769cd1d5acf9f60fe62d622
-    subject_digest: sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16
-    changed_paths_sha256: sha256:245405576b7867d091f42902021276d29de5f211ec0f636c7c6d7a005450d96e
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-4-5/A-implementation.json
-        digest: sha256:d909bbd856e50d480c5cf76533cbb2072bb989d34a985a94377cc4808b4cb4b9
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: ea411850a175a89bb4a5a698fbb41e46da416a68
+        checkpoint_commit: 4d2c09d50edd63d09769cd1d5acf9f60fe62d622
+        subject_digest: sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16
+        changed_paths_sha256: sha256:245405576b7867d091f42902021276d29de5f211ec0f636c7c6d7a005450d96e
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-4-5/A-implementation.json
+            digest: sha256:d909bbd856e50d480c5cf76533cbb2072bb989d34a985a94377cc4808b4cb4b9
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/A-review-attempt-2.json
   - id: B
     status: pending
     task_refs: [T-4]
@@ -71,7 +83,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
