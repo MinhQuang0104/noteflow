@@ -109,6 +109,7 @@
   "Plan v2: verified slice requires verification receipt",
   "Plan v2: wrong Story ID",
   "Plan validation rejects malformed time extensions",
+  "Plan-level risk flags alone keep soft admission on, as the kernel scope gate reads only the slice flags",
   "Plan-only done projection is PARTIAL_PLAN_ONLY",
   "Plan-only done projection requires reconciliation",
   "Plan-only partial is classified without cleanup",

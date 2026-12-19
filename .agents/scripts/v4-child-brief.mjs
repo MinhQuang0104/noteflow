@@ -68,7 +68,7 @@ export function softScopeRule({ kernel = null, flagged = false } = {}) {
   try { policy = loadScopePolicy(kernel ? kernelDocRoot(kernel) : undefined) } catch { policy = loadScopePolicy() }
   const globs = policy.soft.length ? policy.soft.join(', ') : '(none)'
   const risks = [...policy.flaggedRisk].join(', ') || '(none)'
-  return `Soft scope: a path outside the slice's scope.paths that matches a soft glob (${globs}) is admitted and recorded by the scope gate, not a violation, unless the Plan or slice risk flags include a flagged risk (${risks}) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. ${flagged ? 'This slice carries a flagged risk: soft admission is off for this slice, so every path outside scope.paths is a violation. ' : ''}A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before.`
+  return `Soft scope: a path outside the slice's scope.paths that matches a soft glob (${globs}) is admitted and recorded by the scope gate, not a violation, unless the slice's own risk.flags include a flagged risk (${risks}) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. ${flagged ? 'This slice carries a flagged risk: soft admission is off for this slice, so every path outside scope.paths is a violation. ' : ''}A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before.`
 }
 export const RULE_SOFT_SCOPE = softScopeRule()
 
@@ -196,7 +196,7 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
   const sliceBlock = sliceId && plan ? (plan.slices ?? []).find(item => item?.id === sliceId) : null
   const executor = sliceBlock?.executor ?? 'lead'
   const worker = WORKER_KINDS.has(kindName) && (executor === 'claude' || executor === 'agy')
-  const flagged = (() => { try { return flagsDisableSoft([...(plan?.risk?.flags ?? []), ...(sliceBlock?.risk?.flags ?? [])], kernel ? loadScopePolicy(kernelDocRoot(kernel)) : undefined) } catch { return false } })()
+  const flagged = (() => { try { return flagsDisableSoft(sliceBlock?.risk?.flags ?? [], kernel ? loadScopePolicy(kernelDocRoot(kernel)) : undefined) } catch { return false } })()
 
   const model = (() => { try { return modelFor(kindName === 'review_prep' ? 'verify_slice' : kindName, modelOverrides) } catch { return null } })()
   add('Header', [

@@ -69,6 +69,16 @@ test('a SECURITY_AUTH slice gets the soft admission off wording', () => {
   } finally { rmSync(f.dir, { recursive: true, force: true }) }
 })
 
+test('Plan-level risk flags alone keep soft admission on, as the kernel scope gate reads only the slice flags', () => {
+  const f = fixture()
+  try {
+    const flaggedPlan = PLAN.replace('risk:\n  level: MEDIUM\n  flags: []', 'risk:\n  level: HIGH\n  flags: [SECURITY_AUTH]')
+    assert.notEqual(flaggedPlan, PLAN)
+    const brief = renderChildBrief({ worktree: f.wt, story: { ...story, worktree: f.wt }, status: status('A'), head: 'abc', kind: 'implement_slice', slice: 'A', planText: flaggedPlan, dirty: [], kernel: f.kernel })
+    assert.equal(brief.includes('soft admission is off'), false)
+  } finally { rmSync(f.dir, { recursive: true, force: true }) }
+})
+
 test('without a kernel the docs and rules are as before and the default soft rule is the story-independent one', () => {
   const f = fixture()
   try {
