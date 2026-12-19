@@ -346,6 +346,7 @@ Boundaries:
 | 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
 | 2026-12-12 | Night chain proposed (not built): Stories stack on a rolling `chain` branch; HIGH slices approved by a driver-spawned AI reviewer; the Human Gate is taken later from a report (`PROVISIONAL_DONE`); approved Stories are promoted into `develop` in chain order; broad Lead Plan maintenance on the chain; replaces stage 2 as the next step | `v4-night-chain-design.md` |
 | 2026-12-19 | Loosening P4: a Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story worktree; its branch copy of `.agents/scripts` never executes. The pin enforcement is removed (`pinStatus`, `CONTROL_PLANE_DRIFT`, `policy-drift`, `PINNED_KERNEL_STALE`; `controlPlaneCommit` is informational) and the child settings are generated per run with absolute kernel paths. A Plan whose schema the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED` | `v4-loosen-design.md` P4 |
+| 2026-12-19 | Loosening P6c (design only, no code change): shrink the finalization/recovery stack (4,713 LOC in 11 files) to about 2,850 by deriving state from git and the committed Plan instead of replaying journals; six steps, hard lines unchanged | `v4-loosen-p6c-design.md` |
 
 ## 7. Current state and known gaps
 
