@@ -1,7 +1,7 @@
 ---
 story_id: "4.4"
 title: Chuyển và xóa note an toàn
-status: review
+status: done
 ---
 
 # Story 4.4: Chuyển và xóa note an toàn
@@ -142,4 +142,5 @@ As a chủ tài khoản, I want chuyển hoặc xóa note có kiểm soát, So t
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
