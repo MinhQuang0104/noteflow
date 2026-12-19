@@ -6,6 +6,7 @@ import {
   deleteNote,
   getNotebookNotes,
   isAbortError,
+  isNoteNotFoundError,
   moveNote,
   NoteApiError,
   searchNotes,
@@ -349,6 +350,30 @@ test('create never accepts a version conflict and update never accepts note_empt
   const notFound = await rejection(updateNote(titledNote.id, updatePayload))
   expect(notFound.status).toBe(404)
   expect(notFound.problem).toBeUndefined()
+})
+
+test('Story 4.5: a 404 on a content save is a not-found error distinct from network and validation errors', async () => {
+  stubFetch(jsonResponse({ message: 'Note not found' }, 404))
+  const notFound = await rejection(updateNote(titledNote.id, updatePayload))
+  expect(notFound.status).toBe(404)
+  expect(notFound.message).toBe('Note not found')
+  expect(isNoteNotFoundError(notFound)).toBe(true)
+
+  stubFetch(jsonResponse({ message: 'Dữ liệu không hợp lệ.', errors: { title: ['Quá dài.'] } }, 422))
+  const invalid = await rejection(updateNote(titledNote.id, updatePayload))
+  expect(invalid.status).toBe(422)
+  expect(isNoteNotFoundError(invalid)).toBe(false)
+
+  stubFetch(jsonResponse({ message: 'Server error' }, 503))
+  expect(isNoteNotFoundError(await rejection(updateNote(titledNote.id, updatePayload)))).toBe(false)
+
+  // A transport failure never becomes a NoteApiError, so it is never read as not found.
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))
+  const network: unknown = await updateNote(titledNote.id, updatePayload).then(() => undefined, (reason: unknown) => reason)
+  expect(network).toBeInstanceOf(TypeError)
+  expect(isNoteNotFoundError(network)).toBe(false)
+  expect(isNoteNotFoundError({ status: 404 })).toBe(false)
+  expect(isNoteNotFoundError(undefined)).toBe(false)
 })
 
 test('a conflict on PATCH reports the content_version, so a move of the note does not mismatch it', async () => {

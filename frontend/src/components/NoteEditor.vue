@@ -40,6 +40,10 @@ const emit = defineEmits<{
   (e: 'back'): void
   (e: 'move-request'): void
   (e: 'delete-request'): void
+  /** The owner asks to resolve the open note's conflict; the view shows the dialog. */
+  (e: 'conflict-request'): void
+  /** The owner confirmed discarding the remote-deleted draft; the view removes the note. */
+  (e: 'discard-request'): void
 }>()
 
 const drafts = useNoteDraftsStore()
@@ -57,14 +61,58 @@ const body = computed({
 
 const isSaved = computed(() => draft.value?.status === 'saved' && draft.value.acknowledgedNote !== null)
 
+/** A whole-note conflict: the draft and the saved snapshot are kept for the owner to choose. */
+const isConflict = computed(() => draft.value?.status === 'conflict' && draft.value.conflictSnapshot !== null)
+
+/** The note was deleted on another device: the text stays here, read-only, and is never saved again. */
+const isRemoteDeleted = computed(() => draft.value?.status === 'remote_deleted')
+
 const saveError = computed(() => {
   const record = draft.value
   if (!record || record.status === 'saved' || record.status === 'saving' || record.status === 'dirty') return null
+  // Conflict and remote delete have their own notice with their own actions.
+  if (isConflict.value || isRemoteDeleted.value) return null
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
 })
 
 /** Only a note the server has created can be moved or deleted. */
-const canManage = computed(() => draft.value?.noteId != null && draft.value.acknowledgedNote !== null)
+const canManage = computed(() =>
+  draft.value?.noteId != null && draft.value.acknowledgedNote !== null && !isRemoteDeleted.value,
+)
+
+const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
+const confirmingDiscard = ref(false)
+
+async function copyText(): Promise<void> {
+  const record = draft.value
+  if (!record) return
+  const text = record.title !== '' && record.body !== '' ? `${record.title}\n\n${record.body}` : record.title + record.body
+  try {
+    await navigator.clipboard.writeText(text)
+    copyState.value = 'copied'
+  } catch {
+    copyState.value = 'failed'
+  }
+}
+
+function askDiscard(): void {
+  confirmingDiscard.value = true
+}
+
+function keepDraft(): void {
+  confirmingDiscard.value = false
+}
+
+function confirmDiscard(): void {
+  confirmingDiscard.value = false
+  emit('discard-request')
+}
+
+// Another note, or a note that is no longer remote-deleted, must not inherit the notice state.
+watch([() => props.draftId, isRemoteDeleted], () => {
+  copyState.value = 'idle'
+  confirmingDiscard.value = false
+})
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
@@ -278,6 +326,89 @@ onMounted(() => {
       {{ saveError }}
     </div>
 
+    <!-- Whole-note conflict: nothing is merged; the owner opens the dialog to choose. -->
+    <div
+      v-if="isConflict"
+      role="alert"
+      data-testid="note-conflict-notice"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <p>Ghi chú đã thay đổi ở nơi khác. Bản đang nhập được giữ lại cùng bản đã lưu; hãy chọn bản cần giữ.</p>
+      <button
+        type="button"
+        data-testid="note-conflict-open"
+        class="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800 focus-visible:outline-2 focus-visible:outline-amber-700"
+        @click="emit('conflict-request')"
+      >
+        Giải quyết xung đột
+      </button>
+    </div>
+
+    <!-- Remote delete: the text stays for this session, read-only, and is never saved again. -->
+    <div
+      v-if="isRemoteDeleted"
+      role="alert"
+      data-testid="note-remote-deleted-notice"
+      class="space-y-2 rounded-md bg-rose-50 p-3 text-sm text-rose-900"
+    >
+      <p>
+        Ghi chú này đã bị xóa ở thiết bị khác. Nội dung bên dưới chỉ được giữ trong phiên này,
+        không thể chỉnh sửa hay lưu lại.
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="note-remote-deleted-copy"
+          class="rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-700"
+          @click="copyText"
+        >
+          Sao chép nội dung
+        </button>
+        <button
+          v-if="!confirmingDiscard"
+          type="button"
+          data-testid="note-remote-deleted-close"
+          class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700"
+          @click="askDiscard"
+        >
+          Đóng
+        </button>
+        <span v-if="copyState === 'copied'" role="status" data-testid="note-remote-deleted-copy-status" class="text-xs font-medium">
+          Đã sao chép tiêu đề và nội dung.
+        </span>
+        <span v-else-if="copyState === 'failed'" role="status" data-testid="note-remote-deleted-copy-status" class="text-xs font-medium">
+          Không sao chép được. Hãy chọn và sao chép thủ công.
+        </span>
+      </div>
+      <div
+        v-if="confirmingDiscard"
+        role="group"
+        aria-label="Xác nhận bỏ bản nháp"
+        data-testid="note-remote-deleted-confirm"
+        class="space-y-2 rounded-md border border-rose-300 bg-white p-2"
+      >
+        <p class="font-medium">Đóng sẽ bỏ bản nháp này và không thể lấy lại. Bạn đã sao chép nội dung cần giữ chưa?</p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="note-remote-deleted-keep"
+            class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="keepDraft"
+          >
+            Giữ lại
+          </button>
+          <button
+            type="button"
+            data-testid="note-remote-deleted-discard"
+            class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700"
+            @click="confirmDiscard"
+          >
+            Bỏ bản nháp
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Title field: separately labelled -->
     <div class="space-y-1">
       <label for="note-title" class="block text-xs font-medium text-slate-700">
@@ -289,6 +420,7 @@ onMounted(() => {
         v-model="title"
         type="text"
         placeholder="Tiêu đề (tùy chọn)"
+        :readonly="isRemoteDeleted"
         data-testid="note-title-input"
         class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         @input="rememberView"
@@ -309,6 +441,7 @@ onMounted(() => {
         ref="bodyInputRef"
         v-model="body"
         placeholder="Bắt đầu viết…"
+        :readonly="isRemoteDeleted"
         data-testid="note-body-input"
         class="w-full flex-1 min-h-[300px] resize-y rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         @input="rememberView"

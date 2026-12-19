@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "4.5",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "bcfcf99b773595f48021a38f6abd7b0b6347ce24",
+  "baseline_commit": "561f68f909c8103f6219b4a344ad951bca62ea60",
+  "subject_digest": "sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16",
+  "created_from_head": "bcfcf99b773595f48021a38f6abd7b0b6347ce24",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/api/__tests__/notes.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at HEAD 561f68f9 plus the slice A attempt 2 dirty set (R1-F-1 correction, frontend only), Windows 11, Node via npm --prefix frontend; 3 files, 163 tests passed, including the 3 new R1-F-1 tests"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at HEAD 561f68f9 plus the slice A attempt 2 dirty set (R1-F-1 correction, frontend only), Windows 11, Node via npm --prefix frontend; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at HEAD 561f68f9 plus the slice A attempt 2 dirty set (R1-F-1 correction, frontend only), Windows 11, Node via npm --prefix frontend; oxlint and eslint clean"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "story_id": "4.5",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "bcfcf99b773595f48021a38f6abd7b0b6347ce24",
+  "baseline_commit": "561f68f909c8103f6219b4a344ad951bca62ea60",
+  "subject_digest": "sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16",
+  "created_from_head": "bcfcf99b773595f48021a38f6abd7b0b6347ce24",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "scripts/local.ps1",
+      "environment": "Windows 11, Story worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5, Docker test stack; 462 passed (3439 assertions)"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 561f68f909c8103f6219b4a344ad951bca62ea60 --head bcfcf99b773595f48021a38f6abd7b0b6347ce24 --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-5, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The only change since the last review (noteDrafts.ts applyMoveAcknowledgement lines 1043-1049 plus three tests) is small and stays within the slice scope. It fixes R1-F-1: a move acknowledged during a conflict now replaces the conflict snapshot when the move's row_version is newer, so the resolveConflict check that the snapshot row_version is at least acknowledgedVersion passes. The 'saved' choice takes the new notebook, and the 'local' choice still sends base_version = snapshot.content_version, which a move never changes. The three new tests under 'a move acknowledged during the conflict (R1-F-1)' check the resulting draft state and request payloads, and the first two would fail without the fix. The focused frontend checks (type-check, lint, unit) were reported PASS, and command 0 reports the full backend suite passing (462 tests). Both are unverified statements because this review cannot run commands, but they are consistent with the code read."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:3474cbe9862c248a9716326782556e5bdf45f808fd6552185393125d62d2ad0b"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:64e7c221e2c8c3963d5b7b4d4c9c1c6809abf65e36c9a30d45ecfe98da98ef50"
+    }
+  ],
+  "scope_digest": "sha256:3a99fbdd2029f6767ca02a2059b062c3e7b44cd9739c480dcd68c9ef003437aa",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "bcfcf99b773595f48021a38f6abd7b0b6347ce24",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "fddd410e-51b7-427d-aba5-8db494b9b902",
+    "prompt_digest": "sha256:cb72fa54b59482b75cb05480df558f97976e0306c3bbdfa8ae72ea14a05dbce8"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/api/__tests__/notes.spec.ts src/views/__tests__/notes.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a 409 version_conflict keeps the local title and body and stores the saved snapshot with its content_version, stops automatic retry and never marks the note saved, a saved snapshot equal to the draft converges to saved without a conflict, and an edit during the conflict stays in the draft without resolving it",
+      "evidence": [
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves choosing the saved version replaces the draft with the snapshot and marks it saved with no request, choosing the local version sends exactly one content save of the whole draft with the snapshot's content_version as base_version, a second 409 after that choice shows a new conflict with the newer snapshot, a resolution with a stale content_version or client revision sends nothing and cancels, and an unknown outcome replays the identical frozen command before any newer save",
+      "evidence": [
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a 404 on a content save, or a list refetch without a note whose draft is unsaved, marks the draft remote-deleted with its title and body kept, no create, update or retry is ever sent for it afterwards, a clean draft of a deleted note is dropped, another note's saves are unaffected, and logout clears remote-deleted drafts",
+      "evidence": [
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the notes client reports a 404 on a content save as a not-found error distinct from network and validation errors",
+      "evidence": [
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a draft quarantined for another auth generation or data epoch stays quarantined with its title and body kept, conflict resolution and remote-delete marking never change its status or release it, and no request is sent for it",
+      "evidence": [
+        {
+          "check": "frontend-unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "NoteMoveDeleteTest proves a content update and the replay of a command after the note is deleted return not found or the stored acknowledgement and never insert a note, and the note count stays unchanged",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
