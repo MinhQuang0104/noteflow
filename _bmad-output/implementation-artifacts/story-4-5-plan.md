@@ -95,7 +95,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: checkpointed
+    status: reviewed
     task_refs: [T-4]
     depends_on: [A]
     executor: claude
@@ -139,11 +139,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-implementation-attempt-2.json
         digest: sha256:9edcc9e896d6467baa8dc892fe5eec40f1d60c8fe1caee4c6da06db9c53bfe80
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-verification-attempt-2.json
+        digest: sha256:f22929e1e14ac0302eb2597e1d87ec33c3edf625dee2ab8a8fa23605dd13bcf6
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-review-attempt-2.json
+        digest: sha256:ce78a7b85434dc2db76c5eb583130d4b9b341f9dcb675cf2a17c6170f17f6c2e
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude worker-authored MEDIUM slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 9324f52c9ffe34649b60f6eeb7e9c3df92b98b1d
+      risk_context_digest: sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: B
+  kind: finalize_story
+  target: story
 ---
 
 # Story 4.5 execution plan
