@@ -1,7 +1,7 @@
 ---
 story_id: "4.4"
 title: Chuyển và xóa note an toàn
-status: ready-for-dev
+status: done
 ---
 
 # Story 4.4: Chuyển và xóa note an toàn
@@ -70,3 +70,77 @@ As a chủ tài khoản, I want chuyển hoặc xóa note có kiểm soát, So t
 - ux: docs/ux/ux-spec.md#51-notes-workspace
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-4-4/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-4/A-verification.json (sha256:6bc609d21ef89fd9de6da1a8b56c6add66409d741c38f9cd7951413b9f9ffd7b); _bmad-output/implementation-artifacts/receipts/story-4-4/B-verification-attempt-2.json (sha256:4f6b216795d3be802771e58ec6bc2afc8e7f9fcc3e29f4c7f922a4d0243fd191)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-4/A-verification.json (sha256:6bc609d21ef89fd9de6da1a8b56c6add66409d741c38f9cd7951413b9f9ffd7b); _bmad-output/implementation-artifacts/receipts/story-4-4/B-verification-attempt-2.json (sha256:4f6b216795d3be802771e58ec6bc2afc8e7f9fcc3e29f4c7f922a4d0243fd191)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-4/A-verification.json (sha256:6bc609d21ef89fd9de6da1a8b56c6add66409d741c38f9cd7951413b9f9ffd7b); _bmad-output/implementation-artifacts/receipts/story-4-4/B-verification-attempt-2.json (sha256:4f6b216795d3be802771e58ec6bc2afc8e7f9fcc3e29f4c7f922a4d0243fd191)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-4/A-verification.json (sha256:6bc609d21ef89fd9de6da1a8b56c6add66409d741c38f9cd7951413b9f9ffd7b); _bmad-output/implementation-artifacts/receipts/story-4-4/B-verification-attempt-2.json (sha256:4f6b216795d3be802771e58ec6bc2afc8e7f9fcc3e29f4c7f922a4d0243fd191)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** note tồn tại **When** chuyển sang vở khác **Then** giữ identity/content, thuộc đúng một vở và các list cập nhật.
+- Evidenced behavior: **Given** move lỗi hoặc stale **When** server từ chối **Then** note ở vở cũ, draft được giữ và UI không báo thành công.
+- Evidenced behavior: **Given** yêu cầu delete **When** chưa xác nhận **Then** không đổi dữ liệu; sau xác nhận xóa hard-delete và không có trash.
+- Evidenced behavior: **Given** note có draft **When** xác nhận delete **Then** cảnh báo nêu draft sẽ mất và focus trả về vị trí hợp lệ.
+
+### File List
+
+- backend/app/Http/Controllers/NoteController.php
+- backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php
+- backend/app/Modules/Notes/Application/Commands/MoveNoteCommand.php
+- backend/app/Modules/Notes/Application/UseCases/CreateNoteUseCase.php
+- backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php
+- backend/app/Modules/Notes/Application/UseCases/GetNoteListQuery.php
+- backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php
+- backend/app/Modules/Notes/Application/UseCases/UpdateNoteUseCase.php
+- backend/database/migrations/2026_11_28_020000_add_component_versions_to_notes_table.php
+- backend/routes/api.php
+- backend/tests/Contract/NoteContractTest.php
+- backend/tests/Feature/NoteApiTest.php
+- backend/tests/Feature/NoteConcurrencyTest.php
+- backend/tests/Feature/NoteMoveDeleteApiTest.php
+- backend/tests/Feature/NoteMoveDeleteTest.php
+- backend/tests/Feature/NotePersistenceTest.php
+- backend/tests/Feature/NoteSearchTest.php
+- backend/tests/Feature/NoteUseCasesTest.php
+- backend/tests/Feature/NotebookPersistenceTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/notes.spec.ts
+- frontend/src/api/notes.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/NoteDeleteDialog.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/NoteMoveDialog.vue
+- frontend/src/components/__tests__/NoteDeleteDialog.spec.ts
+- frontend/src/components/__tests__/NoteMoveDialog.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/helpers/db-helper.php
+- tests/e2e/note-move-delete.spec.ts
+- tests/e2e/quick-note.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

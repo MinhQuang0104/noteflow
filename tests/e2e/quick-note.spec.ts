@@ -126,6 +126,8 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
       body: 'Dòng đầu tiên của ghi chú\nDòng thứ hai tiếp theo',
       label: 'Dòng đầu tiên của ghi chú',
       row_version: 1,
+      content_version: 1,
+      membership_version: 1,
       created_at: '2026-11-14T09:00:00Z',
       updated_at: '2026-11-14T09:00:00Z',
     }
@@ -207,6 +209,8 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
       body: '',
       label: 'Tiêu đề ghi chú độc lập',
       row_version: 1,
+      content_version: 1,
+      membership_version: 1,
       created_at: '2026-11-14T09:10:00Z',
       updated_at: '2026-11-14T09:10:00Z',
     }
@@ -279,6 +283,8 @@ test.describe('Story 4.2 — Tạo quick note với title tùy chọn', () => {
       body: 'Nội dung sẵn có',
       label: 'Ghi chú có sẵn',
       row_version: 1,
+      content_version: 1,
+      membership_version: 1,
       created_at: '2026-11-14T08:00:00Z',
       updated_at: '2026-11-14T08:00:00Z',
     }

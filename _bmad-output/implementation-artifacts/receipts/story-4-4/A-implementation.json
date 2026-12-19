@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "5f8c020f61067102282ba5846ca057c826e0b700",
+  "baseline_commit": "3f45a2d31d14ebea3f7c0bf865166b858b8eb2fc",
+  "subject_digest": "sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536",
+  "created_from_head": "5f8c020f61067102282ba5846ca057c826e0b700",
+  "changed_paths_sha256": "sha256:c34e5f6308c9fa26768debeee3b55a9a7439ed1fa92a72ce91a2002b3bc672da",
+  "commands": [
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-e06e61ba7f2f-backend-test-1 php artisan test --filter=Note",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; worktree backend-test container (PHP, PostgreSQL test database); 134 passed, 1105 assertions, including NoteMoveDeleteTest, NoteMoveDeleteApiTest, NoteConcurrencyTest, NotePersistenceTest, NoteUseCasesTest, NoteApiTest, NoteSearchTest, NotebookPersistenceTest and NoteContractTest"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; full backend suite through the heavy test queue in the worktree test runtime; 460 passed, 3421 assertions, no warnings. An earlier run had 1 failure in NoteMoveDeleteTest (a notebook count map compared with key order while two notebooks created in the same second sort by random id); the assertion now compares without key order and the rerun passed"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-e06e61ba7f2f-backend-test-1 php artisan test --filter=NoteMoveDeleteTest",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; worktree backend-test container; 11 passed after the order-independent count assertion"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-e06e61ba7f2f-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; worktree backend-test container; PASS 175 files"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-e06e61ba7f2f-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; worktree backend-test container, larastan level 6 on app and routes; No errors"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node; contracts/openapi.yaml valid"
+    },
+    {
+      "command": "npm --prefix frontend run contract:generate",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node; regenerated frontend/src/api/schema.generated.ts from contracts/openapi.yaml"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node; generated types match the contract"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/notes.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node, jsdom; 3 files, 133 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.4 worktree feature/story-4-4 at HEAD 3f45a2d3 with slice A changes uncommitted, Windows 11, Git Bash; Windows Node, jsdom; full frontend unit suite, 28 files, 481 tests passed"
+    }
+  ]
+}

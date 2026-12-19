@@ -256,6 +256,34 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'count' => $count]);
         break;
 
+    case 'get-note':
+        // The stored state of one note, or exists=false once it is hard-deleted.
+        $noteId = $argv[2] ?? '';
+        $stmt = $pdo->prepare("
+            SELECT n.notebook_id, nb.name AS notebook_name, n.title, n.body, n.content_version, n.membership_version
+            FROM notes n
+            JOIN notebooks nb ON nb.id = n.notebook_id
+            JOIN users u ON u.id = n.owner_id
+            WHERE n.id = CAST(:id AS uuid) AND u.email = 'owner@example.test'
+        ");
+        $stmt->execute(['id' => $noteId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            echo json_encode(['status' => 'ok', 'exists' => false], JSON_THROW_ON_ERROR);
+            break;
+        }
+        echo json_encode([
+            'status' => 'ok',
+            'exists' => true,
+            'notebook_id' => $row['notebook_id'],
+            'notebook_name' => $row['notebook_name'],
+            'title' => $row['title'],
+            'body' => $row['body'],
+            'content_version' => (int) $row['content_version'],
+            'membership_version' => (int) $row['membership_version'],
+        ], JSON_THROW_ON_ERROR);
+        break;
+
     case 'seed-note':
         // A saved note; a larger age sorts it further down the note list. It goes into the default
         // notebook, or into the named one, which is created on first use.

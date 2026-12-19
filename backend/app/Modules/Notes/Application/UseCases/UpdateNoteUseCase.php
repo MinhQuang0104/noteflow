@@ -19,8 +19,11 @@ final readonly class UpdateNoteUseCase
 
     /**
      * Replaces the title and body of one note, stored exactly as sent.
-     * Clearing all text keeps the note. An update without a real change is
-     * acknowledged without a new row_version or account_revision.
+     * Clearing all text keeps the note. base_version is the content_version,
+     * so a move of the same note never makes this save stale. A real change
+     * advances content_version, row_version and account_revision once and
+     * keeps membership_version; an update without a real change is
+     * acknowledged without a step.
      *
      * Returns null when the owner has no such note, and
      * `['conflict' => <current note>]` when base_version is stale, so the
@@ -75,7 +78,7 @@ final readonly class UpdateNoteUseCase
                 return null;
             }
 
-            if ($command->baseVersion !== $current['row_version']) {
+            if ($command->baseVersion !== $current['content_version']) {
                 return ['conflict' => $current];
             }
 
@@ -87,7 +90,6 @@ final readonly class UpdateNoteUseCase
 
             if ($command->title !== $current['title'] || $command->body !== $current['body']) {
                 $revision++;
-                $rowVersion = $current['row_version'] + 1;
 
                 DB::table('notes')
                     ->where('owner_id', $command->ownerId)
@@ -95,7 +97,8 @@ final readonly class UpdateNoteUseCase
                     ->update([
                         'title' => $command->title,
                         'body' => $command->body,
-                        'row_version' => $rowVersion,
+                        'content_version' => $current['content_version'] + 1,
+                        'row_version' => $current['row_version'] + 1,
                         'updated_at' => $now,
                     ]);
 
