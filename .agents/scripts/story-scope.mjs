@@ -133,9 +133,8 @@ export async function checkSlice(root, storyId, sliceId) {
     const plan = frontmatter(readFileSync(path.join(root, `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`), 'utf8'))
     const slice = plan.slices?.find(item => item.id === sliceId), scope = slice?.scope?.paths
     if (!Array.isArray(scope) || !scope.length || scope.some(entry => !canonicalScopePath(entry))) return { status: 'BLOCKED', reasons: ['SCOPE_UNDECLARED'] }
-    if (scope.some(entry => !loaded.record.declaredScope.some(held => held === entry || (held.endsWith('/') && entry.startsWith(held))))) {
-      return { status: 'BLOCKED', reasons: ['SCOPE_UNDECLARED'] }
-    }
+    // The slice scope comes from the committed Plan, not from the claim's frozen copy (V4 loosening P2): it is only checked for
+    // conflicts with the other active claims, which still hold their declared scope.
     const records = [], locations = registryPaths(root)
     for (const name of existsSync(locations.stories) ? readdirSync(locations.stories).filter(name => name.endsWith('.json')) : []) {
       const item = readRegistryRecord(root, name.slice(0, -5))

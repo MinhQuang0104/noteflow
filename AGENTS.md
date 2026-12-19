@@ -14,7 +14,7 @@ Only an explicit human request may use this lane for agent instructions, routing
 
 ## Story and provider routing
 
-The router selects the lane before bootstrap. An explicitly authorized schema-v2 Story uses `start-story.md`: read-only readiness, fingerprint-bound apply, one lifecycle commit, then `implement_slice`; it never implements the successor or fabricates evidence.
+The router selects the lane before bootstrap. An explicitly authorized schema-v2 Story uses `start-story.md`: read-only readiness, fingerprint-bound apply, one lifecycle commit, then `implement_slice`; it never implements the successor or fabricates evidence. Under autopilot or chain authorization the Lead may rework within budget, derive claim scope and extend time within the owner ceiling, each recorded.
 
 A V4 Story slice whose validated Plan declares a worker executor (`executor: claude`, a Claude Code worker; or `executor: agy`, Antigravity) may deliver that slice to that worker per `references/agy-executor.md`; this is not V3 fallback, and the Lead still owns scope gate, checkpoint, verification and review.
 

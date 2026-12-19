@@ -11,7 +11,7 @@ payload, or when a Runner call fails on payload shape.
 Build the three Lead payloads with `lead-payload.mjs` from the Story worktree
 instead of a per-Story script; it reads HEAD, the dirty set, the Plan and the
 verify handoff, makes the Plan template and change evidence, and prints the next
-Runner command. It never runs the Runner and never builds an owner operation.
+Runner command. It never runs the Runner and never builds an owner operation. Under a valid autopilot or chain authorization it also builds `rework` (`--input {findingsBy, findings, reviewer}`, needs `--lead-generation`) and `extend` (`--minutes N`); both print the next Runner/registry commands including the `record-action` that logs the Lead action.
 
 ```
 node .agents/scripts/lead-payload.mjs <implement|verify|review> <story-id> --input <lead.json> [--out <file>] [--lead-generation <n>] [--preview-from <prepare-result.json>]

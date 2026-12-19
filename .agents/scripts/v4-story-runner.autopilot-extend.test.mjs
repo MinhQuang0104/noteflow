@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { firstSliceCommit } from './v4-story-runner.mjs'
+import { extensionInput, extensionLedger, firstSliceCommit } from './v4-story-runner.mjs'
 import { heartbeatStory } from './story-registry.mjs'
 import { runCli, autopilotInput, prepareFinalizeAutopilotFixture, PLAN } from './v4-story-runner-fixture.mjs'
 import test from 'node:test'
@@ -176,4 +176,17 @@ test('a Story with no recorded activity counts 0 minutes, and the ledger counts 
     assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 5 * 60000, slice: 'B' }).status, 'APPLIED')
     assert.equal(status(f).budgets_remaining.time.elapsed_minutes, 30)
   } finally { f.cleanup() }
+})
+
+test('the Lead extension ceiling bounds extensionInput and extensionLedger counts Plan and registry grants (V4 loosening P2)', () => {
+  const authority = { budgets: { max_extension_minutes_per_slice: 100 }, time_extensions: [{ slice_id: 'A', minutes: 40, granted_at: '2026-12-01T00:00:00.000Z' }] }
+  const plan = { current_slice: 'A', slices: [{ id: 'A' }], autopilot: authority }
+  const record = { timeExtensions: [{ slice_id: 'A', minutes: 30, granted_at: '2026-12-01T01:00:00.000Z' }, { slice_id: 'B', minutes: 90, granted_at: '2026-12-01T02:00:00.000Z' }] }
+  assert.deepEqual(extensionLedger(authority, record, 'A'), { ceiling: 100, granted: 70, remaining: 30 })
+  assert.deepEqual(extensionLedger({ budgets: {} }, {}, 'A'), { ceiling: 0, granted: 0, remaining: 0 })
+  const input = minutes => ({ action: 'extend_autopilot', story_id: '9.1', slice_id: 'A', minutes })
+  assert.equal(extensionInput(input(30), '9.1', plan, { ceiling: true, record }).error, undefined)
+  assert.equal(extensionInput(input(31), '9.1', plan, { ceiling: true, record }).error, 'EXTENSION_CEILING_EXCEEDED')
+  // Without the option the owner extension stays unbounded.
+  assert.equal(extensionInput(input(240), '9.1', plan, { record }).error, undefined)
 })

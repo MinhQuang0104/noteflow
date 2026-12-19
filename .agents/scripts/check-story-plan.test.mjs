@@ -492,3 +492,16 @@ test('every judgment flag a Plan risk flag maps to is accepted by check-escalati
   assert.equal(canonicalRiskFlag(' Time-Invariant '), 'TIME_INVARIANT')
   assert.equal(canonicalRiskFlag('clock_drift'), null)
 })
+
+test('autopilot budgets accept the optional max_extension_minutes_per_slice within 0-480 and reject the rest', () => {
+  const budgets = extra => `  budgets:\n    max_slices: 1\n    max_rework_per_slice: 1\n    max_minutes_per_slice: 60\n${extra}`
+  const block = f => extra => `autopilot:\n  schema_version: 1\n  authorized_at: "2026-10-08T00:00:00.000Z"\n  authorized_plan_digest: sha256:${'a'.repeat(64)}\n  authorized_head: ${f.sha}\n${budgets(extra)}  lead_vendor: claude\n  revoked: false\nblockers: []`
+  for (const [extra, ok] of [['', true], ['    max_extension_minutes_per_slice: 120\n', true], ['    max_extension_minutes_per_slice: 0\n', true], ['    max_extension_minutes_per_slice: 481\n', false], ['    max_extension_minutes_per_slice: -1\n', false], ['    max_extension_minutes_per_slice: 1.5\n', false], ['    max_surprise: 1\n', false]]) {
+    const f = fixture()
+    try {
+      editPlan(f, 'blockers: []', block(f)(extra))
+      const reasons = check(f.root).json.reasons ?? []
+      assert.equal(reasons.includes('AUTOPILOT_INVALID'), !ok, `${extra} ${JSON.stringify(reasons)}`)
+    } finally { rmSync(f.root, { recursive: true, force: true }) }
+  }
+})

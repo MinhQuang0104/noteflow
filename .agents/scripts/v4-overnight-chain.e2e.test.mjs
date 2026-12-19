@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { EMPTY_BLOB } from './v4-chain-anchors.mjs'
 import { NOW, PLAN, cont, gate, ok, planText, review, sh, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
 
 // Night chain token lever 3: end-to-end replays of the Epic 4 pilot's infrastructure failures, the chain driver against real git
@@ -24,12 +23,12 @@ const checkpoint = (file, id = '9.1') => (world, cwd) => {
   const baseline = sh(cwd, 'rev-parse', 'HEAD')
   const done = world.commit(cwd, file, 'x\n')
   const text = readFileSync(path.join(cwd, PLAN(id)), 'utf8').replace('    status: pending\n',
-    `    status: checkpointed\n    baseline_commit: ${baseline}\n    checkpoint_commit: ${done}\n    receipt_refs:\n      implementation:\n        path: r.json\n        digest: sha256:${'c'.repeat(64)}\n`)
+    `    status: checkpointed\n    baseline_commit: ${baseline}\n    checkpoint_commit: ${done}\n    subject_digest: sha256:${'b'.repeat(64)}\n    changed_paths_sha256: sha256:${'d'.repeat(64)}\n    receipt_refs:\n      implementation:\n        path: r.json\n        digest: sha256:${'c'.repeat(64)}\n`)
   world.commit(cwd, PLAN(id), text, 'plan checkpoint')
 }
 const approve = { status: 'RECORDED', reasons: [], verdict: 'APPROVE' }
 
-test('pilot replay: new Plan paths are anchored on chain, a worker slice survives a usage limit while its worker is live, and the Story reaches PROVISIONAL_DONE', t => {
+test('pilot replay: new Plan paths need no anchor commit, a worker slice survives a usage limit while its worker is live, and the Story reaches PROVISIONAL_DONE', t => {
   const story = { id: '9.1', key: '9-1-one', file: 'backend/app/F1.php', slices: [
     { id: 'A', paths: ['backend/app/F1.php'] },
     { id: 'B', executor: 'claude', dependsOn: ['A'], paths: ['backend/app/Sibling.php', 'backend/app/NewWorker.php'] }] }
@@ -67,19 +66,13 @@ test('pilot replay: new Plan paths are anchored on chain, a worker slice survive
   const parked = JSON.stringify(w.story('9.1').stop)
   assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', parked)
   assert.equal(w.report.runStop, null)
-  // New Plan path: anchored into map f (it covers the sibling), with the empty blob, on a chain commit that precedes the Story worktree.
-  const event = w.report.events.find(item => item.kind === 'PLAN_PATHS_ANCHORED')
-  assert.deepEqual([event.story, event.paths], ['9.1', [{ path: 'backend/app/NewWorker.php', map: FEATURE }]])
-  assert.ok(w.chainCommits().includes('chore(chain): anchor Story 9.1 new Plan paths'))
-  const anchored = JSON.parse(sh(w.root, 'show', `${event.commit}:${FEATURE}`))
-  assert.equal(anchored.anchor_blobs['backend/app/NewWorker.php'], EMPTY_BLOB)
-  assert.deepEqual(anchored.covered_paths, ['backend/app/F1.php', 'backend/app/Sibling.php', 'backend/app/NewWorker.php'])
-  assert.equal(JSON.parse(sh(w.root, 'show', `${event.commit}:.agents/features/g.json`)).covered_paths.length, 1)
-  assert.equal(sh(w.root, 'diff', '--name-only', `${event.commit}~1`, event.commit), FEATURE)
-  assert.equal(sh(w.root, 'merge-base', '--is-ancestor', event.commit, sh(w.wt('9.1'), 'rev-parse', '--abbrev-ref', 'HEAD')) === '', true)
-  assert.match(readFileSync(w.result.report, 'utf8'), new RegExp(`Plan paths anchored: 1 \\(${event.commit.slice(0, 8)}\\)`))
+  // New Plan path under an existing feature directory: derived coverage needs no driver anchor commit, event or map edit.
+  assert.equal(w.report.events.some(item => item.kind === 'PLAN_PATHS_ANCHORED'), false)
+  assert.equal(w.chainCommits().some(subject => /anchor Story 9\.1 new Plan paths/.test(subject)), false)
+  assert.equal(JSON.parse(sh(w.root, 'show', `chain:${FEATURE}`)).covered_paths.includes('backend/app/NewWorker.php'), false)
   // Review loop of slice A, then the worker slice B.
   assert.deepEqual(w.runner.map(item => item.operation), ['prepare-rework', 'apply-rework'])
+  assert.deepEqual(w.actions.map(item => item.kind), ['REWORK'])
   assert.equal(w.reviewerCalls.length, 3)
   // The usage limit while the worker is live: a wait, a fresh child with the resume prompt, no park on the dirty worktree.
   const pause = w.report.events.find(item => item.kind === 'USAGE_LIMIT_PAUSE')
@@ -95,7 +88,7 @@ test('pilot replay: new Plan paths are anchored on chain, a worker slice survive
   assertSafe(w, developBefore)
 })
 
-test('Plan maintenance that adds a slice mid-Story refreshes the scope once and the loop continues into the new slice', t => {
+test('Plan maintenance that adds a slice mid-Story is followed by a derive refresh with no owner step and the loop continues into the new slice', t => {
   const story = { id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }
   const w = world(t, { stories: [story] })
   const developBefore = developRef(w)
@@ -109,12 +102,15 @@ test('Plan maintenance that adds a slice mid-Story refreshes the scope once and 
     { effect: writeHandoff('9.1', 'C') },
     { status: 'HUMAN_REVIEW_REQUIRED', reason: 'finalized to review', effect: (world, cwd) => world.commit(cwd, 'backend/app/final.txt', 'f\n') })
   w.script.reviewers.push(approve)
+  let derived = 0
+  w.script.registry['story-registry.mjs:refresh-scope'] = () => (++derived === 1
+    ? { status: 'APPLIED', record: { scopeRefreshes: [{ at: '2026-12-13T01:00:00.000Z', by: 'derive', addedPaths: ['backend/app/C.php'], removedPaths: [] }] } } : { status: 'NONE', reasons: ['SCOPE_CURRENT'] })
   w.run()
   assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
   const refreshes = w.calls.filter(call => call.args.includes('refresh-scope'))
-  assert.equal(refreshes.length, 1)
-  assert.deepEqual(refreshes[0].args.slice(1), ['refresh-scope', '9.1', '--generation', '1', '--chain-maintenance', record])
-  assert.deepEqual(w.story('9.1').maintenanceRefreshes, [{ n: 1, status: 'APPLIED' }])
+  assert.deepEqual(refreshes[0].args.slice(1), ['refresh-scope', '9.1', '--generation', '1', '--derive'])
+  assert.ok(refreshes.every(call => !call.args.includes('--chain-maintenance')))
+  assert.deepEqual(w.story('9.1').leadActions.map(item => [item.kind, item.detail]), [['SCOPE_DERIVE', 'paths added: backend/app/C.php; removed: none']])
   const kinds = w.story('9.1').actions.map(action => [action.kind, action.slice])
   assert.deepEqual(kinds.filter(([kind]) => kind === 'implement_slice'), [['implement_slice', 'A'], ['implement_slice', 'C']])
   assert.ok(kinds.some(([kind, slice]) => kind === 'verify_slice' && slice === 'C'))
@@ -165,26 +161,6 @@ test('a Story worktree with an old .agents/scripts copy runs the canonical kerne
     const settings = JSON.parse(readFileSync(call.args[call.args.indexOf('--settings') + 1], 'utf8'))
     assert.equal(settings.permissions.allow.some(rule => /node \.agents\/scripts\//.test(rule)), false)
   }
-  assertSafe(w, developBefore)
-})
-
-test('an unresolvable or control-plane new Plan path parks RECIPE_COVERAGE_MISSING without a chain commit or a Story worktree', t => {
-  const stories = [
-    { id: '9.1', key: '9-1-one', file: 'backend/app/F1.php', slices: [{ id: 'A', paths: ['backend/app/F1.php', '.agents/scripts/evil.mjs'] }] },
-    { id: '9.2', key: '9-2-two', file: 'backend/app/F1.php', slices: [{ id: 'A', paths: ['zzz/unrelated.txt'] }] }]
-  const w = world(t, { stories, maps: [{ id: 'f', covered_paths: ['backend/app/F1.php'] }] })
-  const developBefore = developRef(w)
-  const chainBefore = sh(w.root, 'rev-parse', 'refs/heads/chain')
-  w.run()
-  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome, item.stop.reasons]), [['9.1', 'PARKED', ['RECIPE_COVERAGE_MISSING']], ['9.2', 'PARKED', ['RECIPE_COVERAGE_MISSING']]])
-  assert.deepEqual(w.story('9.1').stop.uncovered, ['.agents/scripts/evil.mjs'])
-  assert.deepEqual(w.story('9.2').stop.uncovered, ['zzz/unrelated.txt'])
-  assert.match(w.story('9.1').stop.detail, /CONTROL_PLANE_PATH/)
-  assert.equal(sh(w.root, 'rev-parse', 'refs/heads/chain'), chainBefore)
-  assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
-  assert.equal(w.report.events.some(item => item.kind === 'PLAN_PATHS_ANCHORED'), false)
-  assert.equal(w.calls.some(call => call.command === 'orca'), false)
-  assert.equal(existsSync(w.wt('9.1')) || existsSync(w.wt('9.2')), false)
   assertSafe(w, developBefore)
 })
 

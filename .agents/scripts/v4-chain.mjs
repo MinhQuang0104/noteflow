@@ -109,7 +109,8 @@ export function authorizeChain(root, { queue, expires, forbiddenFlags = [], work
       const given = entry.budgets ?? {}
       return { id: entry.id, sprint_key: plan.sprint_key, plan_normative_digest: digest,
         budgets: { ...(given.max_slices === undefined ? {} : { max_slices: given.max_slices }),
-          max_rework_per_slice: given.max_rework_per_slice ?? 3, max_minutes_per_slice: given.max_minutes_per_slice ?? 120 } }
+          max_rework_per_slice: given.max_rework_per_slice ?? 3, max_minutes_per_slice: given.max_minutes_per_slice ?? 120,
+          max_extension_minutes_per_slice: given.max_extension_minutes_per_slice ?? 120 } }
     })
 
     const authorization = { schema_version: 1, chain_id: chainId, approver_type: 'human', approved_at: approvedAt, expires_at: expiresAt,

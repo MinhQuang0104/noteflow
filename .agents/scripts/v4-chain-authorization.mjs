@@ -64,14 +64,16 @@ export function chainCoverage(auth, { storyId, planNormativeDigest, now = new Da
 }
 
 /**
- * Per-Story budgets of a chain entry, with the chain defaults (all slices, 3 reworks, 120 minutes per slice), in the same
+ * Per-Story budgets of a chain entry, with the chain defaults (all slices, 3 reworks, 120 minutes per slice, no extension), in the same
  * shape and limits as an owner autopilot authorization. Returns null when the entry holds unknown keys or out-of-range values.
  */
 export function normalizeChainBudgets(budgets, sliceCount) {
-  if (budgets !== undefined && (!isObject(budgets) || Object.keys(budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice'].includes(key)))) return null
-  const result = { max_slices: budgets?.max_slices ?? sliceCount, max_rework_per_slice: budgets?.max_rework_per_slice ?? 3, max_minutes_per_slice: budgets?.max_minutes_per_slice ?? 120 }
+  if (budgets !== undefined && (!isObject(budgets) || Object.keys(budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice', 'max_extension_minutes_per_slice'].includes(key)))) return null
+  const result = { max_slices: budgets?.max_slices ?? sliceCount, max_rework_per_slice: budgets?.max_rework_per_slice ?? 3, max_minutes_per_slice: budgets?.max_minutes_per_slice ?? 120,
+    max_extension_minutes_per_slice: budgets?.max_extension_minutes_per_slice ?? 0 }
   const ok = Number.isInteger(result.max_slices) && result.max_slices >= 1 && Number.isInteger(result.max_rework_per_slice) && result.max_rework_per_slice >= 0 &&
-    result.max_rework_per_slice <= 3 && Number.isInteger(result.max_minutes_per_slice) && result.max_minutes_per_slice >= 5 && result.max_minutes_per_slice <= 240
+    result.max_rework_per_slice <= 3 && Number.isInteger(result.max_minutes_per_slice) && result.max_minutes_per_slice >= 5 && result.max_minutes_per_slice <= 240 &&
+    Number.isInteger(result.max_extension_minutes_per_slice) && result.max_extension_minutes_per_slice >= 0 && result.max_extension_minutes_per_slice <= 480
   return ok ? result : null
 }
 
