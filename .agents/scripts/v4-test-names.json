@@ -170,6 +170,7 @@
   "a chain entry with invalid budgets stops",
   "a chain merge conflict aborts the merge and parks the Story as CHAIN_MERGE_CONFLICT; the next Story still runs",
   "a chain-covered Story continues without an owner autopilot authorization and takes budgets from its chain entry",
+  "a checkout without scope-policy.json falls back to a strict policy: nothing is soft",
   "a child that ends at the usage limit is waited out until the stated reset, then rerun with a fresh child",
   "a child without view makes no Orca call and asks for json output",
   "a claim record without controlPlaneCommit is still readable, the field is informational",

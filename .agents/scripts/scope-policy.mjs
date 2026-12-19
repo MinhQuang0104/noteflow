@@ -25,6 +25,7 @@ const FLAG_ALIASES = new Map([
 ])
 
 const cache = new Map()
+const STRICT_POLICY = Object.freeze({ soft: [], hard: [], flaggedRisk: new Set(['SECURITY_AUTH', 'MIGRATION_DESTRUCTIVE', 'CONCURRENCY_STATE']) })
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
@@ -38,7 +39,13 @@ function stringList(value) {
 export function loadScopePolicy(root = DEFAULT_ROOT) {
   const key = path.resolve(root)
   if (cache.has(key)) return cache.get(key)
-  const raw = readJson(path.join(key, POLICY_PATH))
+  let raw
+  try { raw = readJson(path.join(key, POLICY_PATH)) } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+    // A kernel checkout without its policy file (a copied executor) admits nothing softly: every out-of-scope path is HARD.
+    cache.set(key, STRICT_POLICY)
+    return STRICT_POLICY
+  }
   if (raw?.schema !== 'scope-policy-v1') throw new Error('SCOPE_POLICY_INVALID')
   let hot = []
   if (typeof raw.hotPathsFile === 'string') {

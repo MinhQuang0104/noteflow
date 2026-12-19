@@ -165,3 +165,14 @@ test('the CLI admits soft test files and --risk-flag turns that off', () => {
     assert.equal(flagged.status, 1, flagged.stdout)
   } finally { f.cleanup() }
 })
+
+test('a checkout without scope-policy.json falls back to a strict policy: nothing is soft', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'scope-policy-missing-'))
+  try {
+    const policy = loadScopePolicy(root)
+    assert.deepEqual(policy.soft, [])
+    assert.equal(classifyPath('tests/e2e/quick-note.spec.ts', { sliceScope: ['src/a.ts'], policy }), HARD)
+    assert.equal(classifyPath('src/a.ts', { sliceScope: ['src/a.ts'], policy }), IN_SCOPE)
+    assert.equal(softClassifier({ sliceScope: [], policy })('backend/tests/x.py'), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
