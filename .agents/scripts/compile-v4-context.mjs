@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
@@ -76,6 +76,10 @@ const ACTIONS = new Map([
     ],
   }],
 ])
+
+// Control-plane instruction sources come from the kernel's own checkout (V4 loosening P4: a Story branch may predate the kernel's
+// docs); the Plan, Story and product sources come from the Story worktree. `options.docRoot` overrides it (tests).
+const KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 const COMMON_INSTRUCTION_PATHS = [
   'AGENTS.md',
@@ -227,7 +231,7 @@ function knownField(value, name, sourcePath, property) {
   }
 }
 
-function actionSources(root, action) {
+function actionSources(docRoot, action) {
   const spec = ACTIONS.get(action)
   const lazy = spec.lazy.map(relative => ({
     path: relative,
@@ -240,8 +244,8 @@ function actionSources(root, action) {
       : 'Load only when the selected action requires its compact implementation technique or review recipe.',
   }))
   const paths = [...COMMON_INSTRUCTION_PATHS, spec.document]
-  const bindings = paths.map(relative => sourceBinding(root, relative, relative === spec.document ? 'action' : 'instruction'))
-  const lazyBindings = lazy.map(item => sourceBinding(root, item.path, 'lazy-reference', false))
+  const bindings = paths.map(relative => sourceBinding(docRoot, relative, relative === spec.document ? 'action' : 'instruction'))
+  const lazyBindings = lazy.map(item => sourceBinding(docRoot, item.path, 'lazy-reference', false))
   return { spec, bindings: [...bindings, ...lazyBindings], lazy }
 }
 
@@ -410,7 +414,7 @@ export function compileActionContext(root, storyId, action, sliceId, options = {
       const status = storyProjection.reason.includes('DIGEST') ? 'STALE' : 'INVALID'
       return result(status, [storyProjection.reason], { actualHead, expectedHead, validation })
     }
-    const sourceInfo = actionSources(root, action)
+    const sourceInfo = actionSources(options.docRoot ?? KERNEL_ROOT, action)
     const projection = buildProjection(
       root,
       storyId,
