@@ -20,6 +20,8 @@ Use projected tasks/AC/risk/dependencies exactly. `UNKNOWN` scope/consumers/chec
 
 When the validated current slice declares a worker executor (`executor: claude` or `executor: agy`), load `references/worker-executor.md`; otherwise this action is unchanged.
 
+Soft scope: a path outside `scope.paths` that matches a soft glob in `.agents/config/scope-policy.json` (test files such as `tests/**`, `**/*.spec.ts`) is admitted and recorded by the scope gate unless the Plan or slice risk flags a flagged risk, so a finding or change needing such a test is inside this action (implement or dispatch it); only a non-soft path outside scope needs Plan maintenance. Also applies to a correction (`rework_slice` runs this file).
+
 For the CLI Runner, persist the exact context payload as JSON and name the
 operation explicitly:
 
