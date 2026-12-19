@@ -148,6 +148,12 @@ test('worker scope gate within a grown slice scope stays valid', () => {
   try { assert.deepEqual(validateReceipt(root, p, 'A', 'implementation'), []) } finally { cleanup() }
 })
 
+// V4 loosening P3: `admitted` is informational; the receipt binding checks `allowed` only.
+test('worker scope gate with admitted soft test files stays valid', () => {
+  const { root, p, cleanup } = agyReceiptCase(receipt => { receipt.worker.scope_gate.admitted = ['tests/e2e/quick-note.spec.ts'] })
+  try { assert.deepEqual(validateReceipt(root, p, 'A', 'implementation'), []) } finally { cleanup() }
+})
+
 test('worker scope gate allowing a path outside the slice scope is still a mismatch', () => {
   const { root, p, cleanup } = agyReceiptCase(receipt => { receipt.worker.scope_gate.allowed = ['src/', 'lib/'] })
   try { assert.ok(validateReceipt(root, p, 'A', 'implementation').includes('WORKER_EVIDENCE_MISMATCH')) } finally { cleanup() }

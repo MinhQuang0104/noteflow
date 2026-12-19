@@ -78,6 +78,42 @@ test('AGY scope gate blocks out-of-scope files, worker commits, and deletions', 
   } finally { deleted.cleanup() }
 })
 
+// V4 loosening P3: a soft test file outside the slice scope is admitted and recorded; a hard path still blocks.
+test('AGY scope gate admits a soft test file outside scope, records it, and still blocks a migration', () => {
+  const f = agyFixture()
+  try {
+    write(f.root, 'tests/e2e/quick-note.spec.ts', 'consumer test\n')
+    f.request.owned_paths = [...f.request.owned_paths, 'tests/e2e/quick-note.spec.ts']
+    const prepared = prepareAction(f.root, f.request)
+    assert.equal(prepared.status, 'READY', JSON.stringify(prepared))
+    assert.deepEqual(prepared.preview.scope_gate.allowed, ['src/'])
+    assert.deepEqual(prepared.preview.scope_gate.admitted, ['tests/e2e/quick-note.spec.ts'])
+    const result = checkpointImplementation(f.root, checkpointRequest(f, prepared.preview))
+    assert.equal(result.status, 'CHECKPOINTED', JSON.stringify(result))
+    const receipt = JSON.parse(readFileSync(path.join(f.root, RECEIPT), 'utf8'))
+    assert.deepEqual(receipt.worker.scope_gate.admitted, ['tests/e2e/quick-note.spec.ts'])
+    assert.deepEqual(receipt.worker.scope_gate.allowed, ['src/'])
+  } finally { f.cleanup() }
+
+  const hard = agyFixture()
+  try {
+    write(hard.root, 'backend/database/migrations/x.php', 'migration\n')
+    const result = prepareAction(hard.root, hard.request)
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.ok(result.reasons.includes('AGY_SCOPE_GATE_FAIL'))
+    assert.ok(result.scope_gate.violations.some(item => item.path === 'backend/database/migrations/x.php'))
+  } finally { hard.cleanup() }
+
+  const owned = agyFixture()
+  try {
+    write(owned.root, 'backend/database/migrations/x.php', 'migration\n')
+    owned.request.owned_paths = [...owned.request.owned_paths, 'backend/database/migrations/x.php']
+    const result = prepareAction(owned.root, owned.request)
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.ok(result.reasons.includes('AGY_OWNED_PATH_OUT_OF_SCOPE'))
+  } finally { owned.cleanup() }
+})
+
 test('AGY scope gate re-check becomes stale when the tree changes after prepare', () => {
   const f = agyFixture()
   try {

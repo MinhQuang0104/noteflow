@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +9,7 @@ import { createRegistryFixture } from './registry-test-fixture.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import { claimStory, readRegistryRecord, refreshStoryScope } from './story-registry.mjs'
 import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
-import { chainDecisionReport, diffPlans, loadChainDecisionReport, maintenanceRecordPath, recordPlanMaintenance, validateMaintenanceRecord } from './v4-plan-maintenance.mjs'
+import { chainDecisionReport, diffPlans, loadChainDecisionReport, maintenanceRecordPath, recordPlanMaintenance, scopeOnlyViolations, validateMaintenanceRecord } from './v4-plan-maintenance.mjs'
 
 // Night chain C3: Lead Plan maintenance record (NC-4), its scope refresh and the report helper.
 const CLI = fileURLToPath(new URL('./v4-plan-maintenance.mjs', import.meta.url))
@@ -260,4 +261,55 @@ for (const block of ['human_approval', 'planning_approval', 'autopilot', 'readin
     assert.ok(result.detail.includes(block), result.detail.join())
     assert.equal(existsSync(path.join(f.root, maintenanceRecordPath('9.1', 1))), false)
   } finally { f.cleanup() }
+})
+
+// V4 loosening P3: an additive scope change is recordable for a Story with an active Plan autopilot block.
+function autopilotFixture({ revoked = false } = {}) {
+  const f = chainFixture({ chain: false })
+  const authorizedHead = f.git(['rev-parse', 'HEAD'])
+  const digest = createHash('sha256').update(readFileSync(f.paths.plan, 'utf8'), 'utf8').digest('hex')
+  const block = `autopilot:\n  schema_version: 1\n  authorized_at: "2026-12-13T00:00:00.000Z"\n  authorized_plan_digest: sha256:${digest}\n  authorized_head: ${authorizedHead}\n  budgets:\n    max_slices: 3\n    max_rework_per_slice: 1\n    max_minutes_per_slice: 60\n  lead_vendor: claude\n  revoked: ${revoked}\n`
+  f.rewritePlan(text => text.replace(/\n---\n/, `\n${block}---\n`))
+  f.commitAll('plan: authorize autopilot')
+  f.before = f.git(['rev-parse', 'HEAD'])
+  return f
+}
+
+test('scope-only maintenance is recorded for an autopilot Story that is not chain-covered', () => {
+  const f = autopilotFixture()
+  try {
+    f.rewritePlan(text => text.replace('paths: [src/fixture.txt]', 'paths: [src/fixture.txt, src/extra.txt]'))
+    f.commitAll('plan: add a consumer path')
+    const result = recordPlanMaintenance(f.root, '9.1', { reason: 'consumer file', beforeCommit: f.before, now: NOW })
+    assert.equal(result.status, 'APPLIED', JSON.stringify(result))
+    assert.deepEqual([result.record.paths_added, result.record.paths_removed, result.record.executors_changed], [['src/extra.txt'], [], []])
+    assert.match(result.record.chain_id, /^autopilot:[0-9a-f]{12}$/)
+    assert.deepEqual(validateMaintenanceRecord(result.record, '9.1'), [])
+  } finally { f.cleanup() }
+})
+
+test('autopilot maintenance refuses more than additive scope, and a revoked autopilot', () => {
+  const f = autopilotFixture()
+  try {
+    f.maintain()
+    f.commitAll('plan: widen scope and move executor')
+    const result = recordPlanMaintenance(f.root, '9.1', { reason: 'r', beforeCommit: f.before })
+    assert.deepEqual([result.status, result.reasons], ['BLOCKED', ['PLAN_MAINTENANCE_NOT_SCOPE_ONLY']], JSON.stringify(result))
+    assert.ok(result.detail.includes('EXECUTOR_CHANGED'), result.detail.join())
+    assert.equal(existsSync(path.join(f.root, maintenanceRecordPath('9.1', 1))), false)
+  } finally { f.cleanup() }
+  const revoked = autopilotFixture({ revoked: true })
+  try {
+    revoked.rewritePlan(text => text.replace('paths: [src/fixture.txt]', 'paths: [src/fixture.txt, src/extra.txt]'))
+    revoked.commitAll('plan: add a consumer path')
+    assert.deepEqual(recordPlanMaintenance(revoked.root, '9.1', { reason: 'r', beforeCommit: revoked.before }).reasons, ['CHAIN_NOT_COVERED'])
+  } finally { revoked.cleanup() }
+})
+
+test('scopeOnlyViolations ignores scope paths and flags removed paths, executors and other slice edits', () => {
+  const slice = (paths, extra = {}) => ({ id: 'A', status: 'pending', scope: { paths }, ...extra })
+  assert.deepEqual(scopeOnlyViolations({ slices: [slice(['a'])] }, { slices: [slice(['a', 'b'], { status: 'done' })] }), [])
+  assert.deepEqual(scopeOnlyViolations({ slices: [slice(['a', 'b'])] }, { slices: [slice(['a'])] }), ['PATHS_REMOVED'])
+  assert.deepEqual(scopeOnlyViolations({ slices: [slice(['a'])] }, { slices: [slice(['a'], { executor: 'claude' })] }), ['EXECUTOR_CHANGED', 'SLICE_CHANGED:A'])
+  assert.deepEqual(scopeOnlyViolations({ slices: [slice(['a'])] }, { slices: [slice(['a'], { risk: { level: 'LOW' } })] }), ['SLICE_CHANGED:A'])
 })
