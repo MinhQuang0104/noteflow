@@ -142,7 +142,7 @@ renders one brief read-only.
 | `check-feature-map.mjs` + `.agents/features/*.json` | Feature map anchors (self-invalidating on file change) |
 | `check-escalation.mjs` | `NO_REVIEW` vs `REVIEW_REQUIRED` |
 | `prepare-change-evidence.mjs` | Bounded diff evidence for review (≤4 inline paths; an evidence set holds ≤16 paths, units ≤240 lines). A larger review carries 2–8 consecutive sets (≤128 paths, F-41-1) |
-| `v4-review-policy.mjs` | Risk-tiered outcome (`PROGRESS`, `APPROVE_ALLOWED`, `REWORK`, `HUMAN_*`, `BLOCKED`) |
+| `v4-review-policy.mjs` | Risk-tiered outcome (`PROGRESS`, `APPROVE_ALLOWED`, `REWORK`, `HUMAN_*`, `BLOCKED`); under the owner's own rework (reviewer `human`) a `NEEDS_HUMAN_DECISION` finding with `owner_decision` and a `SPEC_AMBIGUITY` finding with `resolution` count as closed |
 | `.agents/review/targeted-reviewer-contract.md` | How the Lead reviews (same Lead, supplied delta only) |
 | `check-story-finalization.mjs`, `check-story-completion.mjs` | Finalization and Done Gate checks |
 
@@ -179,7 +179,7 @@ renders one brief read-only.
 | `v4-overnight-chain.mjs` | Chain driver (`run --chain`): preflight and sync of `develop` into `chain`, sequential Stories from the chain tip, a reconcile before every child (in-scope WIP continued, a dead worker redispatched at most 2×), AI review steps, usage-limit pauses that move the deadline (cap 8 h; past the deadline `USAGE_LIMIT_SUSPENDED` + `limit-pause.json`), merge into `chain`, anchor refresh, PARKED/SKIPPED graph, whole-chain revocation stop, report. Passes `--session` to `autopilot-status` and resumes a fresh session at `PHASE_BOUNDARY` |
 | `v4-chain.mjs` | Chain operations: `authorize`, `reject`, `revoke` (owner only, denied to the Lead and children) and `record-complete`, `promote --through` (Lead or driver; promote only creates `promote/<id>` and the pull request) |
 | `v4-chain-authorization.mjs` | Validates and reads the committed chain authorization (trusted at the Story's chain base), revocations from the chain tip, and the provisional records |
-| `v4-ai-reviewer.mjs` | Launches the fresh read-only AI reviewer session and records its verdict through `record-review` as `ai_reviewer`; settings in `.agents/config/ai-reviewer-settings.json` |
+| `v4-ai-reviewer.mjs` | Launches the fresh read-only AI reviewer session and records its verdict through `record-review` as `ai_reviewer`; settings in `.agents/config/ai-reviewer-settings.json`; its prompt lists owner decisions (read from the committed rework receipts by `v4-ai-review-history.mjs`) as binding and not as earlier findings, and sets aside a finding with `reraises` of such a decision |
 | `.agents/config/ai-reviewer-settings.json` | Read-only permission allowlist of the AI reviewer session |
 | `v4-plan-maintenance.mjs` | Lead Plan maintenance records (NC-4) and the report of maintenance, SPEC_AMBIGUITY resolutions and AI reviews; a scope-only change (paths added) is also recordable for a Story with an active Plan `autopilot` block, against its `authorized_head` |
 | `v4-chain-anchors.mjs` | Feature-map anchor refresh commit on `chain` after each Story merge |

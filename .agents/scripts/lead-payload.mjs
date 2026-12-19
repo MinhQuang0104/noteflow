@@ -246,13 +246,17 @@ function rework(context, storyId, input, options) {
     : input.findingsBy === 'lead' ? { type: 'lead', vendor: authority.record?.lead?.vendor ?? 'claude', independent: isWorkerExecutor(executor) }
       : isObject(input.reviewer) ? { ...input.reviewer, type: 'ai_reviewer' } : refuse('INVALID', 'REVIEWER_REQUIRED')
   assertIndependentFindings(reviewer, executor)
+  // Only the owner's own rework (owner-payload.mjs) may carry an owner decision; a Lead path never claims one, whatever `findingsBy` says.
+  if (input.findings.some(item => isObject(item) && Object.hasOwn(item, 'owner_decision'))) refuse('INVALID', 'OWNER_DECISION_FORBIDDEN')
   const errors = validateReviewPayload({ judgment: 'CHANGES_REQUIRED', reviewer, findings: input.findings }, executor, { chain: authority.kind === 'chain' })
   if (errors.length) refuse(errors[0] === 'REVIEW_FINDINGS_OPEN' ? 'BLOCKED' : 'INVALID', errors[0])
   if (!input.findings.some(item => item.class === 'VALID')) refuse('BLOCKED', 'REWORK_NOT_ALLOWED', { policy: 'no VALID finding' })
   const { pending } = verifyHandoff(context, storyId, {})
   if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
   const policy = decideReviewOutcome({ risk: { level: pending.risk, flags: pending.judgment_flags ?? [] }, executor, reviewer, findings: input.findings,
-    verification: pending.verification, focusedEvidence: pending.focused_evidence ?? [], attemptId: slice.current_attempt?.attempt_id ?? 1, autopilot: true })
+    verification: pending.verification, focusedEvidence: pending.focused_evidence ?? [], attemptId: slice.current_attempt?.attempt_id ?? 1, autopilot: true,
+    // The same coverage the driver's rework runs under, so SPEC_AMBIGUITY findings with a resolution are accepted under a chain.
+    chain: { covered: authority.kind === 'chain' } })
   if (policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
   // Deterministic, so a rebuilt payload keeps the preview of its prepare call (withPreview compares the bodies).
   const transactionId = `lead-rework-${actionFingerprint({ head: context.head, sliceId, findings: input.findings, reviewer }).replace(/^sha256:/, '').slice(0, 24)}`

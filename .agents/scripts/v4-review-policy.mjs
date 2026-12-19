@@ -7,8 +7,13 @@ export function decideReviewOutcome({ risk, executor, reviewer, findings = [], v
   const raw = decideBase({ risk, executor, reviewer, findings, verification, focusedEvidence, attemptId, chain })
   // Under a covered chain a SPEC_AMBIGUITY finding is resolved by the Lead; callers report it (NC-10).
   const resolved = chain?.covered === true && Array.isArray(findings) && findings.some(finding => finding?.class === 'SPEC_AMBIGUITY')
-  return resolved && raw.decision !== 'BLOCKED' ? { ...raw, reasons: [...raw.reasons, 'SPEC_AMBIGUITY_LEAD_RESOLVED'] } : raw
+  const decided = reviewer?.type === 'human' && Array.isArray(findings) && findings.some(finding => finding?.class === 'NEEDS_HUMAN_DECISION' && twoTexts(finding.owner_decision))
+  const reasons = [...raw.reasons, ...(resolved && raw.decision !== 'BLOCKED' ? ['SPEC_AMBIGUITY_LEAD_RESOLVED'] : []), ...(decided && raw.decision !== 'BLOCKED' ? ['OWNER_DECISIONS_APPLIED'] : [])]
+  return reasons.length === raw.reasons.length ? raw : { ...raw, reasons }
 }
+
+const twoTexts = value => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
+  typeof value.decision === 'string' && value.decision.trim() !== '' && typeof value.rationale === 'string' && value.rationale.trim() !== ''
 
 // `chain` is a coverage object verified by the caller (v4-chain-authorization.mjs); it is never read here.
 function decideBase({ risk, executor, reviewer, findings, verification, focusedEvidence, attemptId, chain }) {
@@ -27,7 +32,12 @@ function decideBase({ risk, executor, reviewer, findings, verification, focusedE
     !['VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION'].includes(finding?.class))) {
     return outcome('HUMAN_REQUIRED', 'POLICY_CASE_UNSPECIFIED')
   }
-  if (findings.some(finding => finding.class === 'NEEDS_HUMAN_DECISION' || (finding.class === 'SPEC_AMBIGUITY' && !chained))) {
+  // The owner's own rework (reviewer `human`) closes what it decides: a NEEDS_HUMAN_DECISION finding that carries the owner's decision,
+  // and a SPEC_AMBIGUITY finding whose resolution the owner wrote. Nobody else can: an AI reviewer or the Lead never carries either.
+  const byOwner = reviewer?.type === 'human'
+  const closed = finding => byOwner && ((finding.class === 'NEEDS_HUMAN_DECISION' && twoTexts(finding.owner_decision)) ||
+    (finding.class === 'SPEC_AMBIGUITY' && twoTexts(finding.resolution)))
+  if (findings.some(finding => !closed(finding) && (finding.class === 'NEEDS_HUMAN_DECISION' || (finding.class === 'SPEC_AMBIGUITY' && !chained)))) {
     return outcome('HUMAN_REQUIRED', 'REVIEW_FINDINGS_REQUIRE_HUMAN')
   }
   if (findings.some(finding => finding.class === 'VALID')) {
