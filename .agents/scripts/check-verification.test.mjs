@@ -110,6 +110,26 @@ test('soft-admitted changed paths are not UNMAPPED_CHANGED_PATH', () => {
   }
 })
 
+// An in-scope e2e spec that no recipe covers uniquely is a test file, not an unmapped path; a flagged slice stays strict.
+test('in-scope test spec is not UNMAPPED_CHANGED_PATH unless the slice is flagged', () => {
+  const fixture = createRegistryFixture()
+  try {
+    const spec = 'tests/e2e/note-conflict.spec.ts'
+    const paths = ['src/a.ts', spec]
+    const base = { subject: 'fixture', soft: () => false, sliceScope: ['src/a.ts', spec] }
+    const open = verifyChangedPaths(fixture.root, 'auto', paths, { ...base, sliceFlags: [] })
+    assert.equal(open.status, 'PASS')
+    assert.deepEqual(open.unmatchedPaths, [])
+    const flagged = verifyChangedPaths(fixture.root, 'auto', paths, { ...base, sliceFlags: ['SECURITY_AUTH'] })
+    assert.deepEqual(flagged.unmatchedPaths, [spec])
+    assert.ok(flagged.escalationReasons.includes('UNMAPPED_CHANGED_PATH'))
+    const outside = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'src/unknown.ts'], { ...base, sliceFlags: [] })
+    assert.deepEqual(outside.unmatchedPaths, ['src/unknown.ts'])
+  } finally {
+    fixture.cleanup()
+  }
+})
+
 test('aggregates multiple recipes, preserves raw recipe output, and deduplicates shared checks', () => {
   const fixture = createRegistryFixture()
   try {

@@ -1465,6 +1465,7 @@ function runVerificationBundle(root, preview, request) {
   const canonical = verifyChangedPaths(root, preview.canonical_selector, preview.changed_paths, {
     subject: { commit: preview.checkpoint_commit }, priorChangedPaths: preview.prior_changed_paths ?? [],
     soft: sliceSoft(preview.original_slice), sliceScope: preview.original_slice?.scope?.paths ?? [],
+    sliceFlags: preview.original_slice?.risk?.flags ?? [],
   })
   const canonicalObservation = observeCanonicalCheck(root, preview, canonical, request)
   const specs = request.check_specs ?? request.focused_check_specs ?? request.focused_checks ?? preview.check_specs

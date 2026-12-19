@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { queuedSpawnOptions, queueStop } from './heavy-run.mjs'
 import { nearestByDirectory } from './v4-recipe-coverage.mjs'
+import { testPathClassifier } from './scope-policy.mjs'
 
 const STATUS_CODE = { PASS: 0, FAIL: 1, INCOMPLETE: 2, ERROR: 3 }
 const REGISTRY = '.agents/verification/registry.json'
@@ -386,7 +387,11 @@ export function verifyChangedPaths(root, selector, inputPaths, options = {}) {
   }
   const scopePaths = Array.isArray(options.sliceScope) ? options.sliceScope.filter(item => typeof item === 'string').map(item => item.replace(/\/+$/, '')) : []
   const inScope = scopePaths.length ? file => scopePaths.some(item => file === item || file.startsWith(`${item}/`)) : null
-  const soft = typeof options.soft === 'function' ? options.soft : null
+  // An in-scope test file is soft as well (the callback's SOFT excludes scope paths): several recipes cover tests/e2e/* at the
+  // same directory depth, so a new in-scope spec has no unique nearest recipe and would stay UNMAPPED_CHANGED_PATH.
+  const optionSoft = typeof options.soft === 'function' ? options.soft : null
+  const scopedTest = inScope && optionSoft && Array.isArray(options.sliceFlags) ? testPathClassifier({ sliceFlags: options.sliceFlags }) : null
+  const soft = scopedTest ? file => optionSoft(file) || (inScope(file) && scopedTest(file)) : optionSoft
   const derived = {}
   if (inScope) {
     const known = new Set(entries.flatMap(entry => entry.coveredPaths))
