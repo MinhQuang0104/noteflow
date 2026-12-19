@@ -13,9 +13,10 @@ import {
   readReceiptForAttempt,
   validateTaskSlices
 } from './check-artifact-contract.mjs'
-import { stableFinalizationDigest, validateFinalizationReceipt } from './finalization-contract.mjs'
 import {
   inferCanonicalApplicability,
+  stableFinalizationDigest,
+  validateFinalizationReceipt,
   LEGACY_REVIEW_RECEIPT_CUTOFF,
   legacyReviewFreshness,
   noReviewFinalReady,
@@ -24,7 +25,7 @@ import {
   reviewEvidenceFreshness,
   reviewReceiptDialect,
   sliceReviewRequired
-} from './v4-finalization-contract.mjs'
+} from './finalization-contract.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40,64}$/

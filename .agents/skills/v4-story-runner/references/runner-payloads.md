@@ -96,7 +96,7 @@ the current slice block, `current_slice` and `next_action`.
   `{ executor: "agy", orca: { run_id, task_id, dispatch_ids: ["ctx_…"] },
   attempt, contract_sha256, worker_report_sha256, lead_vendor }`. Use
   lowercase hex digests without the `sha256:` prefix. Move the contract out of
-  the worktree first (`agy-executor.md` step 6).
+  the worktree first (`worker-executor.md` step 6).
 - `check-slice-implementation.mjs --resume-path` must list **all** dirty paths in
   one call, or it returns `RESUME_SCOPE_MUST_EXACTLY_MATCH_RELEVANT_DIRTY_PATHS`.
 
@@ -149,7 +149,7 @@ review `plan_template`:
   `prepare-change-evidence.mjs --comparison explicit-pair --base <pending.baseline_commit>
   --head <pending.checkpoint_commit> --path <each changed path>`;
 - `review.scope_digest`: `digestValue({ paths, source })` from
-  `v4-finalization-contract.mjs`, where `paths` are the evidence set paths in
+  `finalization-contract.mjs`, where `paths` are the evidence set paths in
   order and `source` is `evidenceSet.sourceDigest`.
 - **More than 16 changed paths** (`SPLIT_REQUIRED`): split
   `pending.changed_paths` in order into 2–8 consecutive chunks of at most 16

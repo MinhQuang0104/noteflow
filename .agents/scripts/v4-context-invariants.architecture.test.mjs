@@ -8,26 +8,23 @@ import { compileActionContext } from './compile-v4-context.mjs'
 
 const read = relative => readFileSync(relative, 'utf8')
 
-test('AGY transport is available without selecting the historical V3 lane', () => {
-  const reference = '.agents/skills/v4-story-runner/references/agy-transport.md'
-  assert.ok(existsSync(reference), 'The V4 AGY transport reference must exist')
+test('the worker transport is available without selecting the historical V3 lane', () => {
+  const reference = '.agents/skills/v4-story-runner/references/claude-worker-transport.md'
+  assert.ok(existsSync(reference), 'The V4 worker transport reference must exist')
+  assert.ok(existsSync('docs/agent-architecture/archive/agy-transport.md'), 'The Antigravity transport is archived, not deleted')
+  assert.ok(!existsSync('.agents/skills/v4-story-runner/references/agy-transport.md'), 'The Antigravity transport no longer loads as a reference')
   const transport = read(reference).replace(/\s+/g, ' ')
-  assert.match(read('.agents/skills/v4-story-runner/references/agy-executor.md'), /references\/agy-transport\.md/)
-  assert.match(read('.agents/policies/orchestration-v3.md'), /\]\(\.\.\/skills\/v4-story-runner\/references\/agy-transport\.md\)/)
+  assert.match(read('.agents/skills/v4-story-runner/references/worker-executor.md'), /references\/claude-worker-transport\.md/)
   for (const invariant of [
     /orca terminal create --worktree/,
     /orca terminal wait --for tui-idle/,
     /--return-preamble.*without `--inject`/,
-    /Never resend blindly/,
+    /never resend blindly/,
     /worker_done,escalation,question/,
-    /--dangerously-skip-permissions/,
-    /only `orca orchestration ask`/,
     /three consecutive empty waits or 15 minutes/,
     /Screen output is diagnosis, never completion/,
-    /HISTORY_REWRITTEN.*CONTRACT_MODIFIED/,
-    /`INVALID`\/`ERROR` are never `PASS`/,
     /Correction contracts carry only VALID findings/,
-    /At most three correction attempts per Task/,
+    /At most three corrections per Task/,
     /never approves, merges, integrates or marks a Story done/,
   ]) assert.match(transport, invariant)
 })
@@ -71,7 +68,7 @@ function seedInstructionSources(fixture) {
     '.agents/docs/v4-artifact-contract.md',
     '.agents/skills/v4-story-runner/actions/implement-slice.md',
     '.agents/skills/v4-story-runner/references/implementation-techniques.md', '.agents/skills/v4-story-runner/references/runner-payloads.md',
-    '.agents/skills/v4-story-runner/references/agy-executor.md',
+    '.agents/skills/v4-story-runner/references/worker-executor.md',
     '.agents/skills/v4-story-runner/references/recovery.md',
     '.agents/skills/v4-story-runner/references/autopilot.md',
   ]

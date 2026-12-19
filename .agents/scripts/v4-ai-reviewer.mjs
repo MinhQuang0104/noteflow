@@ -10,7 +10,7 @@ import { exitCodeForStatus } from './v4-story-runner.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
 import { resolveClaude } from './v4-overnight.mjs'
 import { runStreamed } from './v4-child-stream.mjs'
-import { MODEL_TIERS } from './v4-model-tiers.mjs'
+import { MODEL_TIERS } from './v4-child-brief.mjs'
 import { REVIEW_STATUSES, openFindings, previousReview, readReviewHistory, reviewHistoryPath, unchangedScope, unexplainedNewFindings } from './v4-ai-review-history.mjs'
 
 // AI reviewer launcher (night chain C1, .agents/docs/v4-night-chain-design.md §4). It starts a fresh,

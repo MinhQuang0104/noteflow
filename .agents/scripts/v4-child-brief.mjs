@@ -5,7 +5,29 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
-import { modelFor } from './v4-model-tiers.mjs'
+
+// ---------- model tiers (token lever 2; merged from v4-model-tiers.mjs) ----------
+// The one step -> model table for night-chain child sessions. Judgement steps (implement, rework, AI review) stay on Opus;
+// mechanical steps (verify, finalize) run Sonnet.
+export const OPUS_MODEL = 'claude-opus-5-5'
+export const SONNET_MODEL = 'claude-sonnet-5-5'
+
+export const MODEL_TIERS = Object.freeze({
+  implement_slice: OPUS_MODEL,
+  rework_slice: OPUS_MODEL,
+  verify_slice: SONNET_MODEL,
+  finalize_story: SONNET_MODEL,
+  ai_review: OPUS_MODEL
+})
+export const DEFAULT_MODEL = OPUS_MODEL
+
+// `kind` may be a label such as `verify_slice/A`. Overrides (ctx.childModels) only apply to known kinds with a non-empty string.
+export function modelFor(kind, overrides) {
+  const key = String(kind ?? '').split('/')[0]
+  const override = overrides && Object.hasOwn(MODEL_TIERS, key) ? overrides[key] : undefined
+  if (typeof override === 'string' && override.trim()) return override.trim()
+  return Object.hasOwn(MODEL_TIERS, key) ? MODEL_TIERS[key] : DEFAULT_MODEL
+}
 
 // Night chain token lever 4: the driver builds one "child brief" per child so the child reads one file instead of orienting itself
 // (AGENTS.md, the router, the skill, an action contract, runner-payloads.md, the Plan, a status run). Measured on 29 pilot children:
@@ -21,7 +43,7 @@ export const RULE_PERMISSIONS = 'Permissions are a fixed allowlist with no promp
 export const RULE_WORKTREE = 'Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.'
 export const RULE_CHECKS = 'Checks, spelled exactly: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test (or e2e); focused backend runs as MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend <container> php artisan test --filter=<Name>, and the same prefix with vendor/bin/pint --test or composer analyse, where <container> is the noteflow-test-*-backend-test-1 name from docker ps; frontend and e2e scripts as npm --prefix frontend run <script> and npm --prefix tests/e2e run <script>.'
 export const RULE_HEAVY = 'Full suites (scripts/local.ps1 test or e2e, npm --prefix tests/e2e run test) may wait up to 60 minutes in the machine-wide heavy test queue: run them with run_in_background and wait for the result. Output with HEAVY_RUN QUEUE_TIMEOUT or CANCELLED means the suite never ran: stop with BLOCKED, do not record it as a failed check.'
-export const RULE_WORKER = 'For a worker slice (executor: agy or claude), follow references/agy-executor.md, plus references/agy-transport.md for agy or references/claude-worker-transport.md for claude: Orca is allowed only as orca orchestration <subcommand> and orca terminal <subcommand>, spelled as those files spell them. Do not probe with orca --help or any other orca command; a denied probe is not a blocker.'
+export const RULE_WORKER = 'For a worker slice (executor: agy or claude), follow references/worker-executor.md and references/claude-worker-transport.md: Orca is allowed only as orca orchestration <subcommand> and orca terminal <subcommand>, spelled as those files spell them. Do not probe with orca --help or any other orca command; a denied probe is not a blocker.'
 // Epic 4 pilot run 13: a child stopped on the uncommitted changes of a worker that was still running after a usage-limit pause.
 export const RULE_WORKER_LIVE = 'In a worker slice, uncommitted changes in the Story worktree together with .orca-contract/contract.md are the work in progress of a worker an earlier child dispatched, not an unknown leftover: find its Task with orca orchestration task-list --json (title "<executor>-worker <id>-<slice>"), inspect its Dispatch with orca orchestration worker-show --dispatch <dispatch-id> --json, and if it is live keep supervising it (orca orchestration check --wait --types worker_done,escalation,question) instead of stopping; if its Task has no worker_done, its latest Dispatch (orca orchestration worker-list --json, by taskId) is not live and its terminal handle is absent from orca terminal list --worktree path:<Story worktree> --json (v4-reconcile.mjs reports WORKER_DEAD; a gone terminal cannot come back, so no waiting; if a timestamp exists, 15 minutes of grace), redispatch the same Task with those changes kept (build the contract with --resume-wip), at most 2 restarts per attempt, then stop with NEEDS_HUMAN. If any Orca call fails or cannot be parsed, never redispatch: stop with BLOCKED. Never discard or overwrite those changes yourself.'
 // Epic 4 pilot run 11: a Story pinned before the transport doc spelled these out stopped as undocumented. The driver states them.
@@ -33,7 +55,7 @@ export const RULE_LAST_LINE = 'Make the very last line of your reply exactly one
 
 const storyToken = id => String(id).replace('.', '-')
 
-export const correctionRule = story => `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${storyToken(story.id)}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${storyToken(story.id)}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as agy-executor.md says. If that file is missing, stop with BLOCKED.`
+export const correctionRule = story => `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${storyToken(story.id)}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${storyToken(story.id)}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as worker-executor.md says. If that file is missing, stop with BLOCKED.`
 
 /** The story-independent rules, in prompt order (the correction rule sits in childSafetyRules). */
 export const CHILD_SAFETY_RULES = Object.freeze([RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN, RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE])
@@ -181,9 +203,8 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
       : wanted.map(name => section(payloads, name) ?? `(section "${name}" not found)`).join('\n\n'))
 
   if (worker) {
-    doc(`${SKILL}/references/agy-executor.md`, `${SKILL}/references/agy-executor.md`)
-    const transport = executor === 'agy' ? 'agy-transport.md' : 'claude-worker-transport.md'
-    doc(`${SKILL}/references/${transport}`, `${SKILL}/references/${transport}`)
+    doc(`${SKILL}/references/worker-executor.md`, `${SKILL}/references/worker-executor.md`)
+    doc(`${SKILL}/references/claude-worker-transport.md`, `${SKILL}/references/claude-worker-transport.md`)
   }
 
   add('Step state (what prepare reads)', stepState({ worktree, story, status, head, kindName, sliceId, sliceBlock, plan, executor, resume, exec, dirty }))

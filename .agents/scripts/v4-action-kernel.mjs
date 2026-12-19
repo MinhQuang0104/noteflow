@@ -12,7 +12,7 @@ import { verifyChangedPaths } from './check-verification.mjs'
 import { validateEvidenceSet } from './prepare-change-evidence.mjs'
 import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
-import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
+import { REVIEW_RECEIPT_SCHEMA_VERSION } from './finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
 import { storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
@@ -237,7 +237,7 @@ function normalizePaths(root, values, label) {
   return result
 }
 
-class AgyScopeGateError extends Error {
+class WorkerScopeGateError extends Error {
   constructor(reason, gate) {
     super(reason)
     this.scope_gate = gate
@@ -297,9 +297,9 @@ function sliceSoft(slice) {
   return softClassifier({ sliceScope: slice.scope?.paths ?? [], sliceFlags: slice.risk?.flags })
 }
 
-function inspectAgyScope(root, base, slice) {
+function inspectWorkerScope(root, base, slice) {
   const gate = inspectScope(root, base, slice.scope.paths, { forbidCommits: true, soft: sliceSoft(slice) })
-  if (gate.status !== 'PASS') throw new AgyScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
+  if (gate.status !== 'PASS') throw new WorkerScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
   if (gate.changed.some(item => item.sources.includes('deleted'))) throw new Error('AGY_DELETE_UNSUPPORTED')
   return { raw: gate, compact: compactScopeGate(gate) }
 }
@@ -484,7 +484,7 @@ function buildPreview(root, request) {
   if (isWorkerExecutor(executor)) {
     if (owned.some(relative => !isAllowed(relative, slice.scope.paths) &&
         classifyPath(relative, { sliceScope: slice.scope.paths, sliceFlags: slice.risk?.flags }) !== SOFT)) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
-    scopeGate = inspectAgyScope(root, request.expected_head, slice).compact
+    scopeGate = inspectWorkerScope(root, request.expected_head, slice).compact
     if (head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
   }
   const expectedReceiptPath = plan.schema_version === 2 ? implementationReceiptPath(request.story_id, slice) : null
@@ -2046,7 +2046,7 @@ export function prepareAction(root, request = {}) {
   }
   catch (error) {
     if (request?.action === 'verify_slice') return verificationError(error)
-    if (error instanceof AgyScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
+    if (error instanceof WorkerScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
     if (['AGY_OWNED_PATH_OUT_OF_SCOPE', 'AGY_DELETE_UNSUPPORTED'].includes(error.message)) return blocked(error.message)
     if (['WORKER_EVIDENCE_REQUIRED', 'WORKER_EVIDENCE_FORBIDDEN', 'WORKER_EVIDENCE_INVALID'].includes(error.message)) return invalid(error.message)
     if (error.message.includes('MISMATCH') || error.message.includes('STALE') || error.message === 'EXPECTED_HEAD_MISMATCH') return stale(error.message)

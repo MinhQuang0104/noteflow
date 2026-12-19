@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MODEL_TIERS, modelFor } from './v4-model-tiers.mjs'
+import { MODEL_TIERS, modelFor } from './v4-child-brief.mjs'
 import { AI_REVIEW_MODEL } from './v4-ai-reviewer.mjs'
 import { addCost } from './v4-overnight-chain.mjs'
 

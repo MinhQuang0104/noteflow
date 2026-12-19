@@ -31,7 +31,7 @@ function seedInstructionSources(fixture) {
     '.agents/docs/v4-artifact-contract.md',
     '.agents/skills/v4-story-runner/actions/implement-slice.md',
     '.agents/skills/v4-story-runner/references/implementation-techniques.md', '.agents/skills/v4-story-runner/references/runner-payloads.md',
-    '.agents/skills/v4-story-runner/references/agy-executor.md',
+    '.agents/skills/v4-story-runner/references/worker-executor.md',
     '.agents/skills/v4-story-runner/references/recovery.md',
     '.agents/skills/v4-story-runner/references/autopilot.md',
   ]
@@ -111,12 +111,12 @@ test('AGY executor guidance is lazy and trigger-bound', () => {
     const expectedHead = head(fixture)
     const result = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead })
     assert.equal(result.status, 'READY', JSON.stringify(result))
-    const reference = '.agents/skills/v4-story-runner/references/agy-executor.md'
+    const reference = '.agents/skills/v4-story-runner/references/worker-executor.md'
     assert.ok(result.projection.lazy_reference_paths.some(item => item.path === reference && item.trigger === 'Load only when the current slice declares a worker executor (agy or claude).'))
     const binding = result.projection.source_bindings.find(item => item.path === reference)
     assert.equal(binding.loaded, false)
     assert.equal(result.projection.byte_counters.lazy_reference_bytes, 0)
-    assert.match(readFileSync('.agents/skills/v4-story-runner/actions/implement-slice.md', 'utf8'), /executor: claude[\s\S]{0,100}executor: agy[\s\S]{0,100}agy-executor\.md/)
+    assert.match(readFileSync('.agents/skills/v4-story-runner/actions/implement-slice.md', 'utf8'), /executor: claude[\s\S]{0,100}executor: agy[\s\S]{0,100}worker-executor\.md/)
   })
 })
 

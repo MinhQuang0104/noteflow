@@ -2,6 +2,8 @@
 
 ## Status
 
+**Queue mode (`prepare` and plain `run`) was removed in loosening P6b (2026-12-19); only `run --chain` runs now (`v4-night-chain-design.md`). The text below is history.**
+
 **BUILT; M3 pilot done (Story 4.1, integrated in `b3d6d8b`, 2026-11-14).** The
 owner decided on this MVP on 2026-11-08; M0–M2b were built the same day (§9) and
 the pilot retrospective is §10. M4 is open; Story 4.2 data is §11. This record is

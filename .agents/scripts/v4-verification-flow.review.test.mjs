@@ -8,7 +8,7 @@ import path from 'node:path'
 import { validateReceipt } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { actionFingerprint, recordSliceReview, verifySlice } from './v4-action-kernel.mjs'
-import { digestValue, reviewEvidenceFreshness } from './v4-finalization-contract.mjs'
+import { digestValue, reviewEvidenceFreshness } from './finalization-contract.mjs'
 import { runV4Story } from './v4-story-runner.mjs'
 
 test('HIGH PASS stops at REVIEW_REQUIRED with immutable pending evidence and no commit', () => {

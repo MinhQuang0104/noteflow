@@ -5,10 +5,9 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 import { inspectStory, normativeDigest, receiptDigest } from './check-artifact-contract.mjs'
-import { stableFinalizationDigest } from './finalization-contract.mjs'
+import { digestValue, stableFinalizationDigest } from './finalization-contract.mjs'
 import { pathListDigest } from './check-slice-verification.mjs'
 import { inspectFinalization, stableDigest } from './check-story-finalization.mjs'
-import { digestValue } from './v4-finalization-contract.mjs'
 
 export const STORY = 'docs/story.md'
 export const PLAN = '_bmad-output/implementation-artifacts/story-9-1-plan.md'
