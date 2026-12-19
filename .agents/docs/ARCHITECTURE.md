@@ -97,6 +97,15 @@ Model tiers: child `claude -p` sessions get `--model` from the one table in
 verify and finalize on Sonnet 5.5). `ctx.childModels` overrides a known kind, and
 reports record the model per session.
 
+Child brief docs and soft scope: when the driver passes `kernel`, `v4-child-brief.mjs` reads the
+control-plane docs (AGENTS.md, router, v4-story-runner skill, action files, runner-payloads, worker
+docs) from the kernel checkout, not from a Story branch that may predate them; Plan, Story and receipts
+still come from the Story worktree. The binding rules include `RULE_SOFT_SCOPE`, built from the kernel's
+`scope-policy.json` (soft globs, flagged risks): a soft test path outside `scope.paths` is admitted by the
+scope gate, so the child implements it instead of stopping for a Plan scope update; a flagged slice gets
+"soft admission is off". `node v4-child-brief.mjs render --worktree <dir> --story <id> --kernel <scripts dir> --out <file>`
+renders one brief read-only.
+
 ## 3. Components
 
 ### Entry and routing
@@ -337,6 +346,7 @@ Boundaries:
 | 2026-12-12 | Night chain proposed (not built): Stories stack on a rolling `chain` branch; HIGH slices approved by a driver-spawned AI reviewer; the Human Gate is taken later from a report (`PROVISIONAL_DONE`); approved Stories are promoted into `develop` in chain order; broad Lead Plan maintenance on the chain; replaces stage 2 as the next step | `v4-night-chain-design.md` |
 | 2026-12-19 | Loosening P4: a Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story worktree; its branch copy of `.agents/scripts` never executes. The pin enforcement is removed (`pinStatus`, `CONTROL_PLANE_DRIFT`, `policy-drift`, `PINNED_KERNEL_STALE`; `controlPlaneCommit` is informational) and the child settings are generated per run with absolute kernel paths. A Plan whose schema the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED` | `v4-loosen-design.md` P4 |
 | 2026-12-19 | Loosening P6c (design only, no code change): shrink the finalization/recovery stack (4,713 LOC in 11 files) to about 2,850 by deriving state from git and the committed Plan instead of replaying journals; six steps, hard lines unchanged | `v4-loosen-p6c-design.md` |
+| 2026-12-19 | Child brief reads control-plane docs from the kernel checkout when `kernel` is given; new `RULE_SOFT_SCOPE` (soft globs and flagged risks from the kernel policy; flagged slice: soft admission off); `render` CLI command | chain brief fix |
 | 2026-12-19 | Loosening P6b: queue mode of `v4-overnight.mjs` removed (owner Q2); `v4-finalization-contract.mjs` merged into `finalization-contract.mjs`, `v4-child-view.mjs` into `v4-child-stream.mjs` (`node v4-child-stream.mjs view <file>`), `v4-model-tiers.mjs` into `v4-child-brief.mjs`; `agy-executor.md` is now `worker-executor.md`, `agy-transport.md` archived, `AgyScopeGateError`/`inspectAgyScope` renamed to worker names (emitted `AGY_SCOPE_*` reasons kept for old receipts); `executor: agy` Plans are still read | `v4-loosen-design.md` §P6 |
 
 ## 7. Current state and known gaps

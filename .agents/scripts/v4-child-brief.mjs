@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
+import { flagsDisableSoft, loadScopePolicy } from './scope-policy.mjs'
 
 // ---------- model tiers (token lever 2; merged from v4-model-tiers.mjs) ----------
 // The one step -> model table for night-chain child sessions. Judgement steps (implement, rework, AI review) stay on Opus;
@@ -31,13 +32,16 @@ export function modelFor(kind, overrides) {
 
 // Night chain token lever 4: the driver builds one "child brief" per child so the child reads one file instead of orienting itself
 // (AGENTS.md, the router, the skill, an action contract, runner-payloads.md, the Plan, a status run). Measured on 29 pilot children:
-// 30K-57K tokens of reading before the first real action. The brief holds documents of the Story worktree's own pinned copy and the
+// 30K-57K tokens of reading before the first real action. The brief holds the control-plane documents (the kernel checkout's copy when a kernel is given, else the Story worktree's pinned copy) and the
 // step state; it never holds the Plan body, receipts or source code.
 
 // ---------- the child's binding rules (shared by the prompt and the brief) ----------
 
 export const SHORT_REPLY_RULE = 'Reply with at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line. No long reports, no restating diffs, logs, JSON or receipt contents; the driver reads the files itself.'
 
+const SKILL = '.agents/skills/v4-story-runner'
+/** The checkout the control-plane docs and the scope policy come from: the kernel's, `kernel` being its absolute .agents/scripts dir. */
+const kernelDocRoot = kernel => path.resolve(kernel, '..', '..').replace(/\\/g, '/')
 export const RULE_OWNER_OPERATIONS = 'Never run owner operations, never integrate, push, commit by hand, or edit control-plane or BMAD files. If the action reaches a human or blocked stop, report it and stop.'
 export const RULE_PERMISSIONS = 'Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head. Never redirect output with > or >>. The runner prints large JSON: for verify (and any runner command whose result you must keep) pass --result-out .agent-state/v4-scratch/<name>.json, which writes the full result there and prints only a compact summary. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.'
 export const RULE_WORKTREE = 'Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.'
@@ -53,20 +57,35 @@ export const RULE_DIRTY_RECONCILE = 'An earlier child may have been interrupted 
 export const RULE_DENIED = 'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.'
 export const RULE_LAST_LINE = 'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>'
 
+/** With a kernel, the worker docs are the kernel checkout's, already reproduced in the brief; the Story worktree's copy may be older. */
+export const workerRule = (kernel = null) => (kernel
+  ? RULE_WORKER.replace('references/worker-executor.md and references/claude-worker-transport.md', `${kernelDocRoot(kernel)}/${SKILL}/references/worker-executor.md and ${kernelDocRoot(kernel)}/${SKILL}/references/claude-worker-transport.md (the kernel checkout's copies, reproduced in this brief; the Story worktree's copies may be older, do not read them)`)
+  : RULE_WORKER)
+
+// V4 loosening P3: the scope gate admits soft paths (test files) outside scope.paths. The child must not stop for a Plan scope update on one.
+export function softScopeRule({ kernel = null, flagged = false } = {}) {
+  let policy
+  try { policy = loadScopePolicy(kernel ? kernelDocRoot(kernel) : undefined) } catch { policy = loadScopePolicy() }
+  const globs = policy.soft.length ? policy.soft.join(', ') : '(none)'
+  const risks = [...policy.flaggedRisk].join(', ') || '(none)'
+  return `Soft scope: a path outside the slice's scope.paths that matches a soft glob (${globs}) is admitted and recorded by the scope gate, not a violation, unless the slice's own risk.flags include a flagged risk (${risks}) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. ${flagged ? 'This slice carries a flagged risk: soft admission is off for this slice, so every path outside scope.paths is a violation. ' : ''}A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before.`
+}
+export const RULE_SOFT_SCOPE = softScopeRule()
+
 const storyToken = id => String(id).replace('.', '-')
 
-export const correctionRule = story => `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${storyToken(story.id)}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${storyToken(story.id)}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as worker-executor.md says. If that file is missing, stop with BLOCKED.`
+export const correctionRule = (story, kernel = null) => `A slice whose current_attempt.attempt_id is above 1 is a correction: its VALID findings are the findings array of the committed rework receipt _bmad-output/implementation-artifacts/receipts/story-${storyToken(story.id)}/<slice>-rework-attempt-<attempt_id>.json. A rework applied before that receipt existed has none; then use the Lead's prepare-rework payload at .agent-state/v4-scratch/rework-${storyToken(story.id)}-<slice>.json in this worktree. For a worker (agy or claude) slice, build the contract with --correction-of <the prior attempt's report-attempt-<n>.json under .agent-state/v4-auto/workers/<task-id>/> and one --finding "<id>: <summary>" per finding, and reopen the same Orca Task as ${kernel ? `${kernelDocRoot(kernel)}/${SKILL}/references/worker-executor.md (reproduced in this brief)` : 'worker-executor.md'} says. If that file is missing, stop with BLOCKED.`
 
 /** The story-independent rules, in prompt order (the correction rule sits in childSafetyRules). */
-export const CHILD_SAFETY_RULES = Object.freeze([RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN, RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE])
+export const CHILD_SAFETY_RULES = Object.freeze([RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN, RULE_SOFT_SCOPE, RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE])
 
 /** Every rule line of a child prompt, in prompt order, for one Story and the resume variant. */
 /** Kernel scripts run by absolute path from the canonical checkout; a Story's branch copy of .agents/scripts never executes. */
 export const ruleKernel = kernel => `Kernel scripts run from outside this worktree: write every kernel command as node ${kernel}/<script>.mjs. Wherever a document shows node .agents/scripts/<script>.mjs, use that absolute path instead; the relative form is denied.`
 export const useKernelPaths = (text, kernel) => (kernel ? String(text).replaceAll('node .agents/scripts/', `node ${kernel}/`) : text)
-export function childSafetyRules(story, { resume = false, kernel = null } = {}) {
-  return [...(kernel ? [ruleKernel(kernel)] : []), RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN,
-    correctionRule(story), RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE]
+export function childSafetyRules(story, { resume = false, kernel = null, flagged = false } = {}) {
+  return [...(kernel ? [ruleKernel(kernel)] : []), RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, workerRule(kernel), RULE_WORKER_LIVE, RULE_WORKER_RUN,
+    correctionRule(story, kernel), softScopeRule({ kernel, flagged }), RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE]
 }
 
 /** The one prompt line that replaces the AGENTS.md / router / runner-payloads reading lines when a brief exists. */
@@ -100,7 +119,6 @@ function demote(text) {
   }).join('\n')
 }
 
-const SKILL = '.agents/skills/v4-story-runner'
 const SKILL_SECTIONS = ['CLI contract', 'Shared invariants', 'Lazy context and stop']
 const ACTION_FILES = { implement_slice: 'implement-slice.md', rework_slice: 'implement-slice.md', verify_slice: 'verify-slice.md', review_prep: 'verify-slice.md', finalize_story: 'finalize-story.md' }
 const PAYLOAD_SECTIONS = {
@@ -163,9 +181,12 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
   const sections = []
   const parts = []
   const add = (name, body) => { sections.push(name); parts.push(`## ${name}\n\n${demote(body)}`) }
+  // Control-plane docs come from the kernel checkout when a kernel is given (a Story branch may predate the kernel's docs); Story, Plan and receipts always come from the worktree.
+  const docRoot = kernel ? kernelDocRoot(kernel) : worktree
+  const docSource = kernel ? `the kernel checkout (${docRoot})` : 'this worktree'
   const doc = (name, relative, pick) => {
-    const text = tryRead(worktree, relative)
-    if (text === null) return add(name, `(${relative} is not present in this worktree.)`)
+    const text = tryRead(docRoot, relative)
+    if (text === null) return add(name, `(${relative} is not present in ${docSource}.)`)
     add(name, pick ? pick(text) : text.trimEnd())
   }
 
@@ -175,6 +196,7 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
   const sliceBlock = sliceId && plan ? (plan.slices ?? []).find(item => item?.id === sliceId) : null
   const executor = sliceBlock?.executor ?? 'lead'
   const worker = WORKER_KINDS.has(kindName) && (executor === 'claude' || executor === 'agy')
+  const flagged = (() => { try { return flagsDisableSoft(sliceBlock?.risk?.flags ?? [], kernel ? loadScopePolicy(kernelDocRoot(kernel)) : undefined) } catch { return false } })()
 
   const model = (() => { try { return modelFor(kindName === 'review_prep' ? 'verify_slice' : kindName, modelOverrides) } catch { return null } })()
   add('Header', [
@@ -183,23 +205,23 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
     ...(model ? [`- Model tier: ${model}`] : []), `- Resume of an earlier child for this action: ${resume ? 'yes' : 'no'}`,
     '', 'This brief was built by the driver for this one step. Read it once; it replaces your startup reading.'].join('\n'))
 
-  add('Safety rules (binding)', childSafetyRules(story, { resume, kernel }).map(rule => `- ${rule}`).join('\n'))
+  add('Safety rules (binding)', childSafetyRules(story, { resume, kernel, flagged }).map(rule => `- ${rule}`).join('\n'))
   doc('AGENTS.md', 'AGENTS.md')
   doc('.agents/routing/task-router.md', '.agents/routing/task-router.md')
 
-  const skillText = tryRead(worktree, `${SKILL}/SKILL.md`)
+  const skillText = tryRead(docRoot, `${SKILL}/SKILL.md`)
   add(`${SKILL}/SKILL.md (CLI contract, Shared invariants, Lazy context and stop)`,
-    skillText === null ? `(${SKILL}/SKILL.md is not present in this worktree.)`
+    skillText === null ? `(${SKILL}/SKILL.md is not present in ${docSource}.)`
       : SKILL_SECTIONS.map(name => section(skillText, name) ?? `(section "${name}" not found)`).join('\n\n'))
 
   const candidates = ACTION_FILES[kindName] ? [ACTION_FILES[kindName]] : [`${kindName}.md`, `${kindName.replace(/_/g, '-')}.md`]
-  const actionFile = candidates.find(name => existsSync(path.join(worktree, SKILL, 'actions', name)))
+  const actionFile = candidates.find(name => existsSync(path.join(docRoot, SKILL, 'actions', name)))
   if (actionFile) doc(`${SKILL}/actions/${actionFile}`, `${SKILL}/actions/${actionFile}`)
 
-  const payloads = tryRead(worktree, `${SKILL}/references/runner-payloads.md`)
+  const payloads = tryRead(docRoot, `${SKILL}/references/runner-payloads.md`)
   const wanted = PAYLOAD_SECTIONS[kindName] ?? GENERIC_PAYLOAD_SECTIONS
   add(`${SKILL}/references/runner-payloads.md (${wanted.join('; ')})`,
-    payloads === null ? `(${SKILL}/references/runner-payloads.md is not present in this worktree.)`
+    payloads === null ? `(${SKILL}/references/runner-payloads.md is not present in ${docSource}.)`
       : wanted.map(name => section(payloads, name) ?? `(section "${name}" not found)`).join('\n\n'))
 
   if (worker) {
@@ -287,15 +309,15 @@ export const briefNote = brief => ({ chars: brief.chars, tokens: brief.tokens, r
 
 const MEASURE_KINDS = ['implement_slice', 'rework_slice', 'verify_slice', 'review_prep', 'finalize_story']
 
-export function measure({ worktree, story, planFile, slice, generation = 1, head = 'HEAD0000' }) {
+export function measure({ worktree, story, planFile, slice, generation = 1, head = 'HEAD0000', kernel = null, kinds = MEASURE_KINDS, full = false }) {
   const planText = planFile ? readFileSync(planFile, 'utf8') : undefined
   const plan = readPlan(worktree, { id: story }, planText)
   const target = slice ?? plan?.current_slice ?? plan?.next_action?.target ?? plan?.slices?.[0]?.id
-  return MEASURE_KINDS.map(kind => {
+  return kinds.map(kind => {
     const target_ = kind === 'finalize_story' ? 'story' : target
     const text = renderChildBrief({ worktree, story: { id: story, worktree, generation }, status: { status: 'CONTINUE', reasons: [], next_action: { kind: kind === 'review_prep' ? 'verify_slice' : kind, target: target_ } },
-      head, kind, slice: target_, planText, dirty: [], exec: () => ({ status: 1, stdout: '' }) })
-    return { kind, slice: target_, chars: text.length, tokens: Math.ceil(text.length / 4), sections: sectionNames(text) }
+      head, kind, slice: target_, planText, dirty: [], exec: () => ({ status: 1, stdout: '' }), kernel })
+    return { kind, slice: target_, ...(full ? { text } : {}), chars: text.length, tokens: Math.ceil(text.length / 4), sections: sectionNames(text) }
   })
 }
 
@@ -303,8 +325,17 @@ function main(argv) {
   const [command, ...rest] = argv
   const args = {}
   for (let index = 0; index < rest.length; index += 2) args[rest[index].replace(/^--/, '')] = rest[index + 1]
-  if (command !== 'measure' || !args.worktree || !args.story) { console.error('usage: v4-child-brief.mjs measure --worktree <dir> --story <id> [--plan <file>] [--slice <id>] [--generation <n>]'); return 2 }
-  const rows = measure({ worktree: path.resolve(args.worktree), story: args.story, planFile: args.plan, slice: args.slice, generation: Number(args.generation ?? 1) })
+  if (!['measure', 'render'].includes(command) || !args.worktree || !args.story) { console.error('usage: v4-child-brief.mjs measure|render --worktree <dir> --story <id> [--plan <file>] [--slice <id>] [--generation <n>] [--kernel <abs .agents/scripts dir>] [--kind <kind>] [--out <file>]'); return 2 }
+  const render = command === 'render'
+  const rows = measure({ worktree: path.resolve(args.worktree), story: args.story, planFile: args.plan, slice: args.slice, generation: Number(args.generation ?? 1),
+    kernel: args.kernel ? path.resolve(args.kernel).replace(/\\/g, '/') : null, kinds: args.kind ? [args.kind] : render ? ['implement_slice'] : MEASURE_KINDS, full: render })
+  // `render` writes the rendered brief of --kind (default implement_slice) to --out; it never writes into the worktree.
+  if (render) {
+    if (!args.out) { console.error('render needs --out <file>'); return 2 }
+    writeFileSync(path.resolve(args.out), rows[0].text)
+    console.log(`${rows[0].kind}/${rows[0].slice}: ${rows[0].chars} chars written to ${path.resolve(args.out)}`)
+    return 0
+  }
   for (const row of rows) console.log(`${row.kind}${row.slice ? `/${row.slice}` : ''}: ${row.chars} chars, ~${row.tokens} tokens, ${row.sections.length} sections [${row.sections.join(' | ')}]`)
   return 0
 }

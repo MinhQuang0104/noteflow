@@ -217,3 +217,14 @@ test('fail-closed cases never return a READY projection', () => {
     assert.ok(active.reasons.includes('V3_POINTER_NOT_IDLE'))
   })
 })
+
+test('instruction sources come from the kernel checkout, so a Story worktree with older docs still compiles', () => {
+  runWithFixture({ schemaVersion: 2, state: 'pending', worktree: 'linked' }, fixture => {
+    // The fixture worktree holds no instruction docs at all (an older branch); the kernel checkout (this repository) has them.
+    const result = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead: head(fixture) })
+    assert.equal(result.status, 'READY', JSON.stringify(result.reasons))
+    const pinned = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead: head(fixture), docRoot: fixture.root })
+    assert.equal(pinned.status, 'INVALID')
+    assert.match(pinned.reasons[0], /^SOURCE_MISSING:/)
+  })
+})
