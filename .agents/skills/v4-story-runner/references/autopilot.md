@@ -4,7 +4,7 @@ Load this reference when preparing an owner-requested autopilot authorization
 or when the Plan carries one.
 
 1. Run `node .agents/scripts/v4-story-runner.mjs autopilot-status <story-id> --expected-head <sha> --session <id> --lead-generation <n>` using the generation returned by this session's claim, resume or owner-approved takeover. `--session` is this session's registry Lead session; Claude passes `"$CLAUDE_CODE_SESSION_ID"`.
-2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. For `BUDGET_TIME`, that decision is the owner's `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now. For `PHASE_BOUNDARY`, see Phase boundaries below.
+2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. `BUDGET_TIME` counts the Story's *active* minutes for the current slice (the registry `activity` ledger fed by driver heartbeats), not wall-clock time, so idle hours between nights never burn it; the Lead may extend within the ceiling (P2). The extension is `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now (active minutes recorded before the grant no longer count). For `PHASE_BOUNDARY`, see Phase boundaries below.
 3. For `CONTINUE`, load only the one action contract named by the durable Plan.
 4. Run that action to its next durable state, then repeat from `autopilot-status`. The loop never crosses a phase boundary: `PHASE_BOUNDARY` ends this session's work.
 
@@ -139,9 +139,25 @@ node .agents/scripts/story-registry.mjs heartbeat <story-id> --generation <n> --
 node .agents/scripts/story-registry.mjs status --json
 ```
 
+`heartbeat` also takes `--slice <id>` and `--active-ms <n>`: the driver passes the measured duration of a child or review session (capped at 4 h) and the registry appends `{at, slice, ms}` to `record.activity` (last 200). Without `--active-ms` a gap since the previous *working* heartbeat counts, capped at 15 minutes; `BLOCKED`, `WAITING_HUMAN` and `PR_OPEN` add nothing. A Story with no activity yet counts 0.
+
 States are `IMPLEMENTING`, `WAITING_WORKER`, `REVIEWING`, `WAITING_HUMAN`,
 `BLOCKED` and `INTEGRATING`. The dashboard derives `STALE?`, `ORPHANED` and
 `WAITING_OWNER`; heartbeat age never grants authority or triggers takeover.
+
+### Resume and reconcile
+
+After any pause (usage limit, crash, closed session, a dead worker) run `node .agents/scripts/v4-reconcile.mjs <story-id> --json` before the next action. It is read-only and returns `{ state, wip: { paths, inScope, outOfScope, digest }, worker: { taskId, liveness }, next }`:
+
+| State | Meaning | Response |
+| --- | --- | --- |
+| `CLEAN` | nothing uncommitted, no worker to supervise | run the next action |
+| `WIP_IN_SCOPE` | uncommitted work inside the slice scope (soft globs and tolerated metadata count) | continue from it; never delete, overwrite or commit it by hand |
+| `WIP_OUT_OF_SCOPE` | a HARD path outside the scope is uncommitted | stop with the path list; nothing is deleted |
+| `WORKER_LIVE` | a worker may still run, or Orca cannot say | keep supervising; never start a second worker |
+| `WORKER_DEAD` | Task without `worker_done`, latest Dispatch not `live`, its terminal absent from `orca terminal list` (15 min grace only if a timestamp exists) | redispatch the same Task with `--resume-wip`; at most 2 restarts per attempt, then `NEEDS_HUMAN` |
+
+The night chain driver runs the same check before every child (`RECONCILE` events); changed WIP counts as progress. A usage-limit pause does not count against the run deadline (cap 8 h per run); when the reset lies past the deadline the run stops with `USAGE_LIMIT_SUSPENDED` and saves `limit-pause.json`, which the next run waits for and clears.
 
 After merge, release the record with
 `node .agents/scripts/story-registry.mjs release <story-id> --generation <n> --merged`.

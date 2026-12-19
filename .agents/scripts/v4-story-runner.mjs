@@ -14,7 +14,7 @@ import { applyRework, checkpointImplementation, prepareAction, prepareRework, re
 import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery.mjs'
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
-import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
+import { checkLeadGeneration, assertLeadGeneration, activeMinutes } from './story-registry.mjs'
 import { normalizeChainBudgets, storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
@@ -624,7 +624,9 @@ function recoveryPending(root, storyId) {
   return false
 }
 
-function autopilotBudgetSnapshot(root, plan) {
+// V4 loosening P1: the slice time budget counts active minutes from the registry activity ledger (fed by driver heartbeats),
+// since the latest owner extension when there is one. A Story with no activity yet counts 0, never wall-clock time.
+function autopilotBudgetSnapshot(root, plan, record = null) {
   const authority = plan.autopilot
   const maxSlices = authority.budgets.max_slices
   const maxRework = authority.budgets.max_rework_per_slice
@@ -638,9 +640,7 @@ function autopilotBudgetSnapshot(root, plan) {
   const first = firstSliceCommit(root, authority.authorized_head, slice)
   const extensionWindow = sliceTimeWindow(authority, plan.current_slice)
   const maxMinutes = extensionWindow?.minutes ?? authority.budgets.max_minutes_per_slice
-  const elapsedMinutes = extensionWindow
-    ? Math.max(0, (Date.now() - extensionWindow.start) / 60000)
-    : first ? Math.max(0, (Date.now() - first.timestamp * 1000) / 60000) : 0
+  const elapsedMinutes = activeMinutes(record, plan.current_slice, extensionWindow ? extensionWindow.start : 0)
   return {
     slices: {
       used: checkpointedSlices,
@@ -737,7 +737,7 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration, ses
     if (fence.status !== 'READY') return autopilotStatusStop(nextAction, fence.reasons)
     const lead = fence.record.lead
     if (lead.sessionId !== session) return autopilotStatusStop(nextAction, ['SESSION_NOT_LEAD'])
-    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority })
+    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority }, fence.record)
     if (nextAction?.kind === 'complete_story') return autopilotStatusStop(nextAction, ['HUMAN_GATE'], budgetsRemaining)
     if (!AUTOPILOT_STATUS_ACTIONS.has(nextAction?.kind)) {
       return autopilotStatusStop(nextAction, ['ACTION_NOT_AUTOPILOT_ALLOWED'], budgetsRemaining)

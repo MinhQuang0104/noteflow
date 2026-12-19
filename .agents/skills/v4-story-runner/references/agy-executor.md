@@ -56,4 +56,6 @@ Under explicit maintenance authorization, use Runner `prepare-rework` and then `
 
 After that durable transition, reopen the same Orca Task with `orca orchestration task-update --status ready --result "<VALID finding IDs>"` and include only `VALID` findings in the correction contract. Allow at most three corrections after initial attempt 1 (attempts 2–4); open VALID findings at attempt 4 yield `HUMAN_REQUIRED`, not another correction. Build each replacement with `--correction-of <prior-report-path> --finding <id>` and preserve prior reports/contracts as evidence, repeating scope, Lead verification, checkpoint, and review for each attempt.
 
+A worker that crashed or exited without `worker_done` is no longer an owner stop: reconcile (`v4-reconcile.mjs`) and redispatch the same Task with its work kept (`agy-transport.md`, liveness; at most 2 restarts per attempt).
+
 Stop and escalate to the owner when the scope gate is not `PASS`, the contract is modified or missing, a local permission/trust/sign-in prompt appears, scope or AC intent is ambiguous, a finding is not `VALID`, or the same failure repeats without progress. Worker `DONE` is evidence only; the Lead still owns scope, checkpoint, verification, review, and the Human Gate.

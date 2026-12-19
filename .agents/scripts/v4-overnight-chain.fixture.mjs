@@ -77,6 +77,8 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
     if (command === 'docker') return ok('27.0')
     if (command === 'orca') {
       if (args[0] === 'terminal') return w.script.terminal?.(args) ?? ok(`{"handle":"term_${w.calls.length}"}`)
+      // `w.script.orca(args)` answers `orca orchestration ...` with a JSON body; unscripted, Orca is unreachable.
+      if (args[0] === 'orchestration') { const body = w.script.orca?.(args); return body ? ok(JSON.stringify(body)) : { status: 1, stdout: '', stderr: 'orca unreachable', error: null } }
       const get = flag => args[args.indexOf(flag) + 1]
       const id = get('--name').replace('story-', '').replace('-', '.')
       const made = spawnSync('git', ['worktree', 'add', '-q', '-b', get('--branch'), w.wt(id), get('--base-branch')], { cwd: root, encoding: 'utf8', windowsHide: true })
@@ -157,6 +159,8 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
 export const cont = (kind = 'implement_slice', target = 'A') => ({ status: 'CONTINUE', reasons: [], next_action: { kind, target } })
 export const gate = { status: 'STOP', reasons: ['HUMAN_GATE'], next_action: { kind: 'complete_story', target: 'story' } }
 export const review = (target = 'A') => ({ status: 'STOP', reasons: ['AI_REVIEW_REQUIRED'], next_action: { kind: 'verify_slice', target } })
+// A child that leaves uncommitted work (a usage-limit or crash leftover) instead of committing it.
+export const leaveWip = (file, text = 'wip\n') => ({ effect: (w, cwd) => w.write(cwd, file, text) })
 export const implement = (file, text = 'x\n') => ({ effect: (w, cwd) => w.commit(cwd, file, text, `implement ${file}`) })
 export const writeHandoff = (id, slice) => (w, cwd) => {
   const dir = path.join(cwd, '.agent-state/v4-scratch')

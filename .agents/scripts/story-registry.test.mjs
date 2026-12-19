@@ -344,3 +344,49 @@ test('link-detour refuses Story, integration and unknown branches, malformed inp
     }
   } finally { f.cleanup() }
 })
+
+test('the activity ledger: --active-ms is recorded with its slice and capped, a working-to-working gap is capped at 15 minutes, BLOCKED and idle states add nothing', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).status, 'APPLIED')
+    const read = () => JSON.parse(readFileSync(recordPath(f), 'utf8'))
+    assert.equal(read().activity, undefined)
+    // A driver-measured session: 7 minutes of slice A.
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'A', '--active-ms', '420000']).status, 'APPLIED')
+    assert.deepEqual(read().activity.map(item => [item.slice, item.ms]), [['A', 420000]])
+    // An absurd measurement is capped at 4 hours.
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'A', '--active-ms', String(30 * 3600 * 1000)])
+    assert.equal(read().activity.at(-1).ms, 4 * 3600 * 1000)
+    // Without --active-ms an idle gap since the last working heartbeat counts at most 15 minutes.
+    const record = read()
+    record.heartbeatAt = new Date(Date.now() - 3 * 3600 * 1000).toISOString()
+    writeFileSync(recordPath(f), JSON.stringify(record))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'REVIEWING', '--slice', 'A'])
+    assert.equal(read().activity.at(-1).ms, 15 * 60 * 1000)
+    // BLOCKED adds nothing, and neither does the next heartbeat after it (the previous state was not working).
+    const count = read().activity.length
+    const blocked = read()
+    blocked.heartbeatAt = new Date(Date.now() - 20 * 60 * 1000).toISOString()
+    writeFileSync(recordPath(f), JSON.stringify(blocked))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'BLOCKED'])
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING'])
+    assert.equal(read().activity.length, count)
+    // Invalid input is refused without touching the record.
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--active-ms', '-5']).status, 'INVALID')
+    assert.equal(cli(f.root, ['status', '--json']).status, 'READY')
+  } finally { f.cleanup() }
+})
+
+test('the activity ledger keeps the last 200 entries', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).status, 'APPLIED')
+    const record = JSON.parse(readFileSync(recordPath(f), 'utf8'))
+    record.activity = Array.from({ length: 200 }, (_, index) => ({ at: '2026-12-01T00:00:00.000Z', slice: 'A', ms: index + 1 }))
+    writeFileSync(recordPath(f), JSON.stringify(record))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'B', '--active-ms', '1000'])
+    const after = JSON.parse(readFileSync(recordPath(f), 'utf8')).activity
+    assert.equal(after.length, 200)
+    assert.deepEqual([after[0].ms, after.at(-1).slice], [2, 'B'])
+  } finally { f.cleanup() }
+})

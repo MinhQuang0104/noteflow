@@ -1,6 +1,10 @@
 # V4 action recovery reference
 
-Load this reference only when a directly observed transaction is partial,
+## Interrupted work
+
+Before anything below, after any interruption (usage limit, crash, closed session, a worker that stopped), run `node .agents/scripts/v4-reconcile.mjs <story-id> --json`. Uncommitted work inside the slice scope is continued, never deleted; out-of-scope work stops with the path list; a worker that died is redispatched on the same Task (`autopilot.md`, "Resume and reconcile"). The rest of this file covers transactions that are partial, locked or marked `RECOVERY_REQUIRED`.
+
+Load the rest of this reference only when a directly observed transaction is partial,
 locked, stale, or marked `RECOVERY_REQUIRED`. Recovery is an explicit bounded
 action, not a background reconciler and not a continuation inferred from chat.
 
