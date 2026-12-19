@@ -1998,4 +1998,43 @@ test('closing a remote-deleted draft asks to discard it and then removes the not
   view.wrapper.unmount()
 })
 
+test('a list refetch without a note that has an unsaved draft shows the remote-delete notice with the text read-only', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
 
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+  expect(find('note-remote-deleted-notice').exists()).toBe(false)
+
+  // Another device deleted note A: the next list no longer holds it.
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
+  await queryClient.refetchQueries({ queryKey: ['notes', defaultNotebook.id] })
+  await flushPromises()
+
+  expect(find('note-remote-deleted-notice').text()).toContain('đã bị xóa ở thiết bị khác')
+  expect(view.body().value).toBe(LOCAL_BODY)
+  expect(view.title().readOnly).toBe(true)
+  expect(view.body().readOnly).toBe(true)
+  expect(useNoteDraftsStore().getDraft(noteA.id)?.status).toBe('remote_deleted')
+
+  view.wrapper.unmount()
+})
+
+test('a list refetch without a note that has a clean draft drops the draft silently', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  expect(useNoteDraftsStore().getDraft(noteA.id)).toBeDefined()
+
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
+  await queryClient.refetchQueries({ queryKey: ['notes', defaultNotebook.id] })
+  await flushPromises()
+
+  expect(useNoteDraftsStore().getDraft(noteA.id)).toBeUndefined()
+  expect(find('note-remote-deleted-notice').exists()).toBe(false)
+  expect(find(`note-item-${noteA.id}`).exists()).toBe(false)
+  expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})

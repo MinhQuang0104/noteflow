@@ -220,11 +220,21 @@ const {
 } = useQuery({
   queryKey: computed(() => ['notes', selectedId.value]),
   // The key, not the current selection: a cached list can be reloaded after another one is selected.
-  queryFn: ({ queryKey }) => getNotebookNotes(queryKey[1] as string),
+  queryFn: async ({ queryKey }) => {
+    const listedNotebookId = queryKey[1] as string
+    // The fence is taken before the request starts; the pair is kept for this response only.
+    const fence = drafts.listFence()
+    const result = await getNotebookNotes(listedNotebookId)
+    pendingListing = { notebookId: listedNotebookId, fence }
+    return result
+  },
   enabled: computed(() => Boolean(selectedId.value)),
 })
 
 const notes = computed<Note[]>(() => notesData.value?.notes ?? [])
+
+/** Set when a list response arrives and consumed once, so cached data never proves a deletion. */
+let pendingListing: { notebookId: string; fence: number } | null = null
 
 /** Keeps the open note valid for the loaded list and seeds the drafts of the listed notes. */
 function reconcileSelection(): void {
@@ -232,7 +242,9 @@ function reconcileSelection(): void {
   const notebookId = selectedId.value
   if (!notebookId || !data) return
   if (data.notes.some((n) => n.notebook_id !== notebookId)) return
-  drafts.hydrateList(data.notes)
+  const listing = pendingListing
+  pendingListing = null
+  drafts.hydrateList(data.notes, listing && listing.notebookId === notebookId ? listing : undefined)
 
   const key = noteKey.value
   if (key) {
