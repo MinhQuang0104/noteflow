@@ -1577,6 +1577,75 @@ describe('useNoteDraftsStore', () => {
       expect(await drafts.resolveConflict('note-a', 'saved', 7, 1)).toBe('resolved')
       expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'their body' })
     })
+
+    describe('a move acknowledged during the conflict (R1-F-1)', () => {
+      const TARGET = 'notebook-2'
+      /** The moved note: same content as the snapshot (content_version 7), higher row_version, new membership. */
+      const theirsMoved = note('note-a', 'Their title', 'their body', 9, TARGET, 7, 2)
+
+      async function openConflictThenMove() {
+        drafts.setQueryClient(new QueryClient())
+        const update = await openConflict()
+        const move = vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(theirsMoved))
+        expect(await drafts.moveNote('note-a', TARGET)).toEqual({ ok: true, note: theirsMoved })
+        expect(move).toHaveBeenCalledOnce()
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'conflict',
+          body: 'mine',
+          notebookId: TARGET,
+          acknowledgedVersion: 9,
+          conflictSnapshot: theirsMoved,
+        })
+        return update
+      }
+
+      it('choosing the saved version still resolves and lands in the new notebook with no request', async () => {
+        const update = await openConflictThenMove()
+
+        expect(await drafts.resolveConflict('note-a', 'saved', 7, 1)).toBe('resolved')
+
+        expect(update).toHaveBeenCalledOnce()
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'saved',
+          title: 'Their title',
+          body: 'their body',
+          notebookId: TARGET,
+          conflictSnapshot: null,
+          pendingCommand: null,
+          acknowledgedVersion: 9,
+          acknowledgedNote: theirsMoved,
+        })
+      })
+
+      it('choosing the local version still sends exactly one content save at the snapshot content_version', async () => {
+        const update = await openConflictThenMove()
+        update.mockResolvedValueOnce(mutation(note('note-a', 'A', 'mine', 10, TARGET, 8, 2)))
+
+        expect(await drafts.resolveConflict('note-a', 'local', 7, 1)).toBe('resolved')
+
+        expect(update).toHaveBeenCalledTimes(2)
+        expect(update.mock.calls[1]).toEqual(['note-a', {
+          command_id: 'command-3', data_epoch: 4, base_version: 7, title: 'A', body: 'mine',
+        }])
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'saved', body: 'mine', notebookId: TARGET, conflictSnapshot: null, acknowledgedVersion: 10,
+        })
+      })
+
+      it('keeps a snapshot newer than the move and still cancels a stale binding', async () => {
+        drafts.setQueryClient(new QueryClient())
+        const update = await openConflict()
+        // The move acknowledgement is older than the conflict snapshot: the snapshot stays.
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(note('note-a', 'A', 'original', 6, TARGET, 5, 2)))
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'conflict', conflictSnapshot: theirs })
+
+        expect(await drafts.resolveConflict('note-a', 'local', 6, 1)).toBe('cancelled')
+        expect(update).toHaveBeenCalledOnce()
+        expect(await drafts.resolveConflict('note-a', 'saved', 7, 1)).toBe('resolved')
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'their body', acknowledgedVersion: 8 })
+      })
+    })
   })
 
   describe('Story 4.5: remote delete', () => {

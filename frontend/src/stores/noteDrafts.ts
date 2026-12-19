@@ -1040,6 +1040,13 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.acknowledgedNote = note
       record.notebookId = note.notebook_id
     }
+    // A move never changes content, but it raises row_version; an open
+    // conflict takes the moved note as its snapshot so it stays resolvable
+    // and a 'saved' choice lands in the note's new notebook.
+    const snapshot = record.conflictSnapshot
+    if (snapshot && snapshot.id === note.id && note.row_version > snapshot.row_version) {
+      record.conflictSnapshot = note
+    }
     stampMembership(record)
 
     if (sourceNotebookId !== note.notebook_id) removeFromNoteList(sourceNotebookId, note.id)
