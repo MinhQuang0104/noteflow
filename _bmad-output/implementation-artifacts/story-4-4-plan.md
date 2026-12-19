@@ -85,7 +85,7 @@ slices:
       level: MEDIUM
       flags: []
     scope:
-      paths: [frontend/src/components/NoteMoveDialog.vue, frontend/src/components/NoteDeleteDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/__tests__/NoteDeleteDialog.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/helpers/db-helper.php]
+      paths: [frontend/src/components/NoteMoveDialog.vue, frontend/src/components/NoteDeleteDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/__tests__/NoteDeleteDialog.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/helpers/db-helper.php, tests/e2e/quick-note.spec.ts]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
