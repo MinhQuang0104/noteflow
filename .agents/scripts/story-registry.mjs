@@ -18,7 +18,6 @@ const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
 export const REGISTRY_SCHEMA_VERSION = 2
 export const RUN_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'WAITING_HUMAN', 'BLOCKED', 'INTEGRATING', 'PR_OPEN'])
-const POLICY_PATHS = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
 const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 const failure = (status, reason, extra = {}) => ({ status, reasons: [reason], ...extra })
 const applied = record => ({ status: 'APPLIED', reasons: [], record })
@@ -60,7 +59,7 @@ export function registryPaths(root, storyId) {
 function validRecordV1(record, storyId) {
   return record && typeof record === 'object' && !Array.isArray(record) && record.schemaVersion === 1 &&
     STORY_ID.test(record.storyId ?? '') && record.storyId === storyId && Number.isSafeInteger(record.generation) && record.generation > 0 &&
-    text(record.worktree) && path.isAbsolute(record.worktree) && typeof record.branch === 'string' && SHA.test(record.controlPlaneCommit ?? '') &&
+    text(record.worktree) && path.isAbsolute(record.worktree) && typeof record.branch === 'string' && (record.controlPlaneCommit === undefined || SHA.test(record.controlPlaneCommit ?? '')) &&
     ['codex', 'claude'].includes(record.lead?.vendor) && text(record.lead?.sessionId) && timestamp(record.lead?.claimedAt) &&
     record.orca && typeof record.orca === 'object' && !Array.isArray(record.orca) &&
     ['runId', 'leadTerminal', 'agyTerminal'].every(key => record.orca[key] === null || text(record.orca[key])) &&
@@ -519,33 +518,9 @@ export function registryStatus(root, now = Date.now()) {
   } catch (error) { return failure('ERROR', error.message) }
 }
 
-export function policyDrift(root, storyId) {
-  try {
-    const loaded = readRegistryRecord(root, storyId)
-    if (loaded.status !== 'READY') return loaded
-    const controlPlaneCommit = loaded.record.controlPlaneCommit
-    git(root, ['cat-file', '-e', `${controlPlaneCommit}^{commit}`])
-    const branching = loadBranching()
-    // A chain Story pins to the chain branch, so drift is measured against it instead of develop.
-    const integrationBranch = loaded.record.chain && branching.chainBranch ? branching.chainBranch : branching.integrationBranch
-    const canonicalMain = git(root, ['rev-parse', '--verify', `refs/heads/${integrationBranch}`])
-    const blob = (commit, relative) => {
-      const result = spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', `${commit}:${relative}`], {
-        cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000
-      })
-      if (result.error || result.status === null) throw new Error('POLICY_BLOB_UNAVAILABLE')
-      if (result.status !== 0) return null
-      return result.stdout.trim()
-    }
-    const paths = POLICY_PATHS.filter(relative => blob(controlPlaneCommit, relative) !== blob(canonicalMain, relative)).sort()
-    return { status: paths.length ? 'INFO_DRIFT' : 'NONE', paths, controlPlaneCommit, canonicalMain, canonicalBranch: integrationBranch }
-  } catch (error) { return failure('ERROR', error.message) }
-}
-
 function parseArguments(argv) {
   const [command, ...tail] = argv
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
-  if (command === 'policy-drift') return tail.length === 1 && STORY_ID.test(tail[0]) ? { command, storyId: tail[0] } : null
   if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session', 'mark-provisional-done'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
   const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance' }
@@ -598,7 +573,6 @@ function main() {
   }
   if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state)
   if (args.command === 'release') return releaseStory(root, args.storyId, args.generation, args.disposition)
-  if (args.command === 'policy-drift') return policyDrift(root, args.storyId)
   return registryStatus(root)
 }
 

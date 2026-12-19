@@ -7,6 +7,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { inspectFinalization, stableDigest } from './check-story-finalization.mjs'
 import { projectFinalization, parseGitPaths, gitFailure, runFinalizationGit } from './finalize-story.mjs'
 
+// The kernel that is running: its own git root (the canonical checkout), never the Story worktree whose cwd it runs in.
 const EXECUTOR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const AUTH = 'V4_LITE_FINALIZATION_RECOVERY'
 const SHA = /^[a-f0-9]{40,64}$/

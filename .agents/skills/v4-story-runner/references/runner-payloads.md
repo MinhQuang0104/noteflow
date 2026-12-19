@@ -204,6 +204,6 @@ successful result is advisory only.
 - A fresh Story worktree needs `npm ci` in `frontend/` (and `tests/e2e/` for
   E2E). The first `local.ps1 test` also builds and starts the per-worktree test
   runtime, so warm it before a 120 s check.
-- A started Story keeps its pinned policy: use the scripts in its own checkout,
-  even when the integration branch (`develop`) has newer ones. Integration is the point where the Story adopts
-  the integration branch (`develop`), so `integrate-story.mjs` may come from the canonical checkout.
+- Kernel scripts run from the canonical integration-branch checkout by absolute path
+  (`node <kernel>/<script>.mjs`, the spelling the child brief and `lead-payload.mjs` print), with cwd = the
+  Story worktree. The Story's own copy of `.agents/scripts` never executes.

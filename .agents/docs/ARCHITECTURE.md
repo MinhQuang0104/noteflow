@@ -54,7 +54,7 @@ Principles that shape everything else:
 
 ```text
 owner opens Story worktree (story-<epic>-<story>) in Orca
-  → story-registry claim (generation n, pinned controlPlaneCommit)
+  → story-registry claim (generation n; `controlPlaneCommit` is informational)
   → [optional] owner authorize_autopilot (budgets, bound to Plan digest + HEAD)
   → start_story            lifecycle commit, Plan becomes the work queue
   → per slice:
@@ -163,7 +163,7 @@ reports record the model per session.
 | File | Role |
 |---|---|
 | `branching.mjs` + `.agents/config/branching.json` | Branch model configuration, validation, branch kinds, and allowed PR target validation |
-| `story-registry.mjs` | claim / takeover / heartbeat / status / release / policy-drift / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`) / `link-detour` (append-only, fenced: the work-branch PR that unblocks a Story, in `detours`); heartbeat states include `PR_OPEN` |
+| `story-registry.mjs` | claim / takeover / heartbeat / status / release / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`) / `link-detour` (append-only, fenced: the work-branch PR that unblocks a Story, in `detours`); heartbeat states include `PR_OPEN` |
 | `owner-payload.mjs` | Builds the exact payload and command of an owner operation (claim, start, authorize, extend, takeover, refresh-scope, owner review, rework, exact-scope approval, complete) from the owner's structured choice; refuses a Story checkout whose `.agents/scripts` or `.agents/config` is not owner-accepted code; never runs the operation or writes evidence |
 | `lead-payload.mjs` + `v4-plan-template.mjs` | Builds the Lead's own Runner payload files (`implement`, `verify`, `record-review`) from the Story checkout and a small evidence file: dirty set, checkpoint/review Plan templates, change evidence and scope digest; writes only the payload file and prints the next Runner command; never runs the Runner or builds an owner operation. `v4-plan-template.mjs` holds the Plan-template and change-evidence helpers both builders share |
 | `story-scope.mjs` + `.agents/config/hot-paths.json` | Scope overlap and hot-path refusal, test-resource locks (`scripts/local.ps1 test` no longer infers `backend-test-db`; raw backend runners and `e2e-db` still do) |
@@ -229,8 +229,8 @@ Boundaries:
 - **Read-only on this repo until Story Canvas P4.** Today its only write path
   into the agent world is typing into an Orca terminal. The owner decided
   (SC-4) that it will run owner operations on the owner's click, only with a
-  payload from `owner-payload.mjs` and only through the Story's own pinned
-  Runner. Requests that send input need `Host` set to
+  payload from `owner-payload.mjs` and only through the canonical
+  Runner (absolute path). Requests that send input need `Host` set to
   `127.0.0.1`/`localhost`, an `X-Agent-Desk: 1` header and a matching `Origin`.
 - **Advisory, never evidence.** Its hints, AGY points and comments do not
   replace Plan, receipts, `check-*` gates or the Human Gate. A finding becomes
@@ -305,8 +305,8 @@ Boundaries:
 - **Always disabled:** automatic approval, automatic review-to-done,
   `review_slice`, generic continuation, automatic V3 fallback, automatic
   takeover.
-- **Pinned policy:** a claimed Story runs on its `controlPlaneCommit`; drift
-  from `main` is information until integration.
+- **Canonical kernel:** a Story always runs the canonical integration-branch kernel by absolute path; its
+  branch copy of `.agents/scripts` never executes (P4). Policy drift from `develop` is information.
 - **Merge, never rebase** at integration, so approval SHAs stay valid.
 
 ## 6. Decision log
@@ -341,6 +341,7 @@ Boundaries:
 | 2026-12-12 | D2 amended: the AGY subscription ended; new worker executor `claude` (Claude Code, `claude-sonnet-5-5`, effort medium, pinned in `v4-worker-executors.mjs`, launched with per-attempt `dontAsk` permission settings); `agy` stays valid for existing Plans; a Lead review of a Claude worker's diff counts as independent | `v4-auto-design.md` D2 amendment; `references/claude-worker-transport.md` |
 | 2026-11-30 | Story Canvas: the companion tool runs owner operations on the owner's click (SC-4), takes over its own Lead sessions at the context threshold or after a compaction (SC-6), and payloads come from `owner-payload.mjs` in this repo (SC-8); a compacted Lead session is replaced, never continued | `v4-story-canvas-design.md` |
 | 2026-12-12 | Night chain proposed (not built): Stories stack on a rolling `chain` branch; HIGH slices approved by a driver-spawned AI reviewer; the Human Gate is taken later from a report (`PROVISIONAL_DONE`); approved Stories are promoted into `develop` in chain order; broad Lead Plan maintenance on the chain; replaces stage 2 as the next step | `v4-night-chain-design.md` |
+| 2026-12-19 | Loosening P4: a Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story worktree; its branch copy of `.agents/scripts` never executes. The pin enforcement is removed (`pinStatus`, `CONTROL_PLANE_DRIFT`, `policy-drift`, `PINNED_KERNEL_STALE`; `controlPlaneCommit` is informational) and the child settings are generated per run with absolute kernel paths. A Plan whose schema the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED` | `v4-loosen-design.md` P4 |
 
 ## 7. Current state and known gaps
 

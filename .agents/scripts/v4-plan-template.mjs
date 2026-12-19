@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { attemptReceiptPath } from './check-artifact-contract.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import { actionFingerprint, expectedReworkAttempt, inspectChangeEvidence, reworkAttemptSnapshot } from './v4-action-kernel.mjs'
@@ -23,13 +24,17 @@ export const isObject = value => value !== null && typeof value === 'object' && 
 export const same = (left, right) => actionFingerprint(left ?? null) === actionFingerprint(right ?? null)
 export const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 
-// Runs a read-only script of the Story's own pinned checkout.
-export function pinned(worktree, script, args) {
-  const result = spawnSync(process.execPath, [script, ...args], {
+// The canonical kernel directory: the scripts that are running, slash-normalized. A Story's branch copy never executes.
+export const KERNEL_DIR = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/')
+export const kernelPath = script => `${KERNEL_DIR}/${script}`
+
+// Runs a read-only kernel script by absolute path with cwd = the Story worktree.
+export function kernelScript(worktree, script, args) {
+  const result = spawnSync(process.execPath, [kernelPath(script), ...args], {
     cwd: worktree, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 64 * 1024 * 1024
   })
-  if (result.error || result.status === null) throw new Error('PINNED_SCRIPT_UNAVAILABLE')
-  try { return JSON.parse(result.stdout.trim()) } catch { throw new Error('PINNED_SCRIPT_OUTPUT_INVALID') }
+  if (result.error || result.status === null) throw new Error('KERNEL_SCRIPT_UNAVAILABLE')
+  try { return JSON.parse(result.stdout.trim()) } catch { throw new Error('KERNEL_SCRIPT_OUTPUT_INVALID') }
 }
 
 // ---------- Plan text ----------
@@ -234,13 +239,13 @@ export function evidenceChunks(paths) {
   return chunks
 }
 
-/** Change evidence and scope digest of the pending review, made by the Story's own pinned script. */
+/** Change evidence and scope digest of the pending review, made by the canonical kernel script. */
 export function changeEvidence(worktree, pending, builder) {
   const commands = [], outputs = []
   for (const chunk of evidenceChunks(pending.changed_paths)) {
     const args = ['--comparison', 'explicit-pair', '--base', pending.baseline_commit, '--head', pending.checkpoint_commit,
       ...chunk.flatMap(relative => ['--path', relative])]
-    const produced = pinned(worktree, '.agents/scripts/prepare-change-evidence.mjs', args)
+    const produced = kernelScript(worktree, 'prepare-change-evidence.mjs', args)
     if (produced.status !== 'OK') refuse('BLOCKED', `CHANGE_EVIDENCE_${produced.status}`, { detail: produced.reason ?? null })
     outputs.push(produced.changeEvidence)
     commands.push({ command: `node .agents/scripts/prepare-change-evidence.mjs ${args.join(' ')}`, exit_code: 0, tool: 'prepare-change-evidence',

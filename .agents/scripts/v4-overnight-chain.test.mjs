@@ -139,7 +139,7 @@ test('chain run records the reviewer cost next to the child cost in the report',
   assert.equal(w.reviewerCalls[0].args[w.reviewerCalls[0].args.indexOf('--model') + 1], 'claude-opus-5-5')
 })
 
-test('driver tools run the driver copy, kernel commands the Story pin, both with cwd = the Story worktree', t => {
+test('driver tools run the driver copy, every kernel command the canonical chain kernel by absolute path, both with cwd = the Story worktree', t => {
   const w = world(t, { stories: [DEFAULT_STORIES[0]] })
   w.statuses('9.1', cont(), review(), gate)
   w.script.children.push(implement('backend/app/F1.php'), { effect: writeHandoff('9.1', 'A') })
@@ -155,7 +155,15 @@ test('driver tools run the driver copy, kernel commands the Story pin, both with
   }
   const kernel = w.calls.filter(call => call.command === process.execPath && /^(story-registry|v4-story-runner|start-story)\.mjs$/.test(path.basename(call.args[0])))
   assert.ok(kernel.length > 0)
-  for (const call of kernel) assert.equal(call.args[0].replaceAll('\\', '/'), `.agents/scripts/${path.basename(call.args[0])}`)
+  // After the SYNC the kernel is the chain worktree's copy; a Story's relative `.agents/scripts` copy never runs.
+  const chainScripts = path.join(w.chainRoot, '.agents/scripts')
+  const inStory = kernel.filter(call => call.cwd && path.resolve(call.cwd) === worktree)
+  assert.ok(inStory.length > 0)
+  for (const call of inStory) {
+    assert.ok(path.isAbsolute(call.args[0]), call.args[0])
+    assert.equal(path.resolve(call.args[0]), path.join(chainScripts, path.basename(call.args[0])))
+  }
+  for (const call of kernel) assert.equal(path.isAbsolute(call.args[0]), true)
   assert.ok(kernel.some(call => call.cwd && path.resolve(call.cwd) === worktree && path.basename(call.args[0]) === 'story-registry.mjs'))
 })
 
@@ -555,33 +563,20 @@ test('a later run of the chain shows the totals of the earlier runs, for a finis
   assert.equal(renderChainReport(w.report), text)
 })
 
-test('a resumed Story whose pinned kernel lags the chain tip is warned about and still runs', t => {
-  const resume = pin => {
-    const w = world(t, { stories: [DEFAULT_STORIES[0]] })
-    sh(w.root, 'worktree', 'add', '-q', '-b', 'feature/story-9-1', w.wt('9.1'), 'chain')
-    const base = sh(w.wt('9.1'), 'rev-parse', 'HEAD')
-    const held = { storyId: '9.1', generation: 2, worktree: w.wt('9.1'), controlPlaneCommit: pin ?? base, lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: base }, scopeRefreshes: [] }
-    w.registry.set('9.1', held)
-    w.write(w.root, '.git/noteflow-v4-runs/stories/9.1.json', JSON.stringify(held))
-    w.statuses('9.1', cont(), gate)
-    w.script.children.push(implement('backend/app/F1.php'))
-    return w
-  }
-  const stale = w => w.report.events.filter(item => item.kind === 'PINNED_KERNEL_STALE').map(item => [item.story, item.detail])
-  const current = resume()
-  current.run()
-  assert.deepEqual(stale(current), [])
-  const lagging = resume()
-  for (let index = 1; index <= 6; index++) lagging.write(lagging.chainRoot, `.agents/scripts/kernel-${index}.mjs`, '\n')
-  lagging.commit(lagging.chainRoot, '.agents/config/kernel.json', '{}\n')
-  lagging.run()
-  assert.deepEqual(stale(lagging), [['9.1', '7 kernel file(s) changed since the Story started: .agents/config/kernel.json, .agents/scripts/kernel-1.mjs, .agents/scripts/kernel-2.mjs, .agents/scripts/kernel-3.mjs, .agents/scripts/kernel-4.mjs']])
-  assert.equal(lagging.story('9.1').outcome, 'PROVISIONAL_DONE')
-  assert.match(readFileSync(path.join(lagging.dir, 'report.md'), 'utf8'), /## Run events[\s\S]*PINNED_KERNEL_STALE \(Story 9\.1\): 7 kernel file/)
-  const unknown = resume('f'.repeat(40))
-  unknown.run()
-  assert.deepEqual(stale(unknown), [['9.1', 'unknown']])
-  assert.equal(unknown.story('9.1').outcome, 'PROVISIONAL_DONE')
+test('a resumed Story whose claim lacks controlPlaneCommit runs on the canonical kernel with no stale-kernel event', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  sh(w.root, 'worktree', 'add', '-q', '-b', 'feature/story-9-1', w.wt('9.1'), 'chain')
+  const base = sh(w.wt('9.1'), 'rev-parse', 'HEAD')
+  const held = { storyId: '9.1', generation: 2, worktree: w.wt('9.1'), lead: { sessionId: 'old' }, chain: { chainId: 'c1', chainBaseCommit: base }, scopeRefreshes: [] }
+  w.registry.set('9.1', held)
+  w.write(w.root, '.git/noteflow-v4-runs/stories/9.1.json', JSON.stringify(held))
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  for (let index = 1; index <= 3; index++) w.write(w.chainRoot, `.agents/scripts/kernel-${index}.mjs`, '\n')
+  w.commit(w.chainRoot, '.agents/config/kernel.json', '{}\n')
+  w.run()
+  assert.equal(w.report.events.some(item => item.kind === 'PINNED_KERNEL_STALE'), false)
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
 })
 
 // ---------- pure helpers ----------

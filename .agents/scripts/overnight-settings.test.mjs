@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { generateChildSettings } from './v4-overnight.mjs'
 
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const read = relative => readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8')
@@ -20,6 +21,22 @@ test('overnight child settings allow only listed kernel scripts and no broad run
     if (script) assert.equal(existsSync(`${repo}${script}`), true, script)
   }
   assert.equal(allow.some(rule => /story-registry\.mjs (claim|release)/.test(rule)), false)
+  assert.equal(allow.some(rule => /policy-drift/.test(rule)), false)
+})
+
+// P4: the template keeps the relative spelling; the driver writes <runDir>/settings.json with the canonical kernel's absolute path.
+test('generated child settings contain no relative .agents/scripts allow and keep every deny rule', () => {
+  const kernel = `${repo.replace(/\\/g, '/').replace(/\/$/, '')}/.agents/scripts`
+  const generated = generateChildSettings(settings, kernel).permissions
+  assert.equal(generated.allow.some(rule => /node \.agents\/scripts\//.test(rule)), false)
+  assert.deepEqual(generated.deny, deny)
+  assert.equal(generated.allow.length, allow.length)
+  const scripts = generated.allow.map(rule => new RegExp(`^Bash\\(node (${kernel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[a-z0-9-]+\\.mjs) `).exec(rule)?.[1]).filter(Boolean)
+  assert.ok(scripts.length > 10)
+  for (const script of scripts) assert.equal(existsSync(script), true, script)
+  for (const rule of ['Bash(*v4-chain.mjs*)', 'Bash(*v4-ai-reviewer.mjs*)', 'Bash(*story-registry.mjs claim*)', 'Bash(*integrate-story.mjs*)']) assert.ok(generated.deny.includes(rule), rule)
+  // Deny patterns start with `*`, so an absolute kernel path is matched exactly like the relative one was.
+  assert.equal(generated.allow.some(rule => /v4-chain|v4-ai-reviewer|mark-provisional-done|refresh-scope/.test(rule)), false)
 })
 
 test('overnight child settings deny every owner operation, history rewrite, eval and secret read', () => {
@@ -69,6 +86,7 @@ test('interactive Lead settings deny the chain owner operations and the AI revie
   // The blanket v4-chain deny is gone, so promote and record-complete fall under the Lead's `node .agents/scripts/*` allow.
   assert.equal(lead.deny.some(rule => /v4-chain\.mjs\*\)$/.test(rule)), false)
   assert.ok(lead.allow.includes('Bash(node .agents/scripts/*)'))
+  assert.ok(lead.allow.includes('Bash(node */.agents/scripts/*)'), 'a Lead runs the canonical kernel by absolute path')
   const covered = command => lead.deny.some(rule => { const m = /^Bash\(node \*(.+)\*\)$/.exec(rule); return m && command.includes(m[1].replace(/\*/g, '')) })
   assert.equal(covered('node .agents/scripts/v4-chain.mjs promote --through 4.3'), false)
   assert.equal(covered('node .agents/scripts/v4-chain.mjs record-complete 4.3'), false)

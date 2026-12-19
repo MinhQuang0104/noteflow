@@ -23,7 +23,6 @@
       "Bash(node .agents/scripts/story-scope.mjs *)",
       "Bash(node .agents/scripts/story-registry.mjs heartbeat *)",
       "Bash(node .agents/scripts/story-registry.mjs status *)",
-      "Bash(node .agents/scripts/story-registry.mjs policy-drift *)",
       "Bash(orca orchestration *)",
       "Bash(orca terminal *)",
       "Bash(git status *)",

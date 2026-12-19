@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
-  authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, coveredPaths, humanEvidence,
+  authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, coveredPaths, generateChildSettings, humanEvidence,
   latestReportFile, preflight, prepare, renderRunSummary, prepareStory, run, runStory, uncoveredSlicePaths, validateQueue,
 } from './v4-overnight.mjs'
 
@@ -142,7 +142,7 @@ test('overnight prepare refuses a Story whose slice scope is not covered by a re
 
 test('overnight authorize command is printed for the owner with the Runner authorization shape', () => {
   const command = authorizeCommand('2.4', 'a'.repeat(40), { max_rework_per_slice: 2 })
-  assert.match(command, /^node \.agents\/scripts\/v4-story-runner\.mjs run 2\.4 --expected-head a{40} --authorize-autopilot '/)
+  assert.match(command, /^node (?:[A-Za-z]:)?\/.+\/\.agents\/scripts\/v4-story-runner\.mjs run 2\.4 --expected-head a{40} --authorize-autopilot '/)
   assert.deepEqual(JSON.parse(/'(.+)'$/.exec(command)[1]), { action: 'authorize_autopilot', story_id: '2.4', budgets: { max_rework_per_slice: 2 }, lead_vendor: 'claude' })
 })
 
@@ -254,7 +254,8 @@ test('overnight story loop runs one restricted child per CONTINUE and stops at t
     for (const child of children) {
       assert.deepEqual(child.args.slice(0, 2), ['-p', '--model'])
       assert.deepEqual(child.args.slice(3, 6), ['--restricted', '--tools', 'Bash,Read,Edit,Write,Glob,Grep'])
-      assert.equal(child.args[child.args.indexOf('--settings') + 1], path.join(f.root, '.agents/config/overnight-settings.json'))
+      assert.equal(path.dirname(child.args[child.args.indexOf('--settings') + 1]).startsWith(f.root), true)
+      assert.equal(path.basename(child.args[child.args.indexOf('--settings') + 1]), 'settings.json')
       assert.ok(child.args.includes('--permission-prompts') && child.args.includes('none') && child.args.includes('--strict-mcp-config'))
       assert.deepEqual(child.args.slice(child.args.indexOf('--allowedTools') + 1), ['Bash(npm run type-check)'])
       assert.equal(child.cwd, f.worktree)
@@ -485,4 +486,16 @@ test('overnight child prompt asks for one result line and at most 10 summary lin
   assert.match(prompt, /at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line/)
   const reply = [...Array.from({ length: 10 }, (_, i) => `summary ${i + 1}`), 'OVERNIGHT_RESULT DONE slice A implemented'].join('\n')
   assert.deepEqual(childResult(reply), { status: 'DONE', reason: 'slice A implemented' })
+})
+
+test('child settings are generated per run: the relative .agents/scripts allow is replaced by the canonical kernel, denies and other allows stay', () => {
+  const template = JSON.parse(readFileSync(new URL('../config/overnight-settings.json', import.meta.url), 'utf8'))
+  const generated = generateChildSettings(template, 'C:\\kernel\\.agents\\scripts')
+  const { allow, deny } = generated.permissions
+  assert.equal(allow.some(rule => /node \.agents\/scripts\//.test(rule)), false)
+  assert.ok(allow.includes('Bash(node C:/kernel/.agents/scripts/v4-story-runner.mjs *)'))
+  assert.ok(allow.includes('Bash(node C:/kernel/.agents/scripts/lead-payload.mjs implement *)'))
+  assert.deepEqual(deny, template.permissions.deny)
+  assert.equal(allow.length, template.permissions.allow.length)
+  assert.ok(allow.includes('Bash(orca orchestration *)'))
 })
