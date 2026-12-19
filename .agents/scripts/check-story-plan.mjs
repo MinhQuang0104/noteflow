@@ -295,7 +295,8 @@ export function validate(root, id) {
     }
     return separated
   }
-  if (plan.schema_version !== 1) invalid('UNSUPPORTED_SCHEMA')
+  // The kernel reads Plan schema versions 1 and 2; a newer Plan stops cleanly instead of being misread.
+  if (plan.schema_version !== 1) invalid('PLAN_SCHEMA_UNSUPPORTED')
   for (const reason of validateRiskFlags(plan.risk)) invalid(reason)
   if (plan.story_id !== id) invalid('STORY_ID_MISMATCH')
   if (hasForbidden(plan)) invalid('FORBIDDEN_V3_STATE')

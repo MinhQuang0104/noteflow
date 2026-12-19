@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,6 +58,9 @@ test('a stream without a result line keeps error text for the usage limit matche
 })
 
 function childContext(dir, { view, terminal } = {}) {
+  // launchChild generates the child settings from this template.
+  mkdirSync(path.join(dir, '.agents/config'), { recursive: true })
+  writeFileSync(path.join(dir, '.agents/config/overnight-settings.json'), '{"permissions":{"allow":[],"deny":[]}}')
   const calls = []
   let handles = 0
   const exec = (command, args, options = {}) => {

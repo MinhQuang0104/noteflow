@@ -7,7 +7,7 @@ import { validateObligationEvidence, validateReviewPayload } from './check-artif
 import { actionFingerprint } from './v4-action-kernel.mjs'
 import { exitCodeForStatus, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
 import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
-import { Refusal, changeEvidence, checkpointPlanTemplate, handoffPaths, isObject, planRelative, refuse, reviewPlanTemplate, same }
+import { Refusal, changeEvidence, checkpointPlanTemplate, handoffPaths, isObject, kernelPath, planRelative, refuse, reviewPlanTemplate, same }
   from './v4-plan-template.mjs'
 
 // Builds the Lead's own Runner payload files (implement_slice, verify_slice, record-review) from
@@ -20,7 +20,7 @@ const STORY_ID = /^\d+\.\d+$/
 const OPERATIONS = ['implement', 'verify', 'review']
 const JUDGMENTS = ['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED']
 const VENDORS = ['codex', 'claude']
-const RUNNER = '.agents/scripts/v4-story-runner.mjs'
+const RUNNER = kernelPath('v4-story-runner.mjs')
 const MAX_TIMEOUT_MS = 120000
 const USAGE = 'LEAD_PAYLOAD_USAGE'
 

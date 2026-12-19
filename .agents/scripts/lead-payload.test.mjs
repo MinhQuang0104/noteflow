@@ -43,6 +43,8 @@ function twoStep(root, operation, input, write, fields) {
   const rebuilt = buildLeadPayload(root, operation, '9.1', input)
   assert.equal(rebuilt.preview, true, 'an unchanged payload keeps its preview')
   assert.match(rebuilt.next[0], new RegExp(`--operation ${write} --input `))
+  // P4: the printed command runs the canonical kernel by absolute path, never the Story's branch copy.
+  assert.match(rebuilt.next[0], /^node (?:[A-Za-z]:)?\/.+\/\.agents\/scripts\/v4-story-runner\.mjs run /)
   return { built: rebuilt, result: run(root, write, rebuilt.out, fields) }
 }
 

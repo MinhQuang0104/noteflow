@@ -21,10 +21,9 @@ import { anchorPlanPaths, commitPlanPathAnchors, refreshChainAnchors, revertMaps
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
   STATE_DIR, baselineViolations, captureBaseline, childPrompt, SHORT_REPLY_RULE, tryChildBrief, coveredPaths, createStoryWorktree, dirtyInventory, findStoryWorktree,
-  driverNode, getBranching, git, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
+  driverNode, getBranching, git, kernelRef, installDependencies, launchChild, node, planRelative, preflight, readJson, storyToken, uncoveredSlicePaths, writeJson, HEARTBEAT_STATE,
 } from './v4-overnight.mjs'
 
-const SHA = /^[0-9a-f]{40,64}$/
 const BACKOFF_MINUTES = [15, 30, 60]
 const MARGIN_MS = 60 * 1000
 const REVIEWER_TIMEOUT_MS = 40 * 60 * 1000
@@ -403,7 +402,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   const prep = runChild(ctx, run, story, label, resumed => {
     const brief = tryChildBrief(ctx, log, story, status, head, { kind: 'review_prep', slice, resume: resumed })
     briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
-    return childPrompt(story, status, head, { resume: resumed, brief }) + '\n' + reviewPrepPrompt(story, status, head, slice, { brief })
+    return childPrompt(story, status, head, { resume: resumed, brief, kernel: kernelRef(ctx) }) + '\n' + reviewPrepPrompt(story, status, head, slice, { brief })
   }, state)
   log.actions.push({ kind: 'verify_slice', slice, head, ...(briefInfo ? { brief: briefInfo } : {}), ...prep.summary })
   if (prep.stopRun) return { kind: 'RUN_STOP', reasons: prep.stopRun }
@@ -426,7 +425,6 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
       log.reviewSessions += 1
-      // Driver tool: the driver's own reviewer copy, not the one pinned in an older Story worktree (it records through the Story's pinned kernel).
       let streamArgs = []
       if (ctx.view) {
         const streamFile = path.join(run.dir, `review-${log.reviewSessions}-${story.id}-${slice}.stream.jsonl`)
@@ -570,7 +568,7 @@ function storyLoop(ctx, run, story, state) {
     const child = runChild(ctx, run, story, kind, resumed => {
       const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id, resume: resumed })
       briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
-      return childPrompt(story, status, head, { resume: resumed, brief })
+      return childPrompt(story, status, head, { resume: resumed, brief, kernel: kernelRef(ctx) })
     }, state, [kind, status.next_action?.target ?? status.next_action?.slice_id].filter(Boolean).join('/'))
     log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...(briefInfo ? { brief: briefInfo } : {}), ...child.summary })
     if (child.stopRun) { log.stop = { kind: 'RUN_STOP', reasons: child.stopRun }; return log }
@@ -642,17 +640,6 @@ function readyStory(ctx, story, plan) {
   if (!['STARTED', 'APPLIED'].includes(apply.status)) return ['START_APPLY_FAILED', ...(apply.reasons ?? [])]
   const installed = installDependencies(ctx, story.worktree, plan)
   return installed ? [installed] : null
-}
-
-// A started Story runs kernel commands from its own worktree, so kernel fixes merged after its claim never reach it.
-// Warning only: the Story is never parked for it.
-function warnPinnedKernel(ctx, run, record) {
-  const pinnedAt = record.controlPlaneCommit
-  const diff = SHA.test(pinnedAt ?? '') ? gitRaw(ctx, ctx.chain.root, ['diff', '--name-only', pinnedAt, ctx.chain.tip, '--', '.agents/scripts', '.agents/config']) : null
-  const files = diff?.status === 0 ? diff.stdout.split(/\r?\n/).filter(Boolean) : null
-  if (files && !files.length) return
-  run.events.push({ at: ctx.now().toISOString(), kind: 'PINNED_KERNEL_STALE', story: record.storyId,
-    detail: files ? `${files.length} kernel file(s) changed since the Story started: ${files.slice(0, 5).join(', ')}` : 'unknown' })
 }
 
 function dependencyBlocker(ctx, run, plan) {
@@ -850,6 +837,8 @@ export function runChain(ctx) {
   if (syncedAuth !== ctx.chain.authBlob) return stop('CHAIN_AUTHORIZATION_CHANGED')
   if ((syncedTip && revocationsBlob(ctx, syncedTip)) !== ctx.chain.revBlob) return stop('CHAIN_REVOCATIONS_CHANGED')
   ctx.chain.tip = syncedTip
+  // From here on every kernel command runs the chain worktree's scripts, which now contain the newest integration branch.
+  ctx.chain.kernelReady = true
 
   const session = `overnight-chain-${runId}`
   for (const entry of loaded.authorization.stories) {
@@ -869,7 +858,6 @@ export function runChain(ctx) {
     let story, log
     const existing = claimed.get(entry.id)
     if (existing) {
-      warnPinnedKernel(ctx, run, existing)
       story = resumable.get(entry.id)
       const planNow = frontmatter(readFileSync(path.join(story.worktree, planRelative(entry.id)), 'utf8'))
       const notStarted = planNow.next_action?.kind === 'start_story' ? readyStory(ctx, story, planNow) : null

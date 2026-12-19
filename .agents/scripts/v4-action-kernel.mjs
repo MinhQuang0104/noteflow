@@ -2118,6 +2118,7 @@ export function checkpointImplementation(root, request = {}) {
   return result
 }
 
+// The kernel that is running: its own git root (the canonical checkout, or the chain worktree), never the Story worktree.
 const EXECUTOR_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const EXECUTOR_PATHS = ['.agents/scripts', '.agents/docs/v4-artifact-contract.md', '.agents/skills/v4-story-runner/references/recovery.md']
 

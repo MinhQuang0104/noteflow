@@ -73,13 +73,22 @@ function driverEnv() {
   return env
 }
 
-// Rule: driver tools come from the driver, kernel commands from the Story pin. Kernel commands (story-registry, v4-story-runner,
-// check-*) run the copy pinned in the Story worktree, because that kernel owns the Story's claim and Plan state. Tools the driver
-// itself launches (the AI reviewer) run the driver's own copy, so a Story started before a driver change cannot reject the
-// driver's newer flags. Both run with cwd = the Story worktree.
-export function node(ctx, cwd, script, args, timeoutMs) {
-  return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+// The canonical kernel: the chain worktree's scripts in chain mode once it has synced the integration branch, else the
+// canonical checkout's. A Story's own branch copy of `.agents/scripts` never executes.
+export function kernelDir(ctx) {
+  const base = ctx.chain?.root && ctx.chain.kernelReady ? ctx.chain.root : ctx.root
+  return path.join(base, '.agents/scripts')
 }
+
+// The kernel directory as printed in commands: slash-normalized.
+export const kernelRef = ctx => kernelDir(ctx).replace(/\\/g, "/")
+
+// Runs `<kernelDir>/<script>` by absolute path with cwd = the Story worktree.
+export function node(ctx, cwd, script, args, timeoutMs) {
+  return json(ctx.exec(process.execPath, [path.join(kernelDir(ctx), script), ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+}
+
+// Alias for non-kernel tools the driver itself launches (the AI reviewer): the driver's own copy.
 
 export function driverNode(ctx, cwd, script, args, timeoutMs) {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), script)
@@ -140,7 +149,7 @@ export function uncoveredSlicePaths(plan, covered) {
 
 export function authorizeCommand(storyId, head, budgets) {
   const payload = JSON.stringify({ action: 'authorize_autopilot', story_id: storyId, budgets: budgets ?? {}, lead_vendor: 'claude' })
-  return `node .agents/scripts/v4-story-runner.mjs run ${storyId} --expected-head ${head} --authorize-autopilot '${payload}'`
+  return `node ${path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/')}/v4-story-runner.mjs run ${storyId} --expected-head ${head} --authorize-autopilot '${payload}'`
 }
 
 export function findStoryWorktree(ctx, root, storyId) {
@@ -316,14 +325,14 @@ export function baselineViolations(before, after) {
 // The rule strings live in v4-child-brief.mjs (token lever 4): the prompt and the child brief carry the very same text.
 export { SHORT_REPLY_RULE }
 
-export function childPrompt(story, status, head, { resume = false, brief = null } = {}) {
+export function childPrompt(story, status, head, { resume = false, brief = null, kernel = null } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     'This is an explicit Story request for exactly one V4 Runner action.' + (brief ? '' : ' Read AGENTS.md and the router as usual.'),
     brief ? briefPointer(brief) : 'Before building any Runner payload, read .agents/skills/v4-story-runner/references/runner-payloads.md in this worktree if it exists; it lists the prepare-then-act sequence, payload fields, plan_template tokens and Windows pitfalls.',
     `The driver ran autopilot-status at HEAD ${head}: CONTINUE with next_action ${status.next_action?.kind}. Do not run autopilot-status yourself; the registry session is the driver's.`,
     `Load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
-    ...childSafetyRules(story, { resume })
+    ...childSafetyRules(story, { resume, kernel })
   ].join('\n')
 }
 
@@ -333,7 +342,7 @@ export function childPrompt(story, status, head, { resume = false, brief = null 
  */
 export function tryChildBrief(ctx, log, story, status, head, { kind, slice, resume = false } = {}) {
   try {
-    const brief = (ctx.buildBrief ?? buildChildBrief)({ worktree: story.worktree, story, status, head, kind, slice, resume, exec: ctx.exec, modelOverrides: ctx.childModels })
+    const brief = (ctx.buildBrief ?? buildChildBrief)({ worktree: story.worktree, story, status, head, kind, slice, resume, exec: ctx.exec, modelOverrides: ctx.childModels, kernel: kernelRef(ctx) })
     if (log) (log.notes ??= []).push({ kind: 'CHILD_BRIEF', story: story.id, step: kind, slice: slice ?? null, chars: brief.chars, tokens: brief.tokens, file: brief.relative })
     return brief
   } catch (error) {
@@ -352,15 +361,26 @@ export function spawnChild(ctx, runDir, story, status, head, index, log) {
   const kind = status.next_action?.kind
   const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id })
   const slice = status.next_action?.target ?? status.next_action?.slice_id
-  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief }), index, kind, slice ? `${kind}/${slice}` : kind).summary
+  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief, kernel: kernelRef(ctx) }), index, kind, slice ? `${kind}/${slice}` : kind).summary
   return brief ? { ...summary, brief: { chars: brief.chars, tokens: brief.tokens } } : summary
+}
+
+// The child settings of one run: the template with every relative `node .agents/scripts/` allow rewritten to the canonical
+// kernel's absolute path. A rule that still names the relative form is dropped, so a child cannot run a Story's branch copy.
+export function generateChildSettings(template, kernel) {
+  const dir = String(kernel).replace(/\\/g, '/').replace(/\/+$/, '')
+  const allow = (template.permissions?.allow ?? []).map(rule => rule.replace('node .agents/scripts/', `node ${dir}/`))
+    .filter(rule => !/node \.agents\/scripts\//.test(rule))
+  return { ...template, permissions: { ...template.permissions, allow } }
 }
 
 // Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
 // `kind` (or a `kind/slice` label) picks the model from the shared tier table.
 export function launchChild(ctx, runDir, story, prompt, index, kind, label = kind) {
   const model = modelFor(kind, ctx.childModels)
-  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
+  const settingsFile = path.join(runDir, 'settings.json')
+  writeJson(settingsFile, generateChildSettings(readJson(path.join(ctx.root, SETTINGS)), kernelDir(ctx)))
+  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', settingsFile,
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
   const options = { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs }

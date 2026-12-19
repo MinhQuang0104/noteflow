@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_BUDGETS, OPERATIONS, PAYLOAD_FILE, buildOwnerPayload, evidenceChunks, handoffPaths, pinStatus, reviewPlanTemplate, reworkPlanTemplate } from './owner-payload.mjs'
+import { DEFAULT_BUDGETS, OPERATIONS, PAYLOAD_FILE, buildOwnerPayload, evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './owner-payload.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import { verifySlice } from './v4-action-kernel.mjs'
 import { claimStory, readRegistryRecord } from './story-registry.mjs'
@@ -21,17 +21,6 @@ const FINDING = { id: 'F-1', class: 'VALID', summary: 'The mapping is incomplete
 const APPROVE = { judgment: 'APPROVE', decision: 'APPROVE: exact scope reviewed', commands: [E2E],
   obligationEvidence: [[{ check: 'focused-fixture' }], [{ command: 0 }]] }
 
-// The builder runs the Story checkout's own scripts. The seed repository tracks only two of
-// them, so the rest are copied in and hidden from Git instead of moving HEAD.
-function installScripts(root) {
-  const target = path.join(root, '.agents/scripts')
-  mkdirSync(target, { recursive: true })
-  for (const name of readdirSync(HERE)) {
-    if (name.endsWith('.mjs') && !name.includes('.test.') && !existsSync(path.join(target, name))) copyFileSync(path.join(HERE, name), path.join(target, name))
-  }
-  appendFileSync(path.join(root, '.git/info/exclude'), '\n.agents/scripts/\n')
-}
-
 function writeRecord(root, generation = 3) {
   const directory = path.join(root, '.git/noteflow-v4-runs/stories')
   mkdirSync(directory, { recursive: true })
@@ -44,7 +33,6 @@ function writeRecord(root, generation = 3) {
 
 function reviewFixture(risk = 'HIGH', options = { obligations: OBLIGATIONS }, { autopilot = false } = {}) {
   const f = fixture(risk, options)
-  installScripts(f.root)
   writeRecord(f.root)
   if (autopilot) {
     assert.equal(execute(f, buildOwnerPayload(f.root, 'authorize', '9.1').steps[0]).status, 'AUTHORIZED')
@@ -208,35 +196,28 @@ test('under autopilot a rework carries the claim generation and an owner approva
   } finally { f.cleanup() }
 })
 
-test('executed control-plane code must equal the claim pin or the merged integration commit', () => {
+test('a Story branch copy of the control plane never executes: every step names the canonical kernel by absolute path', () => {
   const f = reviewFixture()
   try {
-    const pin = git(f.root, 'rev-parse', 'HEAD')
-    assert.equal(pinStatus(f.root, pin).basis, 'controlPlaneCommit')
-    const script = path.join(f.root, '.agents/scripts/prepare-change-evidence.mjs')
-    const original = readFileSync(script, 'utf8')
-    writeFileSync(script, `${original}\n// agent edit\n`)
-    assert.deepEqual(pinStatus(f.root, pin), { status: 'DRIFT', basis: null, paths: ['.agents/scripts/prepare-change-evidence.mjs'] })
-    const drift = f.build('owner-review', APPROVE)
-    refused(drift, 'BLOCKED', 'CONTROL_PLANE_DRIFT')
-    assert.deepEqual(drift.paths, ['.agents/scripts/prepare-change-evidence.mjs'])
-    git(f.root, 'commit', '-qam', 'agent edit on the Story branch')
-    assert.equal(pinStatus(f.root, pin).status, 'DRIFT', 'committing the edit does not pin it')
-    // The same change delivered through the integration branch and merged into the Story.
-    git(f.root, 'branch', 'develop')
-    assert.deepEqual([pinStatus(f.root, pin).status, pinStatus(f.root, pin).basis], ['PINNED', 'refs/heads/develop'])
-    writeFileSync(path.join(f.root, '.git/info/exclude'), '')
-    assert.equal(pinStatus(f.root, pin).status, 'DRIFT', 'untracked control-plane code never runs')
+    const scripts = path.join(f.root, '.agents/scripts')
+    mkdirSync(scripts, { recursive: true })
+    writeFileSync(path.join(scripts, 'v4-story-runner.mjs.branch-copy'), 'a branch copy that must never run\\n')
+    // Hidden from Git so the checkout stays clean and HEAD does not move.
+    appendFileSync(path.join(f.root, '.git/info/exclude'), '\n.agents/scripts/\n')
+    const built = f.build('owner-review', APPROVE)
+    assert.equal(built.status, 'READY', JSON.stringify(built))
+    assert.equal(built.steps[0].script, path.join(HERE, 'v4-story-runner.mjs').replace(/\\/g, '/'))
+    assert.equal(path.isAbsolute(built.steps[0].script), true)
+    assert.equal('pin' in built, false)
   } finally { f.cleanup() }
 })
 
 test('a feature-map commit of the Story does not block owner operations', () => {
   const f = reviewFixture()
   try {
-    const pin = git(f.root, 'rev-parse', 'HEAD')
     writeFileSync(path.join(f.root, '.agents/features/fixture-feature.json'), '{}\n')
     git(f.root, 'commit', '-qam', 'story-owned anchors')
-    assert.equal(pinStatus(f.root, pin).status, 'PINNED')
+    assert.equal(f.build('pin').status, 'READY')
   } finally { f.cleanup() }
 })
 
@@ -392,7 +373,6 @@ test('CLI prints one JSON result with the Runner exit codes', () => {
 // A finalized Story on its branch with no claim, only the record mark-provisional-done leaves.
 function provisionalFixture(record = {}) {
   const f = createCompletionFixture()
-  installScripts(f.root)
   git(f.root, 'checkout', '-q', '-b', 'feature/story-9-1')
   const directory = path.join(f.root, '.git/noteflow-v4-runs/provisional')
   mkdirSync(directory, { recursive: true })
@@ -443,17 +423,13 @@ test('the provisional record unlocks only the morning gate, only while PROVISION
   } finally { f.cleanup() }
 })
 
-test('the claim-free gate still detects drift from the control plane commit of the provisional record', () => {
+test('the claim-free gate ignores kernel changes on the Story branch', () => {
   const f = provisionalFixture()
   try {
     mkdirSync(path.join(f.root, '.agents/config'), { recursive: true })
     writeFileSync(path.join(f.root, '.agents/config/edit.json'), '{}\n')
     git(f.root, 'add', '.agents/config/edit.json')
     git(f.root, 'commit', '-qm', 'control plane edit on the Story branch')
-    const drift = f.build('scope-form')
-    refused(drift, 'BLOCKED', 'CONTROL_PLANE_DRIFT')
-    assert.deepEqual(drift.paths, ['.agents/config/edit.json'])
-    f.mark({ controlPlaneCommit: git(f.root, 'rev-parse', 'HEAD') })
     assert.equal(f.build('scope-form').status, 'READY')
   } finally { f.cleanup() }
 })

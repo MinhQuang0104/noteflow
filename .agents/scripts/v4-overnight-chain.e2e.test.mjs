@@ -123,35 +123,47 @@ test('Plan maintenance that adds a slice mid-Story refreshes the scope once and 
   assertSafe(w, developBefore)
 })
 
-test('a Story pinned to an older kernel runs kernel commands from its pin and the AI reviewer from the driver copy', t => {
+test('a Story worktree with an old .agents/scripts copy runs the canonical kernel: a marker only in the canonical copy is the file executed', t => {
+  // The chain worktree is the canonical kernel. The Story branch is cut from it, then replaces its own copy with an old one.
   const pin = { after: ({ chainRoot, write, sh: git }) => {
-    write(chainRoot, '.agents/scripts/v4-ai-reviewer.mjs', '// OLD pinned reviewer\n')
-    write(chainRoot, '.agents/scripts/story-registry.mjs', '// OLD pinned kernel\n')
-    write(chainRoot, '.agents/scripts/v4-story-runner.mjs', '// OLD pinned kernel\n')
-    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'older kernel pin')
+    for (const name of ['v4-ai-reviewer', 'story-registry', 'v4-story-runner']) write(chainRoot, `.agents/scripts/${name}.mjs`, '// CANONICAL kernel marker\n')
+    git(chainRoot, 'add', '-A'); git(chainRoot, 'commit', '-qm', 'canonical kernel')
   } }
   const w = world(t, { stories: [{ id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }], develop: pin })
   const developBefore = developRef(w)
   w.statuses('9.1', cont(), review(), gate)
-  w.script.children.push({ effect: (world, cwd) => world.commit(cwd, 'backend/app/F1.php', 'x\n') }, { effect: writeHandoff('9.1', 'A') })
+  w.script.children.push({ effect: (world, cwd) => {
+    for (const name of ['v4-ai-reviewer', 'story-registry', 'v4-story-runner']) world.commit(cwd, `.agents/scripts/${name}.mjs`, '// OLD branch copy\n')
+    world.commit(cwd, 'backend/app/F1.php', 'x\n')
+  } }, { effect: writeHandoff('9.1', 'A') })
   w.script.reviewers.push(approve)
   w.run()
   assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
   const worktree = path.resolve(w.wt('9.1'))
-  assert.match(readFileSync(path.join(worktree, '.agents/scripts/v4-ai-reviewer.mjs'), 'utf8'), /OLD pinned/)
+  assert.match(readFileSync(path.join(worktree, '.agents/scripts/story-registry.mjs'), 'utf8'), /OLD branch copy/)
   const driverDir = path.dirname(fileURLToPath(new URL('./v4-overnight.mjs', import.meta.url)))
   assert.equal(w.reviewerCalls.length, 1)
   for (const call of w.reviewerCalls) {
     assert.equal(path.resolve(call.scriptPath), path.join(driverDir, 'v4-ai-reviewer.mjs'))
     assert.equal(path.resolve(call.cwd), worktree)
     assert.ok(call.args.includes('--history-file'))
-    assert.doesNotMatch(readFileSync(call.scriptPath, 'utf8'), /OLD pinned/)
+    assert.doesNotMatch(readFileSync(call.scriptPath, 'utf8'), /OLD branch copy/)
   }
   const kernel = w.calls.filter(call => call.command === process.execPath && /^(story-registry|v4-story-runner)\.mjs$/.test(path.basename(call.args[0])) && path.resolve(call.cwd ?? '') === worktree)
   assert.ok(kernel.some(call => path.basename(call.args[0]) === 'story-registry.mjs') && kernel.some(call => path.basename(call.args[0]) === 'v4-story-runner.mjs'))
   for (const call of kernel) {
-    assert.equal(call.args[0].replaceAll('\\', '/'), `.agents/scripts/${path.basename(call.args[0])}`)
-    assert.match(readFileSync(path.resolve(call.cwd, call.args[0]), 'utf8'), /OLD pinned kernel/)
+    assert.equal(path.isAbsolute(call.args[0]), true, call.args[0])
+    assert.equal(path.dirname(path.resolve(call.args[0])), path.resolve(w.chainRoot, '.agents/scripts'))
+  }
+  // The chain later merges the Story's old copy, so the marker is read from the commit that made the canonical kernel.
+  const marked = sh(w.chainRoot, 'log', '--format=%H', '--grep=^canonical kernel$', '-1')
+  for (const name of ['story-registry', 'v4-story-runner']) assert.match(sh(w.chainRoot, 'show', `${marked}:.agents/scripts/${name}.mjs`), /CANONICAL kernel marker/)
+  // The generated child settings carry the canonical kernel and no relative `.agents/scripts` allow.
+  const children = w.calls.filter(call => call.command === 'claude')
+  assert.ok(children.length > 0)
+  for (const call of children) {
+    const settings = JSON.parse(readFileSync(call.args[call.args.indexOf('--settings') + 1], 'utf8'))
+    assert.equal(settings.permissions.allow.some(rule => /node \.agents\/scripts\//.test(rule)), false)
   }
   assertSafe(w, developBefore)
 })

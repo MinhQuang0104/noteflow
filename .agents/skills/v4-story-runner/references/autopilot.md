@@ -167,7 +167,7 @@ node .agents/scripts/story-registry.mjs claim <story-id> --takeover --lead-vendo
 ```
 
 Takeover increments the generation and records the previous vendor, session
-and generation. It preserves the Story's worktree and pinned policy. The new
+and generation. It preserves the Story's worktree. The new
 session uses the returned generation, reloads the Plan and current Git state,
 and resumes from `autopilot-status`; the previous session's writes are refused.
 
@@ -177,8 +177,7 @@ session's context passed the owner's threshold or the session was compacted.
 A Lead never runs it, and the tool never does it for another reason.
 
 When a control-plane detour blocks the Story, the Lead that opens the detour PR
-links it, from the canonical integration branch checkout when the Story's pinned
-registry lacks the command:
+links it, from the canonical integration branch checkout:
 
 ```text
 node .agents/scripts/story-registry.mjs link-detour <story-id> --generation <n> --branch <work-branch> --pr <number>
@@ -192,8 +191,7 @@ Plan maintenance that only adds scope paths (no removed path, executor change or
 
 The claim's `declaredScope` is fixed at claim time. After an owner-approved Plan
 maintenance commit adds scope paths, AGY dispatch reports `SCOPE_UNDECLARED`
-until only the owner runs, from the canonical integration branch checkout (a Story pinned
-before this command existed lacks it in its own checkout):
+until only the owner runs, from the canonical integration branch checkout:
 
 ```text
 node .agents/scripts/story-registry.mjs refresh-scope <story-id> --generation <n>
@@ -267,14 +265,16 @@ with held hot paths and resources.
 on its branch; integration merges those entries into the integration branch.
 `complete_story`, owner review and the Human Gate stay manual.
 
-## Pinned policy
+## Canonical kernel
 
-A claimed V4 Auto Story uses the policy at its registry `controlPlaneCommit`.
-Run `node .agents/scripts/story-registry.mjs policy-drift <story-id>` to compare
-`AGENTS.md`, the router, Runner skill and V3 policy with the canonical integration branch.
-`NONE` means unchanged; report `INFO_DRIFT` and its paths as information, then
-continue under the pinned policy until integration adopts the latest integration branch.
-Policy drift does not stop the Story or authorize a policy change in its scope.
+A Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story
+worktree; its branch copy of `.agents/scripts` never executes. The commands a child or Lead copies
+name that kernel (`node <kernel>/<script>.mjs`): the driver writes them into the child brief and
+writes `<runDir>/settings.json` with the same absolute paths, so the relative `node .agents/scripts/`
+spelling is denied for a child. An interactive Lead may use either spelling. The registry
+`controlPlaneCommit` is informational only. Report stale policy (`AGENTS.md`, router, Runner skill)
+against the canonical integration branch as information; it does not stop the Story. A Plan whose
+`schema_version` the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED`.
 
 ## The verify step
 

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRegistryFixture } from './registry-test-fixture.mjs'
 import { frontmatter } from './check-story-plan.mjs'
-import { claimStory, markProvisionalDone, policyDrift, readRegistryRecord, registryStatus } from './story-registry.mjs'
+import { claimStory, markProvisionalDone, readRegistryRecord, registryStatus } from './story-registry.mjs'
 import { CHAIN_AUTHORIZATION_PATH, readProvisionalRecord } from './v4-chain-authorization.mjs'
 
 // Night chain C2: chain claims and the PROVISIONAL_DONE transition.
@@ -56,17 +56,6 @@ test('claim --chain records chain_id and the base commit only under a covering c
   } finally { f.cleanup() }
   const plain = authorized()
   try { assert.equal(claim(plain, false).record.chain, undefined) } finally { plain.cleanup() }
-})
-
-test('policy-drift of a chain Story is measured against the chain branch', () => {
-  const f = authorized()
-  try {
-    assert.equal(claim(f).status, 'APPLIED')
-    f.git(['branch', 'chain'])
-    const drift = policyDrift(f.root, '9.1')
-    assert.equal(drift.canonicalBranch, 'chain', JSON.stringify(drift))
-    assert.equal(drift.status, 'NONE')
-  } finally { f.cleanup() }
 })
 
 test('mark-provisional-done refuses a Story that was not started in chain mode, is not finalized, or has a bad chain merge commit', () => {

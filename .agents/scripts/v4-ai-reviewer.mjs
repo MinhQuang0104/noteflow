@@ -134,7 +134,7 @@ function runClaude(deps, worktree, prompt, model, timeoutMs, streamFile) {
 }
 
 function defaultRecord(worktree, storyId, head, file, leadGeneration) {
-  const result = spawnSync(process.execPath, ['.agents/scripts/v4-story-runner.mjs', 'run', storyId, '--expected-head', head,
+  const result = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'v4-story-runner.mjs'), 'run', storyId, '--expected-head', head,
     '--operation', 'record-review', '--input', file, ...(leadGeneration ? ['--lead-generation', String(leadGeneration)] : [])],
   { cwd: worktree, encoding: 'utf8', windowsHide: true, timeout: 300000, maxBuffer: 64 * 1024 * 1024 })
   try { return JSON.parse(result.stdout.trim().split(/\r?\n/).pop()) } catch { return stop('ERROR', 'RECORD_OUTPUT_UNPARSEABLE') }

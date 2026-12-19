@@ -43,7 +43,7 @@ test('Story routing uses explicit V4 actions and preserves the historical owner 
   assert.match(agents, /`HUMAN_GATE` approval for exact scope/)
   assert.doesNotMatch(agents, /V3 `HUMAN_GATE`/)
   assert.match(agents, /compare `AGENTS\.md`, `task-router\.md`, and `v4-story-runner` with the canonical integration branch/)
-  assert.match(agents, /compare against its pinned `controlPlaneCommit` instead/)
+  assert.match(agents, /A Story always runs the canonical integration-branch kernel by absolute path; its branch copy of `\.agents\/scripts` never executes/)
   assert.match(router, /explicit Story request uses V4 Runner plus one validated action/)
   assert.doesNotMatch(router, /Product\/Story work without V4 opt-in remains on V3/)
   assert.match(runner, /Enter only for an explicit Story request/)

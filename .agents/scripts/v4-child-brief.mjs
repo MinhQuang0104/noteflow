@@ -40,8 +40,11 @@ export const correctionRule = story => `A slice whose current_attempt.attempt_id
 export const CHILD_SAFETY_RULES = Object.freeze([RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN, RULE_VERIFY, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE])
 
 /** Every rule line of a child prompt, in prompt order, for one Story and the resume variant. */
-export function childSafetyRules(story, { resume = false } = {}) {
-  return [RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN,
+/** Kernel scripts run by absolute path from the canonical checkout; a Story's branch copy of .agents/scripts never executes. */
+export const ruleKernel = kernel => `Kernel scripts run from outside this worktree: write every kernel command as node ${kernel}/<script>.mjs. Wherever a document shows node .agents/scripts/<script>.mjs, use that absolute path instead; the relative form is denied.`
+export const useKernelPaths = (text, kernel) => (kernel ? String(text).replaceAll('node .agents/scripts/', `node ${kernel}/`) : text)
+export function childSafetyRules(story, { resume = false, kernel = null } = {}) {
+  return [...(kernel ? [ruleKernel(kernel)] : []), RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, RULE_WORKER, RULE_WORKER_LIVE, RULE_WORKER_RUN,
     correctionRule(story), RULE_VERIFY, resume ? RULE_DIRTY_RESUME : RULE_DIRTY_FRESH, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE]
 }
 
@@ -135,7 +138,7 @@ function listDir(worktree, relative) {
  * The brief text. Pure for given inputs: `planText` and `dirty` replace the Plan file and `git status` reads (the measuring CLI and
  * the tests pass them); `docs` reads from `worktree` (the Story's pinned copy of AGENTS.md, the router and the skill).
  */
-export function renderChildBrief({ worktree, story, status, head, kind, slice, resume = false, exec = defaultExec, planText, dirty, modelOverrides }) {
+export function renderChildBrief({ worktree, story, status, head, kind, slice, resume = false, exec = defaultExec, planText, dirty, modelOverrides, kernel = null }) {
   const sections = []
   const parts = []
   const add = (name, body) => { sections.push(name); parts.push(`## ${name}\n\n${demote(body)}`) }
@@ -159,7 +162,7 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
     ...(model ? [`- Model tier: ${model}`] : []), `- Resume of an earlier child for this action: ${resume ? 'yes' : 'no'}`,
     '', 'This brief was built by the driver for this one step. Read it once; it replaces your startup reading.'].join('\n'))
 
-  add('Safety rules (binding)', childSafetyRules(story, { resume }).map(rule => `- ${rule}`).join('\n'))
+  add('Safety rules (binding)', childSafetyRules(story, { resume, kernel }).map(rule => `- ${rule}`).join('\n'))
   doc('AGENTS.md', 'AGENTS.md')
   doc('.agents/routing/task-router.md', '.agents/routing/task-router.md')
 
@@ -185,7 +188,7 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
   }
 
   add('Step state (what prepare reads)', stepState({ worktree, story, status, head, kindName, sliceId, sliceBlock, plan, executor, resume, exec, dirty }))
-  return `# Child brief: ${kindName}${sliceId ? ` ${sliceId}` : ''} of Story ${story.id}\n\n${parts.join('\n\n')}\n`.replace(/\n{3,}/g, '\n\n')
+  return useKernelPaths(`# Child brief: ${kindName}${sliceId ? ` ${sliceId}` : ''} of Story ${story.id}\n\n${parts.join('\n\n')}\n`.replace(/\n{3,}/g, '\n\n'), kernel)
 }
 
 function readPlan(worktree, story, planText) {
