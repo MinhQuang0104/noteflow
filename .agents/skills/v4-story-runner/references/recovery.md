@@ -137,3 +137,7 @@ replay implementation or infer a checkpoint from its subject. Both commits
 durable means validated `NOOP`, including an owned-lock release interruption.
 Keep existing receipts and every original/rework attempt in finalization.
 Recovery never approves verification, executes a successor or completes Story.
+
+## Lead recovery under authorization
+
+Under a valid autopilot or chain authorization the Lead recovers without the owner: a rework within `max_rework_per_slice` (`lead-payload.mjs rework`), a claim scope re-derived from the committed Plan (`refresh-scope --derive`) and a time extension within `max_extension_minutes_per_slice` (`lead-payload.mjs extend`). Each is recorded with `story-registry.mjs record-action`. See `autopilot.md`, "Lead recovery actions".

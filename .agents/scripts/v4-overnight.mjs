@@ -110,7 +110,7 @@ export function resolveClaude(env = process.env) {
   return shimTarget && existsSync(shimTarget) ? shimTarget : 'claude'
 }
 
-// ---------- queue and recipe coverage ----------
+// ---------- queue ----------
 
 export function validateQueue(queue) {
   const reasons = []
@@ -122,27 +122,10 @@ export function validateQueue(queue) {
     if (ids.has(entry.id)) reasons.push(`QUEUE_DUPLICATE:${entry.id}`)
     ids.add(entry.id)
     const budgets = entry.budgets ?? {}
-    if (Object.keys(budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice'].includes(key))) reasons.push(`QUEUE_BUDGETS_INVALID:${entry.id}`)
+    if (Object.keys(budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice', 'max_extension_minutes_per_slice'].includes(key))) reasons.push(`QUEUE_BUDGETS_INVALID:${entry.id}`)
     if (entry.checks !== undefined && (!Array.isArray(entry.checks) || entry.checks.some(check => typeof check !== 'string' || !check.trim()))) reasons.push(`QUEUE_CHECKS_INVALID:${entry.id}`)
   }
   return reasons
-}
-
-export function coveredPaths(root) {
-  const registry = readJson(path.join(root, '.agents/verification/registry.json'))
-  const covered = new Set()
-  for (const entry of registry.recipes ?? []) {
-    if (entry?.enabled === false) continue
-    const recipe = readJson(path.join(root, entry.path))
-    const map = readJson(path.join(root, recipe.featureMap))
-    const paths = map.schema_version === 2 ? map.covered_paths : Object.keys(map.anchor_blobs ?? {})
-    for (const item of paths ?? []) covered.add(item)
-  }
-  return covered
-}
-
-export function uncoveredSlicePaths(plan, covered) {
-  return (plan.slices ?? []).flatMap(slice => (slice?.scope?.paths ?? []).filter(item => !covered.has(item)).map(item => `${slice.id}:${item}`))
 }
 
 // ---------- prepare (owner present) ----------
@@ -191,8 +174,6 @@ export function prepareStory(ctx, entry, session) {
   const planFile = path.join(root, planRelative(entry.id))
   if (!existsSync(planFile)) return { id: entry.id, status: 'REFUSED', reasons: ['PLAN_MISSING'] }
   const plan = frontmatter(readFileSync(planFile, 'utf8'))
-  const uncovered = uncoveredSlicePaths(plan, coveredPaths(root))
-  if (uncovered.length) return { id: entry.id, status: 'REFUSED', reasons: ['RECIPE_COVERAGE_MISSING'], uncovered }
   if (findStoryWorktree(ctx, root, entry.id)) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_EXISTS'] }
 
   const made = createStoryWorktree(ctx, entry.id, getBranching(ctx).integrationBranch)

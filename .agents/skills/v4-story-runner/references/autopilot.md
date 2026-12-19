@@ -4,7 +4,7 @@ Load this reference when preparing an owner-requested autopilot authorization
 or when the Plan carries one.
 
 1. Run `node .agents/scripts/v4-story-runner.mjs autopilot-status <story-id> --expected-head <sha> --session <id> --lead-generation <n>` using the generation returned by this session's claim, resume or owner-approved takeover. `--session` is this session's registry Lead session; Claude passes `"$CLAUDE_CODE_SESSION_ID"`.
-2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. `BUDGET_TIME` counts the Story's *active* minutes for the current slice (the registry `activity` ledger fed by driver heartbeats), not wall-clock time, so idle hours between nights never burn it; the Lead may extend within the ceiling (P2). The extension is `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now (active minutes recorded before the grant no longer count). For `PHASE_BOUNDARY`, see Phase boundaries below.
+2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. `BUDGET_TIME` counts the Story's *active* minutes for the current slice (the registry `activity` ledger fed by driver heartbeats), not wall-clock time, so idle hours between nights never burn it; the Lead may extend within the owner ceiling `max_extension_minutes_per_slice` (see Lead recovery actions below). The extension is `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now (active minutes recorded before the grant no longer count). For `PHASE_BOUNDARY`, see Phase boundaries below.
 3. For `CONTINUE`, load only the one action contract named by the durable Plan.
 4. Run that action to its next durable state, then repeat from `autopilot-status`. The loop never crosses a phase boundary: `PHASE_BOUNDARY` ends this session's work.
 
@@ -125,7 +125,7 @@ owner's takeover decision.
 
 Owner operations are never fenced: `--approve-exact-scope`, `complete_story`,
 `record-owner-review`, `--authorize-autopilot` / `--revoke-autopilot` /
-`--extend-autopilot`, `story-registry.mjs allow-same-session`, and owner
+`--extend-autopilot` (the Lead's own extension within the ceiling goes through `lead-payload.mjs extend`), `story-registry.mjs allow-same-session`, and owner
 or maintenance recovery. Read-only `prepare` and `autopilot-status` are not
 fenced; status still reports claim or generation failures as STOP reasons.
 `complete_story`, owner review and Human Gate remain manual (D-P5-a).
@@ -429,3 +429,13 @@ checkout|rebase|branch -D` keep prompting. Pushes to `develop`/`main`/`prod` and
 must never be allowed. Add a Story's own declared
 verification commands (for example its `npm`/`php artisan test` lines) per
 Story rather than broad `npm *` or `php *` entries.
+
+## Lead recovery actions
+
+Under a valid Plan `autopilot` authorization or chain coverage the Lead (or the chain driver) may do three recoveries without the owner. Each is recorded as a `leadActions` entry in the registry record and listed in the chain report ("Lead actions"):
+
+- **Rework** within `max_rework_per_slice`: `lead-payload.mjs rework <id> --input <json> --lead-generation <n>` builds the `prepare-rework`/`apply-rework` payload (one shared builder with the driver and `owner-payload.mjs`) and a `record-action REWORK` command. The findings must come from an independent review (AI reviewer or human); the Lead's own review of a Lead-authored slice is refused (`REWORK_SELF_REVIEW_FORBIDDEN`), a spent budget is `BUDGET_REWORK`, and the kernel policy must still decide `REWORK`.
+- **Claim scope** derived from the committed Plan: `story-registry.mjs refresh-scope <id> --generation <n> --derive` accepts additions and removals, needs the authorization (`DERIVE_NOT_AUTHORIZED`) and a committed Plan (`PLAN_UNCOMMITTED`), keeps conflict checks against other claims, and needs no maintenance record. `checkSlice` no longer compares against a frozen `declaredScope`.
+- **Time extension** up to the owner ceiling `max_extension_minutes_per_slice` (0–480; absent or 0 means none; `authorize-chain` and `owner-payload.mjs authorize` default to 120): `lead-payload.mjs extend <id> --minutes <5-240> --lead-generation <n>`, then `story-registry.mjs record-action <id> --generation <n> --kind EXTEND --detail '{...}'`. Past the ceiling is `EXTENSION_CEILING_EXCEEDED`. The chain driver extends once before parking on `BUDGET_TIME`.
+
+The owner keeps `owner-payload.mjs`, authorize/revoke, the ceiling itself and the Human Gate; `.claude/settings.json` and the overnight deny rules are unchanged.

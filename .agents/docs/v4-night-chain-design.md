@@ -208,7 +208,7 @@ chain-authorized Story:
 - **Sync.** At every run start the driver merges `develop` into `chain`. A
   conflict stops the run for the owner (never resolved automatically), as
   `MERGE_CONFLICT` today.
-- **Anchors.** After each Story merge the driver commits a feature-map anchor
+- **Anchors.** (Loosening P2/P5b: no pre-Story anchoring of new Plan paths; claim scope is derived from the committed Plan by `refresh-scope --derive`; the report has a "Lead actions" section.) After each Story merge the driver commits a feature-map anchor
   refresh on `chain` (`chore(chain): refresh anchors after <id>`). This replaces
   the separate anchor pull request per Story.
 
@@ -394,8 +394,7 @@ the Claude worker slice, AI review finding real defects (draft overwrite on crea
 
 Lessons, with their state:
 
-- **Anchor new Plan paths before a run.** `RECIPE_COVERAGE_MISSING` stopped both Stories at start. Fixed:
-  the driver anchors them (`PLAN_PATHS_ANCHORED`, token lever 3). Confirm on the next run.
+- **Plan paths need no anchor commit.** `RECIPE_COVERAGE_MISSING` used to stop Stories at start; the driver then anchored them (`PLAN_PATHS_ANCHORED`). Loosening P5b removed both: coverage is derived and the driver no longer commits anchors before a Story (it still refreshes anchors after each merge).
 - **A started Story used to keep its pinned kernel** (`BUDGET_TIME`, reviewer `USAGE`). Fixed by P4: every command
   runs the canonical kernel, so a kernel fix merged to `develop` reaches a running Story at the next chain sync.
   The `PINNED_KERNEL_STALE` warning is gone.

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import {
-  authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, coveredPaths, generateChildSettings, humanEvidence,
-  latestReportFile, preflight, prepare, renderRunSummary, prepareStory, run, runStory, uncoveredSlicePaths, validateQueue,
+  authorizeCommand, baselineViolations, captureBaseline, childPrompt, childResult, generateChildSettings, humanEvidence,
+  latestReportFile, preflight, prepare, renderRunSummary, prepareStory, run, runStory, validateQueue,
 } from './v4-overnight.mjs'
 
 const OWNER_OPERATIONS = /--approve-exact-scope|record-owner-review|--authorize-autopilot|--revoke-autopilot|--extend-autopilot|complete_story|complete-story|integrate-story|--takeover|refresh-scope|\bpush\b/
@@ -117,20 +117,18 @@ test('overnight queue validation rejects malformed, duplicate and unknown-key en
   assert.deepEqual(validateQueue({ schemaVersion: 1, stories: [{ id: '2.4', checks: [''] }] }), ['QUEUE_CHECKS_INVALID:2.4'])
 })
 
-test('overnight prepare refuses a Story whose slice scope is not covered by a recipe without creating a worktree', () => {
+test('overnight prepare no longer refuses a Plan path that no recipe covers (derived coverage replaces the refusal) and keeps earlier prepared Stories', () => {
   const f = fixture()
   try {
-    assert.deepEqual(uncoveredSlicePaths({ slices: [{ id: 'A', scope: { paths: ['backend/app/Feature.php'] } }] }, coveredPaths(f.root)), [])
     f.write(f.root, '_bmad-output/implementation-artifacts/story-9-1-plan.md', planText().replace('[backend/app/Feature.php]', '[backend/app/Feature.php, backend/app/Other.php]'))
     f.write(f.root, '.agent-state/overnight/queue.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '9.1' }, { id: '9.2' }] }))
     const { ctx, calls } = fakeContext(f)
     const result = prepare(ctx, path.join(f.root, '.agent-state/overnight/queue.json'))
     assert.equal(result.status, 'READY')
     assert.deepEqual(result.stories.map(story => [story.id, story.status, story.reasons]), [
-      ['9.1', 'REFUSED', ['RECIPE_COVERAGE_MISSING']], ['9.2', 'REFUSED', ['PLAN_MISSING']]])
-    assert.deepEqual(result.stories[0].uncovered, ['A:backend/app/Other.php'])
-    assert.equal(calls.some(call => call.command === 'orca'), false)
-    assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, '.agent-state/overnight/state.json'), 'utf8')).stories, [])
+      ['9.1', 'PREPARED', undefined], ['9.2', 'REFUSED', ['PLAN_MISSING']]])
+    assert.equal(calls.some(call => call.command === 'orca'), true)
+    assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, '.agent-state/overnight/state.json'), 'utf8')).stories.map(story => story.id), ['9.1'])
     const earlier = { id: '8.1', worktree: f.worktree, generation: 3, session: 'old' }
     f.write(f.root, '.agent-state/overnight/state.json', JSON.stringify({ schemaVersion: 1, stories: [earlier] }))
     f.write(f.root, '.agent-state/overnight/queue.json', JSON.stringify({ schemaVersion: 1, stories: [{ id: '8.1' }, { id: '9.2' }] }))

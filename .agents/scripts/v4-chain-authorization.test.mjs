@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { CHAIN_AUTHORIZATION_PATH, chainCoverage, loadChainAuthorization, loadChainCoverage, storyChainCoverage, storyChainStart, validateChainAuthorization } from './v4-chain-authorization.mjs'
+import { CHAIN_AUTHORIZATION_PATH, chainCoverage, normalizeChainBudgets, loadChainAuthorization, loadChainCoverage, storyChainCoverage, storyChainStart, validateChainAuthorization } from './v4-chain-authorization.mjs'
 
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const auth = (extra = {}) => ({ schema_version: 1, chain_id: 'night-1', approver_type: 'human', approved_at: '2026-12-12T20:00:00Z',
@@ -140,4 +140,12 @@ test('storyChainCoverage reads the chain base from the Story claim and never cov
     assert.equal(storyChainCoverage(f.root, '4.3', DIGEST, { now }).covered, true)
     assert.equal(storyChainCoverage(f.root, '4.4', DIGEST, { now }).covered, false)
   } finally { f.cleanup() }
+})
+
+test('chain budgets carry the optional Lead extension ceiling: absent means none, 0-480 integers only', () => {
+  assert.equal(normalizeChainBudgets({ max_slices: 3 }, 3).max_extension_minutes_per_slice, 0)
+  assert.equal(normalizeChainBudgets(undefined, 2).max_extension_minutes_per_slice, 0)
+  assert.equal(normalizeChainBudgets({ max_slices: 3, max_extension_minutes_per_slice: 120 }, 3).max_extension_minutes_per_slice, 120)
+  assert.equal(normalizeChainBudgets({ max_slices: 3, max_extension_minutes_per_slice: 480 }, 3).max_extension_minutes_per_slice, 480)
+  for (const bad of [481, -5, 2.5, '60']) assert.equal(normalizeChainBudgets({ max_slices: 3, max_extension_minutes_per_slice: bad }, 3), null, String(bad))
 })

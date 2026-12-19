@@ -129,6 +129,8 @@ export function validateAutopilot(root, planPath, value) {
       Object.keys(item).length !== 3 || typeof item.slice_id !== 'string' || !item.slice_id ||
       !Number.isInteger(item.minutes) || item.minutes < 5 || item.minutes > 240 || typeof item.granted_at !== 'string' ||
       !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(item.granted_at) || !Number.isFinite(Date.parse(item.granted_at))))) return ['AUTOPILOT_INVALID']
+  // Optional owner ceiling for Lead time extensions (V4 loosening P2): 0-480 minutes per slice, absent = none.
+  const ceiling = value?.budgets?.max_extension_minutes_per_slice
   const keyCount = expected.length + (extensions === undefined ? 0 : 1)
   if (!isObject(value) || Object.keys(value).length !== keyCount || expected.some(key => !Object.hasOwn(value, key)) ||
       value.schema_version !== 1 || typeof value.authorized_at !== 'string' ||
@@ -136,7 +138,8 @@ export function validateAutopilot(root, planPath, value) {
       !Number.isFinite(Date.parse(value.authorized_at)) || !SHA256.test(value.authorized_plan_digest) ||
       !COMMIT_SHA.test(value.authorized_head) || !['codex', 'claude'].includes(value.lead_vendor) ||
       typeof value.revoked !== 'boolean' || !isObject(value.budgets) ||
-      Object.keys(value.budgets).length !== budgetKeys.length || budgetKeys.some(key => !Object.hasOwn(value.budgets, key)) ||
+      Object.keys(value.budgets).length !== budgetKeys.length + (ceiling === undefined ? 0 : 1) || budgetKeys.some(key => !Object.hasOwn(value.budgets, key)) ||
+      (ceiling !== undefined && (!Number.isInteger(ceiling) || ceiling < 0 || ceiling > 480)) ||
       !Number.isInteger(value.budgets.max_slices) || value.budgets.max_slices < 1 ||
       !Number.isInteger(value.budgets.max_rework_per_slice) || value.budgets.max_rework_per_slice < 0 || value.budgets.max_rework_per_slice > 3 ||
       !Number.isInteger(value.budgets.max_minutes_per_slice) || value.budgets.max_minutes_per_slice < 5 || value.budgets.max_minutes_per_slice > 240) {

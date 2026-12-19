@@ -164,7 +164,7 @@ reports record the model per session.
 | File | Role |
 |---|---|
 | `branching.mjs` + `.agents/config/branching.json` | Branch model configuration, validation, branch kinds, and allowed PR target validation |
-| `story-registry.mjs` | claim / takeover / heartbeat / status / release / `refresh-scope` (owner only: additive re-derive of `declaredScope` and resources from the committed Plan, keeps the generation, appends `scopeRefreshes`) / `link-detour` (append-only, fenced: the work-branch PR that unblocks a Story, in `detours`); heartbeat states include `PR_OPEN`; heartbeat `--slice`/`--active-ms` feeds the `activity` ledger that the slice time budget (`BUDGET_TIME`, active minutes) reads |
+| `story-registry.mjs` | claim / takeover / heartbeat / status / release / `refresh-scope` (owner: additive re-derive of `declaredScope` and resources from the committed Plan; `--derive`: Lead action under autopilot/chain authorization, additions and removals, no maintenance record; keeps the generation, appends `scopeRefreshes`) / `record-action` (append a `leadActions` entry REWORK/SCOPE_DERIVE/EXTEND/RESTART; a chain EXTEND is the grant, bounded by `max_extension_minutes_per_slice`) / `link-detour` (append-only, fenced: the work-branch PR that unblocks a Story, in `detours`); heartbeat states include `PR_OPEN`; heartbeat `--slice`/`--active-ms` feeds the `activity` ledger that the slice time budget (`BUDGET_TIME`, active minutes) reads |
 | `owner-payload.mjs` | Builds the exact payload and command of an owner operation (claim, start, authorize, extend, takeover, refresh-scope, owner review, rework, exact-scope approval, complete) from the owner's structured choice; refuses a Story checkout whose `.agents/scripts` or `.agents/config` is not owner-accepted code; never runs the operation or writes evidence |
 | `lead-payload.mjs` + `v4-plan-template.mjs` | Builds the Lead's own Runner payload files (`implement`, `verify`, `record-review`) from the Story checkout and a small evidence file: dirty set, checkpoint/review Plan templates, change evidence and scope digest; writes only the payload file and prints the next Runner command; never runs the Runner or builds an owner operation. `v4-plan-template.mjs` holds the Plan-template and change-evidence helpers both builders share |
 | `story-scope.mjs` + `.agents/config/hot-paths.json` | Scope overlap and hot-path refusal, test-resource locks (`scripts/local.ps1 test` no longer infers `backend-test-db`; raw backend runners and `e2e-db` still do) |
@@ -295,10 +295,12 @@ Boundaries:
   written. It stops an omitted obligation, not a falsified command result.
 - **Rework is recorded:** `apply-rework` commits the CHANGES_REQUIRED findings
   in a rework receipt with the Plan; `CHANGES_REQUIRED` alone persists nothing.
-- **Claim scope is frozen at claim.** Only the owner's additive
-  `refresh-scope` widens it, after a committed Plan maintenance change.
+- **Claim scope follows the committed Plan.** The owner's additive
+  `refresh-scope`, or the Lead's `refresh-scope --derive` under autopilot/chain
+  authorization, re-derives it; `checkSlice` only checks conflicts with other claims.
 - **Always manual:** `complete_story`, owner review, Human Gate, takeover,
-  `refresh-scope`, autopilot authorize / revoke / `--extend-autopilot`,
+  owner `refresh-scope`, autopilot authorize / revoke / owner `--extend-autopilot`
+  (Lead rework, scope derive and extension within the owner ceiling are recorded Lead actions),
   merge-conflict resolution, push.
 - **Overnight tripwire:** `run` records `refs/heads/main` and canonical status,
   human evidence in each prepared Story's Plan and receipts, registry

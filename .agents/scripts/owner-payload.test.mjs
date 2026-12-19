@@ -262,6 +262,7 @@ test('authorize uses the default budgets, accepts an override and is recorded by
     const built = buildOwnerPayload(f.root, 'authorize', '9.1')
     assert.equal(built.status, 'READY', JSON.stringify(built))
     assert.deepEqual(built.summary.budgets, { max_slices: 1, ...DEFAULT_BUDGETS })
+    assert.equal(DEFAULT_BUDGETS.max_extension_minutes_per_slice, 120)
     const run = step => JSON.parse(spawnSync(process.execPath, [path.join(HERE, path.basename(step.script)), ...step.args], { cwd: step.cwd, encoding: 'utf8', windowsHide: true }).stdout)
     const authorized = run(built.steps[0])
     assert.equal(authorized.status, 'AUTHORIZED', JSON.stringify(authorized))

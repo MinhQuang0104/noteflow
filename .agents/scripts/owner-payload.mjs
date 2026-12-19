@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -13,7 +12,7 @@ import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { readRegistryRecord, registryPaths } from './story-registry.mjs'
 import { readProvisionalRecord } from './v4-chain-authorization.mjs'
-import { Refusal, changeEvidence, handoffPaths, isObject, kernelPath, kernelScript, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
+import { Refusal, buildReworkRequest, changeEvidence, handoffPaths, isObject, kernelPath, kernelScript, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
 
 export { evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './v4-plan-template.mjs'
 
@@ -31,9 +30,9 @@ const JUDGMENTS = ['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED']
 const RUNNER = kernelPath('v4-story-runner.mjs')
 const REGISTRY = kernelPath('story-registry.mjs')
 export const PAYLOAD_FILE = '{{PAYLOAD_FILE}}'
-// The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5). The kernel default allows no
-// rework, and an authorization cannot be raised afterwards.
-export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120 })
+// The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5), plus the ceiling for the Lead's own time extensions (V4 loosening P2,
+// decision Q6: 120 minutes). The kernel default allows no rework and no extension, and an authorization cannot be raised afterwards.
+export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120, max_extension_minutes_per_slice: 120 })
 
 const text = value => typeof value === 'string' && value.trim().length > 0
 
@@ -357,10 +356,7 @@ function rework(root, storyId, choice) {
   if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
   const policy = reviewPolicy(handoff, context.plan, findings, reviewer)
   if (autopilotActive(context.plan) && policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
-  const payload = { story_id: storyId, slice_id: sliceId, action: 'rework_slice', expected_head: context.head,
-    transaction_id: `owner-rework-${randomUUID()}`, maintenance_authorization: 'V4_LITE_REWORK',
-    old_checkpoint_commit: slice.checkpoint_commit, old_receipt_digest: slice.receipt_refs?.implementation?.digest,
-    rework_paths: pending.changed_paths, findings, reviewer, policy, plan_template: reworkPlanTemplate(context.source, storyId, sliceId) }
+  const payload = buildReworkRequest({ storyId, sliceId, source: context.source, head: context.head, findings, reviewer, policy, paths: pending.changed_paths, prefix: 'owner' })
   const fence = autopilotActive(context.plan) ? ['--lead-generation', String(context.record.generation)] : []
   const step = operation => ({ id: operation, ...runner(context, storyId, '--operation', operation, '--input', PAYLOAD_FILE, ...fence), payload })
   return ready('rework', storyId, context, { ...reviewSummary(handoff, policy), findingsBy: choice.findingsBy, findings },
