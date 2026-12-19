@@ -10,6 +10,7 @@
       "Bash(node .agents/scripts/lead-payload.mjs implement *)",
       "Bash(node .agents/scripts/lead-payload.mjs verify *)",
       "Bash(node .agents/scripts/lead-payload.mjs review *)",
+      "Bash(node .agents/scripts/lead-payload.mjs rework *)",
       "Bash(node .agents/scripts/check-story-plan.mjs *)",
       "Bash(node .agents/scripts/compile-v4-context.mjs *)",
       "Bash(node .agents/scripts/check-slice-implementation.mjs *)",

@@ -62,7 +62,7 @@ Delivery recipe, one attempt:
 
 Permissions: the session runs in `dontAsk` mode with only the project-independent
 user settings plus the per-attempt settings file. Allowed: read tools, Edit and
-Write (Claude Code keeps them inside the worktree), `orca orchestration`, the
+Write (Claude Code keeps them inside the worktree), `orca orchestration` (from the Bash or the PowerShell tool; Windows workers often pick PowerShell for `worker_done`), the
 heavy-queue status, read-only git, and exactly the slice's declared check
 commands. A check is prose around a command: `checkCommand` in
 `v4-worker-executors.mjs` keeps the leading `npm`, `npx`, `node`, `pwsh`,

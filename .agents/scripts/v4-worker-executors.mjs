@@ -87,7 +87,7 @@ export function claudeWorkerSettings(checks) {
       defaultMode: 'dontAsk',
       allow: [...new Set([
         'Read', 'Glob', 'Grep', 'Edit', 'Write',
-        'Bash(orca orchestration *)',
+        'Bash(orca orchestration *)', 'PowerShell(orca orchestration *)',
         'Bash(node .agents/scripts/heavy-run.mjs status*)',
         'Bash(node .agents/scripts/run-worker-check.mjs*)', 'PowerShell(node .agents/scripts/run-worker-check.mjs*)',
         'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(git show*)',
