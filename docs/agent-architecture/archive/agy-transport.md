@@ -42,8 +42,7 @@ and enter NEEDS_HUMAN. Workspace trust is a human-provisioned user setting.
 Liveness: a context-only Dispatch has no Orca liveness projection. The contract
 requires the preamble heartbeat cadence. After three consecutive empty waits or 15
 minutes without a heartbeat or message, read one bounded screen. Visible progress
-means keep waiting; a local prompt, crash or exited agent means WORKER_FAILED or
-NEEDS_HUMAN per the table below. Screen output is diagnosis, never completion.
+means keep waiting; a local prompt means NEEDS_HUMAN. A crashed or exited agent without `worker_done` is `WORKER_DEAD` once the Task has no `worker_done`, its latest Dispatch is not `live` and its terminal handle is absent from `orca terminal list --worktree path:<Story worktree>` (`v4-reconcile.mjs`; 15 minutes of grace only when a timestamp exists): redispatch the same Task with the contract built `--resume-wip` and the worktree kept, at most 2 restarts per attempt, then NEEDS_HUMAN (`WORKER_FAILED` means restarts exhausted). Screen output is diagnosis, never completion.
 
 | Signal | Owner | Action |
 |---|---|---|
@@ -51,6 +50,7 @@ NEEDS_HUMAN per the table below. Screen output is diagnosis, never completion.
 | Product/AC ambiguity, BMAD conflict, or an answer that would change scope | Human | Reply "stop and report blocked"; classify SPEC_AMBIGUITY or NEEDS_HUMAN_DECISION; `gate-create` where a dependent Task waits |
 | Technical failure (`escalation`, `worker_done --outcome failed`, failing checks) | Lead | Diagnose from report, diff and rerun checks; correction attempt on the same Task |
 | Security, destructive, irreversible, credential, network-install or out-of-scope write need | Human | NEEDS_HUMAN; no correction attempt |
+| Crash/exit without `worker_done` (`WORKER_DEAD`) | Lead | Redispatch the same Task with `--resume-wip`, WIP kept; at most 2 restarts per attempt |
 | Local permission, trust or sign-in prompt | Human | NEEDS_HUMAN |
 | Message for a stale or non-current Dispatch | Lead | Ignore for lifecycle; duplicates follow DUPLICATE_WORKERS |
 

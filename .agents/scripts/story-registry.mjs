@@ -5,12 +5,12 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
-import { autopilotStatus, exitCodeForStatus, phaseBoundary, sessionEnvMismatch } from './v4-story-runner.mjs'
+import { autopilotStatus, exitCodeForStatus, extensionLedger, phaseBoundary, sessionEnvMismatch } from './v4-story-runner.mjs'
 import { declaredScope, declaredResources, heldHotPaths, resourceConflicts, scopeConflicts } from './story-scope.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
 import { branchKind, loadBranching } from './branching.mjs'
 import { classifyFinalizationRecovery } from './check-story-finalization.mjs'
-import { loadChainCoverage } from './v4-chain-authorization.mjs'
+import { loadChainCoverage, normalizeChainBudgets } from './v4-chain-authorization.mjs'
 import { readCommittedMaintenanceRecord, showAt } from './v4-plan-maintenance.mjs'
 import { createHash } from 'node:crypto'
 
@@ -18,7 +18,6 @@ const STORY_ID = /^\d+\.\d+$/
 const SHA = /^[0-9a-f]{40,64}$/
 export const REGISTRY_SCHEMA_VERSION = 2
 export const RUN_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'WAITING_HUMAN', 'BLOCKED', 'INTEGRATING', 'PR_OPEN'])
-const POLICY_PATHS = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
 const planRelative = storyId => `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 const failure = (status, reason, extra = {}) => ({ status, reasons: [reason], ...extra })
 const applied = record => ({ status: 'APPLIED', reasons: [], record })
@@ -60,7 +59,7 @@ export function registryPaths(root, storyId) {
 function validRecordV1(record, storyId) {
   return record && typeof record === 'object' && !Array.isArray(record) && record.schemaVersion === 1 &&
     STORY_ID.test(record.storyId ?? '') && record.storyId === storyId && Number.isSafeInteger(record.generation) && record.generation > 0 &&
-    text(record.worktree) && path.isAbsolute(record.worktree) && typeof record.branch === 'string' && SHA.test(record.controlPlaneCommit ?? '') &&
+    text(record.worktree) && path.isAbsolute(record.worktree) && typeof record.branch === 'string' && (record.controlPlaneCommit === undefined || SHA.test(record.controlPlaneCommit ?? '')) &&
     ['codex', 'claude'].includes(record.lead?.vendor) && text(record.lead?.sessionId) && timestamp(record.lead?.claimedAt) &&
     record.orca && typeof record.orca === 'object' && !Array.isArray(record.orca) &&
     ['runId', 'leadTerminal', 'agyTerminal'].every(key => record.orca[key] === null || text(record.orca[key])) &&
@@ -71,13 +70,27 @@ function validRecordV1(record, storyId) {
       record.takeover.previous.generation > 0 && record.takeover.previous.generation < record.generation))
 }
 
+// Optional ledger written by heartbeat (V4 loosening P1); a record without it stays valid.
+function validActivity(value) {
+  return value === undefined || (Array.isArray(value) && value.every(item => item && typeof item === 'object' && timestamp(item.at) &&
+    (item.slice === null || typeof item.slice === 'string') && Number.isFinite(item.ms) && item.ms >= 0))
+}
+
+// Optional Lead recovery record (V4 loosening P2): what the Lead did under the authorization, and the time it extended on a chain Story.
+export const LEAD_ACTION_KINDS = Object.freeze(['REWORK', 'SCOPE_DERIVE', 'EXTEND', 'RESTART'])
+const validLeadActions = value => value === undefined || (Array.isArray(value) && value.every(item => item && typeof item === 'object' && timestamp(item.at) &&
+  LEAD_ACTION_KINDS.includes(item.kind) && Number.isSafeInteger(item.generation) && item.generation > 0 &&
+  (item.detail === undefined || (item.detail && typeof item.detail === 'object' && !Array.isArray(item.detail)))))
+const validTimeExtensions = value => value === undefined || (Array.isArray(value) && value.every(item => item && typeof item === 'object' &&
+  text(item.slice_id) && Number.isInteger(item.minutes) && item.minutes >= 5 && item.minutes <= 240 && timestamp(item.granted_at)))
+
 // Readers are version-specific: changing the writer must not change the old reader.
 export const REGISTRY_READERS = Object.freeze({
   1: (record, storyId) => validRecordV1(record, storyId) ? record : null,
   2: (record, storyId) => validRecordV1({ ...record, schemaVersion: 1, overlapOverride: null }, storyId) &&
     record?.schemaVersion === 2 && (record.resources === undefined || (Array.isArray(record.resources) &&
       record.resources.every(text) && new Set(record.resources).size === record.resources.length)) &&
-    validDetours(record.detours) && validPhaseFields(record) && validChain(record.chain) && (record.overlapOverride === null ||
+    validDetours(record.detours) && validPhaseFields(record) && validActivity(record.activity) && validLeadActions(record.leadActions) && validTimeExtensions(record.timeExtensions) && validChain(record.chain) && (record.overlapOverride === null ||
       (text(record.overlapOverride?.reason) && timestamp(record.overlapOverride?.at) &&
         Array.isArray(record.overlapOverride?.conflicts) && record.overlapOverride.conflicts.every(item =>
           STORY_ID.test(item.storyId ?? '') && Array.isArray(item.paths) && item.paths.every(text) &&
@@ -252,10 +265,12 @@ export function claimStory(root, storyId, options = {}) {
 }
 
 /**
- * Owner-only: re-derive declaredScope and resources from the claimed checkout's
- * committed Plan after an owner-approved Plan maintenance commit. Additive only,
- * keeps the generation (an autopilot authorization stays bound to it), and
- * refuses new paths or resources that another active claim holds.
+ * Re-derive declaredScope and resources from the claimed checkout's committed Plan. Keeps the generation (an autopilot authorization
+ * stays bound to it) and refuses new paths or resources that another active claim holds.
+ *
+ * Without options this is the owner's additive call (SCOPE_REFRESH_NOT_ADDITIVE for a removal). `options.derive` (V4 loosening P2) is the
+ * Lead's: it needs a valid, committed Plan and a Plan autopilot authorization or a covering chain authorization, no maintenance record
+ * and no owner; it accepts additions and removals, and records a SCOPE_DERIVE Lead action.
  *
  * Night chain: `options.chainMaintenance` is the repo-relative path of a Lead Plan maintenance record (NC-4). It is allowed
  * only for a Story started in chain mode, the record must be committed at the Story HEAD and describe the current Plan,
@@ -277,7 +292,11 @@ export function refreshStoryScope(root, storyId, generation, options = {}) {
       const plan = frontmatter(readFileSync(path.join(record.worktree, planRelative(storyId)), 'utf8'))
       const scope = declaredScope(plan), resources = declaredResources(plan), held = record.resources ?? []
       let maintenance = null
-      if (options.chainMaintenance !== undefined) {
+      if (options.derive === true) {
+        const authorized = plan.autopilot ? plan.autopilot.revoked === false
+          : Boolean(record.chain) && loadChainCoverage(record.worktree, storyId, plan.story?.normative_digest, { chainBaseCommit: record.chain.chainBaseCommit }).covered
+        if (!authorized) return failure('BLOCKED', 'DERIVE_NOT_AUTHORIZED')
+      } else if (options.chainMaintenance !== undefined) {
         if (!record.chain) return failure('BLOCKED', 'CHAIN_NOT_COVERED')
         const loaded = readCommittedMaintenanceRecord(record.worktree, storyId, options.chainMaintenance)
         if (loaded.status !== 'READY') return loaded
@@ -291,7 +310,9 @@ export function refreshStoryScope(root, storyId, generation, options = {}) {
         if (expected.length !== scope.length || expected.some((entry, index) => entry !== scope[index]) || held.some(name => !resources.includes(name))) {
           return failure('BLOCKED', 'SCOPE_REFRESH_NOT_MAINTENANCE_RECORD')
         }
-      } else if (record.declaredScope.some(entry => !scope.includes(entry)) || held.some(name => !resources.includes(name))) {
+      }
+      if (options.derive !== true && options.chainMaintenance === undefined &&
+          (record.declaredScope.some(entry => !scope.includes(entry)) || held.some(name => !resources.includes(name)))) {
         return failure('BLOCKED', 'SCOPE_REFRESH_NOT_ADDITIVE')
       }
       const addedPaths = scope.filter(entry => !record.declaredScope.includes(entry))
@@ -306,12 +327,48 @@ export function refreshStoryScope(root, storyId, generation, options = {}) {
         const conflicts = scopeConflicts(storyId, addedPaths, active.records)
         if (conflicts.status !== 'READY') return conflicts
       }
-      const refresh = { at: new Date().toISOString(), planHead: git(record.worktree, ['rev-parse', 'HEAD']), addedPaths, addedResources,
-        ...(maintenance ? { chainMaintenance: maintenance.n, removedPaths } : {}) }
+      const at = new Date().toISOString()
+      const derived = options.derive === true
+      const refresh = { at, by: derived ? 'derive' : maintenance ? 'chain-maintenance' : 'owner', planHead: git(record.worktree, ['rev-parse', 'HEAD']), addedPaths, addedResources,
+        ...(maintenance ? { chainMaintenance: maintenance.n, removedPaths } : derived ? { removedPaths } : {}) }
       return applied({ ...record, declaredScope: scope, resources,
-        scopeRefreshes: [...(Array.isArray(record.scopeRefreshes) ? record.scopeRefreshes : []), refresh] })
+        scopeRefreshes: [...(Array.isArray(record.scopeRefreshes) ? record.scopeRefreshes : []), refresh],
+        ...(derived ? { leadActions: [...(record.leadActions ?? []), { at, kind: 'SCOPE_DERIVE', generation: record.generation, detail: { addedPaths, removedPaths, addedResources } }] } : {}) })
     }))
   } catch (error) { return failure(error.message === 'SCOPE_UNDECLARED' ? 'BLOCKED' : error.message === 'RESOURCES_INVALID' ? 'INVALID' : 'ERROR', error.message) }
+}
+
+/**
+ * V4 loosening P2: appends what the Lead did under the Story's authorization to `record.leadActions` (REWORK, SCOPE_DERIVE, EXTEND,
+ * RESTART). EXTEND on a chain Story (no Plan `autopilot`) is also the grant itself: it is added to `record.timeExtensions`, which the
+ * slice time window reads, and is refused past the owner ceiling of the chain entry (EXTENSION_CEILING_EXCEEDED). On a Plan-autopilot
+ * Story the grant is the owner-operation `--extend-autopilot` in the Plan and this entry is only the record.
+ */
+export function recordLeadAction(root, storyId, generation, kind, detail = {}) {
+  try {
+    if (!STORY_ID.test(storyId ?? '') || !Number.isSafeInteger(generation) || generation < 1 || !LEAD_ACTION_KINDS.includes(kind) ||
+        !detail || typeof detail !== 'object' || Array.isArray(detail)) return failure('INVALID', 'ACTION_INPUT_INVALID')
+    return compareAndSwap(root, storyId, generation, record => {
+      const at = new Date().toISOString()
+      const entry = { at, kind, generation, detail }
+      const next = { ...record, leadActions: [...(record.leadActions ?? []), entry] }
+      if (kind === 'EXTEND') {
+        if (!text(detail.slice) || !Number.isInteger(detail.minutes) || detail.minutes < 5 || detail.minutes > 240) return failure('INVALID', 'ACTION_INPUT_INVALID')
+        const plan = frontmatter(readFileSync(path.join(record.worktree, planRelative(storyId)), 'utf8'))
+        if (detail.slice !== plan.current_slice) return failure('BLOCKED', 'EXTENSION_SLICE_NOT_CURRENT')
+        if (!plan.autopilot) {
+          if (!record.chain) return failure('BLOCKED', 'EXTEND_NOT_AUTHORIZED')
+          const covered = loadChainCoverage(record.worktree, storyId, plan.story?.normative_digest, { chainBaseCommit: record.chain.chainBaseCommit })
+          if (!covered.covered) return failure('BLOCKED', 'CHAIN_NOT_COVERED', { detail: covered.reasons })
+          const budgets = normalizeChainBudgets(covered.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
+          if (!budgets) return failure('BLOCKED', 'CHAIN_BUDGETS_INVALID')
+          if (detail.minutes > extensionLedger({ budgets }, record, detail.slice).remaining) return failure('BLOCKED', 'EXTENSION_CEILING_EXCEEDED')
+          next.timeExtensions = [...(record.timeExtensions ?? []), { slice_id: detail.slice, minutes: detail.minutes, granted_at: at }]
+        }
+      }
+      return applied(next)
+    })
+  } catch (error) { return failure('ERROR', error.message) }
 }
 
 /**
@@ -432,11 +489,42 @@ export function allowSameSession(root, storyId, waiver) {
   } catch (error) { return failure('ERROR', error.message) }
 }
 
-export function heartbeatStory(root, storyId, generation, state) {
+// V4 loosening P1: the activity ledger behind the slice time budget. A heartbeat adds the minutes the Story was actually worked.
+const ACTIVE_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'INTEGRATING'])
+export const ACTIVITY_KEEP = 200
+export const ACTIVE_MS_CAP = 4 * 60 * 60 * 1000
+export const IDLE_GAP_CAP_MS = 15 * 60 * 1000
+
+function currentSliceOf(record) {
+  try { return frontmatter(readFileSync(path.join(record.worktree, planRelative(record.storyId)), 'utf8')).current_slice ?? null } catch { return null }
+}
+
+/**
+ * `options.activeMs` (the driver's measured child duration, capped at 4 h) or, without it, the gap since the last heartbeat (capped at
+ * 15 min) when the previous state was a working one, is appended to `record.activity` as `{ at, slice, ms }`. BLOCKED, WAITING_HUMAN
+ * and PR_OPEN add nothing; the ledger keeps the last 200 entries.
+ */
+export function heartbeatStory(root, storyId, generation, state, options = {}) {
   try {
     if (!Number.isSafeInteger(generation) || generation < 1 || !RUN_STATES.has(state)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
-    return compareAndSwap(root, storyId, generation, record => applied({ ...record, state, heartbeatAt: new Date().toISOString() }))
+    const { activeMs, slice } = options
+    if (activeMs !== undefined && (!Number.isFinite(activeMs) || activeMs < 0)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
+    return compareAndSwap(root, storyId, generation, record => {
+      const now = Date.now()
+      const measured = activeMs !== undefined ? Math.min(Math.round(activeMs), ACTIVE_MS_CAP)
+        : ACTIVE_STATES.has(record.state) && ACTIVE_STATES.has(state) ? Math.min(Math.max(0, now - Date.parse(record.heartbeatAt)), IDLE_GAP_CAP_MS) : 0
+      const next = { ...record, state, heartbeatAt: new Date(now).toISOString() }
+      if (measured > 0) next.activity = [...(record.activity ?? []), { at: next.heartbeatAt, slice: slice ?? currentSliceOf(record), ms: measured }].slice(-ACTIVITY_KEEP)
+      return applied(next)
+    })
   } catch (error) { return failure('ERROR', error.message) }
+}
+
+/** Active minutes recorded for `sliceId` since `sinceMs` (epoch ms, default all of it). A record with no ledger counts 0. */
+export function activeMinutes(record, sliceId, sinceMs = 0) {
+  const total = (Array.isArray(record?.activity) ? record.activity : [])
+    .filter(item => item?.slice === sliceId && Number.isFinite(item.ms) && Date.parse(item.at) >= sinceMs).reduce((sum, item) => sum + item.ms, 0)
+  return total / 60000
 }
 
 /** --orphaned is owner-only; abort changes no worktree files. */
@@ -519,51 +607,33 @@ export function registryStatus(root, now = Date.now()) {
   } catch (error) { return failure('ERROR', error.message) }
 }
 
-export function policyDrift(root, storyId) {
-  try {
-    const loaded = readRegistryRecord(root, storyId)
-    if (loaded.status !== 'READY') return loaded
-    const controlPlaneCommit = loaded.record.controlPlaneCommit
-    git(root, ['cat-file', '-e', `${controlPlaneCommit}^{commit}`])
-    const branching = loadBranching()
-    // A chain Story pins to the chain branch, so drift is measured against it instead of develop.
-    const integrationBranch = loaded.record.chain && branching.chainBranch ? branching.chainBranch : branching.integrationBranch
-    const canonicalMain = git(root, ['rev-parse', '--verify', `refs/heads/${integrationBranch}`])
-    const blob = (commit, relative) => {
-      const result = spawnSync('git', ['--no-optional-locks', 'rev-parse', '--verify', `${commit}:${relative}`], {
-        cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000
-      })
-      if (result.error || result.status === null) throw new Error('POLICY_BLOB_UNAVAILABLE')
-      if (result.status !== 0) return null
-      return result.stdout.trim()
-    }
-    const paths = POLICY_PATHS.filter(relative => blob(controlPlaneCommit, relative) !== blob(canonicalMain, relative)).sort()
-    return { status: paths.length ? 'INFO_DRIFT' : 'NONE', paths, controlPlaneCommit, canonicalMain, canonicalBranch: integrationBranch }
-  } catch (error) { return failure('ERROR', error.message) }
-}
-
 function parseArguments(argv) {
   const [command, ...tail] = argv
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
-  if (command === 'policy-drift') return tail.length === 1 && STORY_ID.test(tail[0]) ? { command, storyId: tail[0] } : null
-  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session', 'mark-provisional-done'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
+  if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session', 'mark-provisional-done', 'record-action'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
-  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance' }
-  const allowedByCommand = { heartbeat: ['generation', 'state'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'], 'mark-provisional-done': ['generation', 'chainMergeCommit'], 'refresh-scope': ['generation', 'chainMaintenance'] }
+  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance', '--slice': 'slice', '--active-ms': 'activeMs', '--kind': 'kind', '--detail': 'detail' }
+  const allowedByCommand = { heartbeat: ['generation', 'state', 'slice', 'activeMs'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'], 'mark-provisional-done': ['generation', 'chainMergeCommit'], 'refresh-scope': ['generation', 'chainMaintenance'], 'record-action': ['generation', 'kind', 'detail'] }
   const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(allowedByCommand[command] ?? ['generation'])
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], name = names[flag]
     if (command === 'claim' && flag === '--takeover' && !result.takeover) result.takeover = true
     else if (command === 'claim' && flag === '--chain' && !result.chain) result.chain = true
+    else if (command === 'refresh-scope' && flag === '--derive' && !result.derive) result.derive = true
     else if (command === 'release' && ['--merged', '--abort', '--orphaned'].includes(flag) && !result.disposition) result.disposition = flag.slice(2)
     else if (name && allowed.has(name) && result[name] === undefined && text(tail[index + 1]) && !tail[index + 1].startsWith('--')) result[name] = tail[++index]
     else return null
+  }
+  if (result.activeMs !== undefined) {
+    if (!/^\d+$/.test(result.activeMs) || !Number.isSafeInteger(Number(result.activeMs))) return null
+    result.activeMs = Number(result.activeMs)
   }
   for (const name of ['generation', 'pr']) {
     if (result[name] === undefined) continue
     if (!/^[1-9]\d*$/.test(result[name]) || !Number.isSafeInteger(Number(result[name]))) return null
     result[name] = Number(result[name])
   }
+  if (result.derive && result.chainMaintenance !== undefined) return null
   if (result.takeover && result.chain) return null
   if (result.takeover && ['worktree', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap'].some(key => result[key] !== undefined)) return null
   return result
@@ -575,7 +645,14 @@ function main() {
   const root = path.resolve(git(process.cwd(), ['rev-parse', '--show-toplevel']))
   if (args.command === 'claim') return claimStory(root, args.storyId, args)
   if (args.command === 'refresh-scope') {
-    return args.generation === undefined ? failure('INVALID', 'REGISTRY_USAGE') : refreshStoryScope(root, args.storyId, args.generation, args.chainMaintenance === undefined ? {} : { chainMaintenance: args.chainMaintenance })
+    return args.generation === undefined ? failure('INVALID', 'REGISTRY_USAGE')
+      : refreshStoryScope(root, args.storyId, args.generation, args.derive ? { derive: true } : args.chainMaintenance === undefined ? {} : { chainMaintenance: args.chainMaintenance })
+  }
+  if (args.command === 'record-action') {
+    if ([args.generation, args.kind, args.detail].includes(undefined)) return failure('INVALID', 'REGISTRY_USAGE')
+    let detail
+    try { detail = JSON.parse(args.detail) } catch { return failure('INVALID', 'ACTION_INPUT_INVALID') }
+    return recordLeadAction(root, args.storyId, args.generation, args.kind, detail)
   }
   if (args.command === 'mark-provisional-done') {
     return [args.generation, args.chainMergeCommit].includes(undefined) ? failure('INVALID', 'REGISTRY_USAGE')
@@ -596,9 +673,8 @@ function main() {
     try { waiver = JSON.parse(args.waiver) } catch { return failure('INVALID', 'WAIVER_JSON_INVALID') }
     return allowSameSession(root, args.storyId, waiver)
   }
-  if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state)
+  if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state, { activeMs: args.activeMs, slice: args.slice })
   if (args.command === 'release') return releaseStory(root, args.storyId, args.generation, args.disposition)
-  if (args.command === 'policy-drift') return policyDrift(root, args.storyId)
   return registryStatus(root)
 }
 

@@ -11,7 +11,7 @@ payload, or when a Runner call fails on payload shape.
 Build the three Lead payloads with `lead-payload.mjs` from the Story worktree
 instead of a per-Story script; it reads HEAD, the dirty set, the Plan and the
 verify handoff, makes the Plan template and change evidence, and prints the next
-Runner command. It never runs the Runner and never builds an owner operation.
+Runner command. It never runs the Runner and never builds an owner operation. Under a valid autopilot or chain authorization it also builds `rework` (`--input {findingsBy, findings, reviewer}`, needs `--lead-generation`) and `extend` (`--minutes N`); both print the next Runner/registry commands including the `record-action` that logs the Lead action.
 
 ```
 node .agents/scripts/lead-payload.mjs <implement|verify|review> <story-id> --input <lead.json> [--out <file>] [--lead-generation <n>] [--preview-from <prepare-result.json>]
@@ -96,7 +96,7 @@ the current slice block, `current_slice` and `next_action`.
   `{ executor: "agy", orca: { run_id, task_id, dispatch_ids: ["ctx_…"] },
   attempt, contract_sha256, worker_report_sha256, lead_vendor }`. Use
   lowercase hex digests without the `sha256:` prefix. Move the contract out of
-  the worktree first (`agy-executor.md` step 6).
+  the worktree first (`worker-executor.md` step 6).
 - `check-slice-implementation.mjs --resume-path` must list **all** dirty paths in
   one call, or it returns `RESUME_SCOPE_MUST_EXACTLY_MATCH_RELEVANT_DIRTY_PATHS`.
 
@@ -149,7 +149,7 @@ review `plan_template`:
   `prepare-change-evidence.mjs --comparison explicit-pair --base <pending.baseline_commit>
   --head <pending.checkpoint_commit> --path <each changed path>`;
 - `review.scope_digest`: `digestValue({ paths, source })` from
-  `v4-finalization-contract.mjs`, where `paths` are the evidence set paths in
+  `finalization-contract.mjs`, where `paths` are the evidence set paths in
   order and `source` is `evidenceSet.sourceDigest`.
 - **More than 16 changed paths** (`SPLIT_REQUIRED`): split
   `pending.changed_paths` in order into 2–8 consecutive chunks of at most 16
@@ -204,6 +204,6 @@ successful result is advisory only.
 - A fresh Story worktree needs `npm ci` in `frontend/` (and `tests/e2e/` for
   E2E). The first `local.ps1 test` also builds and starts the per-worktree test
   runtime, so warm it before a 120 s check.
-- A started Story keeps its pinned policy: use the scripts in its own checkout,
-  even when the integration branch (`develop`) has newer ones. Integration is the point where the Story adopts
-  the integration branch (`develop`), so `integrate-story.mjs` may come from the canonical checkout.
+- Kernel scripts run from the canonical integration-branch checkout by absolute path
+  (`node <kernel>/<script>.mjs`, the spelling the child brief and `lead-payload.mjs` print), with cwd = the
+  Story worktree. The Story's own copy of `.agents/scripts` never executes.

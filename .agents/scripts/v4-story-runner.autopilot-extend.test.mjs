@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { firstSliceCommit } from './v4-story-runner.mjs'
+import { extensionInput, extensionLedger, firstSliceCommit } from './v4-story-runner.mjs'
+import { heartbeatStory } from './story-registry.mjs'
 import { runCli, autopilotInput, prepareFinalizeAutopilotFixture, PLAN } from './v4-story-runner-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,6 +58,8 @@ test('an elapsed extension stops on BUDGET_TIME until the owner grants a new one
     f.write(PLAN, text)
     f.git('add', PLAN)
     f.git('commit', '-qm', 'fixture: an old extension')
+    // The budget counts active minutes from the registry ledger: 10 recorded minutes exceed the 5 minute window.
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 10 * 60000, slice: 'A' }).status, 'APPLIED')
     const stopped = status(f)
     assert.equal(stopped.status, 'STOP', JSON.stringify(stopped))
     assert.deepEqual(stopped.reasons, ['BUDGET_TIME'])
@@ -161,4 +164,29 @@ test('a slice without a usable baseline_commit keeps the authorization-wide time
       assert.equal(first.commit, sliceA, String(baseline_commit))
     }
   } finally { r.cleanup() }
+})
+
+test('a Story with no recorded activity counts 0 minutes, and the ledger counts only the current slice (Story 4.4 resumes without an extension)', () => {
+  const f = authorized()
+  try {
+    const first = status(f)
+    assert.equal(first.status, 'CONTINUE', JSON.stringify(first))
+    assert.equal(first.budgets_remaining.time.elapsed_minutes, 0)
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 30 * 60000, slice: 'A' }).status, 'APPLIED')
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 5 * 60000, slice: 'B' }).status, 'APPLIED')
+    assert.equal(status(f).budgets_remaining.time.elapsed_minutes, 30)
+  } finally { f.cleanup() }
+})
+
+test('the Lead extension ceiling bounds extensionInput and extensionLedger counts Plan and registry grants (V4 loosening P2)', () => {
+  const authority = { budgets: { max_extension_minutes_per_slice: 100 }, time_extensions: [{ slice_id: 'A', minutes: 40, granted_at: '2026-12-01T00:00:00.000Z' }] }
+  const plan = { current_slice: 'A', slices: [{ id: 'A' }], autopilot: authority }
+  const record = { timeExtensions: [{ slice_id: 'A', minutes: 30, granted_at: '2026-12-01T01:00:00.000Z' }, { slice_id: 'B', minutes: 90, granted_at: '2026-12-01T02:00:00.000Z' }] }
+  assert.deepEqual(extensionLedger(authority, record, 'A'), { ceiling: 100, granted: 70, remaining: 30 })
+  assert.deepEqual(extensionLedger({ budgets: {} }, {}, 'A'), { ceiling: 0, granted: 0, remaining: 0 })
+  const input = minutes => ({ action: 'extend_autopilot', story_id: '9.1', slice_id: 'A', minutes })
+  assert.equal(extensionInput(input(30), '9.1', plan, { ceiling: true, record }).error, undefined)
+  assert.equal(extensionInput(input(31), '9.1', plan, { ceiling: true, record }).error, 'EXTENSION_CEILING_EXCEEDED')
+  // Without the option the owner extension stays unbounded.
+  assert.equal(extensionInput(input(240), '9.1', plan, { record }).error, undefined)
 })

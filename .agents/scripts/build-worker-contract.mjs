@@ -61,9 +61,12 @@ function parseAttempt(value) {
   return attempt
 }
 
+// V4 loosening P1: a worker redispatched after it died keeps its uncommitted work; the contract says so.
+export const RESUME_WIP_SECTION = '## Resumed work\n\nUncommitted changes already in this worktree are your earlier work (a previous worker session on this Task ended before worker_done): continue from them, do not redo them, and stay within the expected scope above.'
+
 export function parseArguments(argv) {
   if (argv[0] !== 'build' || !/^\d+\.\d+$/.test(argv[1] ?? '') || !argv[2]) {
-    throw new InvalidContractInput('USAGE: build <story-id> <slice-id> --expected-head <sha> --attempt <n> --run-id <id> --task-id <id> --preamble-file <path> --out <path> [--correction-of <path> --finding <id>]')
+    throw new InvalidContractInput('USAGE: build <story-id> <slice-id> --expected-head <sha> --attempt <n> --run-id <id> --task-id <id> --preamble-file <path> --out <path> [--correction-of <path> --finding <id>] [--resume-wip]')
   }
   const values = {
     storyId: argv[1],
@@ -76,11 +79,13 @@ export function parseArguments(argv) {
     out: null,
     correctionOf: null,
     findings: [],
+    resumeWip: false,
   }
-  const flags = new Set(['--expected-head', '--attempt', '--run-id', '--task-id', '--preamble-file', '--out', '--correction-of', '--finding'])
+  const flags = new Set(['--resume-wip', '--expected-head', '--attempt', '--run-id', '--task-id', '--preamble-file', '--out', '--correction-of', '--finding'])
   for (let index = 3; index < argv.length; index++) {
     const flag = argv[index]
     if (!flags.has(flag)) throw new InvalidContractInput('UNKNOWN_FLAG')
+    if (flag === '--resume-wip') { values.resumeWip = true; continue }
     const value = argv[++index]
     if (!value) throw new InvalidContractInput(`${flag.slice(2).replaceAll('-', '_').toUpperCase()}_REQUIRED`)
     if (flag === '--expected-head') {
@@ -256,7 +261,7 @@ function renderContract(template, projection, options) {
     ['<IDs and precise section references; bounded excerpts only>', requirementLines(projection)],
     ['<minimal paths/sections>', contextLines(source)],
     ['<approved decision references and invariants>', referenceLines(projection)],
-    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope.'],
+    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope. Test files matching the soft globs (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`) outside your scope are admitted and recorded; everything else outside scope fails the gate.'],
     ['<worktree; repo-relative exact files or `dir/` entries, one per\n  line, passed verbatim as `--allow` to `.agents/scripts/check-worker-scope.mjs`>', scope.join('\n')],
     ['<full commit SHA the scope gate compares against>', options.expectedHead],
     ['<yes|no>', 'no'],
@@ -315,7 +320,8 @@ export function buildWorkerContract(root, options) {
   const template = readFileSync(path.join(root, TEMPLATE_PATH), 'utf8')
   const rendered = renderContract(template, projection, options)
   const resourceText = resources.length ? `\nShared resources held for this dispatch: ${resources.join(', ')}. The Lead retains these reservations until registry release.\n` : ''
-  const bytes = Buffer.from(`${preamble}\n\n${rendered}${resourceText}`, 'utf8')
+  const resumeText = options.resumeWip ? `\n${RESUME_WIP_SECTION}\n` : ''
+  const bytes = Buffer.from(`${preamble}\n\n${rendered}${resourceText}${resumeText}`, 'utf8')
   mkdirSync(path.dirname(outPath), { recursive: true })
   writeFileSync(outPath, bytes)
   // Next to contract.md, inside .orca-contract/ (outside the scope gate).

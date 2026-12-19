@@ -12,10 +12,11 @@ import { verifyChangedPaths } from './check-verification.mjs'
 import { validateEvidenceSet } from './prepare-change-evidence.mjs'
 import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
-import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
+import { REVIEW_RECEIPT_SCHEMA_VERSION } from './finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
 import { storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
+import { classifyPath, SOFT, softClassifier } from './scope-policy.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
   canonicalPaths,
@@ -236,7 +237,7 @@ function normalizePaths(root, values, label) {
   return result
 }
 
-class AgyScopeGateError extends Error {
+class WorkerScopeGateError extends Error {
   constructor(reason, gate) {
     super(reason)
     this.scope_gate = gate
@@ -282,6 +283,7 @@ function compactScopeGate(gate) {
     status: gate.status,
     base: gate.base,
     allowed: [...gate.allowed].sort(),
+    admitted: [...(gate.admitted ?? [])].sort(),
     changed: gate.changed.map(item => item.path).filter(Boolean).sort()
   }
 }
@@ -290,9 +292,14 @@ function scopeGateDiagnostic(gate) {
   return { ...compactScopeGate(gate), violations: cloneJson(gate.violations), reasons: [...gate.reasons] }
 }
 
-function inspectAgyScope(root, base, allowed) {
-  const gate = inspectScope(root, base, allowed, { forbidCommits: true })
-  if (gate.status !== 'PASS') throw new AgyScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
+// Soft scope: the slice's own risk flags decide whether test files outside its scope are admitted.
+function sliceSoft(slice) {
+  return softClassifier({ sliceScope: slice.scope?.paths ?? [], sliceFlags: slice.risk?.flags })
+}
+
+function inspectWorkerScope(root, base, slice) {
+  const gate = inspectScope(root, base, slice.scope.paths, { forbidCommits: true, soft: sliceSoft(slice) })
+  if (gate.status !== 'PASS') throw new WorkerScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
   if (gate.changed.some(item => item.sources.includes('deleted'))) throw new Error('AGY_DELETE_UNSUPPORTED')
   return { raw: gate, compact: compactScopeGate(gate) }
 }
@@ -475,8 +482,9 @@ function buildPreview(root, request) {
   const owned = normalizePaths(root, request.owned_paths, 'IMPLEMENTATION_SCOPE')
   let scopeGate = null
   if (isWorkerExecutor(executor)) {
-    if (owned.some(relative => !isAllowed(relative, slice.scope.paths))) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
-    scopeGate = inspectAgyScope(root, request.expected_head, slice.scope.paths).compact
+    if (owned.some(relative => !isAllowed(relative, slice.scope.paths) &&
+        classifyPath(relative, { sliceScope: slice.scope.paths, sliceFlags: slice.risk?.flags }) !== SOFT)) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
+    scopeGate = inspectWorkerScope(root, request.expected_head, slice).compact
     if (head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
   }
   const expectedReceiptPath = plan.schema_version === 2 ? implementationReceiptPath(request.story_id, slice) : null
@@ -615,7 +623,7 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
     recheck: freshRoot => {
       if (isWorkerExecutor(preview.executor)) {
         let current
-        try { current = inspectScope(freshRoot, preview.expected_head, preview.original_slice.scope.paths, { forbidCommits: true }) }
+        try { current = inspectScope(freshRoot, preview.expected_head, preview.original_slice.scope.paths, { forbidCommits: true, soft: sliceSoft(preview.original_slice) }) }
         catch { throw new Error('STALE_AGY_SCOPE_GATE_CHANGED') }
         if (current.changed.some(item => item.sources.includes('deleted')) ||
             !sameJson(compactScopeGate(current), preview.scope_gate)) throw new Error('STALE_AGY_SCOPE_GATE_CHANGED')
@@ -1416,7 +1424,8 @@ function verificationDescriptorFromPreview(root, request, preview, recovery = fa
 }
 
 function runEscalation(root, risk, verification, judgmentFlags) {
-  const script = safeFile(root, '.agents/scripts/check-escalation.mjs')
+  // Loosening P4: the running (canonical) kernel's own copy, never the Story branch copy.
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-escalation.mjs')
   const result = spawnSync(process.execPath, [script], {
     cwd: root,
     input: JSON.stringify({ risk, verification, judgmentFlags }),
@@ -1433,7 +1442,7 @@ function runEscalation(root, risk, verification, judgmentFlags) {
 }
 
 function produceChangeEvidence(root, preview) {
-  const script = path.resolve(root, '.agents/scripts/prepare-change-evidence.mjs')
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prepare-change-evidence.mjs')
   if (!existsSync(script)) return null
   const result = spawnSync(process.execPath, [script, '--comparison', 'explicit-pair', '--base', preview.baseline_commit,
     '--head', preview.checkpoint_commit, ...preview.changed_paths.flatMap(relative => ['--path', relative])], {
@@ -1455,6 +1464,7 @@ function runVerificationBundle(root, preview, request) {
   const subject = { kind: 'commit', value: preview.checkpoint_commit }
   const canonical = verifyChangedPaths(root, preview.canonical_selector, preview.changed_paths, {
     subject: { commit: preview.checkpoint_commit }, priorChangedPaths: preview.prior_changed_paths ?? [],
+    soft: sliceSoft(preview.original_slice), sliceScope: preview.original_slice?.scope?.paths ?? [],
   })
   const canonicalObservation = observeCanonicalCheck(root, preview, canonical, request)
   const specs = request.check_specs ?? request.focused_check_specs ?? request.focused_checks ?? preview.check_specs
@@ -2036,7 +2046,7 @@ export function prepareAction(root, request = {}) {
   }
   catch (error) {
     if (request?.action === 'verify_slice') return verificationError(error)
-    if (error instanceof AgyScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
+    if (error instanceof WorkerScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
     if (['AGY_OWNED_PATH_OUT_OF_SCOPE', 'AGY_DELETE_UNSUPPORTED'].includes(error.message)) return blocked(error.message)
     if (['WORKER_EVIDENCE_REQUIRED', 'WORKER_EVIDENCE_FORBIDDEN', 'WORKER_EVIDENCE_INVALID'].includes(error.message)) return invalid(error.message)
     if (error.message.includes('MISMATCH') || error.message.includes('STALE') || error.message === 'EXPECTED_HEAD_MISMATCH') return stale(error.message)
@@ -2109,6 +2119,7 @@ export function checkpointImplementation(root, request = {}) {
   return result
 }
 
+// The kernel that is running: its own git root (the canonical checkout, or the chain worktree), never the Story worktree.
 const EXECUTOR_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const EXECUTOR_PATHS = ['.agents/scripts', '.agents/docs/v4-artifact-contract.md', '.agents/skills/v4-story-runner/references/recovery.md']
 

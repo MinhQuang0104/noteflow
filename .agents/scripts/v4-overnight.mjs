@@ -1,14 +1,11 @@
-// Overnight queue runner (MVP): see .agents/docs/v4-overnight-runner-design.md.
-// `prepare` runs while the owner is present; `run` advances each prepared Story
-// unattended until its next human stop and writes a morning report. The driver
-// never runs owner operations, never integrates and never pushes.
+// Night driver entry and shared helpers: `run --chain` (v4-overnight-chain.mjs) and `summary`. See .agents/docs/v4-night-chain-design.md.
+// The driver never runs owner operations, never integrates and never pushes.
 import { spawnSync } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { modelFor } from './v4-model-tiers.mjs'
-import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules } from './v4-child-brief.mjs'
+import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules, modelFor } from './v4-child-brief.mjs'
 import { runStreamed, showChild } from './v4-child-stream.mjs'
 
 import { frontmatter } from './check-story-plan.mjs'
@@ -20,12 +17,9 @@ export function getBranching(ctx) {
   return ctx?.root ? loadBranching(ctx.root) : loadBranching()
 }
 
-const STORY_ID = /^\d+\.\d+$/
-const SHA = /^[0-9a-f]{40}$/
 export const STATE_DIR = '.agent-state/overnight'
 export const SETTINGS = '.agents/config/overnight-settings.json'
 const CHILD_TOOLS = 'Bash,Read,Edit,Write,Glob,Grep'
-export const HUMAN_STOP = new Set(['HUMAN_GATE', 'HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'REVOKED', 'NO_AUTHORIZATION'])
 export const HEARTBEAT_STATE = { implement_slice: 'IMPLEMENTING', verify_slice: 'REVIEWING', finalize_story: 'REVIEWING' }
 
 // ---------- shared helpers ----------
@@ -73,13 +67,22 @@ function driverEnv() {
   return env
 }
 
-// Rule: driver tools come from the driver, kernel commands from the Story pin. Kernel commands (story-registry, v4-story-runner,
-// check-*) run the copy pinned in the Story worktree, because that kernel owns the Story's claim and Plan state. Tools the driver
-// itself launches (the AI reviewer) run the driver's own copy, so a Story started before a driver change cannot reject the
-// driver's newer flags. Both run with cwd = the Story worktree.
-export function node(ctx, cwd, script, args, timeoutMs) {
-  return json(ctx.exec(process.execPath, [`.agents/scripts/${script}`, ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+// The canonical kernel: the chain worktree's scripts in chain mode once it has synced the integration branch, else the
+// canonical checkout's. A Story's own branch copy of `.agents/scripts` never executes.
+export function kernelDir(ctx) {
+  const base = ctx.chain?.root && ctx.chain.kernelReady ? ctx.chain.root : ctx.root
+  return path.join(base, '.agents/scripts')
 }
+
+// The kernel directory as printed in commands: slash-normalized.
+export const kernelRef = ctx => kernelDir(ctx).replace(/\\/g, "/")
+
+// Runs `<kernelDir>/<script>` by absolute path with cwd = the Story worktree.
+export function node(ctx, cwd, script, args, timeoutMs) {
+  return json(ctx.exec(process.execPath, [path.join(kernelDir(ctx), script), ...args], { cwd, timeoutMs, env: driverEnv() })) ?? { status: 'ERROR', reasons: ['UNPARSEABLE_OUTPUT'] }
+}
+
+// Alias for non-kernel tools the driver itself launches (the AI reviewer): the driver's own copy.
 
 export function driverNode(ctx, cwd, script, args, timeoutMs) {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), script)
@@ -101,47 +104,7 @@ export function resolveClaude(env = process.env) {
   return shimTarget && existsSync(shimTarget) ? shimTarget : 'claude'
 }
 
-// ---------- queue and recipe coverage ----------
-
-export function validateQueue(queue) {
-  const reasons = []
-  if (!queue || queue.schemaVersion !== 1 || !Array.isArray(queue.stories) || !queue.stories.length) return ['QUEUE_INVALID']
-  const ids = new Set()
-  for (const entry of queue.stories) {
-    const keys = Object.keys(entry ?? {})
-    if (!STORY_ID.test(entry?.id ?? '') || keys.some(key => !['id', 'budgets', 'checks'].includes(key))) { reasons.push(`QUEUE_ENTRY_INVALID:${entry?.id ?? '?'}`); continue }
-    if (ids.has(entry.id)) reasons.push(`QUEUE_DUPLICATE:${entry.id}`)
-    ids.add(entry.id)
-    const budgets = entry.budgets ?? {}
-    if (Object.keys(budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice'].includes(key))) reasons.push(`QUEUE_BUDGETS_INVALID:${entry.id}`)
-    if (entry.checks !== undefined && (!Array.isArray(entry.checks) || entry.checks.some(check => typeof check !== 'string' || !check.trim()))) reasons.push(`QUEUE_CHECKS_INVALID:${entry.id}`)
-  }
-  return reasons
-}
-
-export function coveredPaths(root) {
-  const registry = readJson(path.join(root, '.agents/verification/registry.json'))
-  const covered = new Set()
-  for (const entry of registry.recipes ?? []) {
-    if (entry?.enabled === false) continue
-    const recipe = readJson(path.join(root, entry.path))
-    const map = readJson(path.join(root, recipe.featureMap))
-    const paths = map.schema_version === 2 ? map.covered_paths : Object.keys(map.anchor_blobs ?? {})
-    for (const item of paths ?? []) covered.add(item)
-  }
-  return covered
-}
-
-export function uncoveredSlicePaths(plan, covered) {
-  return (plan.slices ?? []).flatMap(slice => (slice?.scope?.paths ?? []).filter(item => !covered.has(item)).map(item => `${slice.id}:${item}`))
-}
-
 // ---------- prepare (owner present) ----------
-
-export function authorizeCommand(storyId, head, budgets) {
-  const payload = JSON.stringify({ action: 'authorize_autopilot', story_id: storyId, budgets: budgets ?? {}, lead_vendor: 'claude' })
-  return `node .agents/scripts/v4-story-runner.mjs run ${storyId} --expected-head ${head} --authorize-autopilot '${payload}'`
-}
 
 export function findStoryWorktree(ctx, root, storyId) {
   const owner = new RegExp(`(^|[/_-])${storyToken(storyId)}($|[/_-])`)
@@ -175,51 +138,6 @@ export function installDependencies(ctx, worktree, plan) {
     }
   }
   return null
-}
-
-export function prepareStory(ctx, entry, session) {
-  const root = ctx.root
-  const planFile = path.join(root, planRelative(entry.id))
-  if (!existsSync(planFile)) return { id: entry.id, status: 'REFUSED', reasons: ['PLAN_MISSING'] }
-  const plan = frontmatter(readFileSync(planFile, 'utf8'))
-  const uncovered = uncoveredSlicePaths(plan, coveredPaths(root))
-  if (uncovered.length) return { id: entry.id, status: 'REFUSED', reasons: ['RECIPE_COVERAGE_MISSING'], uncovered }
-  if (findStoryWorktree(ctx, root, entry.id)) return { id: entry.id, status: 'REFUSED', reasons: ['STORY_WORKTREE_EXISTS'] }
-
-  const made = createStoryWorktree(ctx, entry.id, getBranching(ctx).integrationBranch)
-  if (made.status !== 'CREATED') return { id: entry.id, status: 'REFUSED', reasons: made.reasons, ...(made.detail ? { detail: made.detail } : {}) }
-  const { worktree } = made
-
-  const claim = node(ctx, worktree, 'story-registry.mjs', ['claim', entry.id, '--worktree', worktree, '--lead-vendor', 'claude', '--session', session])
-  const generation = claim.record?.generation
-  if (!Number.isInteger(generation)) return { id: entry.id, status: 'REFUSED', reasons: ['CLAIM_FAILED', ...(claim.reasons ?? [])], worktree }
-
-  const baseHead = git(ctx, worktree, ['rev-parse', 'HEAD'])
-  const check = node(ctx, worktree, 'start-story.mjs', ['check', entry.id, '--expected-head', baseHead])
-  if (check.status !== 'READY') return { id: entry.id, status: 'REFUSED', reasons: ['START_NOT_READY', ...(check.reasons ?? [])], worktree, generation }
-  const apply = node(ctx, worktree, 'start-story.mjs', ['apply', entry.id, '--expected-head', baseHead, '--fingerprint', check.fingerprint])
-  if (!['STARTED', 'APPLIED'].includes(apply.status)) return { id: entry.id, status: 'REFUSED', reasons: ['START_APPLY_FAILED', ...(apply.reasons ?? [])], worktree, generation }
-
-  const installed = installDependencies(ctx, worktree, plan)
-  if (installed) return { id: entry.id, status: 'REFUSED', reasons: [installed], worktree, generation }
-  const head = git(ctx, worktree, ['rev-parse', 'HEAD'])
-  return { id: entry.id, status: 'PREPARED', worktree, generation, session, checks: entry.checks ?? [],
-    authorize: authorizeCommand(entry.id, head, entry.budgets) }
-}
-
-export function prepare(ctx, queuePath) {
-  const queue = readJson(queuePath)
-  const reasons = validateQueue(queue)
-  if (reasons.length) return { status: 'INVALID', reasons }
-  const statePath = path.join(ctx.root, STATE_DIR, 'state.json')
-  const previous = existsSync(statePath) ? readJson(statePath).stories ?? [] : []
-  const session = `overnight-${randomUUID()}`
-  const stories = queue.stories.map(entry => previous.some(story => story.id === entry.id)
-    ? { id: entry.id, status: 'ALREADY_PREPARED', reasons: [] } : prepareStory(ctx, entry, session))
-  // Earlier prepared Stories keep their claim and generation, so later nights resume them.
-  const kept = [...previous, ...stories.filter(story => story.status === 'PREPARED')]
-  writeJson(statePath, { schemaVersion: 1, preparedAt: ctx.now().toISOString(), stories: kept })
-  return { status: 'READY', session, stories, prepared: kept.map(story => story.id) }
 }
 
 // ---------- night baseline ----------
@@ -316,14 +234,14 @@ export function baselineViolations(before, after) {
 // The rule strings live in v4-child-brief.mjs (token lever 4): the prompt and the child brief carry the very same text.
 export { SHORT_REPLY_RULE }
 
-export function childPrompt(story, status, head, { resume = false, brief = null } = {}) {
+export function childPrompt(story, status, head, { resume = false, brief = null, kernel = null } = {}) {
   return [
     `Overnight runner child. You are the V4 Lead for Story ${story.id} in this worktree (${story.worktree}), registry generation ${story.generation}.`,
     'This is an explicit Story request for exactly one V4 Runner action.' + (brief ? '' : ' Read AGENTS.md and the router as usual.'),
     brief ? briefPointer(brief) : 'Before building any Runner payload, read .agents/skills/v4-story-runner/references/runner-payloads.md in this worktree if it exists; it lists the prepare-then-act sequence, payload fields, plan_template tokens and Windows pitfalls.',
     `The driver ran autopilot-status at HEAD ${head}: CONTINUE with next_action ${status.next_action?.kind}. Do not run autopilot-status yourself; the registry session is the driver's.`,
     `Load only the action contract for next_action (${status.next_action?.kind}) and run that one action to its next durable state, passing --lead-generation ${story.generation} to Lead writes. Then stop.`,
-    ...childSafetyRules(story, { resume })
+    ...childSafetyRules(story, { resume, kernel })
   ].join('\n')
 }
 
@@ -333,7 +251,7 @@ export function childPrompt(story, status, head, { resume = false, brief = null 
  */
 export function tryChildBrief(ctx, log, story, status, head, { kind, slice, resume = false } = {}) {
   try {
-    const brief = (ctx.buildBrief ?? buildChildBrief)({ worktree: story.worktree, story, status, head, kind, slice, resume, exec: ctx.exec, modelOverrides: ctx.childModels })
+    const brief = (ctx.buildBrief ?? buildChildBrief)({ worktree: story.worktree, story, status, head, kind, slice, resume, exec: ctx.exec, modelOverrides: ctx.childModels, kernel: kernelRef(ctx) })
     if (log) (log.notes ??= []).push({ kind: 'CHILD_BRIEF', story: story.id, step: kind, slice: slice ?? null, chars: brief.chars, tokens: brief.tokens, file: brief.relative })
     return brief
   } catch (error) {
@@ -352,15 +270,26 @@ export function spawnChild(ctx, runDir, story, status, head, index, log) {
   const kind = status.next_action?.kind
   const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id })
   const slice = status.next_action?.target ?? status.next_action?.slice_id
-  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief }), index, kind, slice ? `${kind}/${slice}` : kind).summary
+  const summary = launchChild(ctx, runDir, story, childPrompt(story, status, head, { brief, kernel: kernelRef(ctx) }), index, kind, slice ? `${kind}/${slice}` : kind).summary
   return brief ? { ...summary, brief: { chars: brief.chars, tokens: brief.tokens } } : summary
+}
+
+// The child settings of one run: the template with every relative `node .agents/scripts/` allow rewritten to the canonical
+// kernel's absolute path. A rule that still names the relative form is dropped, so a child cannot run a Story's branch copy.
+export function generateChildSettings(template, kernel) {
+  const dir = String(kernel).replace(/\\/g, '/').replace(/\/+$/, '')
+  const allow = (template.permissions?.allow ?? []).map(rule => rule.replace('node .agents/scripts/', `node ${dir}/`))
+    .filter(rule => !/node \.agents\/scripts\//.test(rule))
+  return { ...template, permissions: { ...template.permissions, allow } }
 }
 
 // Runs one restricted child with `prompt`; `output` is its raw stdout or stderr, for the usage limit matcher.
 // `kind` (or a `kind/slice` label) picks the model from the shared tier table.
 export function launchChild(ctx, runDir, story, prompt, index, kind, label = kind) {
   const model = modelFor(kind, ctx.childModels)
-  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', path.join(ctx.root, SETTINGS),
+  const settingsFile = path.join(runDir, 'settings.json')
+  writeJson(settingsFile, generateChildSettings(readJson(path.join(ctx.root, SETTINGS)), kernelDir(ctx)))
+  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', settingsFile,
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
   const options = { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs }
@@ -388,20 +317,6 @@ export function dirtyInventory(ctx, worktree) {
   return result.status === 0 ? result.stdout.split(/\r?\n/).filter(line => line.trim()) : ['GIT_STATUS_FAILED']
 }
 
-const normalizedDir = value => String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-
-// Per-worktree test containers (scripts/local.ps1 test projects) that exist but
-// are not running. Docker Desktop restarts leave them Exited (Story 4.2).
-export function stoppedTestContainers(ctx, stories) {
-  const result = ctx.exec('docker', ['ps', '-a', '--format', '{{.Names}}|{{.State}}|{{.Label "com.docker.compose.project.working_dir"}}'], { timeoutMs: 30000 })
-  if (result.status !== 0) return []
-  const rows = result.stdout.split(/\r?\n/).map(line => line.trim().split('|')).filter(row => row.length === 3 && row[0].startsWith('noteflow-test-'))
-  return (stories ?? []).flatMap(story => {
-    const stopped = rows.filter(([, state, dir]) => normalizedDir(dir) === normalizedDir(story.worktree) && state !== 'running').map(([name]) => name).sort()
-    return stopped.length ? [{ story: story.id, containers: stopped }] : []
-  })
-}
-
 export function preflight(ctx) {
   const { integrationBranch } = getBranching(ctx)
   const reasons = []
@@ -412,93 +327,6 @@ export function preflight(ctx) {
   if (!existsSync(path.join(ctx.root, SETTINGS))) reasons.push('SETTINGS_MISSING')
   if (ctx.exec('docker', ['info', '--format', '{{.ServerVersion}}'], { timeoutMs: 30000 }).status !== 0) reasons.push('DOCKER_UNAVAILABLE')
   return reasons
-}
-
-export function runStory(ctx, story, runDir, baseline, counter) {
-  const log = { id: story.id, actions: [], stop: null }
-  let previous = null
-  let resumedAt = null
-  // The registry's Lead session; an earlier night may have resumed it.
-  let session = baseline.stories[story.id]?.registry?.session ?? story.session
-  for (let step = 0; step < ctx.maxActions; step++) {
-    if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
-    const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
-    const status = node(ctx, story.worktree, 'v4-story-runner.mjs', ['autopilot-status', story.id, '--expected-head', head, '--session', session, '--lead-generation', String(story.generation)])
-    // Every child is a fresh Claude process, so a phase boundary only rebinds
-    // the registry to a new driver session (PB-2 resume), once per HEAD.
-    if (status.status === 'STOP' && status.reasons?.length === 1 && status.reasons[0] === 'PHASE_BOUNDARY' && resumedAt !== head) {
-      const next = `overnight-${randomUUID()}`
-      const resumed = node(ctx, story.worktree, 'story-registry.mjs', ['resume', story.id, '--generation', String(story.generation), '--session', next])
-      if (resumed.status === 'APPLIED') {
-        session = next
-        resumedAt = head
-        if (baseline.stories[story.id]?.registry) baseline.stories[story.id].registry.session = next
-        step -= 1
-        continue
-      }
-      log.stop = { kind: 'BLOCKED', reasons: ['RESUME_FAILED', ...(resumed.reasons ?? [])], next_action: status.next_action ?? null }
-      return log
-    }
-    if (status.status !== 'CONTINUE') {
-      const human = (status.reasons ?? []).some(reason => HUMAN_STOP.has(reason))
-      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', human ? 'WAITING_HUMAN' : 'BLOCKED'])
-      log.stop = { kind: human ? 'HUMAN_STOP' : 'BLOCKED', reasons: status.reasons ?? [], next_action: status.next_action ?? null, budgets: status.budgets_remaining ?? null }
-      return log
-    }
-    const kind = status.next_action?.kind
-    const marker = `${head}:${kind}:${status.next_action?.slice_id ?? ''}`
-    if (marker === previous) {
-      const last = log.actions.at(-1)
-      log.stop = { kind: 'BLOCKED', reasons: ['NO_PROGRESS'], next_action: status.next_action,
-        ...(last?.terminal_reason ? { terminal_reason: last.terminal_reason } : {}), dirty: dirtyInventory(ctx, story.worktree) }
-      return log
-    }
-    previous = marker
-    node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING'])
-    counter.value += 1
-    const child = spawnChild(ctx, runDir, story, status, head, counter.value, log)
-    log.actions.push({ kind, slice: status.next_action?.slice_id ?? null, head, ...child })
-    const violations = baselineViolations(baseline, captureBaseline(ctx, ctx.stories))
-    if (violations.length) { log.stop = { kind: 'RUN_STOP', reasons: violations }; return log }
-    if (child.terminal_reason && child.terminal_reason !== 'completed') {
-      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'BLOCKED'])
-      log.stop = { kind: 'BLOCKED', reasons: [`CHILD_ENDED:${child.terminal_reason}`], detail: child.reason,
-        next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree) }
-      return log
-    }
-    if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(child.status)) {
-      const human = child.status !== 'BLOCKED' && child.status !== 'FAILED'
-      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', human ? 'WAITING_HUMAN' : 'BLOCKED'])
-      log.stop = { kind: human ? 'HUMAN_STOP' : 'BLOCKED', reasons: [child.status], detail: child.reason, next_action: status.next_action }
-      return log
-    }
-  }
-  log.stop = { kind: 'BLOCKED', reasons: ['MAX_ACTIONS'] }
-  return log
-}
-
-export function renderReport(report) {
-  const lines = [`# Overnight run ${report.runId}`, '', `Started ${report.startedAt}, finished ${report.finishedAt}. ${report.summary}`, '']
-  if (report.runStop) {
-    lines.push('## Run stopped', '', `- ${report.runStop.join(', ')}`)
-    for (const hint of report.hints ?? []) lines.push(`- ${hint}`)
-    lines.push('')
-  }
-  lines.push('## Needs you', '')
-  for (const story of report.stories) {
-    const stop = story.stop ?? { kind: 'NOT_RUN', reasons: [] }
-    lines.push(`### Story ${story.id}: ${stop.kind}`, '', `- Reasons: ${stop.reasons.join(', ') || 'none'}`)
-    if (stop.next_action) lines.push(`- Next action: ${stop.next_action.kind}${stop.next_action.slice_id ? ` (slice ${stop.next_action.slice_id})` : ''}`)
-    if (stop.detail) lines.push(`- Child said: ${stop.detail}`)
-    if (stop.terminal_reason) lines.push(`- Last child ended: ${stop.terminal_reason}`)
-    if (stop.dirty?.length) lines.push(`- Uncommitted in the worktree (resume or discard is your decision): ${stop.dirty.join(' | ')}`)
-    lines.push(`- Actions run: ${story.actions.length}${story.actions.length ? ` (${story.actions.map(action => `${action.kind}${action.slice ? `/${action.slice}` : ''}${action.model ? ` [${action.model}]` : ''}→${action.status}`).join(', ')})` : ''}`)
-    const denials = story.actions.flatMap(action => action.denials ?? [])
-    if (denials.length) lines.push(`- Permission denials: ${denials.join(' | ')}`)
-    lines.push('')
-  }
-  if (report.events?.length) lines.push('## Run events', '', ...report.events.map(event => `- ${event.at} ${event.kind}: ${event.detail}`), '')
-  return `${lines.join('\n')}\n`
 }
 
 // Compact (about 15 lines) view of a run report for the Lead: outcome, per Story stop and owner action, spend per session. Works for chain and plain reports.
@@ -543,51 +371,6 @@ function summarize(root, runId) {
   return { status: 'SUMMARY', text: renderRunSummary(JSON.parse(readFileSync(file, 'utf8'))) }
 }
 
-export function run(ctx) {
-  const runId = ctx.now().toISOString().replace(/[:.]/g, '-')
-  const runDir = path.join(ctx.root, STATE_DIR, runId)
-  mkdirSync(runDir, { recursive: true })
-  const report = { runId, startedAt: ctx.now().toISOString(), finishedAt: null, summary: '', runStop: null, stories: [] }
-  const finish = () => {
-    report.finishedAt = ctx.now().toISOString()
-    const stopped = report.stories.filter(story => story.stop?.kind === 'HUMAN_STOP').length
-    report.summary = `${report.stories.length} Stories run, ${stopped} waiting for you${report.runStop ? ', run stopped early' : ''}.`
-    writeJson(path.join(runDir, 'report.json'), report)
-    writeFileSync(path.join(runDir, 'report.md'), renderReport(report))
-    return { status: report.runStop ? 'RUN_STOPPED' : 'DONE', report: path.join(runDir, 'report.md') }
-  }
-  if (ctx.view) ctx.viewEvents = report.events = []
-  const statePath = path.join(ctx.root, STATE_DIR, 'state.json')
-  if (!existsSync(statePath)) { report.runStop = ['NOT_PREPARED']; return finish() }
-  const preflightReasons = preflight(ctx)
-  if (preflightReasons.length) { report.runStop = preflightReasons; return finish() }
-  const prepared = readJson(statePath).stories ?? []
-  const stopped = stoppedTestContainers(ctx, prepared)
-  if (stopped.length) {
-    report.runStop = stopped.map(item => `TEST_CONTAINERS_STOPPED:${item.story}`)
-    report.hints = stopped.map(item => `Story ${item.story}: docker start ${item.containers.join(' ')}`)
-    return finish()
-  }
-  ctx.stories = prepared
-  let baseline = captureBaseline(ctx, ctx.stories)
-  // A Story whose registry claim is gone was integrated or aborted: drop it from the state.
-  const released = prepared.filter(story => !baseline.stories[story.id]?.registry)
-  if (released.length) {
-    ctx.stories = prepared.filter(story => !released.includes(story))
-    writeJson(statePath, { ...readJson(statePath), stories: ctx.stories })
-    for (const story of released) report.stories.push({ id: story.id, actions: [], stop: { kind: 'RELEASED', reasons: ['REGISTRY_CLAIM_GONE'] } })
-    baseline = captureBaseline(ctx, ctx.stories)
-  }
-  const counter = { value: 0 }
-  for (const story of ctx.stories) {
-    const log = runStory(ctx, story, runDir, baseline, counter)
-    report.stories.push(log)
-    if (log.stop?.kind === 'RUN_STOP') { report.runStop = log.stop.reasons; break }
-    if (log.stop?.kind === 'DEADLINE') break
-  }
-  return finish()
-}
-
 // ---------- CLI ----------
 
 function context(root, options = {}) {
@@ -595,7 +378,7 @@ function context(root, options = {}) {
     root, view: !options.noView, exec: defaultExec, now: () => new Date(), claude: resolveClaude(), orca: 'orca',
     npm: process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'npm'] : ['npm'],
     deadline: options.deadline ?? new Date(Date.now() + 8 * 3600 * 1000),
-    maxActions: options.maxActions ?? (options.chain ? 80 : 20), childTimeoutMs: options.childTimeoutMs ?? 3 * 3600 * 1000,
+    maxActions: options.maxActions ?? 80, childTimeoutMs: options.childTimeoutMs ?? 3 * 3600 * 1000,
     branching: options.branching ?? loadBranching(root),
   }
 }
@@ -608,18 +391,15 @@ function main(argv) {
     if (flag === '--chain' && verb === 'run') { options.chain = true; index -= 1 }
     else if (flag === '--no-view' && verb === 'run') { options.noView = true; index -= 1 }
     else if (flag === '--run' && value && verb === 'summary') options.run = value
-    else if (flag === '--queue' && value) options.queue = value
     else if (flag === '--deadline' && value && !Number.isNaN(Date.parse(value))) options.deadline = new Date(value)
     else if (flag === '--max-actions' && /^[1-9]\d{0,2}$/.test(value ?? '')) options.maxActions = Number(value)
-    else return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | summary [--run <id>] | run [--chain] [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
+    else return { status: 'INVALID', reasons: ['USAGE: summary [--run <id>] | run --chain [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
   }
   const root = path.resolve(spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout.trim())
   if (verb === 'summary') return summarize(root, options.run)
   const ctx = context(root, options)
-  if (verb === 'prepare') return prepare(ctx, path.resolve(root, options.queue ?? `${STATE_DIR}/queue.json`))
   if (verb === 'run' && options.chain) return runChain(ctx)
-  if (verb === 'run') return run(ctx)
-  return { status: 'INVALID', reasons: ['USAGE: prepare [--queue <file>] | run [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
+  return { status: 'INVALID', reasons: ['USAGE: summary [--run <id>] | run --chain [--no-view] [--deadline <iso>] [--max-actions <n>]'] }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

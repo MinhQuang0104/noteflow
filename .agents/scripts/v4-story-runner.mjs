@@ -14,7 +14,7 @@ import { applyRework, checkpointImplementation, prepareAction, prepareRework, re
 import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery.mjs'
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
-import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
+import { checkLeadGeneration, assertLeadGeneration, activeMinutes, readRegistryRecord } from './story-registry.mjs'
 import { normalizeChainBudgets, storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
@@ -114,24 +114,40 @@ export function autopilotInput(value, storyId, plan) {
       value.action !== 'authorize_autopilot' || value.story_id !== storyId ||
       !['codex', 'claude'].includes(value.lead_vendor) ||
       !value.budgets || typeof value.budgets !== 'object' || Array.isArray(value.budgets) ||
-      Object.keys(value.budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice'].includes(key))) return null
+      Object.keys(value.budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice', 'max_extension_minutes_per_slice'].includes(key))) return null
   const budgets = {
     max_slices: value.budgets.max_slices ?? plan.slices?.length,
     max_rework_per_slice: value.budgets.max_rework_per_slice ?? 0,
-    max_minutes_per_slice: value.budgets.max_minutes_per_slice ?? 60
+    max_minutes_per_slice: value.budgets.max_minutes_per_slice ?? 60,
+    // The owner ceiling for Lead time extensions (V4 loosening P2); 0 = none.
+    max_extension_minutes_per_slice: value.budgets.max_extension_minutes_per_slice ?? 0
   }
   if (!Number.isInteger(budgets.max_slices) || budgets.max_slices < 1 ||
       !Number.isInteger(budgets.max_rework_per_slice) || budgets.max_rework_per_slice < 0 || budgets.max_rework_per_slice > 3 ||
-      !Number.isInteger(budgets.max_minutes_per_slice) || budgets.max_minutes_per_slice < 5 || budgets.max_minutes_per_slice > 240) return null
+      !Number.isInteger(budgets.max_minutes_per_slice) || budgets.max_minutes_per_slice < 5 || budgets.max_minutes_per_slice > 240 ||
+      !Number.isInteger(budgets.max_extension_minutes_per_slice) || budgets.max_extension_minutes_per_slice < 0 || budgets.max_extension_minutes_per_slice > 480) return null
   return { budgets, lead_vendor: value.lead_vendor }
 }
 
-export function extensionInput(value, storyId, plan) {
+/**
+ * The owner ceiling for Lead time extensions of the current slice: `granted` is the sum of every grant (Plan `time_extensions` of the
+ * authorization and registry `timeExtensions` of a chain Story) for `sliceId`.
+ */
+export function extensionLedger(authority, record, sliceId) {
+  const ceiling = authority?.budgets?.max_extension_minutes_per_slice ?? 0
+  const granted = [...(authority?.time_extensions ?? []), ...(record?.timeExtensions ?? [])]
+    .filter(item => item?.slice_id === sliceId).reduce((sum, item) => sum + (Number(item.minutes) || 0), 0)
+  return { ceiling, granted, remaining: Math.max(0, ceiling - granted) }
+}
+
+/** `options.ceiling`: a Lead extension, refused past the owner ceiling (EXTENSION_CEILING_EXCEEDED). The owner's own extension is unbounded. */
+export function extensionInput(value, storyId, plan, options = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).length !== 4 || Object.keys(value).some(key => !['action', 'story_id', 'slice_id', 'minutes'].includes(key)) ||
       value.action !== 'extend_autopilot' || value.story_id !== storyId ||
       !Number.isInteger(value.minutes) || value.minutes < 5 || value.minutes > 240) return { error: 'AUTOPILOT_EXTENSION_INVALID' }
   if (value.slice_id !== plan.current_slice) return { error: 'AUTOPILOT_EXTENSION_SLICE_NOT_CURRENT' }
+  if (options.ceiling === true && value.minutes > extensionLedger(plan.autopilot, options.record, value.slice_id).remaining) return { error: 'EXTENSION_CEILING_EXCEEDED' }
   return { slice_id: value.slice_id, minutes: value.minutes }
 }
 
@@ -141,11 +157,10 @@ function sameAutopilotRecord(left, right) {
   return JSON.stringify(stable(left)) === JSON.stringify(stable(right))
 }
 
-// The latest owner extension for the current slice opens a fresh time window
-// from when it was granted; without one the window starts at the slice's first
-// commit.
-function sliceTimeWindow(authority, sliceId) {
-  const granted = (authority.time_extensions ?? []).filter(item => item?.slice_id === sliceId)
+// The latest extension for the current slice (an owner grant in the Plan, or a Lead grant in the registry record of a chain Story)
+// opens a fresh time window from when it was granted.
+function sliceTimeWindow(authority, sliceId, record = null) {
+  const granted = [...(authority.time_extensions ?? []), ...(record?.timeExtensions ?? [])].filter(item => item?.slice_id === sliceId)
     .sort((left, right) => Date.parse(left.granted_at) - Date.parse(right.granted_at)).at(-1)
   return granted ? { start: Date.parse(granted.granted_at), minutes: granted.minutes, extended_at: granted.granted_at } : null
 }
@@ -163,6 +178,7 @@ function authorityYaml(record) {
     '  budgets:', `    max_slices: ${record.budgets.max_slices}`,
     `    max_rework_per_slice: ${record.budgets.max_rework_per_slice}`,
     `    max_minutes_per_slice: ${record.budgets.max_minutes_per_slice}`,
+    ...(record.budgets.max_extension_minutes_per_slice > 0 ? [`    max_extension_minutes_per_slice: ${record.budgets.max_extension_minutes_per_slice}`] : []),
     `  lead_vendor: ${record.lead_vendor}`, '  revoked: false'].join('\n')
 }
 
@@ -624,7 +640,9 @@ function recoveryPending(root, storyId) {
   return false
 }
 
-function autopilotBudgetSnapshot(root, plan) {
+// V4 loosening P1: the slice time budget counts active minutes from the registry activity ledger (fed by driver heartbeats),
+// since the latest owner extension when there is one. A Story with no activity yet counts 0, never wall-clock time.
+function autopilotBudgetSnapshot(root, plan, record = null) {
   const authority = plan.autopilot
   const maxSlices = authority.budgets.max_slices
   const maxRework = authority.budgets.max_rework_per_slice
@@ -636,11 +654,9 @@ function autopilotBudgetSnapshot(root, plan) {
   const attemptId = currentAttempt(slice)
   const reworkUsed = Math.max(0, attemptId - 1)
   const first = firstSliceCommit(root, authority.authorized_head, slice)
-  const extensionWindow = sliceTimeWindow(authority, plan.current_slice)
+  const extensionWindow = sliceTimeWindow(authority, plan.current_slice, record)
   const maxMinutes = extensionWindow?.minutes ?? authority.budgets.max_minutes_per_slice
-  const elapsedMinutes = extensionWindow
-    ? Math.max(0, (Date.now() - extensionWindow.start) / 60000)
-    : first ? Math.max(0, (Date.now() - first.timestamp * 1000) / 60000) : 0
+  const elapsedMinutes = activeMinutes(record, plan.current_slice, extensionWindow ? extensionWindow.start : 0)
   return {
     slices: {
       used: checkpointedSlices,
@@ -657,7 +673,8 @@ function autopilotBudgetSnapshot(root, plan) {
       max_minutes: maxMinutes,
       remaining_minutes: Math.max(0, maxMinutes - elapsedMinutes),
       first_commit: first?.commit ?? null,
-      ...(extensionWindow ? { extended_at: extensionWindow.extended_at } : {})
+      ...(extensionWindow ? { extended_at: extensionWindow.extended_at } : {}),
+      extension: extensionLedger(authority, record, plan.current_slice)
     }
   }
 }
@@ -687,6 +704,42 @@ export function phaseBoundary(plan) {
 }
 
 /**
+ * The authority a Story runs under: its Plan `autopilot` record, or else the covering chain authorization of a Story started in chain
+ * mode (budgets from its entry, counted from the chain base). Returns `{ authority, kind }` or `{ reasons }`.
+ */
+function resolveAuthority(root, storyId, plan) {
+  let authority = plan.autopilot
+  let kind = 'autopilot'
+  if (!authority) {
+    const start = storyChainStart(root, storyId)
+    const coverage = start ? storyChainCoverage(root, storyId, plan.story?.normative_digest) : null
+    if (!coverage?.covered) return { reasons: coverage?.reasons?.includes('CHAIN_REVOKED') ? ['REVOKED'] : ['NO_AUTHORIZATION'] }
+    const budgets = normalizeChainBudgets(coverage.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
+    if (!budgets) return { reasons: ['CHAIN_BUDGETS_INVALID'] }
+    authority = { budgets, authorized_head: start.chainBaseCommit, revoked: false }
+    kind = 'chain'
+  }
+  return authority.revoked === true ? { reasons: ['REVOKED'] } : { authority, kind }
+}
+
+/**
+ * What the Lead may do on its own under the Story's authorization (V4 loosening P2): the authority, its kind, and the budget snapshot
+ * (rework used/remaining, time and the extension ceiling). `{ status: 'READY', kind, authority, budgets }` or `{ status: 'BLOCKED', reasons }`.
+ */
+export function leadAuthority(root, storyId) {
+  try {
+    const relative = planRelative(storyId)
+    if (!existsSync(path.join(root, relative))) return { status: 'BLOCKED', reasons: ['PLAN_MISSING'] }
+    const plan = frontmatter(readFileSync(path.join(root, relative), 'utf8'))
+    const resolved = resolveAuthority(root, storyId, plan)
+    if (resolved.reasons) return { status: 'BLOCKED', reasons: resolved.reasons }
+    const loaded = readRegistryRecord(root, storyId)
+    const record = loaded.status === 'READY' ? loaded.record : null
+    return { status: 'READY', reasons: [], kind: resolved.kind, authority: resolved.authority, record, budgets: autopilotBudgetSnapshot(root, { ...plan, autopilot: resolved.authority }, record) }
+  } catch (error) { return { status: 'ERROR', reasons: [error.message] } }
+}
+
+/**
  * Read the durable Story state that governs the next autopilot step. This
  * intentionally does not call runV4Story: status is a read-only admission
  * check and must not create observations or infer in-memory verification
@@ -711,16 +764,9 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration, ses
     // A covering chain authorization acts as the autopilot authorization of a Story started in chain mode (night chain C4a):
     // budgets come from its entry and count from the commit the Story started from. An owner autopilot record, when present,
     // wins and so does its revocation.
-    let authority = plan.autopilot
-    if (!authority) {
-      const start = storyChainStart(root, storyId)
-      const coverage = start ? storyChainCoverage(root, storyId, plan.story?.normative_digest) : null
-      if (!coverage?.covered) return autopilotStatusStop(nextAction, coverage?.reasons?.includes('CHAIN_REVOKED') ? ['REVOKED'] : ['NO_AUTHORIZATION'])
-      const budgets = normalizeChainBudgets(coverage.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
-      if (!budgets) return autopilotStatusStop(nextAction, ['CHAIN_BUDGETS_INVALID'])
-      authority = { budgets, authorized_head: start.chainBaseCommit, revoked: false }
-    }
-    if (authority.revoked === true) return autopilotStatusStop(nextAction, ['REVOKED'])
+    const resolved = resolveAuthority(root, storyId, plan)
+    if (resolved.reasons) return autopilotStatusStop(nextAction, resolved.reasons)
+    const { authority } = resolved
 
     const planCheck = validateStoryPlan(root, storyId)
     const autopilotReasons = planCheck.reasons.filter(reason => reason.startsWith('AUTOPILOT_'))
@@ -737,7 +783,7 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration, ses
     if (fence.status !== 'READY') return autopilotStatusStop(nextAction, fence.reasons)
     const lead = fence.record.lead
     if (lead.sessionId !== session) return autopilotStatusStop(nextAction, ['SESSION_NOT_LEAD'])
-    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority })
+    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority }, fence.record)
     if (nextAction?.kind === 'complete_story') return autopilotStatusStop(nextAction, ['HUMAN_GATE'], budgetsRemaining)
     if (!AUTOPILOT_STATUS_ACTIONS.has(nextAction?.kind)) {
       return autopilotStatusStop(nextAction, ['ACTION_NOT_AUTOPILOT_ALLOWED'], budgetsRemaining)

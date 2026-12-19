@@ -10,7 +10,7 @@ import { createCompletionFixture } from './completion-fixture.mjs'
 import { frontmatter, validate as readPlan, validateAutopilot } from './check-story-plan.mjs'
 import { readReceipt, receiptDigest, REWORK_RECEIPT_READERS } from './check-artifact-contract.mjs'
 import { validateFinalizationReceipt } from './finalization-contract.mjs'
-import { reviewReceiptDialect } from './v4-finalization-contract.mjs'
+import { reviewReceiptDialect } from './finalization-contract.mjs'
 import { recordAutopilot } from './v4-story-runner.mjs'
 import { recordHumanApproval } from './complete-story.mjs'
 import { inspectCompletion } from './check-story-completion.mjs'
@@ -102,7 +102,7 @@ test('Plan helper schema versions and nested authority records have readers', ()
         { ...plan.autopilot, schema_version: version(match[1]) }), [], 'autopilot writer version has a reader')
     }
     writeFileSync(f.paths.plan, readFileSync(f.paths.plan, 'utf8').replace('schema_version: 2', 'schema_version: 99'))
-    assert.ok(readPlan(f.root, '9.1').reasons.includes('UNSUPPORTED_SCHEMA'))
+    assert.ok(readPlan(f.root, '9.1').reasons.includes('PLAN_SCHEMA_UNSUPPORTED'))
   } finally { f.cleanup() }
   const completion = createCompletionFixture()
   try {

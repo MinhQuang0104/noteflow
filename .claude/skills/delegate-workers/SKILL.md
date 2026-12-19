@@ -20,10 +20,13 @@ owner can watch it.
 
 ## Hard rules
 
-- **Visible only.** Start workers with `orca orchestration worker-start`, which
-  opens each worker as its own Orca tab (terminal or chat, per the owner's
-  Chat | CLI setting). Never use the Agent / Task tool (background subagents)
-  to delegate, unless the owner asks for it in that conversation.
+- **Visible CLI workers only.** Every worker is a Claude Code CLI session in its
+  own Orca terminal tab: launch the terminal first (`orca worktree create ...
+  --surface terminal` or `orca agent launch ... --surface terminal`), then run
+  `orca orchestration worker-start --terminal <handle>` on it (step 3). Never
+  use a plain `worker-start` without `--terminal`, which opens the chat UI, and
+  never use the Agent / Task tool (background subagents) to delegate, unless
+  the owner asks for it in that conversation.
 - **Wait, don't poll.** After starting workers, end the turn. Orca wakes this
   session with `worker_done`, `question` or `escalation`. Never loop
   `check`, `terminal read` or `worker-read` while a worker runs.
@@ -32,7 +35,8 @@ owner can watch it.
   `scripts/local.ps1 test|e2e`, Playwright). The Lead runs at most one heavy
   suite after review, as AGENTS.md "Heavy tests" says.
 - **Writes happen in a worker's own worktree**, never in the canonical
-  `develop` checkout. Read-only work may use `--worktree current`.
+  `develop` checkout. Read-only work may reuse an existing worktree
+  (`orca agent launch ... --worktree path:<wt>`).
 - At most about 4 workers at once.
 
 ## When to delegate
@@ -63,19 +67,29 @@ workers; keep dependent steps in one worker.
 2. **Write one spec file per worker** in this session's scratchpad (never in
    the repo), from the template below. Make it self-contained: exact paths,
    what is already known, so the worker does not re-explore.
-3. **Start.** One worker:
+3. **Start** (always a CLI terminal, two stages). First create the worker's
+   terminal. For a write task create the worktree with its terminal:
 
    ```text
-   orca orchestration worker-start --environment local --agent claude --model <id> [--effort medium] --spec-file <spec.md> --task-title "<short title>" --worktree <current | new-child --name <slug>> --json
+   orca worktree create --repo path:<canonical> --name <slug> --base-branch <base> --branch arch/<slug> --setup skip --agent claude --model <id> [--effort medium] --surface terminal --json
    ```
 
-   For a write task use `--worktree new-child --name <slug>` (a new Git
-   worktree under this one) or `--worktree path:<existing arch/* worktree>`.
-   For 2–4 workers start them from ONE shell command, each with its own
-   receipt file: get the form with
-   `orca skills get orchestration --reference parallel-start.md`.
-   If a start fails, do not rerun it; follow the receipt (`failedStage`,
-   `next`).
+   or, for an existing worktree:
+
+   ```text
+   orca agent launch --agent claude --worktree path:<wt> --model <id> --effort medium --surface terminal --json
+   ```
+
+   Then find the terminal handle with `orca terminal list --worktree path:<wt>`
+   and bind the worker to it:
+
+   ```text
+   orca orchestration worker-start --environment local --terminal <handle> --spec-file <spec.md> --task-title "<short title>" --json
+   ```
+
+   Do not pass `--model` with `--terminal`: the model was fixed at launch. For
+   2–4 workers repeat both stages per worker. If a start fails, do not rerun
+   it; follow the receipt (`failedStage`, `next`).
 4. **Tell the owner** in one or two lines which workers started (title, model,
    worktree), then end the turn.
 5. **On wake.** Answer a `question` with `orca orchestration reply` when the
@@ -84,7 +98,9 @@ workers; keep dependent steps in one worker.
    read the worker's summary, inspect `git -C <worktree> diff --stat` and the
    diff of the files that matter, and rerun the focused checks once yourself.
    Send fixes back with `orca orchestration send --to dispatch:<id>` instead
-   of redoing the work.
+   of redoing the work. A worker that stops at a usage limit resumes on its own
+   after the reset, so do not restart it. If a worker ends its turn without
+   `worker_done`, answer it with `orca orchestration send --to dispatch:<id>`.
 6. **Report** per worker: outcome, evidence (commands and exit codes), what
    you changed or rejected, open items. Commit, push and the PR stay with the
    Lead under the normal branching rules, after the owner's go-ahead where
@@ -114,6 +130,6 @@ command with its exit code, anything unfinished or uncertain. Ask with
 
 ## Cleanup
 
-Finished workers close their own tabs. A `new-child` worktree stays until its
+Finished workers close their own tabs. A worker worktree stays until its
 branch is merged or dropped; remove it (with `orca worktree rm`) only after
 the owner agrees.

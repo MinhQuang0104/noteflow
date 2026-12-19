@@ -34,7 +34,7 @@ test('unsupported registry versions refuse every operation and preserve the reco
       writeFileSync(recordPath(f), JSON.stringify({ ...record, schemaVersion }))
       const bytes = readFileSync(recordPath(f), 'utf8')
       const operations = [
-        ['status'], claimArgs(f.root), ['policy-drift', '9.1'],
+        ['status'], claimArgs(f.root),
         ['claim', '9.1', '--takeover', '--lead-vendor', 'claude', '--session', 'replacement'],
         ['heartbeat', '9.1', '--generation', '1', '--state', 'REVIEWING'],
         ...['merged', 'abort', 'orphaned'].map(disposition => ['release', '9.1', '--generation', '1', `--${disposition}`])
@@ -160,6 +160,20 @@ test('release abort archives only the record and merged release removes it', () 
   } finally { f.cleanup() }
 })
 
+test('a claim record without controlPlaneCommit is still readable, the field is informational', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).status, 'APPLIED')
+    const record = JSON.parse(readFileSync(recordPath(f), 'utf8'))
+    delete record.controlPlaneCommit
+    writeFileSync(recordPath(f), JSON.stringify(record))
+    const status = cli(f.root, ['status', '--json'])
+    assert.equal(status.status, 'READY')
+    assert.equal(status.records.length, 1)
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'REVIEWING']).status, 'APPLIED')
+  } finally { f.cleanup() }
+})
+
 test('claim validates global pointer, checkout, Plan and Windows paths with spaces', () => {
   const f = createV4Fixture()
   try {
@@ -271,106 +285,6 @@ test('owner takeover still requires an idle pointer and a valid Plan in the clai
   } finally { f.cleanup() }
 })
 
-test('policy-drift compares the pinned commit with main and only reports information', () => {
-  const f = createV4Fixture()
-  try {
-    const policies = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
-    for (const relative of policies) {
-      mkdirSync(path.dirname(path.join(f.root, relative)), { recursive: true })
-      writeFileSync(path.join(f.root, relative), 'pinned policy\n')
-    }
-    f.git(['add', '--', ...policies])
-    f.git(['commit', '-m', 'seed policies'])
-    const pin = f.git(['rev-parse', 'HEAD'])
-    f.git(['update-ref', 'refs/heads/develop', pin])
-    f.git(['checkout', '-b', 'story-9-1'])
-    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
-    const bytes = readFileSync(recordPath(f), 'utf8')
-    assert.equal(cli(f.root, ['policy-drift', '9.1']).status, 'NONE')
-    for (const relative of policies) writeFileSync(path.join(f.root, relative), 'new policy\n')
-    f.git(['add', '--', ...policies])
-    f.git(['commit', '-m', 'advance policy'])
-    const latest = f.git(['rev-parse', 'HEAD'])
-    assert.equal(cli(f.root, ['policy-drift', '9.1']).status, 'NONE', 'current Story HEAD must not replace the pinned policy')
-    f.git(['update-ref', 'refs/heads/develop', latest])
-    const result = cli(f.root, ['policy-drift', '9.1'])
-    assert.equal(result.code, 0)
-    assert.equal(result.status, 'INFO_DRIFT')
-    assert.deepEqual(result.paths, policies.sort())
-    assert.equal(result.controlPlaneCommit, pin)
-    assert.equal(result.canonicalMain, latest)
-    assert.equal(result.canonicalBranch, 'develop')
-    assert.equal(readFileSync(recordPath(f), 'utf8'), bytes)
-    assert.equal(f.git(['rev-parse', 'HEAD']), latest)
-    assert.deepEqual(f.gitStatus(), [])
-  } finally { f.cleanup() }
-})
-
-test('policy-drift measures drift against the integration branch and ignores changes on main', () => {
-  const f = createV4Fixture()
-  try {
-    const policies = ['AGENTS.md', '.agents/routing/task-router.md', '.agents/skills/v4-story-runner/SKILL.md', '.agents/policies/orchestration-v3.md']
-    for (const relative of policies) {
-      mkdirSync(path.dirname(path.join(f.root, relative)), { recursive: true })
-      writeFileSync(path.join(f.root, relative), 'pinned policy\n')
-    }
-    f.git(['add', '--', ...policies])
-    f.git(['commit', '-m', 'seed policies'])
-    const pin = f.git(['rev-parse', 'HEAD'])
-    f.git(['update-ref', 'refs/heads/develop', pin])
-    f.git(['checkout', '-b', 'story-9-1'])
-    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
-    for (const relative of policies) writeFileSync(path.join(f.root, relative), 'main-only policy\n')
-    f.git(['add', '--', ...policies])
-    f.git(['commit', '-m', 'advance main only'])
-    const mainHead = f.git(['rev-parse', 'HEAD'])
-    f.git(['update-ref', 'refs/heads/main', mainHead])
-    const noDrift = cli(f.root, ['policy-drift', '9.1'])
-    assert.equal(noDrift.code, 0)
-    assert.equal(noDrift.status, 'NONE')
-    assert.deepEqual(noDrift.paths, [])
-    assert.equal(noDrift.canonicalMain, pin)
-    assert.equal(noDrift.canonicalBranch, 'develop')
-
-    for (const relative of policies) writeFileSync(path.join(f.root, relative), 'develop policy\n')
-    f.git(['add', '--', ...policies])
-    f.git(['commit', '-m', 'advance develop'])
-    const developHead = f.git(['rev-parse', 'HEAD'])
-    f.git(['update-ref', 'refs/heads/develop', developHead])
-    const drift = cli(f.root, ['policy-drift', '9.1'])
-    assert.equal(drift.code, 0)
-    assert.equal(drift.status, 'INFO_DRIFT')
-    assert.deepEqual(drift.paths, policies.sort())
-    assert.equal(drift.controlPlaneCommit, pin)
-    assert.equal(drift.canonicalMain, developHead)
-    assert.equal(drift.canonicalBranch, 'develop')
-  } finally { f.cleanup() }
-})
-
-test('policy-drift treats paths absent from both policy commits as unchanged', () => {
-  const f = createV4Fixture()
-  try {
-    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
-    const result = cli(f.root, ['policy-drift', '9.1'])
-    assert.equal(result.code, 0)
-    assert.equal(result.status, 'NONE')
-    assert.deepEqual(result.paths, [])
-  } finally { f.cleanup() }
-})
-
-test('policy-drift succeeds when inspected root lacks branching.json (legacy worktree)', () => {
-  const f = createV4Fixture()
-  try {
-    const branchingPath = path.join(f.root, '.agents/config/branching.json')
-    if (existsSync(branchingPath)) unlinkSync(branchingPath)
-    assert.equal(cli(f.root, claimArgs(f.root)).code, 0)
-    const result = cli(f.root, ['policy-drift', '9.1'])
-    assert.equal(result.code, 0)
-    assert.equal(result.status, 'NONE')
-    assert.equal(result.canonicalBranch, 'develop')
-  } finally { f.cleanup() }
-})
-
 test('heartbeat accepts PR_OPEN state', () => {
   const f = createV4Fixture()
   try {
@@ -428,5 +342,51 @@ test('link-detour refuses Story, integration and unknown branches, malformed inp
       writeFileSync(recordPath(f), JSON.stringify({ ...JSON.parse(bytes), detours }))
       assert.deepEqual(cli(f.root, ['status']).reasons, ['REGISTRY_RECORD_INVALID'])
     }
+  } finally { f.cleanup() }
+})
+
+test('the activity ledger: --active-ms is recorded with its slice and capped, a working-to-working gap is capped at 15 minutes, BLOCKED and idle states add nothing', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).status, 'APPLIED')
+    const read = () => JSON.parse(readFileSync(recordPath(f), 'utf8'))
+    assert.equal(read().activity, undefined)
+    // A driver-measured session: 7 minutes of slice A.
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'A', '--active-ms', '420000']).status, 'APPLIED')
+    assert.deepEqual(read().activity.map(item => [item.slice, item.ms]), [['A', 420000]])
+    // An absurd measurement is capped at 4 hours.
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'A', '--active-ms', String(30 * 3600 * 1000)])
+    assert.equal(read().activity.at(-1).ms, 4 * 3600 * 1000)
+    // Without --active-ms an idle gap since the last working heartbeat counts at most 15 minutes.
+    const record = read()
+    record.heartbeatAt = new Date(Date.now() - 3 * 3600 * 1000).toISOString()
+    writeFileSync(recordPath(f), JSON.stringify(record))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'REVIEWING', '--slice', 'A'])
+    assert.equal(read().activity.at(-1).ms, 15 * 60 * 1000)
+    // BLOCKED adds nothing, and neither does the next heartbeat after it (the previous state was not working).
+    const count = read().activity.length
+    const blocked = read()
+    blocked.heartbeatAt = new Date(Date.now() - 20 * 60 * 1000).toISOString()
+    writeFileSync(recordPath(f), JSON.stringify(blocked))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'BLOCKED'])
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING'])
+    assert.equal(read().activity.length, count)
+    // Invalid input is refused without touching the record.
+    assert.equal(cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--active-ms', '-5']).status, 'INVALID')
+    assert.equal(cli(f.root, ['status', '--json']).status, 'READY')
+  } finally { f.cleanup() }
+})
+
+test('the activity ledger keeps the last 200 entries', () => {
+  const f = createV4Fixture()
+  try {
+    assert.equal(cli(f.root, claimArgs(f.root)).status, 'APPLIED')
+    const record = JSON.parse(readFileSync(recordPath(f), 'utf8'))
+    record.activity = Array.from({ length: 200 }, (_, index) => ({ at: '2026-12-01T00:00:00.000Z', slice: 'A', ms: index + 1 }))
+    writeFileSync(recordPath(f), JSON.stringify(record))
+    cli(f.root, ['heartbeat', '9.1', '--generation', '1', '--state', 'IMPLEMENTING', '--slice', 'B', '--active-ms', '1000'])
+    const after = JSON.parse(readFileSync(recordPath(f), 'utf8')).activity
+    assert.equal(after.length, 200)
+    assert.deepEqual([after[0].ms, after.at(-1).slice], [2, 'B'])
   } finally { f.cleanup() }
 })

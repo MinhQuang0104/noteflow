@@ -88,6 +88,28 @@ test('routes mapped-only, unmapped-only, and mixed scope without dropping change
   }
 })
 
+// V4 loosening P3: a soft-admitted test file needs no recipe coverage; other unmapped paths still do.
+test('soft-admitted changed paths are not UNMAPPED_CHANGED_PATH', () => {
+  const fixture = createRegistryFixture()
+  try {
+    const soft = file => file === 'tests/e2e/quick-note.spec.ts'
+    const admitted = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'tests/e2e/quick-note.spec.ts'], { subject: 'fixture', soft })
+    assert.equal(admitted.status, 'PASS')
+    assert.deepEqual(admitted.changedPaths, ['src/a.ts', 'tests/e2e/quick-note.spec.ts'])
+    assert.deepEqual(admitted.unmatchedPaths, [])
+    assert.equal(admitted.escalationReasons.includes('UNMAPPED_CHANGED_PATH'), false)
+
+    const other = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'src/unknown.ts'], { subject: 'fixture', soft })
+    assert.deepEqual(other.unmatchedPaths, ['src/unknown.ts'])
+    assert.ok(other.escalationReasons.includes('UNMAPPED_CHANGED_PATH'))
+
+    const without = verifyChangedPaths(fixture.root, 'auto', ['src/a.ts', 'tests/e2e/quick-note.spec.ts'], { subject: 'fixture' })
+    assert.ok(without.escalationReasons.includes('UNMAPPED_CHANGED_PATH'))
+  } finally {
+    fixture.cleanup()
+  }
+})
+
 test('aggregates multiple recipes, preserves raw recipe output, and deduplicates shared checks', () => {
   const fixture = createRegistryFixture()
   try {
@@ -190,6 +212,65 @@ test('anchors changed by an earlier attempt of the slice are expected drift, not
     assert.deepEqual(withPrior.map.expectedChangedAnchors, ['src/a.ts', 'src/c.ts'])
     assert.deepEqual(withPrior.changedPaths, ['src/a.ts'])
     assert.equal(withPrior.status, 'PASS')
+  } finally {
+    fixture.cleanup()
+  }
+})
+
+// V4 loosening P5a: a path inside the slice scope that no map covers maps in memory to the nearest recipe; nothing is written.
+test('derived coverage maps a new in-scope path to the nearest recipe and writes no file', () => {
+  const fixture = createRegistryFixture()
+  try {
+    writeJson(fixture.root, '.agents/features/alpha.json', {
+      schema_version: 2, id: 'alpha', covered_paths: ['src/alpha/a.ts'],
+      anchor_blobs: { 'src/alpha/a.ts': '0000000000000000000000000000000000000000' },
+    })
+    writeJson(fixture.root, '.agents/features/beta.json', {
+      schema_version: 2, id: 'beta', covered_paths: ['src/beta/b.ts'],
+      anchor_blobs: { 'src/beta/b.ts': '1111111111111111111111111111111111111111' },
+    })
+    const read = name => readFileSync(path.join(fixture.root, '.agents/features', name), 'utf8')
+    const before = [read('alpha.json'), read('beta.json')]
+    const options = { subject: 'fixture', sliceScope: ['src/alpha/a.ts', 'src/alpha/new.ts', 'src/gamma/'] }
+
+    const derived = verifyChangedPaths(fixture.root, 'auto', ['src/alpha/a.ts', 'src/alpha/new.ts'], options)
+    assert.equal(derived.status, 'PASS')
+    assert.deepEqual(derived.derived_coverage, [{ path: 'src/alpha/new.ts', recipe: 'alpha' }])
+    assert.deepEqual(derived.unmatchedPaths, [])
+    assert.deepEqual([read('alpha.json'), read('beta.json')], before)
+
+    const outside = verifyChangedPaths(fixture.root, 'auto', ['src/alpha/a.ts', 'src/alpha/other.ts'], options)
+    assert.deepEqual(outside.unmatchedPaths, ['src/alpha/other.ts'])
+    assert.deepEqual(outside.derived_coverage, [])
+    const noShared = verifyChangedPaths(fixture.root, 'auto', ['src/alpha/a.ts', 'src/gamma/x.ts'], options)
+    assert.deepEqual(noShared.unmatchedPaths, ['src/gamma/x.ts'])
+    const noScope = verifyChangedPaths(fixture.root, 'auto', ['src/alpha/a.ts', 'src/alpha/new.ts'], { subject: 'fixture' })
+    assert.deepEqual(noScope.unmatchedPaths, ['src/alpha/new.ts'])
+  } finally {
+    fixture.cleanup()
+  }
+})
+
+test('a missing anchor inside the current slice scope is not MISSING_ANCHOR', () => {
+  const fixture = createRegistryFixture()
+  try {
+    const staleMap = ['node', '-e', 'process.stdout.write(["STALE", "MISSING src/a.ts", "MISSING src/c.ts"].join(String.fromCharCode(10))); process.exit(1)']
+    writeJson(fixture.root, '.agents/features/alpha.json', {
+      schema_version: 2, id: 'alpha', covered_paths: ['src/a.ts', 'src/c.ts'],
+      anchor_blobs: { 'src/a.ts': '0000000000000000000000000000000000000000', 'src/c.ts': '2222222222222222222222222222222222222222' },
+    })
+    writeJson(fixture.root, '.agents/verification/alpha.json', {
+      schema_version: 1, featureId: 'alpha', featureMap: '.agents/features/alpha.json',
+      checks: [{ id: 'map', cwd: '.', argv: staleMap }, { id: 'shared', argv: PASS_COMMAND }],
+    })
+    const inScope = verifyChangedPaths(fixture.root, 'alpha', ['src/a.ts'], { subject: 'fixture', sliceScope: ['src/a.ts', 'src/c.ts'] })
+    assert.equal(inScope.escalationReasons.includes('MISSING_ANCHOR'), false)
+    assert.deepEqual(inScope.map.scopeMissingAnchors, ['src/a.ts', 'src/c.ts'])
+    assert.equal(inScope.status, 'PASS')
+    const partly = verifyChangedPaths(fixture.root, 'alpha', ['src/a.ts'], { subject: 'fixture', sliceScope: ['src/a.ts'] })
+    assert.ok(partly.escalationReasons.includes('MISSING_ANCHOR'))
+    const none = verifyChangedPaths(fixture.root, 'alpha', ['src/a.ts'], { subject: 'fixture' })
+    assert.ok(none.escalationReasons.includes('MISSING_ANCHOR'))
   } finally {
     fixture.cleanup()
   }

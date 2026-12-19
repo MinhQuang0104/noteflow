@@ -43,6 +43,8 @@ function twoStep(root, operation, input, write, fields) {
   const rebuilt = buildLeadPayload(root, operation, '9.1', input)
   assert.equal(rebuilt.preview, true, 'an unchanged payload keeps its preview')
   assert.match(rebuilt.next[0], new RegExp(`--operation ${write} --input `))
+  // P4: the printed command runs the canonical kernel by absolute path, never the Story's branch copy.
+  assert.match(rebuilt.next[0], /^node (?:[A-Za-z]:)?\/.+\/\.agents\/scripts\/v4-story-runner\.mjs run /)
   return { built: rebuilt, result: run(root, write, rebuilt.out, fields) }
 }
 
@@ -170,4 +172,18 @@ test('the lead-payload CLI prints one JSON result with the Runner exit codes', (
   assert.deepEqual(cli('implement', '9.1', '--bogus').reasons, ['LEAD_PAYLOAD_USAGE'])
   assert.deepEqual(cli('implement', '9.1', '--input', 'missing.json').reasons, ['INPUT_INVALID'])
   assert.deepEqual(cli('deploy', '9.1').reasons, ['OPERATION_UNKNOWN'])
+})
+
+test('Lead rework and extend refuse without a valid autopilot or chain authorization, and never write a payload (V4 loosening P2)', () => {
+  const f = verified()
+  try {
+    const finding = { id: 'F-1', class: 'VALID', summary: 'AC-1 has no outcome test', paths: ['src/feature.txt'] }
+    const rework = buildLeadPayload(f.root, 'rework', '9.1', { findingsBy: 'human', findings: [finding] }, { leadGeneration: 1 })
+    assert.equal(rework.status, 'BLOCKED', JSON.stringify(rework))
+    assert.ok(rework.reasons.length >= 1)
+    const extend = buildLeadPayload(f.root, 'extend', '9.1', { minutes: 30 }, { leadGeneration: 1 })
+    assert.equal(extend.status, 'BLOCKED', JSON.stringify(extend))
+    assert.deepEqual(extend.reasons, rework.reasons)
+    assert.equal(buildLeadPayload(f.root, 'rework', '9.1', {}, {}).status, 'BLOCKED')
+  } finally { f.cleanup() }
 })

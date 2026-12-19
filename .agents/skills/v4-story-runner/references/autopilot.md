@@ -4,7 +4,7 @@ Load this reference when preparing an owner-requested autopilot authorization
 or when the Plan carries one.
 
 1. Run `node .agents/scripts/v4-story-runner.mjs autopilot-status <story-id> --expected-head <sha> --session <id> --lead-generation <n>` using the generation returned by this session's claim, resume or owner-approved takeover. `--session` is this session's registry Lead session; Claude passes `"$CLAUDE_CODE_SESSION_ID"`.
-2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. For `BUDGET_TIME`, that decision is the owner's `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now. For `PHASE_BOUNDARY`, see Phase boundaries below.
+2. If the result is `STOP`, report its reason and the exact owner decision needed, then end the turn. `BUDGET_TIME` counts the Story's *active* minutes for the current slice (the registry `activity` ledger fed by driver heartbeats), not wall-clock time, so idle hours between nights never burn it; the Lead may extend within the owner ceiling `max_extension_minutes_per_slice` (see Lead recovery actions below). The extension is `run <id> --expected-head <sha> --extend-autopilot '{"action":"extend_autopilot","story_id":"<id>","slice_id":"<current slice>","minutes":<5-240>}'`, which opens a fresh window for that slice from now (active minutes recorded before the grant no longer count). For `PHASE_BOUNDARY`, see Phase boundaries below.
 3. For `CONTINUE`, load only the one action contract named by the durable Plan.
 4. Run that action to its next durable state, then repeat from `autopilot-status`. The loop never crosses a phase boundary: `PHASE_BOUNDARY` ends this session's work.
 
@@ -125,7 +125,7 @@ owner's takeover decision.
 
 Owner operations are never fenced: `--approve-exact-scope`, `complete_story`,
 `record-owner-review`, `--authorize-autopilot` / `--revoke-autopilot` /
-`--extend-autopilot`, `story-registry.mjs allow-same-session`, and owner
+`--extend-autopilot` (the Lead's own extension within the ceiling goes through `lead-payload.mjs extend`), `story-registry.mjs allow-same-session`, and owner
 or maintenance recovery. Read-only `prepare` and `autopilot-status` are not
 fenced; status still reports claim or generation failures as STOP reasons.
 `complete_story`, owner review and Human Gate remain manual (D-P5-a).
@@ -139,9 +139,25 @@ node .agents/scripts/story-registry.mjs heartbeat <story-id> --generation <n> --
 node .agents/scripts/story-registry.mjs status --json
 ```
 
+`heartbeat` also takes `--slice <id>` and `--active-ms <n>`: the driver passes the measured duration of a child or review session (capped at 4 h) and the registry appends `{at, slice, ms}` to `record.activity` (last 200). Without `--active-ms` a gap since the previous *working* heartbeat counts, capped at 15 minutes; `BLOCKED`, `WAITING_HUMAN` and `PR_OPEN` add nothing. A Story with no activity yet counts 0.
+
 States are `IMPLEMENTING`, `WAITING_WORKER`, `REVIEWING`, `WAITING_HUMAN`,
 `BLOCKED` and `INTEGRATING`. The dashboard derives `STALE?`, `ORPHANED` and
 `WAITING_OWNER`; heartbeat age never grants authority or triggers takeover.
+
+### Resume and reconcile
+
+After any pause (usage limit, crash, closed session, a dead worker) run `node .agents/scripts/v4-reconcile.mjs <story-id> --json` before the next action. It is read-only and returns `{ state, wip: { paths, inScope, outOfScope, digest }, worker: { taskId, liveness }, next }`:
+
+| State | Meaning | Response |
+| --- | --- | --- |
+| `CLEAN` | nothing uncommitted, no worker to supervise | run the next action |
+| `WIP_IN_SCOPE` | uncommitted work inside the slice scope (soft globs and tolerated metadata count) | continue from it; never delete, overwrite or commit it by hand |
+| `WIP_OUT_OF_SCOPE` | a HARD path outside the scope is uncommitted | stop with the path list; nothing is deleted |
+| `WORKER_LIVE` | a worker may still run, or Orca cannot say | keep supervising; never start a second worker |
+| `WORKER_DEAD` | Task without `worker_done`, latest Dispatch not `live`, its terminal absent from `orca terminal list` (15 min grace only if a timestamp exists) | redispatch the same Task with `--resume-wip`; at most 2 restarts per attempt, then `NEEDS_HUMAN` |
+
+The night chain driver runs the same check before every child (`RECONCILE` events); changed WIP counts as progress. A usage-limit pause does not count against the run deadline (cap 8 h per run); when the reset lies past the deadline the run stops with `USAGE_LIMIT_SUSPENDED` and saves `limit-pause.json`, which the next run waits for and clears.
 
 After merge, release the record with
 `node .agents/scripts/story-registry.mjs release <story-id> --generation <n> --merged`.
@@ -167,7 +183,7 @@ node .agents/scripts/story-registry.mjs claim <story-id> --takeover --lead-vendo
 ```
 
 Takeover increments the generation and records the previous vendor, session
-and generation. It preserves the Story's worktree and pinned policy. The new
+and generation. It preserves the Story's worktree. The new
 session uses the returned generation, reloads the Plan and current Git state,
 and resumes from `autopilot-status`; the previous session's writes are refused.
 
@@ -177,8 +193,7 @@ session's context passed the owner's threshold or the session was compacted.
 A Lead never runs it, and the tool never does it for another reason.
 
 When a control-plane detour blocks the Story, the Lead that opens the detour PR
-links it, from the canonical integration branch checkout when the Story's pinned
-registry lacks the command:
+links it, from the canonical integration branch checkout:
 
 ```text
 node .agents/scripts/story-registry.mjs link-detour <story-id> --generation <n> --branch <work-branch> --pr <number>
@@ -188,10 +203,11 @@ The link is append-only and idempotent, refuses Story and integration branches
 (`DETOUR_BRANCH_NOT_ALLOWED`), keeps the generation, and stores no PR state.
 `status --json` returns it in `detours`.
 
+Plan maintenance that only adds scope paths (no removed path, executor change or other slice edit, same normative digest and AC) is a Lead action under an active Plan `autopilot` block (`revoked: false`) as well as under a chain: `v4-plan-maintenance.mjs record` writes the record against the autopilot's `authorized_head`, and a product-intent change is still refused. Consumer test files outside a slice scope need no maintenance: the soft-scope policy admits them (see `worker-executor.md`).
+
 The claim's `declaredScope` is fixed at claim time. After an owner-approved Plan
 maintenance commit adds scope paths, AGY dispatch reports `SCOPE_UNDECLARED`
-until only the owner runs, from the canonical integration branch checkout (a Story pinned
-before this command existed lacks it in its own checkout):
+until only the owner runs, from the canonical integration branch checkout:
 
 ```text
 node .agents/scripts/story-registry.mjs refresh-scope <story-id> --generation <n>
@@ -265,14 +281,16 @@ with held hot paths and resources.
 on its branch; integration merges those entries into the integration branch.
 `complete_story`, owner review and the Human Gate stay manual.
 
-## Pinned policy
+## Canonical kernel
 
-A claimed V4 Auto Story uses the policy at its registry `controlPlaneCommit`.
-Run `node .agents/scripts/story-registry.mjs policy-drift <story-id>` to compare
-`AGENTS.md`, the router, Runner skill and V3 policy with the canonical integration branch.
-`NONE` means unchanged; report `INFO_DRIFT` and its paths as information, then
-continue under the pinned policy until integration adopts the latest integration branch.
-Policy drift does not stop the Story or authorize a policy change in its scope.
+A Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story
+worktree; its branch copy of `.agents/scripts` never executes. The commands a child or Lead copies
+name that kernel (`node <kernel>/<script>.mjs`): the driver writes them into the child brief and
+writes `<runDir>/settings.json` with the same absolute paths, so the relative `node .agents/scripts/`
+spelling is denied for a child. An interactive Lead may use either spelling. The registry
+`controlPlaneCommit` is informational only. Report stale policy (`AGENTS.md`, router, Runner skill)
+against the canonical integration branch as information; it does not stop the Story. A Plan whose
+`schema_version` the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED`.
 
 ## The verify step
 
@@ -411,3 +429,13 @@ checkout|rebase|branch -D` keep prompting. Pushes to `develop`/`main`/`prod` and
 must never be allowed. Add a Story's own declared
 verification commands (for example its `npm`/`php artisan test` lines) per
 Story rather than broad `npm *` or `php *` entries.
+
+## Lead recovery actions
+
+Under a valid Plan `autopilot` authorization or chain coverage the Lead (or the chain driver) may do three recoveries without the owner. Each is recorded as a `leadActions` entry in the registry record and listed in the chain report ("Lead actions"):
+
+- **Rework** within `max_rework_per_slice`: `lead-payload.mjs rework <id> --input <json> --lead-generation <n>` builds the `prepare-rework`/`apply-rework` payload (one shared builder with the driver and `owner-payload.mjs`) and a `record-action REWORK` command. The findings must come from an independent review (AI reviewer or human); the Lead's own review of a Lead-authored slice is refused (`REWORK_SELF_REVIEW_FORBIDDEN`), a spent budget is `BUDGET_REWORK`, and the kernel policy must still decide `REWORK`.
+- **Claim scope** derived from the committed Plan: `story-registry.mjs refresh-scope <id> --generation <n> --derive` accepts additions and removals, needs the authorization (`DERIVE_NOT_AUTHORIZED`) and a committed Plan (`PLAN_UNCOMMITTED`), keeps conflict checks against other claims, and needs no maintenance record. `checkSlice` no longer compares against a frozen `declaredScope`.
+- **Time extension** up to the owner ceiling `max_extension_minutes_per_slice` (0–480; absent or 0 means none; `authorize-chain` and `owner-payload.mjs authorize` default to 120): `lead-payload.mjs extend <id> --minutes <5-240> --lead-generation <n>`, then `story-registry.mjs record-action <id> --generation <n> --kind EXTEND --detail '{...}'`. Past the ceiling is `EXTENSION_CEILING_EXCEEDED`. The chain driver extends once before parking on `BUDGET_TIME`.
+
+The owner keeps `owner-payload.mjs`, authorize/revoke, the ceiling itself and the Human Gate; `.claude/settings.json` and the overnight deny rules are unchanged.
