@@ -279,3 +279,21 @@ test('builder keeps the Antigravity contract and emits no launch for an agy slic
     assert.match(readFileSync(out, 'utf8'), /V3\.2 Antigravity loop; Run run-1/)
   } finally { fixture.cleanup() }
 })
+
+test('--resume-wip adds the resumed-work section and changes nothing else about the contract', () => {
+  const { fixture, preamble, expectedHead } = agyFixture()
+  try {
+    const out = path.join(fixture.root, '.orca-contract', 'contract.md')
+    const plain = run(fixture, buildArgs(fixture, preamble, out, expectedHead))
+    assert.equal(plain.status, 0, JSON.stringify(plain))
+    const plainBytes = readFileSync(out, 'utf8')
+    assert.doesNotMatch(plainBytes, /Resumed work/)
+    const resumed = run(fixture, [...buildArgs(fixture, preamble, out, expectedHead), '--resume-wip'])
+    assert.equal(resumed.status, 0, JSON.stringify(resumed))
+    const bytes = readFileSync(out, 'utf8')
+    assert.ok(bytes.startsWith(plainBytes))
+    assert.match(bytes.slice(plainBytes.length), /## Resumed work[^]*earlier work[^]*continue from them, do not redo them, and stay within the expected scope/)
+    assert.notEqual(resumed.json.contract_sha256, plain.json.contract_sha256)
+    assert.deepEqual(resumed.json.allow, plain.json.allow)
+  } finally { fixture.cleanup() }
+})

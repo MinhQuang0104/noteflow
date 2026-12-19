@@ -232,13 +232,21 @@ chain-authorized Story:
 
 ## 8. Usage limit (NC-7)
 
-Headless children end when the account hits its usage limit; today the driver
-stops that Story with `CHILD_ENDED:<reason>`. In chain mode the driver
-recognizes the limit result, waits until the reset time it reports (or polls
-rarely with backoff when none is given), and reruns the same action with a
-fresh child. Partial uncommitted work from the ended child is kept only if the
-resume guidance (MVP §11.4 item 4) accepts it; otherwise the run parks the
-Story with the inventory listed.
+Headless children end when the account hits its usage limit. In chain mode the
+driver (`withUsageLimit`) recognizes the limit result, waits until the reset time
+it reports (or backs off 15/30/60 min when none is given), and reruns the same
+action with a fresh child. The pause is not run time: after each sleep the run
+deadline moves by the time slept (cap 8 h of pauses per run). When the reset lies
+past the deadline, or the pauses would pass the cap, the run stops with
+`USAGE_LIMIT_SUSPENDED` (a run stop, not a Story park) and writes
+`<git-common-dir>/noteflow-v4-runs/limit-pause.json` (`resetAt`, `story`, `label`);
+a later `run --chain` waits until `resetAt` before its first child and clears the
+file. Partial uncommitted work from the ended child is kept: before every child the
+driver reconciles (`v4-reconcile.mjs`): in-scope WIP is continued by the next
+child, changed WIP counts as progress, WIP outside the scope parks the Story with
+the path list, and a dead worker is redispatched on its Task (≤ 2 restarts per
+attempt). The slice time budget counts active minutes from the registry ledger, so
+pauses and idle nights never burn it.
 
 ## 9. Safety model
 

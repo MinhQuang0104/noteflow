@@ -21,6 +21,7 @@
       "Bash(node .agents/scripts/check-worker-scope.mjs *)",
       "Bash(node .agents/scripts/move-worker-contract.mjs *)",
       "Bash(node .agents/scripts/story-scope.mjs *)",
+      "Bash(node .agents/scripts/v4-reconcile.mjs *)",
       "Bash(node .agents/scripts/story-registry.mjs heartbeat *)",
       "Bash(node .agents/scripts/story-registry.mjs status *)",
       "Bash(orca orchestration *)",

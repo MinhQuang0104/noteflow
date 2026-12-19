@@ -55,7 +55,10 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
   const documented = JSON.parse(/Claude Code `\.claude\/settings\.json`[\s\S]*?```json\s*([\s\S]*?)```/
     .exec(raw('.agents/skills/v4-story-runner/references/autopilot.md'))[1])
   const settings = JSON.parse(raw('.claude/settings.json'))
-  assert.deepEqual(settings, documented)
+  // P4: the one extra allow is the absolute canonical-kernel form of the documented relative `node .agents/scripts/*` rule.
+  const kernelRule = 'Bash(node */.agents/scripts/*)'
+  assert.equal(settings.permissions.allow.filter(entry => entry === kernelRule).length, 1)
+  assert.deepEqual({ ...settings, permissions: { ...settings.permissions, allow: settings.permissions.allow.filter(entry => entry !== kernelRule) } }, documented)
   for (const entry of settings.permissions.allow) {
     if (entry.startsWith('Bash(git push origin ')) {
       assert.match(entry, /^Bash\(git push origin (feature|docs|chore|arch|fix)\/\*\)$/, entry)

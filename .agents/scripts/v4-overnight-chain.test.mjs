@@ -10,7 +10,7 @@ import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
-import { DEFAULT_STORIES, NOW, PLAN, cont, gate, implement, ok, planText, review, sh, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
+import { DEFAULT_STORIES, NOW, PLAN, cont, gate, implement, leaveWip, ok, planText, review, sh, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
 import { reviewPrepPrompt, addCost, costsByKind, buildReworkPlanTemplate, buildReworkRequest, detectUsageLimit, renderChainReport, runChain, usageWaitMs, yamlLines } from './v4-overnight-chain.mjs'
 
 // Night chain C4b: the chain driver with real git and every external (claude, orca, docker, the registry, the Runner and the
@@ -317,7 +317,7 @@ test('a child that ends at the usage limit is waited out until the stated reset,
   assert.ok(w.clock.sleeps.every(ms => ms <= 30 * 60 * 1000))
   const pause = w.report.events.find(event => event.kind === 'USAGE_LIMIT_PAUSE')
   assert.deepEqual([pause.story, pause.action, pause.attempt, pause.waitMinutes], ['9.1', 'implement_slice', 1, 121])
-  assert.match(w.lastChildPrompt, /ended at the account usage limit/)
+  assert.match(w.lastChildPrompt, /v4-reconcile\.mjs.*WIP_IN_SCOPE/)
   assert.equal(w.story('9.1').actions.length, 1)
 })
 
@@ -343,16 +343,133 @@ test('a usage limit in the AI reviewer is a pause, not a failure', t => {
   assert.deepEqual(w.report.events.filter(event => event.kind === 'USAGE_LIMIT_PAUSE').map(event => [event.action, event.waitMinutes]), [['ai-review/A', 15]])
 })
 
-test('a usage limit whose wake-up lies past the deadline stops the run instead of waiting', t => {
-  const w = world(t, { deadlineHours: 0.2 })
+test('a usage limit whose wake-up lies past the deadline suspends the run and saves the reset; a later run waits for it and clears the file', t => {
+  const w = world(t, { deadlineHours: 0.2, stories: [DEFAULT_STORIES[0]] })
   w.statuses('9.1', cont())
   w.script.children.push({ raw: ok(JSON.stringify({ is_error: true, result: 'usage limit reached', terminal_reason: 'api_error' })) })
-  w.script.registry['story-registry.mjs:status'] = undefined
   w.run()
   assert.equal(w.clock.sleeps.length, 0)
-  assert.ok(w.report.events.some(event => event.kind === 'USAGE_LIMIT_DEADLINE'))
-  assert.equal(w.story('9.1').outcome, 'UNFINISHED')
-  assert.equal(w.story('9.2'), undefined)
+  assert.equal(w.result.status, 'RUN_STOPPED')
+  assert.deepEqual(w.report.runStop, ['USAGE_LIMIT_SUSPENDED'])
+  assert.ok(w.report.events.some(event => event.kind === 'USAGE_LIMIT_SUSPENDED'))
+  assert.equal(w.report.events.some(event => event.kind === 'USAGE_LIMIT_DEADLINE'), false)
+  const file = path.join(w.root, '.git/noteflow-v4-runs/limit-pause.json')
+  const saved = JSON.parse(readFileSync(file, 'utf8'))
+  assert.equal(saved.story, '9.1')
+  assert.equal(saved.label, 'implement_slice')
+  assert.equal(Date.parse(saved.resetAt), NOW.getTime() + 15 * 60 * 1000)
+  assert.equal(w.registry.has('9.1'), true)
+
+  // The next run: it waits for the saved reset before any child, extends its deadline by the wait, and clears the file.
+  w.ctx.deadline = new Date(NOW.getTime() + 7 * 3600 * 1000)
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.deepEqual(w.clock.sleeps.reduce((sum, ms) => sum + ms, 0), 15 * 60 * 1000)
+  assert.equal(existsSync(file), false)
+  assert.ok(w.report.events.some(event => event.kind === 'USAGE_LIMIT_WAIT'))
+  assert.equal(w.ctx.deadline.getTime(), NOW.getTime() + 7 * 3600 * 1000 + 15 * 60 * 1000)
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+})
+
+test('a usage limit pause is not run time: the deadline moves by the time paused, and the pauses of one run stop at 8 hours', t => {
+  const w = world(t, { deadlineHours: 3, stories: [DEFAULT_STORIES[0]] })
+  const reset = Math.floor((NOW.getTime() + 2 * 3600 * 1000) / 1000)
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push({ raw: ok(JSON.stringify({ is_error: true, result: `usage limit reached|${reset}`, terminal_reason: 'api_error' })) }, implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
+  assert.equal(w.ctx.deadline.getTime(), NOW.getTime() + 3 * 3600 * 1000 + (2 * 3600 + 60) * 1000)
+  assert.equal(existsSync(path.join(w.root, '.git/noteflow-v4-runs/limit-pause.json')), false)
+
+  const capped = world(t, { deadlineHours: 20, stories: [DEFAULT_STORIES[0]] })
+  const far = Math.floor((NOW.getTime() + 9 * 3600 * 1000) / 1000)
+  capped.statuses('9.1', cont())
+  capped.script.children.push({ raw: ok(JSON.stringify({ is_error: true, result: `usage limit reached|${far}`, terminal_reason: 'api_error' })) })
+  capped.run()
+  assert.deepEqual(capped.report.runStop, ['USAGE_LIMIT_SUSPENDED'])
+  assert.equal(capped.clock.sleeps.length, 0)
+})
+
+test('WIP in the slice scope is continued by the next child: same HEAD, a changed WIP digest is progress, an unchanged one is NO_PROGRESS', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), cont(), gate)
+  w.script.children.push(leaveWip('backend/app/F1.php'), implement('backend/app/F1.php', 'done\n'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  assert.equal(w.story('9.1').actions.length, 2)
+  assert.match(w.lastChildPrompt, /Reconcile \(driver\): WIP_IN_SCOPE/)
+  assert.ok(w.report.events.some(event => event.kind === 'RECONCILE' && /WIP_IN_SCOPE/.test(event.detail)))
+
+  const stuck = world(t, { stories: [DEFAULT_STORIES[0]] })
+  stuck.statuses('9.1', cont(), cont(), cont())
+  stuck.script.children.push(leaveWip('backend/app/F1.php'), { status: 'DONE' })
+  stuck.run()
+  assert.deepEqual(stuck.story('9.1').stop.reasons, ['NO_PROGRESS'])
+  assert.equal(stuck.story('9.1').actions.length, 2)
+})
+
+test('WIP outside the slice scope parks the Story with the path list and deletes nothing', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), cont())
+  w.script.children.push(leaveWip('backend/app/Stray.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['WIP_OUT_OF_SCOPE'])
+  assert.match(w.story('9.1').stop.detail, /backend\/app\/Stray\.php/)
+  assert.equal(existsSync(path.join(w.wt('9.1'), 'backend/app/Stray.php')), true)
+  assert.equal(w.calls.filter(call => call.command === 'claude').length, 1)
+})
+
+const WORKER_STORY = { id: '9.1', key: '9-1-one', file: 'backend/app/F1.php', slices: [{ id: 'A', executor: 'claude', paths: ['backend/app/F1.php'] }] }
+const wrap = result => ({ ok: true, result })
+const orcaFor = ({ liveness, terminals = [] }) => args => args[0] === 'terminal' ? wrap({ terminals: terminals.map(handle => ({ handle })), totalCount: terminals.length })
+  : args[1] === 'task-list' ? wrap({ tasks: [{ id: 'task_1', title: 'claude-worker 9.1-A', status: 'in_progress' }] })
+  : args[1] === 'worker-list' ? wrap({ workers: [{ dispatchId: 'ctx_1', taskId: 'task_1', state: 'unsupervised', liveness, terminal: 'term_1' }] })
+  : wrap({ dispatchId: 'ctx_1', taskId: 'task_1', liveness, terminal: 'term_1' })
+// The orca double answers `orca terminal list` through the fixture's terminal hook, everything else through script.orca.
+const useOrca = (w, spec) => { const answer = orcaFor(spec); w.script.orca = answer; w.script.terminal = args => (args[1] === 'list' ? ok(JSON.stringify(answer(['terminal']))) : undefined) }
+
+test('a dead worker is redispatched on the same Task with its WIP kept, at most 2 restarts per attempt, then NEEDS_HUMAN', t => {
+  const w = world(t, { stories: [WORKER_STORY] })
+  useOrca(w, { liveness: 'unverifiable' })
+  w.statuses('9.1', cont(), cont(), cont(), cont())
+  w.script.children.push(leaveWip('backend/app/F1.php', 'one\n'), leaveWip('backend/app/F1.php', 'two\n'), leaveWip('backend/app/F1.php', 'three\n'), leaveWip('backend/app/F1.php', 'four\n'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['WORKER_FAILED', 'NEEDS_HUMAN'])
+  assert.equal(w.calls.filter(call => call.command === 'claude').length, 3)
+  assert.equal(w.report.events.filter(event => event.kind === 'WORKER_DEAD').length, 3)
+  assert.match(w.lastChildPrompt, /restart 2 of 2/)
+  assert.match(w.lastChildPrompt, /--resume-wip/)
+  assert.equal(readFileSync(path.join(w.wt('9.1'), 'backend/app/F1.php'), 'utf8'), 'three\n')
+})
+
+test('a live worker is never doubled, and an unreachable Orca never redispatches', t => {
+  const live = world(t, { stories: [WORKER_STORY] })
+  useOrca(live, { liveness: 'live', terminals: ['term_1'] })
+  live.statuses('9.1', cont(), cont(), gate)
+  live.script.children.push(leaveWip('backend/app/F1.php', 'one\n'), implement('backend/app/F1.php', 'two\n'))
+  live.run()
+  assert.match(live.lastChildPrompt, /WORKER_LIVE.*never dispatch a second one/)
+  assert.equal(live.report.events.some(event => event.kind === 'WORKER_DEAD'), false)
+
+  const blind = world(t, { stories: [WORKER_STORY] })
+  blind.statuses('9.1', cont(), cont(), gate)
+  blind.script.children.push(leaveWip('backend/app/F1.php', 'one\n'), implement('backend/app/F1.php', 'two\n'))
+  blind.run()
+  assert.match(blind.lastChildPrompt, /WORKER_LIVE/)
+  assert.equal(blind.report.events.some(event => event.kind === 'WORKER_DEAD'), false)
+})
+
+test('every child session adds its measured minutes to the registry activity ledger, with the slice', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push({ effect: (world, cwd) => { world.commit(cwd, 'backend/app/F1.php', 'x\n'); world.clock.now += 7 * 60 * 1000 } })
+  w.run()
+  const beats = w.calls.filter(call => call.command === process.execPath && /story-registry\.mjs$/.test(call.args[0]) && call.args[1] === 'heartbeat' && call.args.includes('--active-ms'))
+  const measured = beats.map(call => [call.args[call.args.indexOf('--slice') + 1] ?? null, call.args[call.args.indexOf('--active-ms') + 1]]).filter(([, ms]) => ms !== '0')
+  assert.deepEqual(measured, [['A', String(7 * 60 * 1000)]])
 })
 
 test('the deadline lets the running child finish, then stops and reports', t => {

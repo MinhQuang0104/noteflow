@@ -77,6 +77,10 @@ contract and settings for the new attempt number; restart the worker with the
 new `launch.command` when the settings changed, otherwise send one line into
 the same session.
 
+`orca orchestration task-list` and `worker-list` show only the Run bound to the calling terminal: when `.orca-contract/contract.md` exists, `v4-reconcile.mjs` reads `Task ID` and `Run ID` from it and queries `--run <run-id>`; a Task not found that way, or unreadable ids, is `UNKNOWN` (treated as live, never redispatched), never "no worker".
+
+A stopped worker: the Task exists, no `worker_done` arrived and `v4-reconcile.mjs` reports `WORKER_DEAD` (the Task has no `worker_done`, its latest Dispatch (`orca orchestration worker-list --json`, by `taskId`) is not `live` and its terminal handle is absent from `orca terminal list --worktree path:<Story worktree> --json`; `unverifiable` liveness alone does not matter, because a terminal that is gone cannot come back, so no timestamp is needed, and if one exists the 15 minute grace applies; a failing or unparseable Orca call is never dead). Do not discard the worktree. Reopen the same Task, rebuild the contract with `--resume-wip` (it adds a section telling the new session that the uncommitted changes are its earlier work), start a new terminal and Dispatch and supervise as usual. At most 2 restarts per attempt; a third death is `NEEDS_HUMAN`. The scope gate still compares against the original dispatch base.
+
 Worker evidence for the Runner payload is the AGY shape with
 `executor: "claude"`; the Runner rejects a `worker.executor` that differs from
 the slice's executor.

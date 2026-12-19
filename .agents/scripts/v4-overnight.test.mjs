@@ -341,7 +341,7 @@ test('overnight story loop stops on an abnormal child end and reports the dirty 
     const report = readFileSync(run(ctx).report, 'utf8')
     assert.match(report, /Reasons: CHILD_ENDED:api_error/)
     assert.match(report, /Uncommitted in the worktree \(resume or discard is your decision\):  M backend\/routes\/api\.php \| \?\? backend\/app\/Feature\.php/)
-    assert.match(childPrompt(story, { next_action: { kind: 'implement_slice' } }, 'a'), /already has uncommitted changes when you start/)
+    assert.match(childPrompt(story, { next_action: { kind: 'implement_slice' } }, 'a'), /may hold uncommitted changes.*v4-reconcile\.mjs/)
   } finally { f.cleanup() }
 })
 

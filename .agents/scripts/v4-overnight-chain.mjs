@@ -17,6 +17,7 @@ import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { modelFor } from './v4-model-tiers.mjs'
 import { showChild } from './v4-child-stream.mjs'
 import { briefPointer } from './v4-child-brief.mjs'
+import { classifyStory, MAX_WORKER_RESTARTS } from './v4-reconcile.mjs'
 import { anchorPlanPaths, commitPlanPathAnchors, refreshChainAnchors, revertMaps } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
 import {
@@ -28,6 +29,8 @@ const BACKOFF_MINUTES = [15, 30, 60]
 const MARGIN_MS = 60 * 1000
 const REVIEWER_TIMEOUT_MS = 40 * 60 * 1000
 const MINUTE = 60 * 1000
+const MAX_PAUSE_MS = 8 * 60 * MINUTE
+const PAUSE_CHUNK_MS = 30 * MINUTE
 
 // ---------- usage limit (NC-7) ----------
 
@@ -199,6 +202,8 @@ function ownerAction(ctx, story, stop) {
   const abort = `story-registry.mjs release ${story.id} --generation ${story.generation} --abort`
   if (reason === 'CHAIN_CONTROL_FILE_TOUCHED') return `Story branch ${stop.branch ?? ''} changes the chain control file(s) ${(stop.touched ?? []).join(', ')}, which only the owner may change. Remove that change from the branch (or rework the Story on a fresh base), then rerun the chain; the driver did not merge it.`
   if (reason === 'CHAIN_MERGE_CONFLICT') return `Merge ${stop.branch ?? 'the Story branch'} into ${ctx.chain.branch} by hand in the chain worktree and resolve the conflict, or rework the Story on a fresh base; then rerun the chain.`
+  if (reason === 'WIP_OUT_OF_SCOPE') return `Uncommitted paths in the ${where} lie outside the current slice scope (${stop.detail ?? ''}). Nothing was deleted. Move or commit them deliberately, or widen the scope through Plan maintenance, then rerun the chain.`
+  if (reason === 'WORKER_FAILED') return `The worker of the current slice died and was restarted ${MAX_WORKER_RESTARTS} times without finishing (${stop.detail ?? ''}). Inspect the worktree and the Orca Task in the ${where}, then rerun the chain.`
   if (reason.startsWith('BUDGET_')) return `Story ${story.id} hit its budget (${reason}). A new authorize only affects Stories started after it, because a running Story trusts the authorization from its chain base. Revoke the Story and start it over, or wait for a kernel extend path.`
   if (['NO_AUTHORIZATION', 'REVOKED'].includes(reason) || reason.startsWith('CHAIN_') && !['CHAIN_MERGE_CONFLICT', 'CHAIN_CONTROL_FILE_TOUCHED'].includes(reason)) return `Check the chain authorization for Story ${story.id} (expiry, Plan digest, budgets); re-run authorize-chain if it changed, then rerun the chain.`
   if (reason.startsWith('AI_REVIEW_NEEDS_HUMAN') || reason === 'AI_REVIEW_FORBIDDEN_FLAG') return `Review the slice yourself in the ${where} (owner review), then rerun the chain.`
@@ -228,26 +233,59 @@ const rebaseline = (ctx, state) => { state.baseline = captureBaseline(ctx, ctx.s
 
 const timeLeft = ctx => ctx.deadline.getTime() - ctx.now().getTime()
 
+// ---------- usage-limit pause (V4 loosening P1) ----------
+
+function runsDir(ctx) {
+  return path.join(path.resolve(ctx.root, git(ctx, ctx.root, ['rev-parse', '--git-common-dir'])), 'noteflow-v4-runs')
+}
+const limitPauseFile = ctx => path.join(runsDir(ctx), 'limit-pause.json')
+
+/** Sleeps `ms` in chunks; the time spent paused is not run time, so the deadline moves by the same amount (cap MAX_PAUSE_MS per run). */
+function pauseFor(ctx, ms) {
+  for (let left = ms; left > 0; left -= PAUSE_CHUNK_MS) {
+    const chunk = Math.min(left, PAUSE_CHUNK_MS)
+    ctx.sleep(chunk)
+    ctx.pausedMs = (ctx.pausedMs ?? 0) + chunk
+    ctx.deadline = new Date(ctx.deadline.getTime() + chunk)
+  }
+}
+
 /**
- * Runs `attempt(resumed)` until it ends without the account usage limit. Each pause is recorded as a run event. When the wake-up
- * time lies past the deadline the run stops instead of waiting (`deadline: true`).
+ * Runs `attempt(resumed)` until it ends without the account usage limit. Each pause is a run event and does not count against the
+ * deadline. When the reset lies past the deadline (or the pauses of this run would pass the 8 h cap) the run suspends instead
+ * (`suspended: true`): the reset time is saved in limit-pause.json and a later run waits for it.
  */
 function withUsageLimit(ctx, run, story, label, state, attempt) {
   for (let pause = 0; ; pause++) {
     const result = attempt(pause > 0)
     if (result.stopRun || !result.limit) return result
     const wait = usageWaitMs(result.limit, pause, ctx.now())
-    if (wait >= timeLeft(ctx)) {
-      run.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_DEADLINE', story: story.id, action: label, waitMinutes: Math.round(wait / MINUTE) })
-      return { ...result, deadline: true }
+    if (wait >= timeLeft(ctx) || (ctx.pausedMs ?? 0) + wait > MAX_PAUSE_MS) {
+      const resetAt = new Date(ctx.now().getTime() + wait).toISOString()
+      mkdirSync(runsDir(ctx), { recursive: true })
+      writeFileSync(limitPauseFile(ctx), `${JSON.stringify({ resetAt, story: story.id, label, at: ctx.now().toISOString() }, null, 2)}\n`)
+      run.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_SUSPENDED', story: story.id, action: label, detail: `usage limit; the run suspended until ${resetAt} (${Math.round(wait / MINUTE)} min)` })
+      return { ...result, suspended: true }
     }
     run.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_PAUSE', story: story.id, action: label, attempt: pause + 1,
       waitMinutes: Math.round(wait / MINUTE), resetAt: result.limit.resetAt?.toISOString() ?? null })
-    for (let left = wait; left > 0; left -= 30 * MINUTE) {
-      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'BLOCKED'])
-      ctx.sleep(Math.min(left, 30 * MINUTE))
-    }
+    pauseFor(ctx, wait)
   }
+}
+
+// A run that was suspended on a usage limit waits for the saved reset before its first child, then clears the file.
+function honourLimitPause(ctx, report) {
+  const file = limitPauseFile(ctx)
+  let saved = null
+  try { saved = JSON.parse(readFileSync(file, 'utf8')) } catch { return null }
+  const wait = Date.parse(saved?.resetAt) - ctx.now().getTime()
+  if (Number.isFinite(wait) && wait > 0) {
+    if ((ctx.pausedMs ?? 0) + wait > MAX_PAUSE_MS) return ['USAGE_LIMIT_SUSPENDED']
+    report.events.push({ at: ctx.now().toISOString(), kind: 'USAGE_LIMIT_WAIT', detail: `waiting ${Math.round(wait / MINUTE)} min for the usage limit reset saved by an earlier run (${saved.resetAt})`, waitMinutes: Math.round(wait / MINUTE), resetAt: saved.resetAt })
+    pauseFor(ctx, wait)
+  }
+  rmSync(file, { force: true })
+  return null
 }
 
 // Real spend per session, split by kind (child / reviewer). costUsd stays the known total. A missing number is recorded as null, never as 0.
@@ -270,10 +308,18 @@ export function costsByKind(sessions = [], workerSlices = 0) {
   return kinds
 }
 
-function runChild(ctx, run, story, label, prompt, state, viewLabel = label) {
+// The measured time of one child or reviewer session is the Story's active time (the slice time budget counts it).
+function recordActive(ctx, story, startedAt, slice, workState) {
+  const ms = Math.max(0, ctx.now().getTime() - startedAt)
+  node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', workState, ...(slice ? ['--slice', slice] : []), '--active-ms', String(ms)])
+}
+
+function runChild(ctx, run, story, label, prompt, state, viewLabel = label, { slice = null, workState = 'IMPLEMENTING' } = {}) {
   return withUsageLimit(ctx, run, story, label, state, resumed => {
     run.counter += 1
+    const startedAt = ctx.now().getTime()
     const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label, viewLabel)
+    recordActive(ctx, story, startedAt, slice, workState)
     addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model)
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
@@ -403,10 +449,10 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     const brief = tryChildBrief(ctx, log, story, status, head, { kind: 'review_prep', slice, resume: resumed })
     briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
     return childPrompt(story, status, head, { resume: resumed, brief, kernel: kernelRef(ctx) }) + '\n' + reviewPrepPrompt(story, status, head, slice, { brief })
-  }, state)
+  }, state, label, { slice, workState: 'REVIEWING' })
   log.actions.push({ kind: 'verify_slice', slice, head, ...(briefInfo ? { brief: briefInfo } : {}), ...prep.summary })
   if (prep.stopRun) return { kind: 'RUN_STOP', reasons: prep.stopRun }
-  if (prep.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
+  if (prep.suspended) return { kind: 'RUN_STOP', reasons: ['USAGE_LIMIT_SUSPENDED'] }
   if (prep.summary.terminal_reason && prep.summary.terminal_reason !== 'completed') return { kind: 'BLOCKED', reasons: [`CHILD_ENDED:${prep.summary.terminal_reason}`], detail: prep.summary.reason, dirty: dirtyInventory(ctx, story.worktree) }
   if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(prep.summary.status)) return { kind: 'BLOCKED', reasons: [prep.summary.status], detail: prep.summary.reason }
   const maintenance = refreshMaintenance(ctx, story, log)
@@ -431,12 +477,14 @@ function reviewStep(ctx, run, story, status, head, state, log) {
         showChild(ctx, story.worktree, streamFile, `${story.id} review ${slice} #${log.reviewSessions}`)
         streamArgs = ['--stream-file', streamFile]
       }
+      const startedAt = ctx.now().getTime()
       const result = driverNode(ctx, story.worktree, 'v4-ai-reviewer.mjs', [...args, ...streamArgs], REVIEWER_TIMEOUT_MS)
+      recordActive(ctx, story, startedAt, slice, 'REVIEWING')
       const violations = safetyViolations(ctx, state)
       return violations.length ? { stopRun: violations } : { result, limit: limitOf(result) }
     })
     if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
-    if (verdict.deadline) return { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }
+    if (verdict.suspended) return { kind: 'RUN_STOP', reasons: ['USAGE_LIMIT_SUSPENDED'] }
     const result = verdict.result
     addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd, modelFor('ai_review', ctx.childModels))
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
@@ -524,6 +572,43 @@ function wholeChainRevoked(ctx) {
   return loaded.status === 'VALID' && chainRevocation(ctx.chain.root, loaded.authorization, undefined, adapter(ctx)).length > 0
 }
 
+// ---------- reconcile (V4 loosening P1) ----------
+
+const restartsFile = (ctx, story) => path.join(runsDir(ctx), 'worker-restarts', `${story.id}.json`)
+
+/** Counts one redispatch of a dead worker for this slice attempt (persisted, so a rerun cannot restart it forever). */
+function countRestart(ctx, story, rec) {
+  const file = restartsFile(ctx, story)
+  let counts = {}
+  try { counts = JSON.parse(readFileSync(file, 'utf8')) } catch { /* first restart */ }
+  const key = `${rec.slice}:${rec.attempt}`
+  counts[key] = (counts[key] ?? 0) + 1
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(counts, null, 2)}\n`)
+  return counts[key]
+}
+
+/**
+ * Before every child: what state did an interruption leave the worktree in? Returns { rec, resume, line } or { stop } (a park). WIP in
+ * the slice scope is continued, never deleted; WIP outside it parks with the paths; a dead worker is redispatched on its Task, at
+ * most MAX_WORKER_RESTARTS times per attempt.
+ */
+function reconcileStep(ctx, run, story) {
+  const rec = classifyStory(story.worktree, story.id, { exec: ctx.exec, now: ctx.now })
+  const at = ctx.now().toISOString()
+  if (rec.state !== 'CLEAN') run.events.push({ at, kind: 'RECONCILE', story: story.id, detail: `${rec.state}: ${rec.wip.paths.length} uncommitted path(s), worker ${rec.worker.liveness}` })
+  if (rec.state === 'WIP_OUT_OF_SCOPE') return { rec, stop: { reasons: ['WIP_OUT_OF_SCOPE'], detail: `uncommitted outside the slice scope: ${rec.wip.outOfScope.join(', ')}`, human: true } }
+  if (rec.state === 'WORKER_DEAD') {
+    run.events.push({ at, kind: 'WORKER_DEAD', story: story.id, detail: `worker Task ${rec.worker.taskId ?? '?'} of slice ${rec.slice} ended without worker_done` })
+    const restart = countRestart(ctx, story, rec)
+    if (restart > MAX_WORKER_RESTARTS) return { rec, stop: { reasons: ['WORKER_FAILED', 'NEEDS_HUMAN'], detail: `the worker of slice ${rec.slice} died ${restart - 1} times in attempt ${rec.attempt}; restarts exhausted`, human: true } }
+    return { rec, resume: true, line: `Reconcile (driver): WORKER_DEAD. The worker Task ${rec.worker.taskId ?? '(find it by title)'} ended without worker_done. Redispatch the same Task with the uncommitted work kept (--resume-wip); this is restart ${restart} of ${MAX_WORKER_RESTARTS} for this attempt.` }
+  }
+  if (rec.state === 'WIP_IN_SCOPE') return { rec, resume: true, line: `Reconcile (driver): WIP_IN_SCOPE: ${rec.wip.inScope.length} uncommitted path(s) are earlier work inside the slice scope. Continue from them; never delete, overwrite or commit them by hand.` }
+  if (rec.state === 'WORKER_LIVE') return { rec, resume: true, line: 'Reconcile (driver): WORKER_LIVE. A worker of this slice may still be running or Orca could not say: supervise it, never dispatch a second one.' }
+  return { rec, resume: false, line: null }
+}
+
 function storyLoop(ctx, run, story, state) {
   const log = story.log
   let previous = null
@@ -550,9 +635,12 @@ function storyLoop(ctx, run, story, state) {
     if (status.status === 'STOP' && reasons.includes('HUMAN_GATE') && kind === 'complete_story') return finishStory(ctx, run, story, state, log)
     const marker = `${head}:${status.status}:${kind}:${status.next_action?.target ?? status.next_action?.slice_id ?? ''}`
     if (status.status === 'STOP' && reasons.includes('AI_REVIEW_REQUIRED')) {
-      if (marker === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree) })
-      previous = marker
-      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'REVIEWING'])
+      const reconciled = reconcileStep(ctx, run, story)
+      if (reconciled.stop) return park(ctx, story, log, reconciled.stop.reasons, { detail: reconciled.stop.detail, dirty: reconciled.rec.wip.paths, next_action: status.next_action, human: reconciled.stop.human })
+      const progress = `${marker}:${reconciled.rec.wip.digest}`
+      if (progress === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree) })
+      previous = progress
+      node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', 'REVIEWING', '--active-ms', '0'])
       const stop = reviewStep(ctx, run, story, status, head, state, log)
       if (!stop) continue
       if (stop.kind === 'RUN_STOP' || stop.kind === 'DEADLINE') { log.stop = stop; return log }
@@ -561,18 +649,23 @@ function storyLoop(ctx, run, story, state) {
     if (status.status !== 'CONTINUE') {
       return park(ctx, story, log, reasons.length ? reasons : ['STOPPED'], { next_action: status.next_action ?? null, budgets: status.budgets_remaining ?? null })
     }
-    if (marker === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
-    previous = marker
-    node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING'])
+    const reconciled = reconcileStep(ctx, run, story)
+    if (reconciled.stop) return park(ctx, story, log, reconciled.stop.reasons, { detail: reconciled.stop.detail, dirty: reconciled.rec.wip.paths, next_action: status.next_action, human: reconciled.stop.human })
+    // Changed uncommitted work counts as progress, so a rerun over WIP that moved is not a NO_PROGRESS loop.
+    const progress = `${marker}:${reconciled.rec.wip.digest}`
+    if (progress === previous) return park(ctx, story, log, ['NO_PROGRESS'], { next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
+    previous = progress
+    const sliceId = status.next_action?.target ?? status.next_action?.slice_id
+    node(ctx, story.worktree, 'story-registry.mjs', ['heartbeat', story.id, '--generation', String(story.generation), '--state', HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING', '--active-ms', '0'])
     let briefInfo = null
     const child = runChild(ctx, run, story, kind, resumed => {
-      const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: status.next_action?.target ?? status.next_action?.slice_id, resume: resumed })
+      const brief = tryChildBrief(ctx, log, story, status, head, { kind, slice: sliceId, resume: resumed || reconciled.resume })
       briefInfo = brief ? { chars: brief.chars, tokens: brief.tokens } : null
-      return childPrompt(story, status, head, { resume: resumed, brief, kernel: kernelRef(ctx) })
-    }, state, [kind, status.next_action?.target ?? status.next_action?.slice_id].filter(Boolean).join('/'))
+      return childPrompt(story, status, head, { resume: resumed || reconciled.resume, brief, kernel: kernelRef(ctx) }) + (reconciled.line ? `\n${reconciled.line}` : '')
+    }, state, [kind, sliceId].filter(Boolean).join('/'), { slice: sliceId, workState: HEARTBEAT_STATE[kind] ?? 'IMPLEMENTING' })
     log.actions.push({ kind, slice: status.next_action?.slice_id ?? status.next_action?.target ?? null, head, ...(briefInfo ? { brief: briefInfo } : {}), ...child.summary })
     if (child.stopRun) { log.stop = { kind: 'RUN_STOP', reasons: child.stopRun }; return log }
-    if (child.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
+    if (child.suspended) { log.stop = { kind: 'RUN_STOP', reasons: ['USAGE_LIMIT_SUSPENDED'] }; return log }
     const maintenance = refreshMaintenance(ctx, story, log)
     if (maintenance) return park(ctx, story, log, maintenance.reasons, { human: false })
     const ended = child.summary.terminal_reason
@@ -840,6 +933,8 @@ export function runChain(ctx) {
   // From here on every kernel command runs the chain worktree's scripts, which now contain the newest integration branch.
   ctx.chain.kernelReady = true
 
+  const pending = honourLimitPause(ctx, report)
+  if (pending) return stop(...pending)
   const session = `overnight-chain-${runId}`
   for (const entry of loaded.authorization.stories) {
     if (ctx.now() >= ctx.deadline) { report.events.push({ at: ctx.now().toISOString(), kind: 'DEADLINE', detail: `stopped before Story ${entry.id}` }); break }

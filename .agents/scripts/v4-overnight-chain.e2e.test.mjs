@@ -85,7 +85,7 @@ test('pilot replay: new Plan paths are anchored on chain, a worker slice survive
   const pause = w.report.events.find(item => item.kind === 'USAGE_LIMIT_PAUSE')
   assert.deepEqual([pause.story, pause.action], ['9.1', 'implement_slice'])
   assert.ok(w.clock.sleeps.reduce((sum, ms) => sum + ms, 0) >= 3600 * 1000)
-  assert.match(seen.resumePrompt, /ended at the account usage limit/)
+  assert.match(seen.resumePrompt, /v4-reconcile\.mjs.*WIP_IN_SCOPE/)
   for (const part of ['orca orchestration task-list', 'worker-show', 'check --wait', 'orca orchestration run-create --objective', 'orca orchestration task-create --run']) assert.ok(seen.resumePrompt.includes(part), part)
   assert.match(seen.dirtyAtResume, /NewWorker\.php/)
   // Merge and anchor refresh.

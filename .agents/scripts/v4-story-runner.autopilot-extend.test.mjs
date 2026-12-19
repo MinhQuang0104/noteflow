@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { firstSliceCommit } from './v4-story-runner.mjs'
+import { heartbeatStory } from './story-registry.mjs'
 import { runCli, autopilotInput, prepareFinalizeAutopilotFixture, PLAN } from './v4-story-runner-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,6 +58,8 @@ test('an elapsed extension stops on BUDGET_TIME until the owner grants a new one
     f.write(PLAN, text)
     f.git('add', PLAN)
     f.git('commit', '-qm', 'fixture: an old extension')
+    // The budget counts active minutes from the registry ledger: 10 recorded minutes exceed the 5 minute window.
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 10 * 60000, slice: 'A' }).status, 'APPLIED')
     const stopped = status(f)
     assert.equal(stopped.status, 'STOP', JSON.stringify(stopped))
     assert.deepEqual(stopped.reasons, ['BUDGET_TIME'])
@@ -161,4 +164,16 @@ test('a slice without a usable baseline_commit keeps the authorization-wide time
       assert.equal(first.commit, sliceA, String(baseline_commit))
     }
   } finally { r.cleanup() }
+})
+
+test('a Story with no recorded activity counts 0 minutes, and the ledger counts only the current slice (Story 4.4 resumes without an extension)', () => {
+  const f = authorized()
+  try {
+    const first = status(f)
+    assert.equal(first.status, 'CONTINUE', JSON.stringify(first))
+    assert.equal(first.budgets_remaining.time.elapsed_minutes, 0)
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 30 * 60000, slice: 'A' }).status, 'APPLIED')
+    assert.equal(heartbeatStory(f.root, '9.1', 1, 'IMPLEMENTING', { activeMs: 5 * 60000, slice: 'B' }).status, 'APPLIED')
+    assert.equal(status(f).budgets_remaining.time.elapsed_minutes, 30)
+  } finally { f.cleanup() }
 })

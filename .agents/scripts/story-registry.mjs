@@ -70,13 +70,19 @@ function validRecordV1(record, storyId) {
       record.takeover.previous.generation > 0 && record.takeover.previous.generation < record.generation))
 }
 
+// Optional ledger written by heartbeat (V4 loosening P1); a record without it stays valid.
+function validActivity(value) {
+  return value === undefined || (Array.isArray(value) && value.every(item => item && typeof item === 'object' && timestamp(item.at) &&
+    (item.slice === null || typeof item.slice === 'string') && Number.isFinite(item.ms) && item.ms >= 0))
+}
+
 // Readers are version-specific: changing the writer must not change the old reader.
 export const REGISTRY_READERS = Object.freeze({
   1: (record, storyId) => validRecordV1(record, storyId) ? record : null,
   2: (record, storyId) => validRecordV1({ ...record, schemaVersion: 1, overlapOverride: null }, storyId) &&
     record?.schemaVersion === 2 && (record.resources === undefined || (Array.isArray(record.resources) &&
       record.resources.every(text) && new Set(record.resources).size === record.resources.length)) &&
-    validDetours(record.detours) && validPhaseFields(record) && validChain(record.chain) && (record.overlapOverride === null ||
+    validDetours(record.detours) && validPhaseFields(record) && validActivity(record.activity) && validChain(record.chain) && (record.overlapOverride === null ||
       (text(record.overlapOverride?.reason) && timestamp(record.overlapOverride?.at) &&
         Array.isArray(record.overlapOverride?.conflicts) && record.overlapOverride.conflicts.every(item =>
           STORY_ID.test(item.storyId ?? '') && Array.isArray(item.paths) && item.paths.every(text) &&
@@ -431,11 +437,42 @@ export function allowSameSession(root, storyId, waiver) {
   } catch (error) { return failure('ERROR', error.message) }
 }
 
-export function heartbeatStory(root, storyId, generation, state) {
+// V4 loosening P1: the activity ledger behind the slice time budget. A heartbeat adds the minutes the Story was actually worked.
+const ACTIVE_STATES = new Set(['IMPLEMENTING', 'WAITING_WORKER', 'REVIEWING', 'INTEGRATING'])
+export const ACTIVITY_KEEP = 200
+export const ACTIVE_MS_CAP = 4 * 60 * 60 * 1000
+export const IDLE_GAP_CAP_MS = 15 * 60 * 1000
+
+function currentSliceOf(record) {
+  try { return frontmatter(readFileSync(path.join(record.worktree, planRelative(record.storyId)), 'utf8')).current_slice ?? null } catch { return null }
+}
+
+/**
+ * `options.activeMs` (the driver's measured child duration, capped at 4 h) or, without it, the gap since the last heartbeat (capped at
+ * 15 min) when the previous state was a working one, is appended to `record.activity` as `{ at, slice, ms }`. BLOCKED, WAITING_HUMAN
+ * and PR_OPEN add nothing; the ledger keeps the last 200 entries.
+ */
+export function heartbeatStory(root, storyId, generation, state, options = {}) {
   try {
     if (!Number.isSafeInteger(generation) || generation < 1 || !RUN_STATES.has(state)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
-    return compareAndSwap(root, storyId, generation, record => applied({ ...record, state, heartbeatAt: new Date().toISOString() }))
+    const { activeMs, slice } = options
+    if (activeMs !== undefined && (!Number.isFinite(activeMs) || activeMs < 0)) return failure('INVALID', 'HEARTBEAT_INPUT_INVALID')
+    return compareAndSwap(root, storyId, generation, record => {
+      const now = Date.now()
+      const measured = activeMs !== undefined ? Math.min(Math.round(activeMs), ACTIVE_MS_CAP)
+        : ACTIVE_STATES.has(record.state) && ACTIVE_STATES.has(state) ? Math.min(Math.max(0, now - Date.parse(record.heartbeatAt)), IDLE_GAP_CAP_MS) : 0
+      const next = { ...record, state, heartbeatAt: new Date(now).toISOString() }
+      if (measured > 0) next.activity = [...(record.activity ?? []), { at: next.heartbeatAt, slice: slice ?? currentSliceOf(record), ms: measured }].slice(-ACTIVITY_KEEP)
+      return applied(next)
+    })
   } catch (error) { return failure('ERROR', error.message) }
+}
+
+/** Active minutes recorded for `sliceId` since `sinceMs` (epoch ms, default all of it). A record with no ledger counts 0. */
+export function activeMinutes(record, sliceId, sinceMs = 0) {
+  const total = (Array.isArray(record?.activity) ? record.activity : [])
+    .filter(item => item?.slice === sliceId && Number.isFinite(item.ms) && Date.parse(item.at) >= sinceMs).reduce((sum, item) => sum + item.ms, 0)
+  return total / 60000
 }
 
 /** --orphaned is owner-only; abort changes no worktree files. */
@@ -523,8 +560,8 @@ function parseArguments(argv) {
   if (command === 'status') return tail.length === 0 || (tail.length === 1 && tail[0] === '--json') ? { command } : null
   if (!['claim', 'heartbeat', 'release', 'refresh-scope', 'link-detour', 'resume', 'allow-same-session', 'mark-provisional-done'].includes(command) || !STORY_ID.test(tail[0] ?? '')) return null
   const result = { command, storyId: tail.shift() }
-  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance' }
-  const allowedByCommand = { heartbeat: ['generation', 'state'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'], 'mark-provisional-done': ['generation', 'chainMergeCommit'], 'refresh-scope': ['generation', 'chainMaintenance'] }
+  const names = { '--worktree': 'worktree', '--lead-vendor': 'leadVendor', '--session': 'session', '--orca-run': 'orcaRun', '--lead-terminal': 'leadTerminal', '--agy-terminal': 'agyTerminal', '--generation': 'generation', '--state': 'state', '--allow-overlap': 'allowOverlap', '--branch': 'branch', '--pr': 'pr', '--waiver': 'waiver', '--chain-merge-commit': 'chainMergeCommit', '--chain-maintenance': 'chainMaintenance', '--slice': 'slice', '--active-ms': 'activeMs' }
+  const allowedByCommand = { heartbeat: ['generation', 'state', 'slice', 'activeMs'], 'link-detour': ['generation', 'branch', 'pr'], resume: ['generation', 'session'], 'allow-same-session': ['waiver'], 'mark-provisional-done': ['generation', 'chainMergeCommit'], 'refresh-scope': ['generation', 'chainMaintenance'] }
   const allowed = command === 'claim' ? new Set(['worktree', 'leadVendor', 'session', 'orcaRun', 'leadTerminal', 'agyTerminal', 'allowOverlap']) : new Set(allowedByCommand[command] ?? ['generation'])
   for (let index = 0; index < tail.length; index++) {
     const flag = tail[index], name = names[flag]
@@ -533,6 +570,10 @@ function parseArguments(argv) {
     else if (command === 'release' && ['--merged', '--abort', '--orphaned'].includes(flag) && !result.disposition) result.disposition = flag.slice(2)
     else if (name && allowed.has(name) && result[name] === undefined && text(tail[index + 1]) && !tail[index + 1].startsWith('--')) result[name] = tail[++index]
     else return null
+  }
+  if (result.activeMs !== undefined) {
+    if (!/^\d+$/.test(result.activeMs) || !Number.isSafeInteger(Number(result.activeMs))) return null
+    result.activeMs = Number(result.activeMs)
   }
   for (const name of ['generation', 'pr']) {
     if (result[name] === undefined) continue
@@ -571,7 +612,7 @@ function main() {
     try { waiver = JSON.parse(args.waiver) } catch { return failure('INVALID', 'WAIVER_JSON_INVALID') }
     return allowSameSession(root, args.storyId, waiver)
   }
-  if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state)
+  if (args.command === 'heartbeat') return heartbeatStory(root, args.storyId, args.generation, args.state, { activeMs: args.activeMs, slice: args.slice })
   if (args.command === 'release') return releaseStory(root, args.storyId, args.generation, args.disposition)
   return registryStatus(root)
 }

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { CHILD_SAFETY_RULES, RULE_DIRTY_FRESH, RULE_DIRTY_RESUME, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
+import { CHILD_SAFETY_RULES, RULE_DIRTY_RECONCILE, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
 import { childPrompt } from './v4-overnight.mjs'
 import { reviewPrepPrompt } from './v4-overnight-chain.mjs'
 
@@ -23,14 +23,15 @@ const story = { id: '9.1', worktree: REPO, generation: 3 }
 const statusFor = (kind, target) => ({ status: 'CONTINUE', reasons: [], next_action: { kind: kind === 'review_prep' ? 'verify_slice' : kind, target } })
 const render = (kind, target, resume = false) => renderChildBrief({ worktree: REPO, story, status: statusFor(kind, target), head: 'abc123', kind, slice: target, resume, planText: PLAN, dirty: [' M backend/app/A.php'] })
 
-test('every kind carries every child safety rule and the matching dirty-worktree variant, in the brief and the prompt', () => {
+test('every kind carries every child safety rule and the one reconcile rule, in the brief and the prompt', () => {
   for (const kind of KINDS) for (const target of ['A', 'B', 'C']) for (const resume of [false, true]) {
     const brief = render(kind, target, resume)
     const rules = childSafetyRules(story, { resume })
     for (const rule of CHILD_SAFETY_RULES) assert.ok(brief.includes(rule), `${kind}/${target} brief misses a rule: ${rule.slice(0, 50)}`)
     for (const rule of rules) assert.ok(brief.includes(rule), `${kind}/${target}/${resume} brief misses ${rule.slice(0, 50)}`)
-    assert.ok(brief.includes(resume ? RULE_DIRTY_RESUME : RULE_DIRTY_FRESH))
-    assert.equal(brief.includes(resume ? RULE_DIRTY_FRESH : RULE_DIRTY_RESUME), false)
+    assert.ok(brief.includes(RULE_DIRTY_RECONCILE))
+    assert.match(RULE_DIRTY_RECONCILE, /v4-reconcile\.mjs.*WIP_IN_SCOPE.*never delete.*WIP_OUT_OF_SCOPE/)
+    assert.doesNotMatch(RULE_DIRTY_RECONCILE, /the owner decides whether to resume or discard/)
     const prompt = childPrompt(story, statusFor(kind, target), 'abc123', { resume, brief: { relative: '.agent-state/v4-scratch/child-brief-x.md' } })
     for (const rule of rules) assert.ok(prompt.includes(rule), `prompt misses ${rule.slice(0, 50)}`)
   }
