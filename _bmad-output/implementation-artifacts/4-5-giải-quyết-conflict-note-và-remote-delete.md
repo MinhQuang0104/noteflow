@@ -1,7 +1,7 @@
 ---
 story_id: "4.5"
 title: Giải quyết conflict note và remote delete
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 4.5: Giải quyết conflict note và remote delete
