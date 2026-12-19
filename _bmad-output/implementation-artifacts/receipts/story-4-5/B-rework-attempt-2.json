@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "4.5",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "84166b64b87998e47c8141ecc57e378d5a4457e9",
+  "checkpoint_commit": "ffa4cba5df6caa0212698e2e18fff027e1dc6ed9",
+  "implementation_receipt_digest": "sha256:b3188da0ed8c2460ba255410fcbc685ea1eda1a5a08edfc282ace66e33fedc76",
+  "rework_paths": [
+    "frontend/src/components/NoteConflictDialog.vue",
+    "frontend/src/components/NoteEditor.vue",
+    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/note-conflict.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "L-B-1",
+      "class": "VALID",
+      "summary": "T-3 and AC-2 need a list refetch to mark a note with an unsaved draft as remote-deleted, but NotesView.vue:235 still calls drafts.hydrateList(data.notes) without the listing argument, so in the app a refetch never marks or drops a remote-deleted draft. The slice A review resolution R1-F-3 assigned this connection to slice B. Fix: in the note list query function, capture drafts.listFence() before getNotebookNotes starts and pass { notebookId, fence } to hydrateList with that response only (never with cached data delivered again later). Add a notes.spec.ts test: a refetch whose list no longer contains a note that has an unsaved draft shows the remote-delete notice with the text read-only, and a clean draft of a missing note is dropped silently.",
+      "paths": [
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:ce73c1e76381e729813c03297c653b30fe81ee3305daa7259140b95561a8300e"
+}

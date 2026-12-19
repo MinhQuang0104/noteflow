@@ -95,7 +95,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: checkpointed
+    status: pending
     task_refs: [T-4]
     depends_on: [A]
     executor: claude
@@ -111,18 +111,30 @@ slices:
       - NoteConflictDialog.spec.ts proves the dialog labels "Bản trên thiết bị này" and "Bản đã lưu", shows each title and body in full with scrolling, places them side by side on a wide viewport and stacked on a narrow one, has no default choice so confirm is disabled until one is chosen, traps focus, closes on Escape without a change, and emits the choice with the snapshot's content_version and the draft's client revision
       - notes.spec.ts proves a conflict shows a notice in the affected editor and a marker on its list row, the dialog opens only from that note and never over another open note, choosing the saved version shows the saved text marked saved, choosing the local version shows "Đã lưu" only after the acknowledgement, a remote-deleted note shows the notice with its text read-only, the copy action copies title and body, closing asks to discard the draft and then removes the note from the view, and the unchanged journal conflict dialog test still passes
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts with two browser contexts (both edit the same note, the later save shows the conflict, each choice saves the chosen snapshot and the other device converges after refetch; one device deletes the note while the other is typing, the typing device shows the remote-delete notice with its text and no note is recreated after reload on either device)
-    baseline_commit: 84166b64b87998e47c8141ecc57e378d5a4457e9
-    checkpoint_commit: ffa4cba5df6caa0212698e2e18fff027e1dc6ed9
-    subject_digest: sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16
-    changed_paths_sha256: sha256:50aa0571f8627e0b680d67f963b26679e289c5b510b343e1b96d62e1561ac6db
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-implementation.json
-        digest: sha256:b3188da0ed8c2460ba255410fcbc685ea1eda1a5a08edfc282ace66e33fedc76
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 84166b64b87998e47c8141ecc57e378d5a4457e9
+        checkpoint_commit: ffa4cba5df6caa0212698e2e18fff027e1dc6ed9
+        subject_digest: sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16
+        changed_paths_sha256: sha256:50aa0571f8627e0b680d67f963b26679e289c5b510b343e1b96d62e1561ac6db
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-implementation.json
+            digest: sha256:b3188da0ed8c2460ba255410fcbc685ea1eda1a5a08edfc282ace66e33fedc76
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-4-5/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 ---
 
