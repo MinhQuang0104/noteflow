@@ -1,7 +1,7 @@
 ---
 story_id: "4.5"
 title: Giải quyết conflict note và remote delete
-status: review
+status: done
 ---
 
 # Story 4.5: Giải quyết conflict note và remote delete
@@ -110,4 +110,5 @@ As a chủ tài khoản, I want kiểm soát thay đổi note đồng thời, So
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->

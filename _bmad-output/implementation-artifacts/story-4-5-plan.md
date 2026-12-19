@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:e4a673574a22866ba71ecd92bc37600944ba3ebf363f77e810336bbb1d378a9f
 sprint_key: 4-5-giải-quyết-conflict-note-và-remote-delete
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -189,9 +189,7 @@ human_approval:
   approved_commit: "e10ab3a45f31a6b45759d7eabf50650ce0917078"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 4.5 execution plan
