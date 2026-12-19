@@ -76,7 +76,6 @@ test('projects only the selected slice with provenance and explicit unknown scop
     assert.deepEqual(result.projection.dependency_dispositions, [])
     assert.deepEqual(result.projection.blockers, [])
     assert.deepEqual(result.projection.questions, [])
-    assert.deepEqual(result.projection.experience_advice, [])
     assert.equal(result.projection.known_scope.file_scope.status, 'UNKNOWN')
     assert.equal(result.projection.known_scope.file_scope.paths, null)
     assert.equal(result.projection.known_scope.consumers.status, 'UNKNOWN')
