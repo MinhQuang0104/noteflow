@@ -102,6 +102,24 @@ the Plan wins.
   `REVOKED`; without, the driver stops the run (`CHAIN_REVOKED`) at its next
   check. The coverage loader reads revocations from the `chain` tip, not from the
   Story worktree. A new `authorize` supersedes older revocations.
+- **Kernel fixes during a chain (owner decision 2026-12-19).** Chain children run
+  the kernel of the `chain` worktree, which the driver syncs from `develop` at the
+  start of each run, so a kernel fix merged only into `develop` waits for the
+  owner. The Lead may instead merge a fix straight into `chain`:
+  - Only a fix that does not touch authority: scripts under `.agents/scripts/`,
+    child briefs, docs and tests. These always go through an owner-merged pull
+    request instead: `.claude/settings*.json`, `.agents/config/overnight-settings.json`,
+    the worker allowlists in `v4-worker-executors.mjs`, any deny rule,
+    `owner-payload.mjs`, `v4-chain.mjs` `authorize`/`reject`/`revoke`,
+    `chain-authorization.json`, `chain-revocations.json`, `v4-review-policy.mjs`,
+    and anything about the Human Gate.
+  - Only while no chain run is active. Creating a worktree or branch, merging or
+    writing git config during a run stops it (`RUN_STOP GITCONFIG`).
+  - Before the merge: the focused tests of the changed files and
+    `node .agents/scripts/v4-test-inventory.mjs --check`.
+  - Afterwards the Lead still opens a pull request into `develop` with the same
+    fix, noting "ran on chain from commit <sha>", runs the full `npm run test:v4`
+    once for it, and the owner merges it.
 
 ## Claim and generation
 
