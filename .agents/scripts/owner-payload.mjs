@@ -175,6 +175,9 @@ function verifyHandoff(context, storyId, choice) {
 
 const HUMAN = Object.freeze({ type: 'human', vendor: null, independent: false })
 const autopilotActive = plan => plan.autopilot?.revoked === false
+// The registry fence for the rework steps of a claimed Story. A chain-covered Story needs it as much as a Plan-autopilot one
+// (REGISTRY_CLAIM_REQUIRED otherwise), and the claim's own generation is always correct. Owner approvals stay unfenced.
+const leadFence = context => (Number.isSafeInteger(context.record?.generation) ? ['--lead-generation', String(context.record.generation)] : [])
 
 function reviewPolicy(handoff, plan, findings, reviewer) {
   const { pending, slice } = handoff
@@ -357,7 +360,7 @@ function rework(root, storyId, choice) {
   const policy = reviewPolicy(handoff, context.plan, findings, reviewer)
   if (autopilotActive(context.plan) && policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
   const payload = buildReworkRequest({ storyId, sliceId, source: context.source, head: context.head, findings, reviewer, policy, paths: pending.changed_paths, prefix: 'owner' })
-  const fence = autopilotActive(context.plan) ? ['--lead-generation', String(context.record.generation)] : []
+  const fence = leadFence(context)
   const step = operation => ({ id: operation, ...runner(context, storyId, '--operation', operation, '--input', PAYLOAD_FILE, ...fence), payload })
   return ready('rework', storyId, context, { ...reviewSummary(handoff, policy), findingsBy: choice.findingsBy, findings },
     [step('prepare-rework'), { ...step('apply-rework'), payloadFrom: { step: 'prepare-rework', field: 'preview', as: 'preview' } }])
