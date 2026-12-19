@@ -38,6 +38,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'back'): void
+  (e: 'move-request'): void
+  (e: 'delete-request'): void
 }>()
 
 const drafts = useNoteDraftsStore()
@@ -59,6 +61,65 @@ const saveError = computed(() => {
   const record = draft.value
   if (!record || record.status === 'saved' || record.status === 'saving' || record.status === 'dirty') return null
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
+})
+
+/** Only a note the server has created can be moved or deleted. */
+const canManage = computed(() => draft.value?.noteId != null && draft.value.acknowledgedNote !== null)
+
+const menuOpen = ref(false)
+const menuRef = ref<HTMLElement | null>(null)
+const menuButtonRef = ref<HTMLButtonElement | null>(null)
+
+function menuItems(): HTMLElement[] {
+  return [...(menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+}
+
+function closeMenu(restoreFocus: boolean): void {
+  menuOpen.value = false
+  if (restoreFocus) menuButtonRef.value?.focus()
+}
+
+function toggleMenu(): void {
+  if (menuOpen.value) {
+    closeMenu(true)
+    return
+  }
+  menuOpen.value = true
+  void nextTick(() => menuItems()[0]?.focus())
+}
+
+function onMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closeMenu(true)
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const items = menuItems()
+  if (items.length === 0) return
+  event.preventDefault()
+  const at = items.indexOf(document.activeElement as HTMLElement)
+  const step = event.key === 'ArrowDown' ? 1 : -1
+  items[(at + step + items.length) % items.length]?.focus()
+}
+
+function onMenuFocusOut(event: FocusEvent): void {
+  const next = event.relatedTarget
+  if (next instanceof Node && menuRef.value?.parentElement?.contains(next)) return
+  menuOpen.value = false
+}
+
+/** The focus rests on the menu button while a dialog is open, so that it returns there on close. */
+function chooseAction(action: 'move-request' | 'delete-request'): void {
+  closeMenu(true)
+  if (action === 'move-request') emit('move-request')
+  else emit('delete-request')
+}
+
+// Another note must not inherit an open menu.
+watch(() => props.draftId, () => {
+  menuOpen.value = false
 })
 
 const titleInputRef = ref<HTMLInputElement | null>(null)
@@ -161,6 +222,49 @@ onMounted(() => {
         >
           Đã lưu
         </span>
+
+        <div v-if="canManage" class="relative" @focusout="onMenuFocusOut">
+          <button
+            ref="menuButtonRef"
+            type="button"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            aria-label="Tùy chọn ghi chú"
+            data-testid="note-menu-button"
+            class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="toggleMenu"
+          >
+            ⋯
+          </button>
+          <div
+            v-if="menuOpen"
+            ref="menuRef"
+            role="menu"
+            aria-label="Tùy chọn ghi chú"
+            data-testid="note-menu"
+            class="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            @keydown="onMenuKeydown"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="note-menu-move"
+              class="block w-full px-3 py-1.5 text-left text-sm text-slate-800 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none"
+              @click="chooseAction('move-request')"
+            >
+              Chuyển đến…
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="note-menu-delete"
+              class="block w-full px-3 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+              @click="chooseAction('delete-request')"
+            >
+              Xóa ghi chú
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 

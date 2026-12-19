@@ -1,9 +1,19 @@
+import type { QueryClient } from '@tanstack/vue-query'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import * as challengesApi from '../api/challenges'
+import type { NotebookListResult } from '../api/notebooks'
 import * as notesApi from '../api/notes'
-import type { CreateNoteRequest, Note, NoteMutationResult, UpdateNoteRequest } from '../api/notes'
+import type {
+  CreateNoteRequest,
+  Note,
+  NoteDeletionResult,
+  NoteListResult,
+  NoteMutationResult,
+  UpdateNoteRequest,
+} from '../api/notes'
+import { queryClient as defaultQueryClient } from '../queryClient'
 import { useAccountStore } from './account'
 import { useAuthStore, type PrivateStateResetReason } from './auth'
 import { useSyncStore } from './sync'
@@ -72,6 +82,40 @@ export interface NoteDraftEdit {
   body?: string
 }
 
+/**
+ * Why a move or delete did not happen. Every failure keeps the note in its
+ * notebook and keeps its draft; none of them is ever reported as success.
+ * - conflict: the note changed elsewhere; snapshot is the current note.
+ * - not_found: the note or the target notebook does not exist for the owner.
+ * - blocked: the account refused writes for now (preflight, write fence, session).
+ * - unknown: the outcome is not known (network, server or contract failure).
+ * - stale_context: the session or data epoch changed while the command ran.
+ * - invalid: the server rejected the request as invalid.
+ * - unavailable: the note cannot take this command now (not created yet,
+ *   another move or delete running, conflicting or quarantined draft).
+ */
+export type NoteCommandFailureReason =
+  | 'conflict'
+  | 'not_found'
+  | 'blocked'
+  | 'unknown'
+  | 'stale_context'
+  | 'invalid'
+  | 'unavailable'
+
+export interface NoteCommandFailure {
+  readonly ok: false
+  readonly reason: NoteCommandFailureReason
+  readonly message: string
+  readonly snapshot?: Note
+}
+
+export type NoteMoveOutcome = { readonly ok: true; readonly note: Note } | NoteCommandFailure
+
+export type NoteDeleteOutcome =
+  | { readonly ok: true; readonly deletedNoteId: string; readonly notebookId: string }
+  | NoteCommandFailure
+
 const CLIENT_ID_PREFIX = 'client:'
 
 function resourceKey(ownerId: number, draftId: string): string {
@@ -132,6 +176,15 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const createLinks = new Map<string, string>()
   const inFlight = new Map<string, Promise<void>>()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** Move and delete commands in flight, by draft localId; at most one of either per note. */
+  const moves = new Map<string, Promise<NoteMoveOutcome>>()
+  const deletes = new Map<string, Promise<NoteDeleteOutcome>>()
+  let currentQueryClient: QueryClient = defaultQueryClient
+
+  /** Injects the query client whose note list and notebook caches a move or delete updates. */
+  function setQueryClient(qc: QueryClient): void {
+    currentQueryClient = qc
+  }
 
   function isLive(record: NoteDraftRecord): boolean {
     return drafts.value[keyOf(record)] === record
@@ -391,6 +444,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   function canSave(record: NoteDraftRecord): boolean {
+    // A confirmed delete owns the note until it settles: no new content save starts.
+    if (deletes.has(record.localId)) return false
     if (!isDirtyRecord(record) && record.pendingCommand === null) return false
     if (record.requiresReconciliation || record.status === 'conflict' || record.status === 'quarantined') return false
     if (record.status === 'error' && record.pendingCommand === null && record.error?.kind !== 'network') return false
@@ -490,13 +545,15 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
 
     record.pendingCommand = null
+    // The server applied this revision's text, even when a newer state of the
+    // note, such as a move acknowledged first, was already applied.
+    record.acknowledgedClientRevision = Math.max(record.acknowledgedClientRevision, pending.revision)
     if (record.acknowledgedVersion !== null && note.row_version <= record.acknowledgedVersion) {
-      // An older acknowledgement than the one already applied changes nothing.
+      // An older snapshot than the one already applied changes nothing else.
       record.status = settledStatus(record)
       return
     }
 
-    record.acknowledgedClientRevision = Math.max(record.acknowledgedClientRevision, pending.revision)
     record.acknowledgedVersion = note.row_version
     record.acknowledgedNote = note
     record.notebookId = note.notebook_id
@@ -575,7 +632,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
         request: Object.freeze({
           command_id: challengesApi.generateCommandId(),
           data_epoch: currentEpoch,
-          base_version: record.acknowledgedVersion ?? 0,
+          // base_version is the content_version: a move of the note never makes this save stale.
+          base_version: record.acknowledgedNote?.content_version ?? 0,
           title: record.title,
           body: record.body,
         }),
@@ -701,10 +759,298 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     return true
   }
 
+  function failure(reason: NoteCommandFailureReason, message: string, snapshot?: Note): NoteCommandFailure {
+    return snapshot ? { ok: false, reason, message, snapshot } : { ok: false, reason, message }
+  }
+
+  /**
+   * Maps a refused or failed move or delete to its failure. The draft is never
+   * touched here: the note stays in its notebook with its text.
+   */
+  function commandFailure(error: unknown, noteId: string, notFoundMessage: string): NoteCommandFailure {
+    const status = errorStatus(error)
+    const apiError = error instanceof notesApi.NoteApiError ? error : null
+    const problem = apiError?.problem
+    const code = problem?.code
+
+    if (status === 409 && code === 'version_conflict' && problem && 'current_snapshot' in problem) {
+      const snapshot = problem.current_snapshot
+      return notesApi.isNote(snapshot) && snapshot.id === noteId
+        ? failure('conflict', 'Ghi chú đã thay đổi ở nơi khác. Ghi chú và bản nháp được giữ nguyên.', snapshot)
+        : failure('unknown', 'Phản hồi xung đột ghi chú không hợp lệ. Ghi chú và bản nháp được giữ nguyên.')
+    }
+    if (status === 409 && code === 'stale_data_epoch') {
+      return failure('stale_context', 'Chu kỳ dữ liệu tài khoản đã thay đổi. Ghi chú được giữ nguyên.')
+    }
+    if (status === 423 || (status === 409 && code === 'write_fence_active')) {
+      return failure('blocked', apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Ghi chú được giữ nguyên.')
+    }
+    if (status === 401 || status === 403) {
+      return failure('blocked', 'Phiên làm việc không còn hợp lệ. Hãy đăng nhập lại.')
+    }
+    if (status === 404) return failure('not_found', notFoundMessage)
+    if (status === 422) return failure('invalid', apiError?.message ?? 'Yêu cầu không hợp lệ. Ghi chú được giữ nguyên.')
+    if (status !== null && status >= 400 && status < 500) {
+      return failure('invalid', apiError?.message ?? 'Yêu cầu không thành công. Ghi chú được giữ nguyên.')
+    }
+    // Transport, server or contract failure: the outcome is unknown, so nothing is reported as done.
+    return failure('unknown', 'Chưa xác định được kết quả. Ghi chú được giữ nguyên ở chỗ cũ.')
+  }
+
+  /**
+   * Checks that the session, account and data epoch still allow a command for
+   * this draft. Returns a failure, or null when the command may run.
+   */
+  async function commandPreflight(record: NoteDraftRecord, ownerIdAtStart: number, authGenerationAtStart: number): Promise<NoteCommandFailure | null> {
+    let preflight: { allowed: boolean; reason?: string }
+    try {
+      preflight = await sync.reconcileBeforeWrite()
+    } catch {
+      preflight = { allowed: false, reason: 'Không thể đồng bộ trạng thái mới nhất trước khi ghi.' }
+    }
+    if (!isLive(record) || record.requiresReconciliation ||
+      sessionOwnerId() !== ownerIdAtStart || auth.generation !== authGenerationAtStart) {
+      return failure('stale_context', 'Phiên hoặc chủ tài khoản đã thay đổi. Ghi chú được giữ nguyên.')
+    }
+    if (!preflight.allowed) {
+      return failure('blocked', preflight.reason ?? 'Chưa thể ghi lúc này. Ghi chú được giữ nguyên.')
+    }
+    if (account.status !== 'ready' || !account.context || account.context.write_state !== 'open') {
+      return failure('blocked', 'Tài khoản chưa sẵn sàng để ghi. Ghi chú được giữ nguyên.')
+    }
+    if (record.dataEpoch !== account.context.data_epoch) {
+      return failure('stale_context', 'Chu kỳ dữ liệu tài khoản đã đổi. Ghi chú được giữ nguyên.')
+    }
+    return null
+  }
+
+  /** True while the acknowledgement still belongs to this draft, session and data epoch. */
+  function ackStillValid(record: NoteDraftRecord, ownerId: number, authGeneration: number, dataEpoch: number): boolean {
+    return isLive(record) && !record.requiresReconciliation &&
+      sessionOwnerId() === ownerId && auth.generation === authGeneration &&
+      account.context?.data_epoch === dataEpoch
+  }
+
+  function adjustNoteCount(notebookId: string, delta: number): void {
+    currentQueryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
+      if (!old) return old
+      return {
+        notebooks: old.notebooks.map((nb) =>
+          nb.id === notebookId ? { ...nb, note_count: Math.max(0, nb.note_count + delta) } : nb,
+        ),
+      }
+    })
+  }
+
+  function removeFromNoteList(notebookId: string, noteId: string): void {
+    const key = ['notes', notebookId]
+    const cached = currentQueryClient.getQueryData<NoteListResult>(key)
+    if (cached?.notes.some((n) => n.id === noteId)) {
+      currentQueryClient.setQueryData<NoteListResult>(key, { notes: cached.notes.filter((n) => n.id !== noteId) })
+    }
+  }
+
+  /**
+   * Applies a confirmed move: the draft follows the note to its notebook and
+   * keeps its text, revision and status; any content save keeps running on
+   * its own content_version. The note leaves the source list cache, enters the
+   * target list cache when that list is loaded, and the note counts follow.
+   */
+  function applyMoveAcknowledgement(record: NoteDraftRecord, sourceNotebookId: string, note: Note, realMove: boolean): void {
+    if (record.acknowledgedVersion === null || note.row_version > record.acknowledgedVersion) {
+      record.acknowledgedVersion = note.row_version
+      record.acknowledgedNote = note
+      record.notebookId = note.notebook_id
+    }
+
+    if (sourceNotebookId !== note.notebook_id) removeFromNoteList(sourceNotebookId, note.id)
+    const targetKey = ['notes', note.notebook_id]
+    const target = currentQueryClient.getQueryData<NoteListResult>(targetKey)
+    const listed = target?.notes.find((n) => n.id === note.id)
+    if (target && (!listed || listed.row_version < note.row_version)) {
+      currentQueryClient.setQueryData<NoteListResult>(targetKey, {
+        notes: [note, ...target.notes.filter((n) => n.id !== note.id)],
+      })
+    }
+
+    if (realMove && sourceNotebookId !== note.notebook_id) {
+      adjustNoteCount(sourceNotebookId, -1)
+      adjustNoteCount(note.notebook_id, 1)
+    }
+  }
+
+  async function performMove(
+    record: NoteDraftRecord,
+    noteId: string,
+    targetNotebookId: string,
+    ownerIdAtStart: number,
+    authGenerationAtStart: number,
+  ): Promise<NoteMoveOutcome> {
+    const blocked = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
+    if (blocked) return blocked
+    const acknowledged = record.acknowledgedNote
+    if (!acknowledged || acknowledged.id !== noteId || deletes.has(record.localId)) {
+      return failure('unavailable', 'Ghi chú này chưa thể chuyển lúc này.')
+    }
+
+    const sourceNotebookId = acknowledged.notebook_id
+    const dataEpoch = account.context!.data_epoch
+    const request = Object.freeze({
+      command_id: challengesApi.generateCommandId(),
+      data_epoch: dataEpoch,
+      base_membership_version: acknowledged.membership_version,
+      notebook_id: targetNotebookId,
+    })
+
+    let result: NoteMutationResult
+    try {
+      result = await notesApi.moveNote(noteId, request)
+    } catch (error) {
+      if (!ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch)) {
+        return failure('stale_context', 'Phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
+      }
+      return commandFailure(error, noteId, 'Không tìm thấy ghi chú hoặc vở đích. Ghi chú được giữ nguyên.')
+    }
+
+    if (!ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch) || result.data_epoch !== dataEpoch) {
+      return failure('stale_context', 'Phản hồi chuyển thuộc phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
+    }
+    if (result.note.id !== noteId || result.note.notebook_id !== targetNotebookId) {
+      return failure('unknown', 'Phản hồi chuyển không khớp với ghi chú. Ghi chú được giữ nguyên.')
+    }
+
+    const ackAccepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, authGenerationAtStart)
+    if (!ackAccepted || !ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch)) {
+      return failure('stale_context', 'Phản hồi chuyển thuộc phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
+    }
+
+    applyMoveAcknowledgement(record, sourceNotebookId, result.note, result.note.membership_version > request.base_membership_version)
+    return { ok: true, note: result.note }
+  }
+
+  /**
+   * Moves a saved note to another notebook of the owner as its own command,
+   * beside any content save of the same note. The draft keeps its note ID and
+   * text. Resolves with success only after the server acknowledged the move;
+   * every failure keeps the note in its notebook and keeps the draft.
+   */
+  function moveNote(draftId: string, targetNotebookId: string): Promise<NoteMoveOutcome> {
+    const record = getDraft(draftId)
+    if (!record || record.noteId === null || !record.acknowledgedNote ||
+      record.status === 'quarantined' || typeof targetNotebookId !== 'string' || targetNotebookId.length === 0) {
+      return Promise.resolve(failure('unavailable', 'Ghi chú này chưa thể chuyển lúc này.'))
+    }
+    if (moves.has(record.localId) || deletes.has(record.localId)) {
+      return Promise.resolve(failure('unavailable', 'Ghi chú đang được chuyển hoặc xóa.'))
+    }
+
+    const operation = performMove(record, record.noteId, targetNotebookId, record.ownerId, auth.generation)
+      .finally(() => {
+        if (moves.get(record.localId) === operation) moves.delete(record.localId)
+      })
+    moves.set(record.localId, operation)
+    return operation
+  }
+
+  /** Removes a deleted note's draft, its aliases and links, and its list rows. */
+  function dropDeletedNote(record: NoteDraftRecord, deletion: NoteDeletionResult): void {
+    clearTimer(record)
+    const key = keyOf(record)
+    delete drafts.value[key]
+    for (const [alias, target] of aliases) {
+      if (target === key) aliases.delete(alias)
+    }
+    for (const [linkKey, linkedKey] of createLinks) {
+      if (linkKey === key || linkedKey === key) createLinks.delete(linkKey)
+    }
+
+    removeFromNoteList(deletion.notebook_id, deletion.deleted_note_id)
+    if (record.notebookId !== deletion.notebook_id) removeFromNoteList(record.notebookId, deletion.deleted_note_id)
+    adjustNoteCount(deletion.notebook_id, -1)
+  }
+
+  async function performDelete(record: NoteDraftRecord, noteId: string, ownerIdAtStart: number, authGenerationAtStart: number): Promise<NoteDeleteOutcome> {
+    // The pending autosave is cancelled; a save or move already on the wire settles first,
+    // so the delete carries the versions the server acknowledged last.
+    clearTimer(record)
+    await Promise.allSettled([inFlight.get(record.localId), moves.get(record.localId)])
+
+    const blocked = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
+    if (blocked) return blocked
+    const acknowledged = record.acknowledgedNote
+    if (!acknowledged || acknowledged.id !== noteId) {
+      return failure('unavailable', 'Ghi chú này chưa thể xóa lúc này.')
+    }
+
+    const dataEpoch = account.context!.data_epoch
+    const request = Object.freeze({
+      command_id: challengesApi.generateCommandId(),
+      data_epoch: dataEpoch,
+      base_content_version: acknowledged.content_version,
+      base_membership_version: acknowledged.membership_version,
+    })
+
+    let result: NoteDeletionResult
+    try {
+      result = await notesApi.deleteNote(noteId, request)
+    } catch (error) {
+      if (!ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch)) {
+        return failure('stale_context', 'Phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
+      }
+      return commandFailure(error, noteId, 'Không tìm thấy ghi chú. Bản nháp được giữ nguyên.')
+    }
+
+    if (!ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch) || result.data_epoch !== dataEpoch) {
+      return failure('stale_context', 'Phản hồi xóa thuộc phiên hoặc chu kỳ dữ liệu đã đổi. Bản nháp được giữ nguyên.')
+    }
+    if (result.deleted_note_id !== noteId) {
+      return failure('unknown', 'Phản hồi xóa không khớp với ghi chú. Bản nháp được giữ nguyên.')
+    }
+
+    const ackAccepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, authGenerationAtStart)
+    if (!ackAccepted || !ackStillValid(record, ownerIdAtStart, authGenerationAtStart, dataEpoch)) {
+      return failure('stale_context', 'Phản hồi xóa thuộc phiên hoặc chu kỳ dữ liệu đã đổi. Bản nháp được giữ nguyên.')
+    }
+
+    dropDeletedNote(record, result)
+    return { ok: true, deletedNoteId: result.deleted_note_id, notebookId: result.notebook_id }
+  }
+
+  /**
+   * Permanently deletes a saved note after the owner confirmed it. The note's
+   * pending autosave is cancelled and an in-flight save or move settles first,
+   * then the acknowledged content_version and membership_version are sent. The
+   * draft and the cached rows are dropped only after the server acknowledged
+   * the delete; on any failure the note and its draft stay, and its autosave
+   * resumes.
+   */
+  function deleteNote(draftId: string): Promise<NoteDeleteOutcome> {
+    const record = getDraft(draftId)
+    if (!record || record.noteId === null || !record.acknowledgedNote || record.status === 'quarantined') {
+      return Promise.resolve(failure('unavailable', 'Ghi chú này chưa thể xóa lúc này.'))
+    }
+    const running = deletes.get(record.localId)
+    if (running) return running
+
+    const operation = performDelete(record, record.noteId, record.ownerId, auth.generation)
+      .finally(() => {
+        if (deletes.get(record.localId) === operation) deletes.delete(record.localId)
+        if (!isLive(record)) return
+        // The note was kept: a draft that still holds unsaved text resumes its autosave.
+        if (record.status === 'dirty' && canSave(record) && !timers.has(record.localId) && !inFlight.has(record.localId)) {
+          schedule(record)
+        }
+      })
+    deletes.set(record.localId, operation)
+    return operation
+  }
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     inFlight.clear()
+    moves.clear()
+    deletes.clear()
 
     if (reason === 'session_expired') {
       // No brand-new draft of the expired session may claim a listed note in the next one.
@@ -744,6 +1090,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     flush,
     flushAll,
     discardDraft,
+    moveNote,
+    deleteNote,
+    setQueryClient,
     reset,
     hasUnsavedNotes,
   }
