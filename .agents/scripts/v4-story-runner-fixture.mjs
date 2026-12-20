@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { frontmatter } from './check-story-plan.mjs'

@@ -1,4 +1,4 @@
-import { completedFixture, integrateUnrelatedWork } from './check-story-completion-fixture.mjs'
+import { completedFixture, integrateUnrelatedWork } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 

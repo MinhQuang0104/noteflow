@@ -12,12 +12,12 @@ import { applyCompletion, recordHumanApproval } from './complete-story.mjs'
 import { inspectStart, applyStart } from './start-story.mjs'
 import { applyRework, checkpointImplementation, prepareAction, prepareRework, recordSliceReview, verifySlice, prepareStagedRecovery, applyStagedRecovery } from './v4-action-kernel.mjs'
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
-import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
+import { pointerIdle, storyCheckoutState } from './story-lifecycle.mjs'
 import { checkLeadGeneration, assertLeadGeneration, activeMinutes, readRegistryRecord } from './story-registry.mjs'
 import { normalizeChainBudgets, storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
-export { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
+export { pointerIdle, storyCheckoutState } from './story-lifecycle.mjs'
 
 export const V4_AUTHORIZED_ACTIONS = new Set([
   'start_story',

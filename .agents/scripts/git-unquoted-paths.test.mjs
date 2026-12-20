@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const VIETNAMESE = '2-2-xem-challenge-và-done-nhanh-từ-hôm-nay.md'
-// complete-story, check-story-completion, check-story-finalization and reconcile-story-lifecycle run git through story-git.mjs (P6c step 1).
+// complete-story, check-story-completion, check-story-finalization and story-lifecycle (reconcile) run git through story-git.mjs (P6c step 1).
 const PATH_PARSING_SCRIPTS = [
   'story-git.mjs', 'check-slice-verification.mjs', 'v4-story-runner.mjs',
 ]

@@ -1,9 +1,9 @@
-import { TWO_PATHS, persistApproval } from './check-story-completion-fixture.mjs'
+import { TWO_PATHS, persistApproval } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { inspectCompletion } from './check-story-completion.mjs'
-import { createCompletionFixture, PLAN, SPRINT, STORY } from './completion-fixture.mjs'
+import { createCompletionFixture, PLAN, SPRINT, COMPLETION_STORY as STORY } from './story-fixture.mjs'
 
 for (const [label, edit, expected] of [
   ['Story-only done projection', f => f.write(STORY, f.read(STORY).replace('status: review', 'status: done')), 'PARTIAL_STORY_ONLY'],

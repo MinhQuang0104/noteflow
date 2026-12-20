@@ -12,7 +12,7 @@ successor action must come from the authorized Story context; the helper
 validates its shape but does not choose product meaning.
 
 Run `apply` once with the previewed hashes and successor. The helper
-(`story-lifecycle.mjs`; `reconcile-story-lifecycle.mjs` is a shim) projects the
+(`node .agents/scripts/story-lifecycle.mjs check|apply …`) projects the
 Plan's lifecycle onto sprint status: it alone may edit the Story Plan and sprint
 status, stage those two paths, and commit them in one commit. It refuses
 `review → done` and never writes or changes `human_approval`.

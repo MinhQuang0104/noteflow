@@ -1,4 +1,4 @@
-import { createCompletionFixture, STORY } from './completion-fixture.mjs'
+import { createCompletionFixture, COMPLETION_STORY as STORY } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

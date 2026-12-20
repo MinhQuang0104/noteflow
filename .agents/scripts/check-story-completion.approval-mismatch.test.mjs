@@ -1,9 +1,9 @@
-import { digest, persistApproval } from './check-story-completion-fixture.mjs'
+import { letterDigest as digest, persistApproval } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { inspectCompletion } from './check-story-completion.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 
 for (const [field, mutate] of [
   ['story digest', { story_normative_digest: digest('1') }],
