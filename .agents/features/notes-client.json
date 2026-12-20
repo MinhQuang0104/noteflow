@@ -12,9 +12,9 @@
     "contracts/openapi.yaml"
   ],
   "anchor_blobs": {
-    "frontend/src/api/schema.generated.ts": "19fd9920d6e97e1eb11bcdd1e0663ca0f84279f7",
+    "frontend/src/api/schema.generated.ts": "84c85b85bef30ddf9f35f648e1272d3d33bee963",
     "frontend/src/api/notes.ts": "e067c3f37d0e62ff80e1e8b98001f57c6a5973b0",
     "frontend/src/api/__tests__/notes.spec.ts": "40ed3f70a577decc7c129f69ce7211c58301a9bd",
-    "contracts/openapi.yaml": "67443f3cbacad6eb83a3fa93148f2f9dfcd76d8f"
+    "contracts/openapi.yaml": "465fb456d12bec84774b3dca7c8ceb6c75bd9c96"
   }
 }
