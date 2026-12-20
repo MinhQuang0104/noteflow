@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:0878cf1dfffb65a2c953bfb0758c7c85d3e46d1106e6fa8fcafee66fcc9638c0
 sprint_key: 5-4-xem-event-trong-hôm-nay
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -75,8 +75,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-5-4/finalization.json
+  receipt_digest: sha256:535e8668c819722d6dc2182cd1a21edeaf6e9e6d11e46ea14cea77a7c8d6c86d
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:77fc486d2a69c81d4ad62c5309319181b43445d61ad7a266e5819faebc5c2f0b
+  implementation_commit_set_digest: sha256:7980246fdbf0226ec8fe403527871f52ee64b7be9a38e9d678eb2be94a6f76a0
+  final_scoped_tree_digest: sha256:3948c417c248a1fdd54c4f7a370e8508b723456711b9eb16275c349fafe070db
+  prepared_from_head: 56a9040515553a1dca0a26d56c663ac2461fb36b
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 

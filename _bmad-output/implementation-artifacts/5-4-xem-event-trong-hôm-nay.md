@@ -1,7 +1,7 @@
 ---
 story_id: "5.4"
 title: Xem event trong Hôm nay
-status: in-progress
+status: review
 ---
 
 # Story 5.4: Xem event trong Hôm nay
@@ -59,3 +59,43 @@ As a chủ tài khoản, I want xem event hôm nay cùng challenge, So that tôi
 - ux: docs/ux/ux-spec.md#72-các-khu-vực-khác
 - ux: docs/ux/ux-spec.md#85-cập-nhật-liên-màn-hình
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-5-4/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-4/A-verification.json (sha256:d80cf0624fa0cb6b6eec432568a7fd120611f4417363191ec8b4e7f4b3f4539a)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-4/A-verification.json (sha256:d80cf0624fa0cb6b6eec432568a7fd120611f4417363191ec8b4e7f4b3f4539a)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-4/A-verification.json (sha256:d80cf0624fa0cb6b6eec432568a7fd120611f4417363191ec8b4e7f4b3f4539a)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** event giao account-day hôm nay **When** mở Today **Then** event xuất hiện theo thứ tự thời gian, gồm event qua ngày.
+- Evidenced behavior: **Given** event được create/edit/delete **When** mutation thành công **Then** Today và Calendar hội tụ cùng dữ liệu.
+- Evidenced behavior: **Given** device timezone khác account timezone **When** mở Today **Then** membership vẫn theo account timezone.
+
+### File List
+
+- frontend/src/components/TodayEvents.vue
+- frontend/src/components/__tests__/TodayEvents.spec.ts
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/today-events.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
