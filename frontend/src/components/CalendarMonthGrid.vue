@@ -1,0 +1,227 @@
+<script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
+import { computed, nextTick, ref, watch } from 'vue'
+
+import { getEventsInRange } from '../api/events'
+import { useAccountStore } from '../stores/account'
+
+const props = defineProps<{
+  /** First day (YYYY-MM-01) of the month shown. */
+  monthStart: string
+  /** The day shown in the day panel. */
+  selectedDate: string | null
+  /** The account's own date, never the device date. */
+  today: string | null
+}>()
+
+const emit = defineEmits<{
+  select: [date: string]
+  'month-change': [monthStart: string]
+}>()
+
+const account = useAccountStore()
+
+const GRID_DAYS = 42
+const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+/** Calendar arithmetic on a date string only; the device timezone and clock never take part. */
+function parseDate(date: string): [number, number, number] {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
+  return [year, month, day]
+}
+
+function shiftDate(date: string, days: number): string {
+  const [year, month, day] = parseDate(date)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+/** 0 for Monday … 6 for Sunday. */
+function mondayIndex(date: string): number {
+  const [year, month, day] = parseDate(date)
+  return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7
+}
+
+function monthOf(date: string): string {
+  return `${date.slice(0, 7)}-01`
+}
+
+/** The same day of another month, clamped to that month's last day. */
+function shiftMonth(date: string, months: number): string {
+  const [year, month, day] = parseDate(date)
+  const target = new Date(Date.UTC(year, month - 1 + months, 1))
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), Math.min(day, lastDay))).toISOString().slice(0, 10)
+}
+
+const gridStart = computed(() => shiftDate(props.monthStart, -mondayIndex(props.monthStart)))
+const gridEnd = computed(() => shiftDate(gridStart.value, GRID_DAYS))
+
+const weeks = computed(() =>
+  Array.from({ length: 6 }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => shiftDate(gridStart.value, week * 7 + day)),
+  ),
+)
+
+const dayList = computed(() => weeks.value.flat())
+
+const { data, isLoading, isError, refetch } = useQuery({
+  queryKey: computed(() => ['events', 'month', gridStart.value]),
+  queryFn: () => getEventsInRange(gridStart.value, gridEnd.value),
+})
+
+// A mutation from another device moves the account revision: read the six weeks again.
+watch(
+  () => [account.context?.account_revision, account.context?.data_epoch] as const,
+  (_next, previous) => {
+    if (previous[0] === undefined && previous[1] === undefined) return
+    void refetch()
+  },
+)
+
+/** Counts come only from the server's account-local dates of each event. */
+const counts = computed(() => {
+  const result: Record<string, number> = {}
+  for (const event of data.value?.events ?? []) {
+    for (const date of event.local_dates) result[date] = (result[date] ?? 0) + 1
+  }
+  return result
+})
+
+/** The one focusable day: the day last moved to, else the selected day, else the month's first day. */
+const focusedRaw = ref<string | null>(null)
+const focusedDate = computed(() => {
+  const days = dayList.value
+  if (focusedRaw.value !== null && days.includes(focusedRaw.value)) return focusedRaw.value
+  if (props.selectedDate !== null && days.includes(props.selectedDate)) return props.selectedDate
+  return props.monthStart
+})
+
+watch(
+  () => props.selectedDate,
+  (date) => {
+    if (date !== null) focusedRaw.value = date
+  },
+)
+
+const root = ref<HTMLElement | null>(null)
+
+async function moveFocus(date: string): Promise<void> {
+  focusedRaw.value = date
+  if (monthOf(date) !== props.monthStart) emit('month-change', monthOf(date))
+  await nextTick()
+  root.value?.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)?.focus()
+}
+
+function onKeydown(event: KeyboardEvent, date: string): void {
+  let target: string | null = null
+  switch (event.key) {
+    case 'ArrowLeft':
+      target = shiftDate(date, -1)
+      break
+    case 'ArrowRight':
+      target = shiftDate(date, 1)
+      break
+    case 'ArrowUp':
+      target = shiftDate(date, -7)
+      break
+    case 'ArrowDown':
+      target = shiftDate(date, 7)
+      break
+    case 'Home':
+      target = shiftDate(date, -mondayIndex(date))
+      break
+    case 'End':
+      target = shiftDate(date, 6 - mondayIndex(date))
+      break
+    case 'PageUp':
+      target = shiftMonth(date, -1)
+      break
+    case 'PageDown':
+      target = shiftMonth(date, 1)
+      break
+    case 'Enter':
+    case ' ':
+      event.preventDefault()
+      emit('select', date)
+      return
+    default:
+      return
+  }
+  event.preventDefault()
+  void moveFocus(target)
+}
+
+function countLabel(date: string): string {
+  const count = counts.value[date] ?? 0
+  return count === 0 ? '' : `${count} sự kiện`
+}
+
+function dayName(date: string): string {
+  const [year, month, day] = parseDate(date)
+  const parts = [`${day} tháng ${month} năm ${year}`]
+  if (date === props.today) parts.push('hôm nay')
+  if (date === props.selectedDate) parts.push('đã chọn')
+  const count = counts.value[date] ?? 0
+  parts.push(count === 0 ? 'không có sự kiện' : `${count} sự kiện`)
+  return parts.join(', ')
+}
+
+function dayNumber(date: string): number {
+  return parseDate(date)[2]
+}
+</script>
+
+<template>
+  <div ref="root" data-testid="calendar-month-grid">
+    <div v-if="isError" class="mb-3 text-sm text-rose-800" role="alert" data-testid="calendar-month-error">
+      <p>Không thể tải sự kiện của tháng này.</p>
+      <button
+        type="button"
+        data-testid="calendar-month-retry"
+        class="mt-1 font-semibold text-indigo-700 underline hover:text-indigo-900"
+        @click="() => refetch()"
+      >
+        Thử lại
+      </button>
+    </div>
+    <p v-else-if="isLoading" class="mb-3 text-sm text-slate-500" role="status" data-testid="calendar-month-loading">
+      Đang tải sự kiện của tháng…
+    </p>
+
+    <table role="grid" aria-label="Lịch tháng" class="w-full table-fixed border-collapse">
+      <thead>
+        <tr role="row">
+          <th v-for="label in weekdayLabels" :key="label" role="columnheader" scope="col" class="pb-2 text-xs font-semibold text-slate-500">
+            {{ label }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(week, index) in weeks" :key="index" role="row">
+          <td v-for="date in week" :key="date" role="gridcell" class="p-0.5" :aria-selected="date === selectedDate">
+            <button
+              type="button"
+              :data-date="date"
+              :data-testid="'calendar-day-' + date"
+              :tabindex="date === focusedDate ? 0 : -1"
+              :aria-label="dayName(date)"
+              :aria-current="date === today ? 'date' : undefined"
+              class="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-lg border px-1.5 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 sm:min-h-20"
+              :class="[
+                date === selectedDate ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600' : 'border-slate-200 bg-white hover:bg-slate-50',
+                date.slice(0, 7) === monthStart.slice(0, 7) ? 'text-slate-900' : 'text-slate-400',
+              ]"
+              @click="emit('select', date)"
+              @keydown="onKeydown($event, date)"
+            >
+              <span class="font-semibold" aria-hidden="true">{{ dayNumber(date) }}</span>
+              <span v-if="date === today" class="text-[0.7rem] font-semibold text-emerald-700" aria-hidden="true" data-testid="calendar-day-today-label">Hôm nay</span>
+              <span v-if="date === selectedDate" class="text-[0.7rem] font-semibold text-indigo-700" aria-hidden="true" data-testid="calendar-day-selected-label">Đã chọn</span>
+              <span v-if="countLabel(date)" class="text-[0.7rem] text-slate-600" aria-hidden="true" data-testid="calendar-day-count">{{ countLabel(date) }}</span>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>

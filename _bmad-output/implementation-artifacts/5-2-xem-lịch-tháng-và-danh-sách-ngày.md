@@ -1,7 +1,7 @@
 ---
 story_id: "5.2"
 title: Xem lịch tháng và danh sách ngày
-status: ready-for-dev
+status: review
 ---
 
 # Story 5.2: Xem lịch tháng và danh sách ngày
@@ -63,3 +63,42 @@ As a chủ tài khoản, I want xem month calendar và ngày đã chọn, So tha
 - ux: docs/ux/ux-spec.md#132-điều-hướng-bàn-phím-không-phụ-thuộc-shortcut-toàn-cục
 - ux: docs/ux/ux-spec.md#14-accessibility-considerations
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-5-2/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-2/A-verification.json (sha256:b0c488acf1e791c7e30b134f800fb9f1fbd79eb34e0162762dd178ecbf82bcd6)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-2/A-verification.json (sha256:b0c488acf1e791c7e30b134f800fb9f1fbd79eb34e0162762dd178ecbf82bcd6)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-2/A-verification.json (sha256:b0c488acf1e791c7e30b134f800fb9f1fbd79eb34e0162762dd178ecbf82bcd6)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** event range half-open qua nhiều ngày **When** xem các ngày nó diễn ra **Then** event xuất hiện đúng mọi ngày giao range và không xuất hiện tại end boundary ngoài range.
+- Evidenced behavior: **Given** chọn ngày bằng touch/keyboard **When** Enter/chạm **Then** day list hiển thị đúng event và selected/today có label phân biệt.
+- Evidenced behavior: **Given** mobile/desktop **When** render **Then** month/day xếp dọc hoặc cạnh nhau, không mất chức năng.
+
+### File List
+
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/__tests__/CalendarMonthGrid.spec.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- tests/e2e/calendar-month.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

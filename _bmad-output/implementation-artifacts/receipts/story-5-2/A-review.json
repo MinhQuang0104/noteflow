@@ -1,0 +1,179 @@
+{
+  "schema_version": 2,
+  "story_id": "5.2",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "baseline_commit": "1ffa5986ba06afd4b6e919fca85f8db1d9d84401",
+  "subject_digest": "sha256:92c292e089fb3aeb4d5f7f0cc9e3ef0b2d2097edd5dda0ed5564d68abae3f6ff",
+  "created_from_head": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-5-2, Windows 11; 141 passed, 13 skipped"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 1ffa5986ba06afd4b6e919fca85f8db1d9d84401 --head 05d3da28434b59b47bcf7bec8d4846f3617f7cf8 --path frontend/src/components/CalendarMonthGrid.vue --path frontend/src/components/__tests__/CalendarMonthGrid.spec.ts --path frontend/src/views/CalendarView.vue --path frontend/src/views/__tests__/calendar.spec.ts --path tests/e2e/calendar-month.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-2, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Reviewed baseline 1ffa5986..checkpoint 05d3da28 against Plan slice A and AC-1..AC-3. CalendarMonthGrid builds six Monday-first weeks by pure date-string arithmetic (no device clock), issues one range request for the 42 days, counts events only from server local_dates (so midnight-crossing events count on both days and a midnight-ending event is not counted on the next day), keeps a single roving tabindex, handles arrows/Home/End/PageUp/PageDown/Enter/Space/click, and shows Hôm nay / Đã chọn labels with accessible names. CalendarView takes account-today from the account context, validates ?date= with fallback, and keeps the Story 5.1 panel. Unit specs (33 tests), type-check and lint pass; the full e2e suite passed (141 passed, 13 skipped) including calendar-month.spec.ts. Only soft-scope test paths were added outside nothing; the diff stays inside the slice scope except tests/e2e/helpers/db-helper.php was not touched. No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    },
+    {
+      "path": "tests/e2e/calendar-month.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "f02278285352b9020ca163397c60c3e40b70dfd44da6aec71b0a48d8aefd36c1"
+    }
+  ],
+  "scope_digest": "sha256:81c476eb4de5850a3be20ba12a3997dc9d3ba692ca1c66e604352e426ef7c50a",
+  "risk_context_digest": "sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385",
+  "reviewed_commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "CalendarMonthGrid.spec.ts proves six Monday-first weeks around the shown month, one day-range request for exactly those 42 days, the event count per day taken only from the server's account-local dates (an event crossing midnight counted on both days, an event ending exactly at midnight not counted on the next day), one focusable day, arrow keys by day and week, Home and End within the week, Page Up and Page Down by month, Enter, Space and click selecting a day, and visible \"Hôm nay\" and \"Đã chọn\" labels with accessible names on the right cells",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "calendar.spec.ts proves selecting a day loads it in the day panel, the selected date is in the /calendar query and a link with ?date= opens that day, back and forward return to the previous day, previous, next and \"Hôm nay\" move the month with account-today taken from the account context and not the device date, an invalid date in the query falls back to account-today, a viewport change keeps the day panel and an open event form mounted with their input, and the Story 5.1 day panel, form and delete behaviour still pass",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including calendar-month.spec.ts (an event crossing midnight appears on both days and an event ending at midnight not on the next day, keyboard selection opens the day list, touch selection on a narrow viewport with the day panel stacked below, today and selected labels, back and forward between selected days) and the existing events.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
