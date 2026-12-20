@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "story_id": "5.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "4130cfcd46d0b16a7daed12dc100cd39ee46a523",
+  "baseline_commit": "084766a89d56976bece5e3effbe9bf3a70138f9e",
+  "subject_digest": "sha256:8211631a2ffa035b948b31f10e2afe9b214abc259d98c5ebd0c38e5931731db5",
+  "created_from_head": "4130cfcd46d0b16a7daed12dc100cd39ee46a523",
+  "changed_paths_sha256": "sha256:06362429932be0ac9bacea3cfedf46a119a4b06d3bf2493c38bdcd73523fbd37",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-4, Windows 11, Node via npm in frontend, Lead rerun after worker_done; frontend, Lead rerun, PASS"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-4, Windows 11, Node via npm in frontend, Lead rerun after worker_done; frontend, Lead rerun, PASS"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/TodayEvents.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/account-time.spec.ts src/views/__tests__/calendar.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-4, Windows 11, Node via npm in frontend, Lead rerun after worker_done; frontend, Lead rerun, 4 files 43 tests PASS"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_4b580dfc1a94",
+      "task_id": "task_f33afb3a3ad7",
+      "dispatch_ids": [
+        "ctx_3a60238ebe1a"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "6b0bc130c0136193f27988392412cf65172b784385047e10c026bc22351f69d8",
+    "worker_report_sha256": "ea4a6d94da149da9a1001e082adee66fb6bec2c3121cd5d84595d57c0c098fff",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "084766a89d56976bece5e3effbe9bf3a70138f9e",
+      "allowed": [
+        "frontend/src/components/TodayEvents.vue",
+        "frontend/src/components/__tests__/TodayEvents.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "frontend/src/views/__tests__/today.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/today-events.spec.ts"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/TodayEvents.vue",
+        "frontend/src/components/__tests__/TodayEvents.spec.ts",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "frontend/src/views/__tests__/today.spec.ts",
+        "tests/e2e/today-events.spec.ts"
+      ]
+    }
+  }
+}

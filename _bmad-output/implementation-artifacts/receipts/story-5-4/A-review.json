@@ -1,0 +1,167 @@
+{
+  "schema_version": 2,
+  "story_id": "5.4",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "4130cfcd46d0b16a7daed12dc100cd39ee46a523",
+  "baseline_commit": "084766a89d56976bece5e3effbe9bf3a70138f9e",
+  "subject_digest": "sha256:8211631a2ffa035b948b31f10e2afe9b214abc259d98c5ebd0c38e5931731db5",
+  "created_from_head": "4130cfcd46d0b16a7daed12dc100cd39ee46a523",
+  "changed_paths_sha256": "sha256:06362429932be0ac9bacea3cfedf46a119a4b06d3bf2493c38bdcd73523fbd37",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-5-4, 147 passed 13 skipped"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 084766a89d56976bece5e3effbe9bf3a70138f9e --head 4130cfcd46d0b16a7daed12dc100cd39ee46a523 --path frontend/src/components/TodayEvents.vue --path frontend/src/components/__tests__/TodayEvents.spec.ts --path frontend/src/views/TodayView.vue --path frontend/src/views/__tests__/calendar.spec.ts --path frontend/src/views/__tests__/today.spec.ts --path tests/e2e/today-events.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "All six changed paths are in scope and are mapped by the focused frontend checks plus the e2e suite: TodayEvents.vue (new section; account_date query on ['events','day',date], starts_at sort, account-local labels, empty only after success, retry on error, calendar link), TodayView.vue (section placed after challenges, challenge logic untouched), and four test files (TodayEvents/today/calendar unit specs, tests/e2e/today-events.spec.ts). Soft-scope test paths admitted. Lead reran e2e: 147 passed, 13 skipped."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/TodayEvents.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/components/__tests__/TodayEvents.spec.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    },
+    {
+      "path": "tests/e2e/today-events.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "0e565689e993050bae1ec54f8ea56f1735836929f6c689b71685c827e6a53db4"
+    }
+  ],
+  "scope_digest": "sha256:a33e8fa749feafc77d0ea4a01209e65576cc5bf502c86db959d4d4c38ce8afe6",
+  "risk_context_digest": "sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385",
+  "reviewed_commit": "4130cfcd46d0b16a7daed12dc100cd39ee46a523",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/TodayEvents.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/account-time.spec.ts src/views/__tests__/calendar.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "TodayEvents.spec.ts proves the section requests the day from account-today to the next day using the account context date and not the device date, lists events in starts_at order with account-local times, labels an event that started on an earlier day or ends on a later day with that date, shows \"Không có sự kiện hôm nay\" only after a successful empty load, shows retry on a load error, and links to the Calendar day",
+      "evidence": [
+        {
+          "check": "unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves the events section sits after the challenge list in reading order, the challenge list, Done and journal behaviour are unchanged, a successful event mutation invalidating the [\"events\"] prefix refreshes the section, and an account revision change refetches it",
+      "evidence": [
+        {
+          "check": "unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "calendar.spec.ts proves Calendar and Today use queries under the same [\"events\"] key prefix and an event created, edited or deleted in Calendar is reflected when Today is shown",
+      "evidence": [
+        {
+          "check": "unit-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including today-events.spec.ts (an event crossing midnight appears on Today on both account days, a browser context with a device timezone different from the account timezone shows the account-day membership, an event created, edited and deleted in Calendar is reflected on Today without a reload)",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

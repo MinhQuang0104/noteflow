@@ -11,6 +11,7 @@ import {
   type ChallengeListResult,
 } from '../api/challenges'
 import CompletionConflictDialog from '../components/CompletionConflictDialog.vue'
+import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
@@ -308,7 +309,8 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       </button>
     </div>
 
-    <section id="today-challenges" aria-labelledby="today-challenges-heading" class="rounded-xl border border-slate-200 p-4">
+    <div class="grid gap-6 lg:grid-cols-2 lg:items-start" data-testid="today-layout">
+    <section id="today-challenges" aria-labelledby="today-challenges-heading" class="min-w-0 rounded-xl border border-slate-200 p-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h2 id="today-challenges-heading" class="text-lg font-semibold text-slate-900">Challenge hôm nay</h2>
@@ -467,6 +469,9 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
         </li>
       </ul>
     </section>
+
+    <TodayEvents />
+    </div>
 
     <!-- Completion Conflict Choice Dialog -->
     <CompletionConflictDialog

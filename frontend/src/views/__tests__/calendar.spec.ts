@@ -2,9 +2,11 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import * as eventsApi from '../../api/events'
+import TodayEvents from '../../components/TodayEvents.vue'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import CalendarView from '../CalendarView.vue'
@@ -293,6 +295,51 @@ test('previous month, next month and "Hôm nay" move the month; today is the acc
   wrapper.unmount()
 })
 
+test('Calendar and Today read the day under the same ["events"] key prefix and converge after a mutation', async () => {
+  const saved: eventsApi.EventRangeItem[] = []
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockImplementation(async () => range([...saved]))
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/calendar', component: CalendarView }],
+  })
+  await router.push('/calendar')
+  const host = defineComponent({
+    render: () => h('div', [h(TodayEvents), h(CalendarView)]),
+  })
+  const wrapper = mount(host, {
+    attachTo: document.body,
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+  })
+  await flushPromises()
+
+  // Both views use the one account-today day query, so it is fetched once and shared.
+  const dayKeys = queryClient.getQueryCache().findAll({ queryKey: ['events'] }).map((query) => query.queryKey)
+  expect(dayKeys).toContainEqual(['events', 'day', '2026-09-19'])
+  expect(load.mock.calls.filter(([from, to]) => from === '2026-09-19' && to === '2026-09-20')).toHaveLength(1)
+  expect(wrapper.find('[data-testid="today-events-empty"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="calendar-empty"]').exists()).toBe(true)
+
+  // An event created, edited or deleted in Calendar invalidates the ["events"] prefix.
+  saved.push(rangeItem('a', 'Họp sáng', '2026-09-19T09:00', '2026-09-19T10:00', ['2026-09-19'], '2026-09-19T02:00:00Z'))
+  await queryClient.invalidateQueries({ queryKey: ['events'] })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng')
+  expect(wrapper.get('[data-testid="calendar-event-name"]').text()).toBe('Họp sáng')
+
+  saved[0] = { ...saved[0]!, name: 'Họp sáng (sửa)', row_version: 2 }
+  await queryClient.invalidateQueries({ queryKey: ['events'] })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng (sửa)')
+  expect(wrapper.get('[data-testid="calendar-event-name"]').text()).toBe('Họp sáng (sửa)')
+
+  saved.length = 0
+  await queryClient.invalidateQueries({ queryKey: ['events'] })
+  await flushPromises()
+  expect(wrapper.find('[data-testid="today-event-name"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="calendar-empty"]').exists()).toBe(true)
+  wrapper.unmount()
+})
+
 test('a viewport change keeps the day panel and an open event form mounted with their input', async () => {
   vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
   const wrapper = await mountCalendar()
@@ -309,8 +356,7 @@ test('a viewport change keeps the day panel and an open event form mounted with 
 
   expect(wrapper.get('[data-testid="calendar-day-panel"]').element).toBe(panel)
   expect(wrapper.get('[data-testid="event-form"]').element).toBe(form)
-  expect((wrapper.get('[data-testid="event-form-name"]').element as HTMLInputElement).value).toBe('Họp dở dang')
-  // One layout holds every action: month and day navigation, the grid and create.
+  expect((wrapper.get('[data-testid="event-form-name"]').element as HTMLInputElement).value).toBe('Họp dở dang')  // One layout holds every action: month and day navigation, the grid and create.
   for (const id of ['calendar-prev-month', 'calendar-next-month', 'calendar-today', 'calendar-prev-day', 'calendar-next-day', 'calendar-create-event', 'calendar-month-grid']) {
     expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true)
   }
