@@ -1,7 +1,7 @@
 ---
 story_id: "5.1"
 title: Tạo và quản lý event có giờ
-status: ready-for-dev
+status: review
 ---
 
 # Story 5.1: Tạo và quản lý event có giờ
@@ -68,3 +68,75 @@ As a chủ tài khoản, I want CRUD event đơn lẻ, So that tôi theo dõi l�
 - ux: docs/ux/ux-spec.md#pf-08-quản-lý-lịch-cá-nhân
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-5-1/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-1/A-verification-attempt-2.json (sha256:4f1bfbe8e75f8d1e68aaae19b572a0d4b1eb5fc7b8b4abf60494dc5de8303f4f); _bmad-output/implementation-artifacts/receipts/story-5-1/B-verification.json (sha256:351598416543610c94a5ceb34f95d3613c0a55f7daed3838f056257e3f793830)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-1/A-verification-attempt-2.json (sha256:4f1bfbe8e75f8d1e68aaae19b572a0d4b1eb5fc7b8b4abf60494dc5de8303f4f); _bmad-output/implementation-artifacts/receipts/story-5-1/B-verification.json (sha256:351598416543610c94a5ceb34f95d3613c0a55f7daed3838f056257e3f793830)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-1/A-verification-attempt-2.json (sha256:4f1bfbe8e75f8d1e68aaae19b572a0d4b1eb5fc7b8b4abf60494dc5de8303f4f); _bmad-output/implementation-artifacts/receipts/story-5-1/B-verification.json (sha256:351598416543610c94a5ceb34f95d3613c0a55f7daed3838f056257e3f793830)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-1/A-verification-attempt-2.json (sha256:4f1bfbe8e75f8d1e68aaae19b572a0d4b1eb5fc7b8b4abf60494dc5de8303f4f); _bmad-output/implementation-artifacts/receipts/story-5-1/B-verification.json (sha256:351598416543610c94a5ceb34f95d3613c0a55f7daed3838f056257e3f793830)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** tên/start/end hợp lệ **When** tạo/sửa event **Then** lưu instant UTC từ account timezone và hiển thị lại đúng local time.
+- Evidenced behavior: **Given** end không sau start **When** submit **Then** từ chối tại field liên quan, không mutate.
+- Evidenced behavior: **Given** event qua ngày **When** save **Then** được chấp nhận; không có all-day/recurrence/reminder.
+- Evidenced behavior: **Given** delete **When** chưa/sau confirm **Then** giữ nguyên hoặc hard-delete tương ứng.
+
+### File List
+
+- backend/app/Http/Controllers/EventController.php
+- backend/app/Modules/Events/Application/Commands/CreateEventCommand.php
+- backend/app/Modules/Events/Application/Commands/DeleteEventCommand.php
+- backend/app/Modules/Events/Application/Commands/UpdateEventCommand.php
+- backend/app/Modules/Events/Application/UseCases/CreateEventUseCase.php
+- backend/app/Modules/Events/Application/UseCases/DeleteEventUseCase.php
+- backend/app/Modules/Events/Application/UseCases/GetEventQuery.php
+- backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php
+- backend/app/Modules/Events/Application/UseCases/UpdateEventUseCase.php
+- backend/app/Modules/Events/Domain/EventInterval.php
+- backend/app/Modules/Events/Domain/Exceptions/InvalidEventException.php
+- backend/database/migrations/2026_11_28_030000_create_events_table.php
+- backend/routes/api.php
+- backend/tests/Contract/EventContractTest.php
+- backend/tests/Feature/EventApiTest.php
+- backend/tests/Feature/EventConcurrencyTest.php
+- backend/tests/Feature/EventPersistenceTest.php
+- backend/tests/Feature/EventRangeQueryTest.php
+- backend/tests/Feature/EventUseCasesTest.php
+- backend/tests/Unit/EventIntervalTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/events.spec.ts
+- frontend/src/api/events.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/EventDeleteDialog.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/__tests__/EventDeleteDialog.spec.ts
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/router/__tests__/router.spec.ts
+- frontend/src/router/index.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- tests/e2e/events.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

@@ -1,0 +1,783 @@
+{
+  "schema_version": 1,
+  "story_id": "5.1",
+  "slice_id": "B",
+  "kind": "verification",
+  "checkpoint_commit": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "baseline_commit": "416ed54d0db3872264a45a136bcc204a107f3e10",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+  "commands": [
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:frontend-slice-b-specs",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/EventDeleteDialog.vue",
+      "frontend/src/components/EventFormDialog.vue",
+      "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+      "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/views/CalendarView.vue",
+      "frontend/src/views/__tests__/calendar.spec.ts",
+      "tests/e2e/events.spec.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "matchedPaths": [
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "coveredPaths": [
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "unmatchedPaths": [
+      "frontend/src/components/EventDeleteDialog.vue",
+      "frontend/src/components/EventFormDialog.vue",
+      "frontend/src/views/CalendarView.vue"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+          "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/CalendarView.vue",
+          "frontend/src/views/__tests__/calendar.spec.ts",
+          "tests/e2e/events.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/index.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/index.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/views/CalendarView.vue",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/index.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a8a3e005f607d582f58fe26f649e33e01bbb0d83dc6f0579b06e4075cafb80df"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:2df7c70665e7166746be54ab1d177817a50ad6deb8bf75285d0e4dd4980a8857"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:450d938c5fcb3904923e12bebd7cf8d9b08ef7234923e1d853869679d5a19576"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+          "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/CalendarView.vue",
+          "frontend/src/views/__tests__/calendar.spec.ts",
+          "tests/e2e/events.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/views/CalendarView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts",
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:77b73cfae68022b504e94f0f9e4194a72e08d9e2f4fd89b7b1136b77dc07a3ab"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:2df7c70665e7166746be54ab1d177817a50ad6deb8bf75285d0e4dd4980a8857"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:eb7d3f036e164a4610b66665c10aac9493f36063a282d581e9de526b7a53c3b3"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:b33076058129aec61e81ea731ef1267915c17d2abdb5b50b5fe337b827e0a7ec"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "calendar-view",
+        "changedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+          "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/CalendarView.vue",
+          "frontend/src/views/__tests__/calendar.spec.ts",
+          "tests/e2e/events.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/EventDeleteDialog.vue",
+          "frontend/src/components/EventFormDialog.vue",
+          "frontend/src/views/CalendarView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts",
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:60a8821544f439f6e78ad7e0e09685e3aed0add5859bf707460313dd7a4036ec"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:2df7c70665e7166746be54ab1d177817a50ad6deb8bf75285d0e4dd4980a8857"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:eb7d3f036e164a4610b66665c10aac9493f36063a282d581e9de526b7a53c3b3"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  4 passed (4)",
+            "evidence_ref": "sha256:770284ed197775b123ca51a1c687601181990c0a48d32d99a128c01af249dcac"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a8a3e005f607d582f58fe26f649e33e01bbb0d83dc6f0579b06e4075cafb80df",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:2df7c70665e7166746be54ab1d177817a50ad6deb8bf75285d0e4dd4980a8857",
+        "recipe_refs": [
+          "challenge-list",
+          "notes-view",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:450d938c5fcb3904923e12bebd7cf8d9b08ef7234923e1d853869679d5a19576",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:77b73cfae68022b504e94f0f9e4194a72e08d9e2f4fd89b7b1136b77dc07a3ab",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:eb7d3f036e164a4610b66665c10aac9493f36063a282d581e9de526b7a53c3b3",
+        "recipe_refs": [
+          "notes-view",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:b33076058129aec61e81ea731ef1267915c17d2abdb5b50b5fe337b827e0a7ec",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:60a8821544f439f6e78ad7e0e09685e3aed0add5859bf707460313dd7a4036ec",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  4 passed (4)",
+        "evidence_ref": "sha256:770284ed197775b123ca51a1c687601181990c0a48d32d99a128c01af249dcac",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10897,
+      "command_digest": "sha256:54948da1c29f8df43172280eb07ef4ee532b0a62ef23397a33fc498ff1af46b0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:26.060Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c3b62ade91c65e9612adb64e25e8482d4fe44494f1b520d2",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-c3b62ade91c65e9612adb64e25e8482d4fe44494f1b520d2.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/events.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4374,
+      "command_digest": "sha256:3fbdac1ab5f9e615c816c5d5e9bed48f89a9b6f5e25ed55e7a7b80a0943f219f",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:37.338Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-21d392ea49e179e67430458f62ba653a6cd0901e97cf1f3e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-21d392ea49e179e67430458f62ba653a6cd0901e97cf1f3e.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/events.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-slice-b-specs",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6510,
+      "command_digest": "sha256:2ba41f00bd99b96954d5993d5bc0805e1225548d6ffc3ecdad4dad660086053c",
+      "output_digest": "sha256:6e3df873e5ccebea983d63990b758b3aedf97f06aaad9f98c55ee95f93e1e919",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts src/components/__tests__/EventDeleteDialog.spec.ts src/router/__tests__/router.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-1/frontend\n\n\n Test Files  4 passed (4)\n      Tests  30 passed (30)\n   Start at  17:44:43\n   Duration  5.27s (environment 61%, transform 24%, import 9%, tests 5%)\n\nEnvironment  jsdom was created 4 times · 6.13s total, 61% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/views/__tests__/calendar.spec.ts",
+          "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+          "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:94fdfbc0ad66e5b3b0eef84f19472a7428cb4a4abd251f4201d5369410fb3cda"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:42.081Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-b0285981fe33a91523e13a8cab60b2eacdaffd47d9a1f23d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-b0285981fe33a91523e13a8cab60b2eacdaffd47d9a1f23d.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/events.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10897,
+      "command_digest": "sha256:54948da1c29f8df43172280eb07ef4ee532b0a62ef23397a33fc498ff1af46b0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:26.060Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c3b62ade91c65e9612adb64e25e8482d4fe44494f1b520d2",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-c3b62ade91c65e9612adb64e25e8482d4fe44494f1b520d2.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4374,
+      "command_digest": "sha256:3fbdac1ab5f9e615c816c5d5e9bed48f89a9b6f5e25ed55e7a7b80a0943f219f",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:37.338Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-21d392ea49e179e67430458f62ba653a6cd0901e97cf1f3e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-21d392ea49e179e67430458f62ba653a6cd0901e97cf1f3e.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-slice-b-specs",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6510,
+      "command_digest": "sha256:2ba41f00bd99b96954d5993d5bc0805e1225548d6ffc3ecdad4dad660086053c",
+      "output_digest": "sha256:6e3df873e5ccebea983d63990b758b3aedf97f06aaad9f98c55ee95f93e1e919",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts src/components/__tests__/EventDeleteDialog.spec.ts src/router/__tests__/router.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-1/frontend\n\n\n Test Files  4 passed (4)\n      Tests  30 passed (30)\n   Start at  17:44:43\n   Duration  5.27s (environment 61%, transform 24%, import 9%, tests 5%)\n\nEnvironment  jsdom was created 4 times · 6.13s total, 61% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "17e0d5890f7ccdbac5148a227c0416a13720422b"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/views/__tests__/calendar.spec.ts",
+          "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+          "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:94fdfbc0ad66e5b3b0eef84f19472a7428cb4a4abd251f4201d5369410fb3cda"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T10:44:42.081Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-b0285981fe33a91523e13a8cab60b2eacdaffd47d9a1f23d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-b0285981fe33a91523e13a8cab60b2eacdaffd47d9a1f23d.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-5"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-slice-b-specs"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:0be0a83394a42638080994cc7a3e88a07bf63e6135322a85857291ef226ef0cd"
+}

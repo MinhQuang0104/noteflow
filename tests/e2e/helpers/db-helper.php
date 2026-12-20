@@ -69,6 +69,9 @@ $action = $argv[1] ?? 'reset';
 switch ($action) {
     case 'reset':
         $pdo->exec('DELETE FROM mutation_commands');
+        if ($pdo->query("SELECT to_regclass('public.events')")->fetchColumn()) {
+            $pdo->exec('DELETE FROM events');
+        }
         if ($pdo->query("SELECT to_regclass('public.notes')")->fetchColumn()) {
             $pdo->exec('DELETE FROM notes');
         }
@@ -242,6 +245,26 @@ switch ($action) {
         $stmt->execute();
         $rev = $stmt->fetchColumn();
         echo json_encode(['status' => 'ok', 'account_revision' => (int) $rev]);
+        break;
+
+    case 'list-events':
+        // The stored events of the owner: UTC instants as stored, in start order.
+        $stmt = $pdo->prepare("
+            SELECT e.id, e.name, e.description, e.row_version,
+                   to_char(e.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS starts_at,
+                   to_char(e.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS ends_at
+            FROM events e
+            JOIN users u ON u.id = e.owner_id
+            WHERE u.email = 'owner@example.test'
+            ORDER BY e.starts_at, e.id
+        ");
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$row) {
+            $row['row_version'] = (int) $row['row_version'];
+        }
+        unset($row);
+        echo json_encode(['status' => 'ok', 'events' => $rows], JSON_THROW_ON_ERROR);
         break;
 
     case 'get-notes-count':
