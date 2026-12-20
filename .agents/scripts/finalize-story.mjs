@@ -1,7 +1,6 @@
-import { randomUUID, createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import {
@@ -20,6 +19,12 @@ import {
   validateFinalizationReceipt
 } from './finalization-contract.mjs'
 import { lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
+import {
+  commitExact, gitFailure, parseGitPaths, planRelative, runFinalizationGit, safePath, writeTempThenRename
+} from './story-git.mjs'
+
+// The git runner and parsers live in story-git.mjs; they stay importable from here.
+export { gitFailure, parseGitPaths, runFinalizationGit }
 
 const SHA = /^[0-9a-f]{40,64}$/
 const CODES = {
@@ -33,21 +38,9 @@ const CODES = {
 }
 const SPRINT = '_bmad-output/implementation-artifacts/sprint-status.yaml'
 
-function planRelative(storyId) {
-  return '_bmad-output/implementation-artifacts/story-' + storyId.replace('.', '-') + '-plan.md'
-}
-
 function finalizationRelative(storyId) {
   return '_bmad-output/implementation-artifacts/receipts/story-' +
     storyId.replace('.', '-') + '/finalization.json'
-}
-
-function safePath(root, relative) {
-  if (typeof relative !== 'string' || !relative || relative.includes('\0') ||
-      relative.includes('\\') || path.isAbsolute(relative) || path.win32.isAbsolute(relative) ||
-      relative.split('/').some(part => !part || part === '.' || part === '..')) return null
-  const absolute = path.resolve(root, relative)
-  return absolute.startsWith(root + path.sep) ? absolute : null
 }
 
 function git(root, args) {
@@ -58,25 +51,6 @@ function git(root, args) {
     throw error
   }
   return result
-}
-
-export function runFinalizationGit(root, args) {
-  const result = spawnSync('git', ['--no-optional-locks', ...args], {
-    cwd: root,
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 10000
-  })
-  return { ...result, command: ['git', '--no-optional-locks', ...args], timeout_ms: 10000 }
-}
-
-export function gitFailure(result, phase) {
-  return {
-    phase, command: result.command, status: result.status, signal: result.signal,
-    error: result.error ? { ...result.error, name: result.error.name, code: result.error.code ?? null, message: result.error.message } : null,
-    stdout: result.stdout ?? null, stderr: result.stderr ?? null, timeout_ms: result.timeout_ms,
-    timeout_phase: result.error?.code === 'ETIMEDOUT' ? phase : null
-  }
 }
 
 function gitOutput(root, args, failure) {
@@ -97,10 +71,6 @@ function gitPaths(root, args, failure) {
     throw error
   }
   return parseGitPaths(result.stdout)
-}
-
-export function parseGitPaths(output) {
-  return output.split('\0').filter(Boolean).sort()
 }
 
 function hashBytes(bytes) {
@@ -252,9 +222,6 @@ function receiptFor(helper, plan, expectedHead) {
     scope_paths_digest: helper.scope_paths_digest,
     implementation_commit_set_digest: helper.implementation_commit_set_digest,
     final_scoped_tree_digest: helper.final_scoped_tree_digest,
-    paths_digest: helper.scope_paths_digest,
-    commit_set_digest: helper.implementation_commit_set_digest,
-    scoped_tree_digest: helper.final_scoped_tree_digest,
     done_gate_disposition: disposition,
     lifecycle_from: 'in-progress',
     lifecycle_target: 'review',
@@ -384,27 +351,6 @@ export function prepareFinalization(root, storyId, expectedHead) {
   }
 }
 
-function writeTempThenRename(root, relative, bytes) {
-  const file = safePath(root, relative)
-  if (!file) throw new Error('INVALID_WRITE_PATH:' + relative)
-  mkdirSync(path.dirname(file), { recursive: true })
-  const temp = file + '.' + randomUUID() + '.tmp'
-  try {
-    writeFileSync(temp, bytes, { flag: 'wx' })
-    renameSync(temp, file)
-  } catch (error) {
-    if (existsSync(temp)) unlinkSync(temp)
-    throw error
-  }
-}
-
-function exactStagedPaths(root, expected) {
-  const actual = gitPaths(root,
-    ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACDMRTUXB', 'HEAD', '--'],
-    'GIT_STAGED_PATHS_FAILED')
-  return JSON.stringify(actual) === JSON.stringify([...expected].sort())
-}
-
 function humanGateSnapshot(preview, commit) {
   const helper = preview.helper
   return {
@@ -452,20 +398,8 @@ function applyFinalizationMutation(root, storyId, expectedHead) {
     if (!checkedPlan.valid || checkedPlan.status !== 'READY') {
       throw new Error('POST_WRITE_VALIDATION_FAILED:' + checkedPlan.reasons.join(','))
     }
-    const add = runFinalizationGit(root, ['add', '--', ...paths])
-    if (add.status !== 0 || add.error) {
-      const error = new Error('GIT_ADD_FAILED')
-      error.git_failure = gitFailure(add, 'stage')
-      throw error
-    }
-    if (!exactStagedPaths(root, paths)) throw new Error('STAGED_SCOPE_MISMATCH')
-    const commitMessage = 'docs(story-' + storyId + '): finalize for Human Gate'
-    const commit = runFinalizationGit(root, ['commit', '-m', commitMessage, '--only', '--', ...paths])
-    if (commit.status !== 0 || commit.error) {
-      const error = new Error('COMMIT_FAILED')
-      error.git_failure = gitFailure(commit, 'commit')
-      throw error
-    }
+    commitExact(root, paths, 'docs(story-' + storyId + '): finalize for Human Gate',
+      { run: runFinalizationGit, scopeMismatch: 'STAGED_SCOPE_MISMATCH', addFailed: 'GIT_ADD_FAILED' })
     const commitSha = gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE')
     return {
       status: 'HUMAN_GATE_REQUIRED',

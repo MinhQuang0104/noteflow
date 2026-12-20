@@ -145,6 +145,7 @@ renders one brief read-only.
 | `v4-review-policy.mjs` | Risk-tiered outcome (`PROGRESS`, `APPROVE_ALLOWED`, `REWORK`, `HUMAN_*`, `BLOCKED`); under the owner's own rework (reviewer `human`) a `NEEDS_HUMAN_DECISION` finding with `owner_decision` and a `SPEC_AMBIGUITY` finding with `resolution` count as closed |
 | `.agents/review/targeted-reviewer-contract.md` | How the Lead reviews (same Lead, supplied delta only) |
 | `check-story-finalization.mjs`, `check-story-completion.mjs` | Finalization and Done Gate checks |
+| `story-git.mjs` | Shared git, path, atomic-write and `stableDigest` helpers of the finalization/completion stack, plus `commitExact` (stage exactly the given paths, refuse a different staged set, commit `--only`); the finalization/completion scripts import it instead of keeping copies |
 
 ### Worker (AGY) path
 

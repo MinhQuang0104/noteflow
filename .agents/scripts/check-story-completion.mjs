@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -9,64 +8,17 @@ import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { inspectFinalization } from './check-story-finalization.mjs'
 import { validateFinalizationReceipt, stableFinalizationDigest } from './finalization-contract.mjs'
+import { dirtyPaths, git, gitOutput, gitPaths, planRelative, readLifecycle as readSprintLifecycle, safePath, stableDigest } from './story-git.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40,64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
-const NOISE = new Set(['_bmad/scripts/tests/__pycache__/test_agent_architecture.cpython-314.pyc'])
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]))
-  }
-  return value
-}
-
-function stableDigest(value) {
-  return `sha256:${createHash('sha256').update(JSON.stringify(stableValue(value)), 'utf8').digest('hex')}`
-}
-
-function git(root, args) {
-  const result = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 })
-  if (result.error || result.status === null) throw new Error('GIT_UNAVAILABLE')
-  return result
-}
-
-function gitOutput(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.trim()
-}
-
-function gitPaths(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.split(/\r?\n/).map(item => item.replaceAll('\\', '/')).filter(Boolean).sort()
-}
-
-function safePath(root, relative) {
-  if (typeof relative !== 'string' || !relative || relative.includes('\0') || relative.includes('\\') ||
-      path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) return null
-  const absolute = path.resolve(root, relative)
-  return absolute.startsWith(`${root}${path.sep}`) ? absolute : null
-}
-
-function planRelative(storyId) {
-  return `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
-}
+// A Story without a development_status section reports the missing key, as before.
+const readLifecycle = (root, sprintKey) => readSprintLifecycle(root, sprintKey, { sectionMissing: 'SPRINT_KEY_MISSING' })
 
 function receiptRelative(storyId) {
   return `_bmad-output/implementation-artifacts/receipts/story-${storyId.replace('.', '-')}/finalization.json`
-}
-
-function readLifecycle(root, sprintKey) {
-  const file = safePath(root, '_bmad-output/implementation-artifacts/sprint-status.yaml')
-  if (!file || !existsSync(file)) throw new Error('SPRINT_STATUS_MISSING')
-  const section = readFileSync(file, 'utf8').replaceAll('\r\n', '\n').split(/^development_status:\s*$/m)[1]
-  const matches = [...(section ?? '').matchAll(/^  ([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(match => match[1] === sprintKey)
-  if (matches.length !== 1) throw new Error('SPRINT_KEY_MISSING')
-  return matches[0][2]
 }
 
 function defaultResult(storyId, expectedHead) {
@@ -226,14 +178,6 @@ function approvalReviewHeadState(root, approval, head, allDone, result, flags) {
   if (approval.approved_commit !== approval.approved_review_head || reviewHead !== approval.approved_review_head) {
     issue(result, flags, 'HUMAN_APPROVAL_REVIEW_HEAD_MISMATCH', 'stale')
   }
-}
-
-function dirtyPaths(root) {
-  return [...new Set([
-    ...gitPaths(root, ['diff', '--cached', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_STAGED_PATHS_FAILED'),
-    ...gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_UNSTAGED_PATHS_FAILED'),
-    ...gitPaths(root, ['ls-files', '--others', '--exclude-standard', '--'], 'GIT_UNTRACKED_PATHS_FAILED')
-  ])].filter(item => !NOISE.has(item) && !item.startsWith('.agent-state/v4-observations/')).sort()
 }
 
 function receiptDirectory(storyId) {

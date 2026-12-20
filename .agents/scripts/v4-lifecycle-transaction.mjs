@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { atomicJson, readJsonOrNull as readJson } from './story-git.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const STORY_ID = /^\d+\.\d+$/
@@ -116,21 +117,6 @@ export function lifecycleAdmission(root, { storyId, action, expectedHead } = {})
   } catch (error) {
     return lifecycleFailure('ERROR', error.message)
   }
-}
-
-function atomicJson(file, value) {
-  mkdirSync(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' })
-    renameSync(temporary, file)
-  } finally {
-    if (existsSync(temporary)) unlinkSync(temporary)
-  }
-}
-
-function readJson(file) {
-  try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return null }
 }
 
 function updateJournal(file, journal, patch) {

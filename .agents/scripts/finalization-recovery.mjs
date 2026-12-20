@@ -1,11 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { frontmatter } from './check-story-plan.mjs'
-import { inspectFinalization, stableDigest } from './check-story-finalization.mjs'
-import { projectFinalization, parseGitPaths, gitFailure, runFinalizationGit } from './finalize-story.mjs'
+import { inspectFinalization } from './check-story-finalization.mjs'
+import { projectFinalization } from './finalize-story.mjs'
+import { atomicJson, gitFailure, parseGitPaths, runFinalizationGit, stableDigest } from './story-git.mjs'
 
 // The kernel that is running: its own git root (the canonical checkout), never the Story worktree whose cwd it runs in.
 const EXECUTOR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -221,13 +222,6 @@ export function prepareFinalizationRecovery(root, request) {
     if (!equal(recovery_preview, preview(id, request))) fail('PREPARE_GUARD_CHANGED')
     return { status: 'READY', ready: true, valid: true, reasons: [], recovery_preview, fingerprint: stableDigest(recovery_preview) }
   } catch (error) { return rejection(error) }
-}
-
-function atomicJson(file, value) {
-  mkdirSync(path.dirname(file), { recursive: true })
-  const temp = file + '.' + randomUUID() + '.tmp'
-  writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' })
-  renameSync(temp, file)
 }
 
 function ownership(id, request) {
