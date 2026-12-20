@@ -7,12 +7,11 @@ import { pathToFileURL } from 'node:url'
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { inspectFinalization } from './check-story-finalization.mjs'
-import { validateFinalizationReceipt, stableFinalizationDigest } from './finalization-contract.mjs'
+import { validateFinalizationReceipt, stableFinalizationDigest, validateApproval } from './finalization-contract.mjs'
 import { dirtyPaths, git, gitOutput, gitPaths, planRelative, readLifecycle as readSprintLifecycle, safePath, stableDigest } from './story-git.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40,64}$/
-const DIGEST = /^sha256:[0-9a-f]{64}$/
 
 // A Story without a development_status section reports the missing key, as before.
 const readLifecycle = (root, sprintKey) => readSprintLifecycle(root, sprintKey, { sectionMissing: 'SPRINT_KEY_MISSING' })
@@ -68,32 +67,7 @@ function approvalShapeValid(approval) {
 }
 
 function approvalFieldErrors(approval, snapshot) {
-  const errors = []
-  if (!approvalShapeValid(approval)) return ['HUMAN_APPROVAL_MISSING']
-  if (approval.schema_version !== 1) errors.push('INVALID_HUMAN_APPROVAL_SCHEMA_VERSION')
-  if (approval.story_id !== snapshot.story_id) errors.push('HUMAN_APPROVAL_STORY_ID_MISMATCH')
-  if (approval.approver_type !== 'human') errors.push('INVALID_HUMAN_APPROVER_TYPE')
-  if (approval.decision !== 'APPROVED') errors.push('HUMAN_APPROVAL_DECISION_NOT_APPROVED')
-  if (typeof approval.approved_at !== 'string' || Number.isNaN(Date.parse(approval.approved_at))) errors.push('INVALID_HUMAN_APPROVAL_TIMESTAMP')
-  if (approval.approved_action !== 'complete_story') errors.push('HUMAN_APPROVAL_ACTION_MISMATCH')
-  if (approval.disclosures_acknowledged !== true) errors.push('DISCLOSURES_NOT_ACKNOWLEDGED')
-  for (const [field, expected] of [
-    ['story_normative_digest', snapshot.story_normative_digest],
-    ['finalization_receipt_digest', snapshot.finalization_receipt_digest],
-    ['done_gate_summary_digest', snapshot.done_gate_summary_digest],
-    ['scope_paths_digest', snapshot.scope_paths_digest],
-    ['implementation_commit_set_digest', snapshot.implementation_commit_set_digest],
-    ['final_scope_digest', snapshot.final_scoped_tree_digest],
-    ['final_scoped_tree_digest', snapshot.final_scoped_tree_digest]
-  ]) {
-    if (!DIGEST.test(approval[field] ?? '')) errors.push('INVALID_HUMAN_APPROVAL_' + field.toUpperCase())
-    else if (approval[field] !== expected) errors.push('HUMAN_APPROVAL_' + field.toUpperCase() + '_MISMATCH')
-  }
-  if (!SHA.test(approval.approved_review_head ?? '')) errors.push('INVALID_HUMAN_APPROVAL_REVIEW_HEAD')
-  else if (approval.approved_review_head !== snapshot.approved_review_head) errors.push('HUMAN_APPROVAL_REVIEW_HEAD_MISMATCH')
-  if (!SHA.test(approval.approved_commit ?? '')) errors.push('INVALID_HUMAN_APPROVAL_COMMIT')
-  else if (approval.approved_commit !== approval.approved_review_head) errors.push('HUMAN_APPROVAL_COMMIT_REVIEW_HEAD_MISMATCH')
-  return [...new Set(errors)]
+  return validateApproval(approval, snapshot, snapshot, { expectedReviewHead: snapshot.approved_review_head }, 'completion')
 }
 
 function statusAndScope(root, storyId, expectedHead, plan, story, receipt, result, flags) {

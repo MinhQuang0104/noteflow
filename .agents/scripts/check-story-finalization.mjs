@@ -24,7 +24,8 @@ import {
   reviewDecision,
   reviewEvidenceFreshness,
   reviewReceiptDialect,
-  sliceReviewRequired
+  sliceReviewRequired,
+  validateApproval
 } from './finalization-contract.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
@@ -245,20 +246,19 @@ export function classifyFinalizationRecovery(root, storyId, expectedHead) {
     const reviewHead = approval && (allReview || allDone)
       ? gitOutput(root, ['rev-parse', `${durableApprovalCommit}^`], 'APPROVAL_REVIEW_HEAD_UNAVAILABLE')
       : null
-    const approvalStaticValid = Boolean(allReview || allDone) && approval && typeof approval === 'object' &&
-      approval.schema_version === 1 && approval.approver_type === 'human' && approval.decision === 'APPROVED' &&
-      approval.approved_action === 'complete_story' && approval.disclosures_acknowledged === true &&
-      approval.story_id === storyId && approval.story_normative_digest === plan.story?.normative_digest &&
-      receiptCheck.receipt && approval.finalization_receipt_digest === stableFinalizationDigest(receiptCheck.receipt) &&
-      approval.scope_paths_digest === receiptCheck.receipt.scope_paths_digest &&
-      approval.implementation_commit_set_digest === receiptCheck.receipt.implementation_commit_set_digest &&
-      approval.final_scope_digest === receiptCheck.receipt.final_scoped_tree_digest &&
-      approval.final_scoped_tree_digest === receiptCheck.receipt.final_scoped_tree_digest &&
-      SHA.test(approval.approved_review_head ?? '') && approval.approved_review_head === approval.approved_commit &&
-      reviewHead === approval.approved_review_head &&
-      SHA.test(approval.approved_commit ?? '') && git(root, ['merge-base', '--is-ancestor', approval.approved_commit, head]).status === 0 &&
-      gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${approval.approved_commit}..${head}`, '--'], 'GIT_APPROVAL_DIFF_FAILED')
-        .every(item => approvalAllowedPaths.has(item))
+    const approvalStaticValid = Boolean(allReview || allDone) && approval && typeof approval === 'object' && Boolean(receiptCheck.receipt) &&
+      validateApproval(
+        approval,
+        { ...receiptCheck.receipt, finalization_receipt_digest: stableFinalizationDigest(receiptCheck.receipt) },
+        { story_id: storyId, story_normative_digest: plan.story?.normative_digest },
+        {
+          reviewHead,
+          ancestor: () => git(root, ['merge-base', '--is-ancestor', approval.approved_commit, head]).status === 0,
+          pathsAllowed: () => gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${approval.approved_commit}..${head}`, '--'], 'GIT_APPROVAL_DIFF_FAILED')
+            .every(item => approvalAllowedPaths.has(item))
+        },
+        'recovery'
+      ).length === 0
 
     if (allDone && receiptExists && approvalStaticValid && !receiptCheck.errors.length) {
       return recoveryOutcome('TERMINAL_HEALTHY', ['TERMINAL_HEALTHY'], true)
@@ -701,25 +701,7 @@ function checkHumanApproval(plan, result) {
   result.human_approval_present = true
   if ((plan.lifecycle_snapshot === 'review' && plan.execution_status === 'complete' && plan.next_action?.kind === 'complete_story') ||
       (plan.lifecycle_snapshot === 'done' && plan.execution_status === 'complete' && plan.next_action === null)) return
-  const expected = {
-    story_id: result.story_id,
-    story_normative_digest: result.story_normative_digest,
-    scope_paths_digest: result.scope_paths_digest,
-    implementation_commit_set_digest: result.implementation_commit_set_digest,
-    final_scoped_tree_digest: result.final_scoped_tree_digest,
-    approved_head: result.expected_head
-  }
-  const actualHead = approval.approved_head ?? approval.approved_commit
-  const actual = {
-    story_id: approval.story_id,
-    story_normative_digest: approval.story_normative_digest,
-    scope_paths_digest: approval.scope_paths_digest,
-    implementation_commit_set_digest: approval.implementation_commit_set_digest,
-    final_scoped_tree_digest: approval.final_scoped_tree_digest,
-    approved_head: actualHead
-  }
-  if (approval.decision !== undefined && approval.decision !== 'APPROVE') issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
-  if (Object.entries(expected).some(([key, value]) => actual[key] !== value)) issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
+  if (validateApproval(approval, result, result, { approvedHead: result.expected_head }, 'preflight').length) issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
 }
 
 export function inspectFinalization(root, storyId, expectedHead) {
