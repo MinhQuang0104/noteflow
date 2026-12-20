@@ -97,7 +97,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-5]
     depends_on: [A]
     executor: claude
@@ -115,10 +115,18 @@ slices:
       - EventDeleteDialog.spec.ts proves the dialog names the event, says there is no restore, focuses "Hủy" by default, cancelling or Escape sends nothing and changes nothing, and confirming sends one delete and on success invalidates every query under the ["events"] key prefix
       - router.spec.ts proves /calendar resolves to the Calendar view and still requires authentication
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including events.spec.ts (create an event, reload and see the same local times; create an event crossing midnight and see it on both days; an end before the start shows the error and saves nothing; edit an event; cancel a delete and see no change; confirm a delete and see it gone after reload)
+    baseline_commit: 416ed54d0db3872264a45a136bcc204a107f3e10
+    checkpoint_commit: 17e0d5890f7ccdbac5148a227c0416a13720422b
+    subject_digest: sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1
+    changed_paths_sha256: sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-1/B-implementation.json
+        digest: sha256:a704c1c1d83f3ad2796ddb1e08fbd7891e3a1f81335bc5141545e140f626d0df
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
