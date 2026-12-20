@@ -60,7 +60,7 @@
     "backend/app/Modules/Notes/Application/Commands/DeleteNoteCommand.php": "686d360a69e5144f0479b71ea47ac6d4fb8ed5d7",
     "backend/app/Modules/Notes/Application/UseCases/MoveNoteUseCase.php": "c5bbe549e4270e7a961faa646d24436d297baa52",
     "backend/app/Modules/Notes/Application/UseCases/DeleteNoteUseCase.php": "473c83adba76ffc1b724223c7f2d91e2eac8a71b",
-    "backend/tests/Feature/NoteMoveDeleteTest.php": "6e52fd015a51a1f4c9d2ebe7c171d77d40f144ca",
+    "backend/tests/Feature/NoteMoveDeleteTest.php": "e545a8e5731ae66b0ab62f6d7eced25800f5d3a4",
     "backend/tests/Feature/NoteMoveDeleteApiTest.php": "1f88072736bdb4d09caeaf03420acb7806904160"
   }
 }
