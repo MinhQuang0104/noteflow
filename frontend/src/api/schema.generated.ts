@@ -380,6 +380,76 @@ export interface components {
     "NoteSearchResultList": {
       "results": Array<components['schemas']["NoteSearchResult"]>
     }
+    "Event": {
+      "id": string
+      "name": string
+      "description": string | null
+      "starts_at": string
+      "ends_at": string
+      "start_local": string
+      "end_local": string
+      "row_version": number
+    }
+    "EventRangeItem": {
+      "id": string
+      "name": string
+      "description": string | null
+      "starts_at": string
+      "ends_at": string
+      "start_local": string
+      "end_local": string
+      "row_version": number
+      "local_dates": Array<string>
+    }
+    "EventRangeResult": {
+      "timezone": string
+      "from": string
+      "to": string
+      "events": Array<components['schemas']["EventRangeItem"]>
+    }
+    "EventResult": {
+      "event": components['schemas']["Event"]
+    }
+    "EventMutationResult": {
+      "event": components['schemas']["Event"]
+      "account_revision": number
+      "data_epoch": number
+    }
+    "CreateEventRequest": {
+      "command_id": string
+      "data_epoch": number
+      "name": string
+      "description"?: string | null
+      "start_local": string
+      "end_local": string
+    }
+    "UpdateEventRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+      "name": string
+      "description": string | null
+      "start_local": string
+      "end_local": string
+    }
+    "DeleteEventRequest": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+    }
+    "EventDeletionResult": {
+      "deleted_event_id": string
+      "account_revision": number
+      "data_epoch": number
+    }
+    "EventConflictProblemDetails": {
+      "message": string
+      "code": "version_conflict"
+      "resource_id": string
+      "current_version": number
+      "current_snapshot": components['schemas']["Event"]
+    }
+    "EventProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["EventConflictProblemDetails"]
   }
 }
 
@@ -1587,6 +1657,252 @@ export interface operations {
       "409": {
         content: {
           "application/problem+json": components['schemas']["NoteUpdateProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "listEventsInRange": {
+    path: "/api/v1/events"
+    method: "GET"
+    parameters: {
+      "query:from": {
+        name: "from"
+        in: "query"
+        required: true
+        schema: string
+      }
+      "query:to": {
+        name: "to"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["EventRangeResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+    }
+  }
+  "createEvent": {
+    path: "/api/v1/events"
+    method: "POST"
+    parameters: Record<string, never>
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "name": string
+      "description"?: string | null
+      "start_local": string
+      "end_local": string
+    }
+      }
+    }
+    responses: {
+      "201": {
+        content: {
+          "application/json": components['schemas']["EventMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "getEvent": {
+    path: "/api/v1/events/{id}"
+    method: "GET"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["EventResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+    }
+  }
+  "updateEvent": {
+    path: "/api/v1/events/{id}"
+    method: "PATCH"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+      "name": string
+      "description": string | null
+      "start_local": string
+      "end_local": string
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["EventMutationResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["EventProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "deleteEvent": {
+    path: "/api/v1/events/{id}"
+    method: "DELETE"
+    parameters: {
+      "path:id": {
+        name: "id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "command_id": string
+      "data_epoch": number
+      "base_version": number
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["EventDeletionResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["EventProblemDetails"]
         }
       }
       "422": {
