@@ -1,7 +1,7 @@
 ---
 story_id: "5.1"
 title: Tạo và quản lý event có giờ
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 5.1: Tạo và quản lý event có giờ
