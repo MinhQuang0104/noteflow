@@ -1,0 +1,273 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import * as eventsApi from '../../api/events'
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
+import EventFormDialog from '../EventFormDialog.vue'
+
+const savedEvent: eventsApi.CalendarEvent = {
+  id: 'e1111111-2026-4444-9999-000000000001',
+  name: 'Họp nhóm',
+  description: 'Phòng A',
+  starts_at: '2026-09-19T02:00:00Z',
+  ends_at: '2026-09-19T03:00:00Z',
+  start_local: '2026-09-19T09:00',
+  end_local: '2026-09-19T10:00',
+  row_version: 3,
+}
+
+let queryClient: QueryClient
+let opener: HTMLButtonElement
+
+function mountForm(event: eventsApi.CalendarEvent | null = null) {
+  opener = document.createElement('button')
+  opener.textContent = 'Tạo sự kiện'
+  document.body.appendChild(opener)
+  opener.focus()
+  return mount(EventFormDialog, {
+    attachTo: document.body,
+    props: { event, defaultDate: '2026-09-19' },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+}
+
+type Wrapper = ReturnType<typeof mountForm>
+
+async function fill(wrapper: Wrapper, values: Record<string, string>) {
+  for (const [id, value] of Object.entries(values)) {
+    await wrapper.get(`[data-testid="event-form-${id}"]`).setValue(value)
+  }
+}
+
+function mutationResult(event: eventsApi.CalendarEvent): eventsApi.EventMutationResult {
+  return { event, account_revision: 5, data_epoch: 2 }
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.restoreAllMocks()
+
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  auth.generation = 1
+
+  const account = useAccountStore()
+  account.context = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    account_date: '2026-09-19',
+    week: { start_date: '2026-09-14', end_date: '2026-09-20' },
+    account_revision: 4,
+    data_epoch: 2,
+    write_state: 'open',
+  }
+  account.status = 'ready'
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+test('it shows labelled fields and states the account timezone', () => {
+  const wrapper = mountForm()
+  const labelOf = (id: string) => wrapper.get(`label[for="event-form-${id}"]`).text()
+
+  expect(labelOf('name')).toBe('Tên sự kiện')
+  expect(labelOf('start-date')).toBe('Ngày bắt đầu')
+  expect(labelOf('start-time')).toBe('Giờ bắt đầu')
+  expect(labelOf('end-date')).toBe('Ngày kết thúc')
+  expect(labelOf('end-time')).toBe('Giờ kết thúc')
+  expect(labelOf('description')).toContain('Mô tả')
+  expect(wrapper.get('[data-testid="event-form-timezone"]').text()).toContain('Asia/Ho_Chi_Minh')
+  expect(wrapper.get('[data-testid="event-form-start-date"]').element).toHaveProperty('value', '2026-09-19')
+  wrapper.unmount()
+})
+
+test('Lưu sends one create with the account-local times and invalidates every events query', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockResolvedValue(mutationResult(savedEvent))
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: '  Họp nhóm  ', 'start-time': '09:00', 'end-time': '10:30', description: '' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(create).toHaveBeenCalledTimes(1)
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    name: 'Họp nhóm',
+    start_local: '2026-09-19T09:00',
+    end_local: '2026-09-19T10:30',
+    description: null,
+    data_epoch: 2,
+  }))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] })
+  expect(wrapper.emitted('saved')).toEqual([[savedEvent]])
+  wrapper.unmount()
+})
+
+test('an event may cross midnight', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockResolvedValue(mutationResult(savedEvent))
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Trực đêm', 'start-time': '22:00', 'end-date': '2026-09-20', 'end-time': '01:00' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    start_local: '2026-09-19T22:00',
+    end_local: '2026-09-20T01:00',
+  }))
+  wrapper.unmount()
+})
+
+test('Lưu on an edit sends one update with the latest base_version and invalidates every events query', async () => {
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult({ ...savedEvent, row_version: 4 }))
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountForm(savedEvent)
+
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Họp nhóm')
+  expect(wrapper.get('[data-testid="event-form-end-time"]').element).toHaveProperty('value', '10:00')
+  await fill(wrapper, { name: 'Họp nhóm tuần' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(update).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenCalledWith(savedEvent.id, expect.objectContaining({
+    base_version: 3,
+    name: 'Họp nhóm tuần',
+    description: 'Phòng A',
+  }))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] })
+  wrapper.unmount()
+})
+
+test('an end not after the start is flagged on the end field before submit and nothing is sent', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Sai giờ', 'start-time': '10:00', 'end-time': '09:00' })
+  expect(wrapper.get('[data-testid="event-form-end-error"]').text()).toContain('sau thời gian bắt đầu')
+  expect(wrapper.find('[data-testid="event-form-start-error"]').exists()).toBe(false)
+
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(create).not.toHaveBeenCalled()
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  expect(document.activeElement).toBe(wrapper.get('[data-testid="event-form-end-date"]').element)
+  wrapper.unmount()
+})
+
+test('a blank name is flagged on the name field and nothing is sent', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+  const wrapper = mountForm()
+
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="event-form-name-error"]').text()).toContain('Nhập tên')
+  expect(create).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('a field error from the server appears next to its field and keeps every entered value', async () => {
+  vi.spyOn(eventsApi, 'createEvent').mockRejectedValue(
+    new eventsApi.EventApiError('Dữ liệu không hợp lệ.', 422, undefined, {
+      message: 'Dữ liệu không hợp lệ.',
+      errors: { start_local: ['Thời gian bắt đầu không tồn tại trong múi giờ tài khoản.'] },
+    }),
+  )
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Họp', 'start-time': '09:00', 'end-time': '10:00', description: 'Ghi chú' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="event-form-start-error"]').text()).toContain('không tồn tại')
+  expect(wrapper.find('[data-testid="event-form-end-error"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Họp')
+  expect(wrapper.get('[data-testid="event-form-start-time"]').element).toHaveProperty('value', '09:00')
+  expect(wrapper.get('[data-testid="event-form-end-time"]').element).toHaveProperty('value', '10:00')
+  expect(wrapper.get('[data-testid="event-form-description"]').element).toHaveProperty('value', 'Ghi chú')
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  expect(invalidate).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('Hủy closes without a request', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Bỏ dở' })
+  await wrapper.get('[data-testid="event-form-cancel"]').trigger('click')
+
+  expect(wrapper.emitted('cancel')).toHaveLength(1)
+  expect(create).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('a stale-version response keeps the input, shows the saved values and the next save uses the saved version', async () => {
+  const saved = { ...savedEvent, name: 'Tên đã lưu ở máy khác', row_version: 7 }
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Phiên bản cũ.', 409, {
+      message: 'Phiên bản cũ.',
+      code: 'version_conflict',
+      resource_id: savedEvent.id,
+      current_version: 7,
+      current_snapshot: saved,
+    }))
+    .mockResolvedValueOnce(mutationResult({ ...saved, row_version: 8 }))
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountForm(savedEvent)
+
+  await fill(wrapper, { name: 'Tên tôi nhập' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="event-form-conflict"]').text()).toContain('Sự kiện đã thay đổi')
+  expect(wrapper.get('[data-testid="event-form-conflict-name"]').text()).toBe('Tên đã lưu ở máy khác')
+  expect(wrapper.get('[data-testid="event-form-conflict-start"]').text()).toBe('2026-09-19 09:00')
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Tên tôi nhập')
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  expect(invalidate).not.toHaveBeenCalled()
+
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(update).toHaveBeenLastCalledWith(savedEvent.id, expect.objectContaining({ base_version: 7, name: 'Tên tôi nhập' }))
+  expect(wrapper.emitted('saved')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+test('the focus starts on the name, is trapped and returns to the trigger on close', async () => {
+  const wrapper = mountForm()
+  const name = wrapper.get<HTMLElement>('[data-testid="event-form-name"]').element
+  const save = wrapper.get<HTMLElement>('[data-testid="event-form-save"]').element
+  expect(document.activeElement).toBe(name)
+
+  save.focus()
+  const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+  save.dispatchEvent(forward)
+  expect(forward.defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(name)
+
+  const backward = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+  name.dispatchEvent(backward)
+  expect(backward.defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(wrapper.get('[data-testid="event-form-save"]').element)
+
+  await wrapper.get('[data-testid="event-form"]').trigger('keydown', { key: 'Escape' })
+  expect(wrapper.emitted('cancel')).toHaveLength(1)
+  wrapper.unmount()
+  expect(document.activeElement).toBe(opener)
+})
