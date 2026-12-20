@@ -1,7 +1,7 @@
 ---
 story_id: "5.4"
 title: Xem event trong Hôm nay
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 5.4: Xem event trong Hôm nay
