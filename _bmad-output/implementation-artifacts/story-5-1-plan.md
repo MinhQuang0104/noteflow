@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:8eeb185f1a9f45e3f683b5dce746c3c1d26d74822f3d99bced5fa3006656c975
   dependency_sprint_keys: [1-3-dùng-một-ngày-và-tuần-thống-nhất-trên-mọi-thiết-bị, 1-4-nhận-dữ-liệu-mới-giữa-hai-thiết-bị]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, concurrency, migration, public_contract, destructive, time_invariant]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -73,6 +73,29 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-5-1/A-implementation-attempt-2.json
         digest: sha256:503f31b1cd52d2a2486c08059c4113e49a47ec5edad8896bbe0509970e9c664f
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-1/A-verification-attempt-2.json
+        digest: sha256:4f1bfbe8e75f8d1e68aaae19b572a0d4b1eb5fc7b8b4abf60494dc5de8303f4f
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-1/A-review-attempt-2.json
+        digest: sha256:eef8d6904212f0c0ecfce6b1ad0b881c25f24b7cfa94dd1de0bf150c5403e34e
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 4b9397aa59360e5bf2ee642dd51e62868aece9bb
+      risk_context_digest: sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
   - id: B
     status: pending
     task_refs: [T-5]
@@ -95,8 +118,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 ---
 
 # Story 5.1 execution plan

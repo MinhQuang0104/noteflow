@@ -1,0 +1,1052 @@
+{
+  "schema_version": 1,
+  "story_id": "5.1",
+  "slice_id": "A",
+  "kind": "verification",
+  "attempt_id": 2,
+  "checkpoint_commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "baseline_commit": "97a93eb977ace3b3cab2722b2f85a932451ad0c9",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+  "commands": [
+    {
+      "command": "check:backend-event-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:backend-pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:backend-analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    },
+    {
+      "command": "check:frontend-events-spec",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"description\":\"Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend\",\"id\":\"story-5-1-docker-noteflow-test-5f4fa58accda\"}"
+    }
+  ],
+  "canonical": {
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/api/__tests__/events.spec.ts",
+      "frontend/src/api/events.ts"
+    ],
+    "matchedPaths": [],
+    "coveredPaths": [],
+    "unmatchedPaths": [
+      "frontend/src/api/__tests__/events.spec.ts",
+      "frontend/src/api/events.ts"
+    ],
+    "applicability": "NOT_APPLICABLE",
+    "status": "INCOMPLETE",
+    "complete": false,
+    "checks": [],
+    "escalationReasons": [
+      "NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-event-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9368,
+      "command_digest": "sha256:99c62ef23c903e850bc982c8717b3a02b6d96115be6ebb9639c17d6c31e1f7b6",
+      "output_digest": "sha256:b258cd66b9bccbd5e9de6ceb528bdb4b05aba5ffe3619eec1b163f67053bb9e6",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\EventIntervalTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: account-local start and end in Asia/Ho_Chi_Minh become the ri\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe server timezone never decides the instant\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-2: an end equal to or before the start is rejected on the end fi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-3: an interval crossing midnight is accepted\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma local time that does not exist in America/New_York (spring gap) is rejected on its field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man ambiguous local time in America/New_York (autumn overlap) takes the earlier instant\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"empty\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"text\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"space separator\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"seconds\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"offset\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"utc suffix\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"february 30\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"month 13\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"hour 24\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"minute 60\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own ",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Unit/EventIntervalTest.php",
+          "backend/tests/Feature/EventPersistenceTest.php",
+          "backend/tests/Feature/EventUseCasesTest.php",
+          "backend/tests/Feature/EventRangeQueryTest.php",
+          "backend/tests/Feature/EventConcurrencyTest.php",
+          "backend/tests/Feature/EventApiTest.php",
+          "backend/tests/Contract/EventContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:a9db2f14c4dc4eb5c9c4ff840ef65e82e5b93500faff81fb1d2a4c1f3f9bc098"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:13.678Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-dae89db34c9b07e07e65206615be9ed8359be7f93f431566",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-dae89db34c9b07e07e65206615be9ed8359be7f93f431566.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1855,
+      "command_digest": "sha256:d3e4a8ef77ff01c7ddbb597d394edfc7d1d6f730e9fa08be994652fa40ac5f09",
+      "output_digest": "sha256:84b007bdf668e33dcc6c3d421ec0cecba48296abe52e221f68610dc983853457",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ..........................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 194 files",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2ad89fc725e7a963b7a78f935b2ea8f24f7f6b5b54d5d5178a458c112c738f61"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:23.430Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-92a21206a63a97fb4b0c0cacfc4e436cf2881f7ea1fbdd30",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-92a21206a63a97fb4b0c0cacfc4e436cf2881f7ea1fbdd30.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1950,
+      "command_digest": "sha256:c5a29c0de2628da25d01cfb14260b9df46b6a9b97ce5e42ff08c71303bf6c704",
+      "output_digest": "sha256:f3d61b5787f2c2d86533741eb9f29140a3dc28603536ddc598d2926c7a4889bb",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/100 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 100/100 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:17a233aa4b99026cdd913ba196f6c87e31227a9c0f5ab9ef37e66125cae34d38"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:25.663Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-85a55a170262258fdfebc235e20c395c6ce3b58c287337a9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-85a55a170262258fdfebc235e20c395c6ce3b58c287337a9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3180,
+      "command_digest": "sha256:5644b16cb6f31d6aaa7026ae535dd68e3756fae48aa0e7974a3858b3368c8afd",
+      "output_digest": "sha256:a140d88c5612bd758774aa5ec6a0db5027519a2ef56c2bb30565b06eb7446c63",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.97.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 86ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:28.000Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-cd82299f705aa9e35e03e7023fa0fa486916f40e57b0fd0b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-cd82299f705aa9e35e03e7023fa0fa486916f40e57b0fd0b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 812,
+      "command_digest": "sha256:2c6a12b7220cdbb241b1032a2216d882924e91162132b3630688d91ec894858a",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:31.552Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-01b8257e20157c328f99e6b8d30224bd8f524bb4467993e9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-01b8257e20157c328f99e6b8d30224bd8f524bb4467993e9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10410,
+      "command_digest": "sha256:344a8893311586a7e55a76a4911f36efa8cf86354d3aed007761be34b6a213b0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:32.743Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8eb9c560196ca061adb3496456fdf92d8df468ba5910b608",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-8eb9c560196ca061adb3496456fdf92d8df468ba5910b608.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4510,
+      "command_digest": "sha256:4c8a4b4dcd36f55806014f56ac2ae2d8eecf485dcf2cfa19dd782bd7f25f9ba1",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:43.506Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-07cbca49a59bc3c58407a480011db5fb24e3991db8b9b466",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-07cbca49a59bc3c58407a480011db5fb24e3991db8b9b466.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-events-spec",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3163,
+      "command_digest": "sha256:1eab5b0fcbd1ed4abfc05e4bb2e45ff943ca9ebdc134ddcbd957cbec48260330",
+      "output_digest": "sha256:13798ebd5b141b8dac6d2fd8f7616bad3cd1139b23ae5036a381b245bcdd1817",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/events.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-1/frontend\n\n\n Test Files  1 passed (1)\n      Tests  34 passed (34)\n   Start at  16:39:49\n   Duration  1.91s (environment 90%, transform 6%, tests 2%, import 1%)",
+      "subject": {
+        "commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/events.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:948f29b59f0ec2d363801f7892a68621295f70989789ddf0a4a31e92420687b9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:48.429Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c5709ea12fc63e91fb12a8212a97109c13ea9cae4da916f0",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-c5709ea12fc63e91fb12a8212a97109c13ea9cae4da916f0.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/api/__tests__/events.spec.ts",
+        "frontend/src/api/events.ts"
+      ],
+      "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-event-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9368,
+      "command_digest": "sha256:99c62ef23c903e850bc982c8717b3a02b6d96115be6ebb9639c17d6c31e1f7b6",
+      "output_digest": "sha256:b258cd66b9bccbd5e9de6ceb528bdb4b05aba5ffe3619eec1b163f67053bb9e6",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\EventIntervalTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: account-local start and end in Asia/Ho_Chi_Minh become the ri\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe server timezone never decides the instant\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-2: an end equal to or before the start is rejected on the end fi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-3: an interval crossing midnight is accepted\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma local time that does not exist in America/New_York (spring gap) is rejected on its field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man ambiguous local time in America/New_York (autumn overlap) takes the earlier instant\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"empty\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"text\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"space separator\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"seconds\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"offset\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"utc suffix\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"february 30\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"month 13\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"hour 24\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own field with dataset \"minute 60\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed date-times are rejected on their own ",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Unit/EventIntervalTest.php",
+          "backend/tests/Feature/EventPersistenceTest.php",
+          "backend/tests/Feature/EventUseCasesTest.php",
+          "backend/tests/Feature/EventRangeQueryTest.php",
+          "backend/tests/Feature/EventConcurrencyTest.php",
+          "backend/tests/Feature/EventApiTest.php",
+          "backend/tests/Contract/EventContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:a9db2f14c4dc4eb5c9c4ff840ef65e82e5b93500faff81fb1d2a4c1f3f9bc098"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:13.678Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-dae89db34c9b07e07e65206615be9ed8359be7f93f431566",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-dae89db34c9b07e07e65206615be9ed8359be7f93f431566.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1855,
+      "command_digest": "sha256:d3e4a8ef77ff01c7ddbb597d394edfc7d1d6f730e9fa08be994652fa40ac5f09",
+      "output_digest": "sha256:84b007bdf668e33dcc6c3d421ec0cecba48296abe52e221f68610dc983853457",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ..........................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 194 files",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2ad89fc725e7a963b7a78f935b2ea8f24f7f6b5b54d5d5178a458c112c738f61"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:23.430Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-92a21206a63a97fb4b0c0cacfc4e436cf2881f7ea1fbdd30",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-92a21206a63a97fb4b0c0cacfc4e436cf2881f7ea1fbdd30.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1950,
+      "command_digest": "sha256:c5a29c0de2628da25d01cfb14260b9df46b6a9b97ce5e42ff08c71303bf6c704",
+      "output_digest": "sha256:f3d61b5787f2c2d86533741eb9f29140a3dc28603536ddc598d2926c7a4889bb",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/100 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 100/100 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:17a233aa4b99026cdd913ba196f6c87e31227a9c0f5ab9ef37e66125cae34d38"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:25.663Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-85a55a170262258fdfebc235e20c395c6ce3b58c287337a9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-85a55a170262258fdfebc235e20c395c6ce3b58c287337a9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3180,
+      "command_digest": "sha256:5644b16cb6f31d6aaa7026ae535dd68e3756fae48aa0e7974a3858b3368c8afd",
+      "output_digest": "sha256:a140d88c5612bd758774aa5ec6a0db5027519a2ef56c2bb30565b06eb7446c63",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.97.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 86ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:28.000Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-cd82299f705aa9e35e03e7023fa0fa486916f40e57b0fd0b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-cd82299f705aa9e35e03e7023fa0fa486916f40e57b0fd0b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 812,
+      "command_digest": "sha256:2c6a12b7220cdbb241b1032a2216d882924e91162132b3630688d91ec894858a",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:31.552Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-01b8257e20157c328f99e6b8d30224bd8f524bb4467993e9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-01b8257e20157c328f99e6b8d30224bd8f524bb4467993e9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10410,
+      "command_digest": "sha256:344a8893311586a7e55a76a4911f36efa8cf86354d3aed007761be34b6a213b0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:32.743Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8eb9c560196ca061adb3496456fdf92d8df468ba5910b608",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-8eb9c560196ca061adb3496456fdf92d8df468ba5910b608.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4510,
+      "command_digest": "sha256:4c8a4b4dcd36f55806014f56ac2ae2d8eecf485dcf2cfa19dd782bd7f25f9ba1",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:43.506Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-07cbca49a59bc3c58407a480011db5fb24e3991db8b9b466",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-07cbca49a59bc3c58407a480011db5fb24e3991db8b9b466.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-events-spec",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3163,
+      "command_digest": "sha256:1eab5b0fcbd1ed4abfc05e4bb2e45ff943ca9ebdc134ddcbd957cbec48260330",
+      "output_digest": "sha256:13798ebd5b141b8dac6d2fd8f7616bad3cd1139b23ae5036a381b245bcdd1817",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/events.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-1/frontend\n\n\n Test Files  1 passed (1)\n      Tests  34 passed (34)\n   Start at  16:39:49\n   Duration  1.91s (environment 90%, transform 6%, tests 2%, import 1%)",
+      "subject": {
+        "kind": "commit",
+        "value": "4b9397aa59360e5bf2ee642dd51e62868aece9bb"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "description": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend",
+        "id": "story-5-1-docker-noteflow-test-5f4fa58accda"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/events.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-1-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:948f29b59f0ec2d363801f7892a68621295f70989789ddf0a4a31e92420687b9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T09:39:48.429Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c5709ea12fc63e91fb12a8212a97109c13ea9cae4da916f0",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-1\\.agent-state\\v4-observations\\events\\hook-check_finished-c5709ea12fc63e91fb12a8212a97109c13ea9cae4da916f0.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH",
+      "JUDGMENT_TIME_INVARIANT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "backend-event-tests",
+      "backend-pint",
+      "backend-analyse",
+      "contract-validate",
+      "contract-check",
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-events-spec"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:3431d7e63a0b50bf672edd1b7a1a6635c5bb2c67b3888b30563a4b10504fc62d"
+}
