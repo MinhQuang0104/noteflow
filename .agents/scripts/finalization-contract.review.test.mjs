@@ -100,3 +100,25 @@ test('a multi-recipe aggregate canonical with matched paths is applicable (Story
   assert.equal(inferCanonicalApplicability({ ...aggregate, changedPaths: paths.slice(1) }, paths), null)
   assert.equal(inferCanonicalApplicability({ ...aggregate, unmatchedPaths: ['backend/a.php', 'outside.ts'] }, paths), null)
 })
+
+test('a changed test file the verifier left soft is accounted for only by the recomputed soft predicate (Story 5.1 B)', async () => {
+  const { testPathClassifier } = await import('./scope-policy.mjs')
+  // Shape of the Story 5.1 slice B verification: the in-scope specs are in neither matchedPaths nor unmatchedPaths.
+  const paths = ['frontend/src/components/EventFormDialog.vue', 'frontend/src/components/__tests__/EventFormDialog.spec.ts',
+    'frontend/src/router/index.ts', 'frontend/src/views/CalendarView.vue', 'tests/e2e/events.spec.ts'].sort()
+  const aggregate = {
+    schema_version: 2, featureId: null, changedPaths: paths,
+    matchedPaths: ['frontend/src/router/index.ts'],
+    unmatchedPaths: ['frontend/src/components/EventFormDialog.vue', 'frontend/src/views/CalendarView.vue'],
+    recipes: [{ featureId: 'notes-view' }, { featureId: 'calendar-view' }],
+  }
+  assert.equal(inferCanonicalApplicability(aggregate, paths), null, 'without a predicate every path must be matched or unmatched')
+  assert.equal(inferCanonicalApplicability(aggregate, paths, { soft: testPathClassifier({ sliceFlags: [] }) }), 'APPLICABLE')
+  // A flagged slice admits nothing softly, so the same residual specs are unaccounted.
+  assert.equal(inferCanonicalApplicability(aggregate, paths, { soft: testPathClassifier({ sliceFlags: ['security'] }) }), null)
+  // A residual product file is never soft.
+  const product = { ...aggregate, unmatchedPaths: ['frontend/src/components/EventFormDialog.vue'] }
+  assert.equal(inferCanonicalApplicability(product, paths, { soft: testPathClassifier({ sliceFlags: [] }) }), null)
+  // Only a predicate returning exactly true counts.
+  assert.equal(inferCanonicalApplicability(aggregate, paths, { soft: () => 'yes' }), null)
+})

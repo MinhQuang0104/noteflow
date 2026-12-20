@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
-import { softClassifier } from './scope-policy.mjs'
+import { softClassifier, testPathClassifier } from './scope-policy.mjs'
 import { git, gitOutput, planRelative, readLifecycle, safePath, stableDigest } from './story-git.mjs'
 import {
   inspectStory,
@@ -427,7 +427,8 @@ function classifyPlanValidation(result, validation) {
 function canonicalDetails(planSlice, verification, expectedPaths) {
   const canonical = verification?.canonical ?? {}
   const applicability = canonical.applicability ?? canonical.canonical_applicability ??
-    planSlice.verification?.canonical_applicability ?? inferCanonicalApplicability(canonical, expectedPaths)
+    planSlice.verification?.canonical_applicability ??
+    inferCanonicalApplicability(canonical, expectedPaths, { soft: testPathClassifier({ sliceFlags: planSlice.risk?.flags ?? [] }) })
   const status = canonical.status ?? canonical.canonical_status ?? planSlice.verification?.canonical_status ?? null
   const complete = canonical.complete ?? (status === 'PASS')
   const reasons = canonical.escalationReasons ?? canonical.escalation_reasons ??
