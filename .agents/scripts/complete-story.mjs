@@ -92,35 +92,29 @@ function replaceSprintLifecycle(text, key) {
   return replaceOne(text, new RegExp(`^(  ${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s+)(?:"review"|review)$`, 'm'), '$1done', 'SPRINT_LIFECYCLE_REPLACE_FAILED')
 }
 
-function fingerprint(root, storyPath, planPath, expectedHead, preview) {
-  const hash = relative => gitOutput(root, ['hash-object', path.join(root, relative)], 'HASH_OBJECT_FAILED')
-  return JSON.stringify({
-    expectedHead,
-    story: hash(storyPath),
-    plan: hash(planPath),
-    sprint: hash(SPRINT),
-    preview: {
-      story_normative_digest: preview.story_normative_digest,
-      finalization_receipt_digest: preview.finalization_receipt_digest,
-      done_gate_summary_digest: preview.done_gate_summary_digest,
-      scope_paths_digest: preview.scope_paths_digest,
-      implementation_commit_set_digest: preview.implementation_commit_set_digest,
-      final_scoped_tree_digest: preview.final_scoped_tree_digest
-    }
-  })
-}
-
 function failure(status, reasons, extra = {}) {
   return { status, ready: status === 'READY', valid: !['INVALID', 'ERROR'].includes(status), reasons: [...new Set(reasons)], ...extra }
 }
 
-export function prepareCompletion(root, storyId, expectedHead) {
+// options.skipAdmission: the caller already holds the lifecycle transaction (apply).
+export function prepareCompletion(root, storyId, expectedHead, options = {}) {
   try {
     if (!/^\d+\.\d+$/.test(storyId ?? '') || !SHA.test(expectedHead ?? '')) return failure('INVALID', ['INVALID_INPUT'])
-    const admission = lifecycleAdmission(root, { storyId, action: 'complete_story', expectedHead })
-    if (admission.status !== 'READY') return admission
+    if (!options.skipAdmission) {
+      const admission = lifecycleAdmission(root, { storyId, action: 'complete_story', expectedHead })
+      if (admission.status !== 'READY') return admission
+    }
     const head = gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE')
     if (head !== expectedHead) return failure('STALE', ['EXPECTED_HEAD_MISMATCH'], { head })
+    // Read once, before inspecting: the apply guard compares the files with exactly these bytes.
+    const planPath = planRelative(storyId)
+    let plan, storyPath, sources, readError
+    try {
+      const planText = readText(root, planPath)
+      plan = frontmatter(planText)
+      storyPath = storyPathFromPlan(root, plan)
+      sources = { plan: planText, story: readText(root, storyPath), sprint: readText(root, SPRINT) }
+    } catch (error) { readError = error }
     const gate = inspectCompletion(root, storyId, expectedHead)
     if (gate.terminal && gate.status === 'READY') {
       return { status: 'TERMINAL', ready: false, valid: true, reasons: [], gate, snapshot: gate.preview }
@@ -128,15 +122,13 @@ export function prepareCompletion(root, storyId, expectedHead) {
     if (gate.status !== 'READY' || gate.recovery_classification !== 'APPROVAL_DURABLE_PENDING_COMPLETION') {
       return failure(gate.status === 'READY' ? 'BLOCKED' : gate.status, gate.reasons, { gate })
     }
-    const planPath = planRelative(storyId)
-    const plan = frontmatter(readText(root, planPath))
-    const storyPath = storyPathFromPlan(root, plan)
+    if (readError) throw readError
     const dirty = dirtyPaths(root)
     if (dirty.length) return failure('BLOCKED', ['DIRTY_WORKTREE'], { gate, dirty })
-    const nextStoryBytes = appendCompletionNote(replaceStoryStatus(readText(root, storyPath)))
-    let nextPlanBytes = replaceLifecycle(readText(root, planPath), 'review', 'done')
+    const nextStoryBytes = appendCompletionNote(replaceStoryStatus(sources.story))
+    let nextPlanBytes = replaceLifecycle(sources.plan, 'review', 'done')
     nextPlanBytes = replaceNextActionWithNull(nextPlanBytes)
-    const nextSprintBytes = replaceSprintLifecycle(readText(root, SPRINT), plan.sprint_key)
+    const nextSprintBytes = replaceSprintLifecycle(sources.sprint, plan.sprint_key)
     return {
       status: 'READY',
       ready: true,
@@ -150,7 +142,7 @@ export function prepareCompletion(root, storyId, expectedHead) {
       nextStoryBytes,
       nextPlanBytes,
       nextSprintBytes,
-      fingerprint: fingerprint(root, storyPath, planPath, expectedHead, gate.preview)
+      sources
     }
   } catch (error) {
     return failure('ERROR', [error.message])
@@ -196,20 +188,28 @@ function recordHumanApprovalMutation(root, storyId, expectedHead, approvalInput)
 
 export function recordHumanApproval(root, storyId, expectedHead, approvalInput) {
   if (!explicitApprovalInput(approvalInput)) return failure('BLOCKED', ['HUMAN_APPROVAL_REQUIRED'])
-  const admission = lifecycleAdmission(root, { storyId, action: 'complete_story', expectedHead })
-  if (admission.status !== 'READY') return admission
   return runLifecycleTransaction(root, { storyId, action: 'complete_story', expectedHead }, () =>
     recordHumanApprovalMutation(root, storyId, expectedHead, approvalInput))
 }
 
-function applyCompletionMutation(root, storyId, expectedHead) {
-  const prepared = prepareCompletion(root, storyId, expectedHead)
-  if (prepared.status === 'TERMINAL') return prepared
+// The one guard right before the first write. The lifecycle lock already keeps other
+// completers out, so this only catches external edits since prepare read the files.
+function guardChanged(root, expectedHead, prepared) {
+  try {
+    return gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE') !== expectedHead ||
+      dirtyPaths(root).length > 0 ||
+      readText(root, prepared.planPath) !== prepared.sources.plan ||
+      readText(root, prepared.storyPath) !== prepared.sources.story ||
+      readText(root, prepared.sprintPath) !== prepared.sources.sprint
+  } catch { return true }
+}
+
+function applyCompletionMutation(root, storyId, expectedHead, { beforeWrite } = {}) {
+  const prepared = prepareCompletion(root, storyId, expectedHead, { skipAdmission: true })
   if (prepared.status !== 'READY') return prepared
-  const fresh = prepareCompletion(root, storyId, expectedHead)
-  if (fresh.status !== 'READY' || fresh.fingerprint !== prepared.fingerprint) {
-    return failure('STALE', ['COMPLETION_GUARD_CHANGED'], { prepared: prepared.fingerprint, fresh: fresh.fingerprint ?? null })
-  }
+  beforeWrite?.()
+  if (guardChanged(root, expectedHead, prepared)) return failure('STALE', ['COMPLETION_GUARD_CHANGED'])
+  const fresh = prepared
   const paths = [fresh.storyPath, fresh.planPath, fresh.sprintPath]
   try {
     writeTempThenRename(root, fresh.storyPath, fresh.nextStoryBytes)
@@ -237,11 +237,10 @@ function applyCompletionMutation(root, storyId, expectedHead) {
   }
 }
 
-export function applyCompletion(root, storyId, expectedHead) {
-  const admission = lifecycleAdmission(root, { storyId, action: 'complete_story', expectedHead })
-  if (admission.status !== 'READY') return admission
+// `beforeWrite` is a test seam (never set by the CLI): it runs after prepare, before the guard.
+export function applyCompletion(root, storyId, expectedHead, { beforeWrite } = {}) {
   return runLifecycleTransaction(root, { storyId, action: 'complete_story', expectedHead }, () =>
-    applyCompletionMutation(root, storyId, expectedHead))
+    applyCompletionMutation(root, storyId, expectedHead, { beforeWrite }))
 }
 
 function parseArguments(argv) {

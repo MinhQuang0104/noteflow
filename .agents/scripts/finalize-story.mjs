@@ -229,20 +229,24 @@ function receiptFor(helper, plan, expectedHead) {
   }
 }
 
-export function buildFinalizationPreview(root, storyId, expectedHead) {
-  const helper = inspectFinalization(root, storyId, expectedHead)
+// `helper` is the inspectFinalization result the caller already holds; without it the
+// Story is inspected here. `sources` are the Plan/Story/sprint bytes the caller read.
+export function buildFinalizationPreview(root, storyId, expectedHead, helper = null, sources = null) {
+  helper ??= inspectFinalization(root, storyId, expectedHead)
   if (helper.status !== 'READY') {
     const error = new Error('FINALIZATION_NOT_READY:' + helper.status)
     error.result = helper
     throw error
   }
-  const planPath = planRelative(storyId)
-  const planText = readText(root, planPath)
-  const plan = frontmatter(planText)
-  const storyText = readText(root, plan.story.path)
-  return projectFinalization(root, storyId, expectedHead, helper, {
-    plan: planText, story: storyText, sprint: readText(root, SPRINT)
-  })
+  if (!sources) {
+    const planText = readText(root, planRelative(storyId))
+    sources = {
+      plan: planText,
+      story: readText(root, frontmatter(planText).story.path),
+      sprint: readText(root, SPRINT)
+    }
+  }
+  return projectFinalization(root, storyId, expectedHead, helper, sources)
 }
 
 // Pure projection of explicitly supplied baseline sources. Recovery only compares
@@ -270,6 +274,7 @@ export function projectFinalization(root, storyId, expectedHead, helper, sources
   if (receiptValidation.errors.length) throw new Error('FINALIZATION_RECEIPT_INVALID:' + receiptValidation.errors.join(','))
   return {
     helper,
+    sources,
     plan,
     story,
     receipt,
@@ -308,15 +313,26 @@ function prepareFailure(status, reasons, extra = {}) {
   }
 }
 
-export function prepareFinalization(root, storyId, expectedHead) {
+// options.skipAdmission: the caller already holds the lifecycle transaction (apply).
+export function prepareFinalization(root, storyId, expectedHead, options = {}) {
   try {
     if (!/^\d+\.\d+$/.test(storyId ?? '') || !SHA.test(expectedHead ?? '')) {
       return prepareFailure('INVALID', ['INVALID_INPUT'])
     }
-    const admission = lifecycleAdmission(root, { storyId, action: 'finalize_story', expectedHead })
-    if (admission.status !== 'READY') return admission
+    if (!options.skipAdmission) {
+      const admission = lifecycleAdmission(root, { storyId, action: 'finalize_story', expectedHead })
+      if (admission.status !== 'READY') return admission
+    }
     const currentHead = gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE')
     if (currentHead !== expectedHead) return prepareFailure('STALE', ['EXPECTED_HEAD_MISMATCH'], { head: currentHead })
+    // Read once, before inspecting: the apply guard compares the files with exactly these bytes.
+    // A read error is kept and rethrown only once recovery and inspect said READY, as before.
+    let plan, sources, readError
+    try {
+      const planText = readText(root, planRelative(storyId))
+      plan = frontmatter(planText)
+      sources = { plan: planText, story: readText(root, plan.story.path), sprint: readText(root, SPRINT) }
+    } catch (error) { readError = error }
     const recovery = classifyFinalizationRecovery(root, storyId, expectedHead)
     if (recovery.classification !== 'CLEAN_BASE') {
       const status = recovery.classification === 'ORPHAN_FINALIZATION_RECEIPT' ? 'BLOCKED'
@@ -327,7 +343,7 @@ export function prepareFinalization(root, storyId, expectedHead) {
     if (helper.status !== 'READY') {
       return prepareFailure(helper.status, helper.reasons, { helper })
     }
-    const plan = frontmatter(readText(root, planRelative(storyId)))
+    if (readError) throw readError
     const dirty = preconditionDirtyPaths(root, protectedPaths(
       storyId,
       plan.story.path,
@@ -335,7 +351,7 @@ export function prepareFinalization(root, storyId, expectedHead) {
     ))
     if (dirty.staged.length) return prepareFailure('BLOCKED', ['DIRTY_INDEX'], { dirty })
     if (dirty.relevant.length) return prepareFailure('BLOCKED', ['RELEVANT_WORKTREE_DRIFT'], { dirty })
-    const preview = buildFinalizationPreview(root, storyId, expectedHead)
+    const preview = buildFinalizationPreview(root, storyId, expectedHead, helper, sources)
     return {
       status: 'READY',
       ready: true,
@@ -370,17 +386,32 @@ function humanGateSnapshot(preview, commit) {
   }
 }
 
-function applyFinalizationMutation(root, storyId, expectedHead) {
-  const prepared = prepareFinalization(root, storyId, expectedHead)
+// The one guard right before the first write. The lifecycle lock already keeps other
+// finalizers out, so this only catches external edits since prepare read the files.
+function guardChanged(root, storyId, expectedHead, prepared) {
+  try { return guardDiffers(root, storyId, expectedHead, prepared) } catch { return true }
+}
+
+function guardDiffers(root, storyId, expectedHead, prepared) {
+  const preview = prepared.preview
+  if (gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE') !== expectedHead) return true
+  const dirty = preconditionDirtyPaths(root, protectedPaths(
+    storyId, preview.storyPath, prepared.helper.scope?.paths?.map(item => item.path) ?? []))
+  if (dirty.staged.length || dirty.relevant.length) return true
+  if (existsSync(safePath(root, preview.receiptPath))) return true
+  return readText(root, preview.planPath) !== preview.sources.plan ||
+    readText(root, preview.storyPath) !== preview.sources.story ||
+    readText(root, preview.sprintPath) !== preview.sources.sprint
+}
+
+function applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite } = {}) {
+  const prepared = prepareFinalization(root, storyId, expectedHead, { skipAdmission: true })
   if (prepared.status !== 'READY') return prepared
-  const fresh = prepareFinalization(root, storyId, expectedHead)
-  if (fresh.status !== 'READY' || fresh.fingerprint !== prepared.fingerprint) {
-    return prepareFailure('STALE', ['FINALIZATION_GUARD_CHANGED'], {
-      prepared: prepared.fingerprint,
-      fresh: fresh.fingerprint ?? null
-    })
+  beforeWrite?.()
+  if (guardChanged(root, storyId, expectedHead, prepared)) {
+    return prepareFailure('STALE', ['FINALIZATION_GUARD_CHANGED'], { prepared: prepared.fingerprint })
   }
-  const preview = fresh.preview
+  const preview = prepared.preview
   const paths = [preview.storyPath, preview.receiptPath, preview.planPath, preview.sprintPath]
   try {
     const receiptValidation = validateFinalizationReceipt(
@@ -424,11 +455,10 @@ function applyFinalizationMutation(root, storyId, expectedHead) {
   }
 }
 
-export function applyFinalization(root, storyId, expectedHead, { assertFence } = {}) {
-  const admission = lifecycleAdmission(root, { storyId, action: 'finalize_story', expectedHead })
-  if (admission.status !== 'READY') return admission
+// `beforeWrite` is a test seam (never set by the CLI): it runs after prepare, before the guard.
+export function applyFinalization(root, storyId, expectedHead, { assertFence, beforeWrite } = {}) {
   return runLifecycleTransaction(root, { storyId, action: 'finalize_story', expectedHead, ...(assertFence ? { assertFence } : {}) }, () =>
-    applyFinalizationMutation(root, storyId, expectedHead))
+    applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite }))
 }
 
 function parseArguments(argv) {
