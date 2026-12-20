@@ -47,6 +47,7 @@ test('overnight child settings deny every owner operation, history rewrite, eval
   }
   for (const rule of [
     'Bash(*record-owner-review*)', 'Bash(*complete_story*)', 'Bash(*complete-story.mjs*)', 'Bash(*--takeover*)',
+    'Bash(*reconcile-story-lifecycle.mjs*)', 'Bash(*story-lifecycle.mjs*)',
     'Bash(*integrate-story.mjs*)', 'Bash(*start-story.mjs*)', 'Bash(*story-registry.mjs claim*)', 'Bash(*story-registry.mjs release*)',
     'Bash(*story-registry.mjs resume*)', 'Bash(*story-registry.mjs allow-same-session*)',
     'Bash(*refresh-scope*)', 'Bash(*git push*)', 'Bash(*git reset*)', 'Bash(*git update-ref*)', 'Bash(*git checkout*)', 'Bash(*git commit*)',

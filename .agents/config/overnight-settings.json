@@ -64,6 +64,7 @@
       "Bash(*integrate-story.mjs*)",
       "Bash(*start-story.mjs*)",
       "Bash(*reconcile-story-lifecycle.mjs*)",
+      "Bash(*story-lifecycle.mjs*)",
       "Bash(*story-registry.mjs claim*)",
       "Bash(*story-registry.mjs release*)",
       "Bash(*story-registry.mjs resume*)",

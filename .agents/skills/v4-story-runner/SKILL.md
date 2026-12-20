@@ -34,7 +34,6 @@ node .agents/scripts/v4-story-runner.mjs run <epic.story> \
 
 Supported operations are `prepare`, `checkpoint`, `verify`, `record-owner-review`, `record-review`
 (`record_review` is accepted as an alias), `prepare-rework`, `apply-rework`,
-`prepare-recovery-abort`, `abort-unwritten-metadata`,
 `prepare-staged-recovery`, and `apply-staged-recovery`. The JSON file must
 contain one object payload; the Runner binds its Story/action/slice/head to the
 validated Plan before dispatch. `--operation` and `--input` are a pair. A

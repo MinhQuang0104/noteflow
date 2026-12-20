@@ -17,16 +17,14 @@ action, not a background reconciler and not a continuation inferred from chat.
 | Plan metadata uncommitted | Require `PLAN_UPDATE_PENDING`; commit only the guarded Plan/receipt metadata. |
 | Both commits durable | Return `COMPLETE` and the persisted verification successor; do not reimplement or verify automatically. |
 | Lock owned by another transaction | Stop and report the identity; never delete or overwrite it. |
-| Legacy verification template failure before any metadata write | With explicit recovery authorization, prepare `prepare-recovery-abort` and apply `abort-unwritten-metadata` through Runner using its exact preview/checkpoint. Preserve original journal and owned lock in the recovery archive; mark the transaction ABORTED, then require fresh verification under a new transaction ID. Never rebind or fabricate the missing review. |
+| Abandoned `verify_slice` metadata transaction that wrote nothing | Automatic: the next `verify_slice` for the same Story/slice retires it (journal marked `ABORTED`, original journal and lock kept in `retired-<id>`) and then runs under its own new transaction ID. There is no owner command. Never rebind or fabricate the missing review. |
 
-Unwritten-metadata retirement is restricted to `verify_slice`, the current
-Story/slice, `SUCCESSOR_PROJECTION_MISMATCH`, unchanged metadata and HEAD, an
-empty index, and canonical IDLE. Explicit `maintenance_paths` may name only V4
-scripts, this recovery reference, and a recovery plan; their bytes are bound to
-the preview. It changes no worktree file or Git commit. The owned lock is moved
-to the archive after the terminal journal is written; an interrupted archive
-step is resumable with the same preview. Foreign locks and partial metadata
-are never retired by this operation. A retired transaction ID is terminal.
+Auto-retire applies only when the journal is `RECOVERY_REQUIRED` with `SUCCESSOR_PROJECTION_MISMATCH`, has no metadata
+commit, no metadata hashes, no staged paths, no implementation paths, an empty initial inventory, a `resume_phase` of
+`LOCK_ACQUIRED`/`METADATA_PREPARED` or none, HEAD equals its expected head and checkpoint, the metadata files equal the
+checkpoint blobs, the worktree and index are clean, and the V3 pointer is IDLE. Any written effect or dirty path, a foreign
+lock, or any other journal keeps the old behaviour (blocked, or resume with recovery authorization). An interrupted
+archive step is finished by the next attempt. A retired transaction ID is terminal.
 
 New metadata transactions validate their candidate before acquiring a lock.
 Interrupted metadata writes retain their last phase and candidate file hashes;

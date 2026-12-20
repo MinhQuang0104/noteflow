@@ -124,9 +124,9 @@ renders one brief read-only.
 | Script | Role |
 |---|---|
 | `v4-story-runner.mjs` | CLI over the kernel: named operations, plan binding, `autopilot-status`, owner operations |
-| `v4-action-kernel.mjs`, `v4-slice-transaction.mjs`, `v4-lifecycle-transaction.mjs` | Prepare/checkpoint with Git-common transaction locks, two-commit durability |
+| `v4-action-kernel.mjs`, `v4-slice-transaction.mjs` | Prepare/checkpoint with Git-common transaction locks, two-commit durability; the next `verify_slice` retires an abandoned unwritten metadata transaction |
+| `story-lifecycle.mjs` (shims: `v4-lifecycle-transaction.mjs`, `reconcile-story-lifecycle.mjs`) | Per-Story admission and one-writer lock/journal for finalize/complete/reconcile; `reconcile` projects the Plan lifecycle onto sprint-status in one commit (never to `done`, never writes `human_approval`) |
 | `v4-check-executor.mjs` | Runs a slice's check specs against a captured worktree subject and validates the check evidence (used by the kernel) |
-| `v4-metadata-recovery.mjs` | Explicit recovery path (`RECOVERY_REQUIRED` is not replay permission) |
 | `check-story-plan.mjs`, `v4-separated-plan.mjs` | Plan validation and freshness |
 | `check-artifact-contract.mjs` | Plan/receipt contract per `v4-artifact-contract.md`: normative digest, receipt digests, receipt reads per attempt (worker binding taken from the slice, F-41-2), the Plan-obligation evidence ledger (`validateObligationEvidence`) and versioned rework-receipt reads (`readReworkReceipt`) |
 | `finalization-contract.mjs` | Finalization receipt validation and completion-block rendering for finalize / completion checks; also the shared review contract merged from `v4-finalization-contract.mjs` (P6b): review decisions, evidence-ref order and `scope_digest` freshness (one evidence set or consecutive split sets, F-41-1), canonical-verification applicability (incl. multi-recipe aggregates), `digestValue`, `canonicalPaths` |
