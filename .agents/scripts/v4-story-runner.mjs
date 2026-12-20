@@ -11,7 +11,6 @@ import { explicitApprovalInput, inspectCompletion } from './check-story-completi
 import { applyCompletion, recordHumanApproval } from './complete-story.mjs'
 import { inspectStart, applyStart } from './start-story.mjs'
 import { applyRework, checkpointImplementation, prepareAction, prepareRework, recordSliceReview, verifySlice, prepareStagedRecovery, applyStagedRecovery } from './v4-action-kernel.mjs'
-import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery.mjs'
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
 import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
 import { checkLeadGeneration, assertLeadGeneration, activeMinutes, readRegistryRecord } from './story-registry.mjs'
@@ -83,8 +82,6 @@ const CLI_OPERATIONS = new Set([
   'record-owner-review',
   'prepare-rework',
   'apply-rework',
-  'prepare-recovery-abort',
-  'abort-unwritten-metadata',
   'prepare-staged-recovery',
   'apply-staged-recovery'
 ])
@@ -478,8 +475,6 @@ export function runV4Story(root, storyId, options = {}) {
         if (input.story_id !== storyId || input.action !== 'verify_slice' || input.slice_id !== plan.next_action.target) {
           return invalidResult('KERNEL_INPUT_PLAN_MISMATCH')
         }
-        if (explicitKernelOperation === 'prepare-recovery-abort') return prepareMetadataAbort(root, input)
-        if (explicitKernelOperation === 'abort-unwritten-metadata') return applyMetadataAbort(root, input)
         if (explicitKernelOperation === 'prepare') return prepareAction(root, { ...input, operation: 'prepare' })
         if (explicitKernelOperation === 'verify') return verifySlice(root, { ...input, operation: 'verify' })
         if (explicitKernelOperation === 'record-review' || explicitKernelOperation === 'record_review') {

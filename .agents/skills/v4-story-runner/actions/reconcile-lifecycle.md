@@ -11,8 +11,11 @@ from/to lifecycle state, and successor action. Require `READY` with
 successor action must come from the authorized Story context; the helper
 validates its shape but does not choose product meaning.
 
-Run `apply` once with the previewed hashes and successor. The helper alone may
-edit the Story Plan and sprint status, stage those two paths, and commit them.
+Run `apply` once with the previewed hashes and successor. The helper
+(`story-lifecycle.mjs`; `reconcile-story-lifecycle.mjs` is a shim) projects the
+Plan's lifecycle onto sprint status: it alone may edit the Story Plan and sprint
+status, stage those two paths, and commit them in one commit. It refuses
+`review → done` and never writes or changes `human_approval`.
 It must preserve all normative Story content, receipts, product files, and the
 V3 pointer. A successful invocation persists one explicit next action and
 stops. It never infers Human approval, enables `review_slice`, or performs the
