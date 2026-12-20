@@ -1,4 +1,4 @@
-import { STORY, PLAN, fixture } from './finalize-story-fixture.mjs'
+import { STORY, PLAN, reviewedFixture as fixture } from './story-fixture.mjs'
 import { git, write } from './v4-test-helpers.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'

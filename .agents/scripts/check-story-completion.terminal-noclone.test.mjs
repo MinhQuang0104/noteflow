@@ -1,4 +1,4 @@
-import { completedFixture, integrateUnrelatedWork } from './check-story-completion-fixture.mjs'
+import { completedFixture, integrateUnrelatedWork } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import { inspectCompletion } from './check-story-completion.mjs'
-import { PLAN } from './completion-fixture.mjs'
+import { PLAN } from './story-fixture.mjs'
 
 const RECEIPT = '_bmad-output/implementation-artifacts/receipts/story-9-1/finalization.json'
 const clones = () => readdirSync(tmpdir()).filter(name => name.startsWith('v4-completion-snapshot-'))

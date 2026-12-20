@@ -8,7 +8,7 @@ import {
   explicitApprovalInput,
   inspectCompletion
 } from './check-story-completion.mjs'
-import { lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
+import { lifecycleAdmission, runLifecycleTransaction } from './story-lifecycle.mjs'
 import { commitExact, dirtyPaths, gitOutput, planRelative, writeTempThenRename } from './story-git.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/

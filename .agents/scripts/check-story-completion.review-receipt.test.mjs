@@ -1,9 +1,9 @@
-import { digest, TWO_PATHS } from './check-story-completion-fixture.mjs'
+import { letterDigest as digest, TWO_PATHS } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { inspectCompletion } from './check-story-completion.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 
 for (const [label, options] of [
   ['missing evidence refs', { mutateReview: review => { delete review.evidence_refs; return review } }],

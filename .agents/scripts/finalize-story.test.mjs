@@ -1,4 +1,4 @@
-import { STORY, PLAN, FINALIZATION, fixture } from './finalize-story-fixture.mjs'
+import { STORY, PLAN, FINALIZATION, reviewedFixture as fixture } from './story-fixture.mjs'
 import { git, write } from './v4-test-helpers.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import * as finalizer from './finalize-story.mjs'
 import { buildFinalizationPreview, applyFinalization, prepareFinalization } from './finalize-story.mjs'
-import { lifecyclePaths } from './v4-lifecycle-transaction.mjs'
+import { lifecyclePaths } from './story-lifecycle.mjs'
 
 test('preview preserves normative Story digest and derives File List from helper scope', () => {
   const f = fixture()

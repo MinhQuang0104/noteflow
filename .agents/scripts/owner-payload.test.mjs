@@ -11,8 +11,8 @@ import { claimStory, readRegistryRecord } from './story-registry.mjs'
 import { createRegistryFixture } from './registry-test-fixture.mjs'
 import { PLAN, REVIEW_RECEIPT, fixture, prepareVerification } from './v4-verification-fixture.mjs'
 import { git } from './v4-test-helpers.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
-import { persistApproval } from './check-story-completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
+import { persistApproval } from './story-fixture.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OBLIGATIONS = ['focused fixture passes', 'full e2e suite passes after the checkpoint']

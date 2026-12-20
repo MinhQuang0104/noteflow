@@ -9,8 +9,8 @@ import assert from 'node:assert/strict'
 import { approvalRecordForSnapshot, inspectCompletion } from './check-story-completion.mjs'
 import { classifyFinalizationRecovery, inspectFinalization } from './check-story-finalization.mjs'
 import { validate as validateStoryPlan } from './check-story-plan.mjs'
-import { approvalYaml } from './check-story-completion-fixture.mjs'
-import { createCompletionFixture, PLAN } from './completion-fixture.mjs'
+import { approvalYaml } from './story-fixture.mjs'
+import { createCompletionFixture, PLAN } from './story-fixture.mjs'
 
 const OTHER = digest('9')
 function digest(letter) { return `sha256:${letter.repeat(64)}` }

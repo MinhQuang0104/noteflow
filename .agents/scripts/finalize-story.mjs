@@ -18,7 +18,7 @@ import {
   renderCompletionBlock,
   validateFinalizationReceipt
 } from './finalization-contract.mjs'
-import { inspectLifecycleTransaction, lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
+import { inspectLifecycleTransaction, lifecycleAdmission, runLifecycleTransaction } from './story-lifecycle.mjs'
 import {
   atomicJson, commitExact, dirtyPaths, gitFailure, parseGitPaths, planRelative, readJsonOrNull, runFinalizationGit,
   safePath, writeTempThenRename

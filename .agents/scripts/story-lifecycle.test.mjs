@@ -1,11 +1,11 @@
-import { digest, planRel, sprintRel, git, run, withFixture, edit, recommit, apply } from './reconcile-story-lifecycle-fixture.mjs'
+import { hexDigest as digest, planRel, sprintRel, git, runLifecycle as run, withLifecycleFixture as withFixture, edit, recommit, applyLifecycle as apply } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { frontmatter } from './check-story-plan.mjs'
-import { lifecyclePaths } from './v4-lifecycle-transaction.mjs'
+import { lifecyclePaths } from './story-lifecycle.mjs'
 
 const read = (f, rel) => readFileSync(path.join(f.root, rel), 'utf8')
 const gateReady = f => { edit(f, planRel, 'status: checkpointed', 'status: reviewed'); recommit(f) }

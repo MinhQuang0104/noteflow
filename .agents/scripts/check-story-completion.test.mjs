@@ -1,10 +1,10 @@
-import { digest, snapshot, persistApproval } from './check-story-completion-fixture.mjs'
+import { letterDigest as digest, snapshot, persistApproval } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
 
 import { approvalRecordForSnapshot, explicitApprovalInput, inspectCompletion } from './check-story-completion.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 
 test('structured approval input is explicit and generic continuation is rejected', () => {
   assert.equal(explicitApprovalInput({ action: 'approve_exact_scope', disclosures_acknowledged: true }), true)

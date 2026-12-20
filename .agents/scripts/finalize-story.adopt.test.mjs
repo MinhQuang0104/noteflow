@@ -1,4 +1,4 @@
-import { FINALIZATION, PLAN, STORY, fixture, candidate, preserved } from './finalize-story-fixture.mjs'
+import { FINALIZATION, PLAN, STORY, reviewedFixture as fixture, candidate, preserved } from './story-fixture.mjs'
 import { git, write } from './v4-test-helpers.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import { receiptDigest } from './check-artifact-contract.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import { applyFinalization, prepareFinalization } from './finalize-story.mjs'
-import { lifecyclePaths } from './v4-lifecycle-transaction.mjs'
+import { lifecyclePaths } from './story-lifecycle.mjs'
 
 function commitPaths(f) {
   return git(f.root, 'show', '--pretty=format:', '--name-only', 'HEAD').split(/\r?\n/).filter(Boolean).sort()
