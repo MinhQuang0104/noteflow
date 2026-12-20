@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { stableDigest } from './story-git.mjs'
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/
 const SHA = /^[0-9a-f]{40,64}$/
@@ -8,17 +8,10 @@ const FINALIZATION_DISPOSITIONS = new Set(['SATISFIED', 'SATISFIED_WITH_DISCLOSU
 const EVIDENCE_SET_DIGEST = /^(?:sha256:)?[0-9a-f]{64}$/
 const REVIEW_DECISIONS = new Set(['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED'])
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]))
-  return value
-}
-
 export function digestValue(value) {
-  return 'sha256:' + createHash('sha256').update(JSON.stringify(stableValue(value)), 'utf8').digest('hex')
+  return stableDigest(value)
 }
-
-const digest = digestValue
+const digest = stableDigest
 
 function safeRelative(relative) {
   return typeof relative === 'string' && relative.length > 0 && !relative.includes('\0') &&

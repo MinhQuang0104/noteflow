@@ -253,3 +253,13 @@ denied as whole files, not per verb, so a later verb cannot widen access.
 - **Q3. Ship step 5 (slice-transaction resume from git)?** It is 40% of the saving and the only step that touches commit durability.
   *Recommended: yes, but last, and only with the crash-at-every-phase tests; steps 1–4 and 6 are worth about −1,100 LOC without it.* The
   fallback is to keep the slice transaction as is and delete only `v4-metadata-recovery.mjs` (R4, −160).
+
+### 6.1 Owner decisions (2026-12-20)
+
+- **Q1: yes.** Step 4 drops the owner-authorization step; `apply` adopts only a byte-identical candidate. No `--confirm` flag.
+- **Q2: yes.** Step 3 replaces the terminal clone with the immutability check.
+- **Q3: no.** The slice transaction keeps its resume logic (`resume_phase`, sealed journal, staged recovery) and gets no
+  `V4-Transaction` trailer. Step 5 shrinks to the lifecycle module, reconcile by projection, and deleting `v4-metadata-recovery.mjs`
+  (abandoned unwritten metadata transactions are retired by the next action, as R4 in §3.3; owner confirmed this replacement). Expected saving falls from about −1,860
+  to about −1,100 to −1,300 code LOC; re-measured after each step.
+- Measured again on `develop` `8205590d`: the stack is 4,703 LOC. Steps ship one pull request each into `develop`.

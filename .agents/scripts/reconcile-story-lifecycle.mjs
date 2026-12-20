@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { validate, frontmatter } from './check-story-plan.mjs'
 import { lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
+import { git as sharedGit } from './story-git.mjs'
 
 const CODES = { READY:0, APPLIED:0, NO_CHANGE:0, BLOCKED:3, PRECONDITION_FAILED:2, CONFLICT:3, HUMAN_REQUIRED:4, INVALID:5, ERROR:6 }
 const STATES = ['backlog','ready-for-dev','in-progress','review','done']
@@ -12,11 +12,7 @@ const EDGES = new Set(['backlog:ready-for-dev','backlog:in-progress','ready-for-
 const REL_SPRINT = '_bmad-output/implementation-artifacts/sprint-status.yaml'
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const lifecycleCommitMessage = (storyId, from, to) => `chore(lifecycle): move story ${storyId} ${from} to ${to}`
-function git(root, ...args) {
-  const p=spawnSync('git',['-c','core.quotepath=false',...args],{cwd:root,encoding:'utf8',windowsHide:true,timeout:10000})
-  if (p.error || p.status === null) throw new Error('GIT_UNAVAILABLE')
-  return p
-}
+const git = (root, ...args) => sharedGit(root, args)
 function parseArgs(argv) {
   const [verb,id,...tail]=argv
   if (!['check','apply'].includes(verb) || !/^\d+\.\d+$/.test(id??'') || tail.length%2) throw new Error('USAGE')

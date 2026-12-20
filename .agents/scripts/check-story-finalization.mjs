@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { softClassifier } from './scope-policy.mjs'
+import { git, gitOutput, planRelative, readLifecycle, safePath, stableDigest } from './story-git.mjs'
 import {
   inspectStory,
   normativeDigest,
@@ -41,50 +41,17 @@ function canonicalPaths(paths) {
     .filter(Boolean))].sort((left, right) => left < right ? -1 : left > right ? 1 : 0)
 }
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]))
-  }
-  return value
-}
-
-export function stableDigest(value) {
-  return `sha256:${createHash('sha256').update(JSON.stringify(stableValue(value)), 'utf8').digest('hex')}`
-}
+export { stableDigest }
 
 export function pathListDigest(paths) {
   const canonical = canonicalPaths(paths)
   return `sha256:${createHash('sha256').update(canonical.length ? `${canonical.join('\n')}\n` : '', 'utf8').digest('hex')}`
 }
 
-function git(root, args) {
-  const result = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 })
-  if (result.error || result.status === null) throw new Error('GIT_UNAVAILABLE')
-  return result
-}
-
-function gitOutput(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.trim()
-}
-
 function gitPaths(root, args, failure) {
   const result = git(root, args)
   if (result.status !== 0) throw new Error(failure)
   return canonicalPaths(result.stdout.split(/\r?\n/))
-}
-
-function safePath(root, relative) {
-  if (typeof relative !== 'string' || !relative || relative.includes('\0') || relative.includes('\\') ||
-      path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) return null
-  const absolute = path.resolve(root, relative)
-  return absolute.startsWith(`${root}${path.sep}`) ? absolute : null
-}
-
-function planRelative(storyId) {
-  return `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 }
 
 function receiptPrefix(storyId) {
@@ -202,17 +169,6 @@ function canonicalEpicSection(root, storyId, upstream, expectedHead, result) {
   if (!workingFile || !existsSync(workingFile)) throw new Error('UPSTREAM_EPIC_SECTION_MISSING')
   const workingSection = storySection(normalizeLineEndings(readFileSync(workingFile, 'utf8')), storyId)
   if (workingSection !== headSection) issue(result, 'UPSTREAM_EPIC_WORKTREE_DRIFT', 'stale')
-}
-
-function readLifecycle(root, sprintKey) {
-  const file = safePath(root, '_bmad-output/implementation-artifacts/sprint-status.yaml')
-  if (!file || !existsSync(file)) throw new Error('SPRINT_STATUS_MISSING')
-  const text = readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
-  const section = text.split(/^development_status:\s*$/m)[1]
-  if (!section) throw new Error('SPRINT_STATUS_INVALID')
-  const matches = [...section.matchAll(/^  ([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(match => match[1] === sprintKey)
-  if (matches.length !== 1) throw new Error('SPRINT_KEY_MISSING')
-  return matches[0][2]
 }
 
 function completionHasMaterialContent(source) {
