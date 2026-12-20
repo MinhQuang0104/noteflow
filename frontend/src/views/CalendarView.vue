@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { getEventsInRange, type CalendarEvent, type EventRangeItem } from '../api/events'
+import CalendarMonthGrid from '../components/CalendarMonthGrid.vue'
 import EventDeleteDialog from '../components/EventDeleteDialog.vue'
 import EventFormDialog from '../components/EventFormDialog.vue'
 import { useAccountStore } from '../stores/account'
@@ -11,9 +13,8 @@ defineProps<{ title?: string }>()
 
 const account = useAccountStore()
 
-/** The day the owner picked; until then the day panel follows the account's own today. */
-const pickedDate = ref<string | null>(null)
-const selectedDate = computed(() => pickedDate.value ?? account.context?.account_date ?? null)
+const route = useRoute()
+const router = useRouter()
 
 /** Calendar arithmetic on a date string only; the device timezone and clock never take part. */
 function shiftDate(date: string, days: number): string {
@@ -21,18 +22,68 @@ function shiftDate(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-const isToday = computed(() => selectedDate.value !== null && selectedDate.value === account.context?.account_date)
+/** A date from the link counts only when it is a real calendar date; anything else falls back to account-today. */
+function validDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  return shiftDate(value, 0) === value ? value : null
+}
+
+/** The day the owner picked, carried in the /calendar query; until then the panel follows the account's own today. */
+const pickedDate = ref<string | null>(validDate(route.query.date))
+const today = computed(() => account.context?.account_date ?? null)
+const selectedDate = computed(() => pickedDate.value ?? today.value)
+
+// Browser back and forward (or a link) change the query: follow it.
+watch(
+  () => route.query.date,
+  (value) => {
+    pickedDate.value = validDate(value)
+  },
+)
+
+function pickDate(date: string | null): void {
+  pickedDate.value = date
+  const query = { ...route.query }
+  if (date === null) delete query.date
+  else query.date = date
+  if (query.date !== route.query.date) void router.push({ query })
+}
+
+const isToday = computed(() => selectedDate.value !== null && selectedDate.value === today.value)
+
+function monthOf(date: string): string {
+  return `${date.slice(0, 7)}-01`
+}
+
+/** The month the grid shows: it follows the selected day and also moves with month navigation. */
+const shownMonth = ref<string | null>(selectedDate.value === null ? null : monthOf(selectedDate.value))
+watch(selectedDate, (date) => {
+  if (date !== null) shownMonth.value = monthOf(date)
+})
+
+const monthTitle = computed(() => {
+  if (shownMonth.value === null) return ''
+  const [year, month] = shownMonth.value.split('-')
+  return `Tháng ${Number(month)} năm ${year}`
+})
+
+function moveMonth(delta: number): void {
+  if (shownMonth.value === null) return
+  const [year = 0, month = 1] = shownMonth.value.split('-').map(Number)
+  shownMonth.value = new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 10)
+}
 
 function goPrevious(): void {
-  if (selectedDate.value) pickedDate.value = shiftDate(selectedDate.value, -1)
+  if (selectedDate.value) pickDate(shiftDate(selectedDate.value, -1))
 }
 
 function goNext(): void {
-  if (selectedDate.value) pickedDate.value = shiftDate(selectedDate.value, 1)
+  if (selectedDate.value) pickDate(shiftDate(selectedDate.value, 1))
 }
 
 function goToday(): void {
-  pickedDate.value = null
+  pickDate(null)
+  if (today.value !== null) shownMonth.value = monthOf(today.value)
 }
 
 const {
@@ -146,7 +197,48 @@ async function onDeleted(): Promise<void> {
       </button>
     </div>
 
-    <section aria-labelledby="calendar-day-heading" class="rounded-xl border border-slate-200 p-4" data-testid="calendar-day-panel">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start" data-testid="calendar-layout">
+    <section v-if="shownMonth" aria-labelledby="calendar-month-heading" class="min-w-0 rounded-xl border border-slate-200 p-4" data-testid="calendar-month-panel">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3">
+        <h2 id="calendar-month-heading" class="text-lg font-semibold text-slate-900" data-testid="calendar-month-title">{{ monthTitle }}</h2>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="calendar-prev-month"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="moveMonth(-1)"
+          >
+            Tháng trước
+          </button>
+          <button
+            type="button"
+            data-testid="calendar-today"
+            :disabled="selectedDate === null || (isToday && shownMonth === monthOf(selectedDate))"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+            @click="goToday"
+          >
+            Hôm nay
+          </button>
+          <button
+            type="button"
+            data-testid="calendar-next-month"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            @click="moveMonth(1)"
+          >
+            Tháng sau
+          </button>
+        </div>
+      </div>
+      <CalendarMonthGrid
+        :month-start="shownMonth"
+        :selected-date="selectedDate"
+        :today="today"
+        @select="pickDate"
+        @month-change="shownMonth = $event"
+      />
+    </section>
+
+    <section aria-labelledby="calendar-day-heading" class="min-w-0 rounded-xl border border-slate-200 p-4" data-testid="calendar-day-panel">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <h2 id="calendar-day-heading" class="text-lg font-semibold text-slate-900">Sự kiện trong ngày</h2>
         <div class="flex items-center gap-2">
@@ -158,15 +250,6 @@ async function onDeleted(): Promise<void> {
             @click="goPrevious"
           >
             Ngày trước
-          </button>
-          <button
-            type="button"
-            data-testid="calendar-today"
-            :disabled="selectedDate === null || isToday"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50"
-            @click="goToday"
-          >
-            Hôm nay
           </button>
           <button
             type="button"
@@ -235,6 +318,7 @@ async function onDeleted(): Promise<void> {
         </li>
       </ul>
     </section>
+    </div>
 
     <EventFormDialog
       v-if="formState.open && selectedDate"

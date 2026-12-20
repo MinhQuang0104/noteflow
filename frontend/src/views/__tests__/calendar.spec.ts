@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import * as eventsApi from '../../api/events'
 import { useAccountStore } from '../../stores/account'
@@ -36,12 +36,15 @@ function range(events: eventsApi.EventRangeItem[], from = '2026-09-19'): eventsA
   return { timezone: 'Asia/Ho_Chi_Minh', from, to: from, events }
 }
 
-async function mountCalendar() {
+let currentRouter: Router
+
+async function mountCalendar(path = '/calendar') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/calendar', component: CalendarView }],
   })
-  await router.push('/calendar')
+  currentRouter = router
+  await router.push(path)
   const wrapper = mount(CalendarView, {
     attachTo: document.body,
     global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
@@ -101,13 +104,13 @@ test('previous, next and "Hôm nay" change the selected day', async () => {
   await wrapper.get('[data-testid="calendar-next-day"]').trigger('click')
   await flushPromises()
   expect(date()).toBe('2026-09-20')
-  expect(load).toHaveBeenLastCalledWith('2026-09-20', '2026-09-21')
+  expect(load).toHaveBeenCalledWith('2026-09-20', '2026-09-21')
 
   await wrapper.get('[data-testid="calendar-prev-day"]').trigger('click')
   await wrapper.get('[data-testid="calendar-prev-day"]').trigger('click')
   await flushPromises()
   expect(date()).toBe('2026-09-18')
-  expect(load).toHaveBeenLastCalledWith('2026-09-18', '2026-09-19')
+  expect(load).toHaveBeenCalledWith('2026-09-18', '2026-09-19')
 
   await wrapper.get('[data-testid="calendar-today"]').trigger('click')
   await flushPromises()
@@ -142,11 +145,15 @@ test('events are listed in time order and an event crossing midnight shows both 
 })
 
 test('a list load error shows retry instead of the empty state, and retry loads the day', async () => {
-  const load = vi.spyOn(eventsApi, 'getEventsInRange')
-    .mockRejectedValueOnce(new Error('Network failure'))
-    .mockResolvedValueOnce(range([
+  let dayCalls = 0
+  vi.spyOn(eventsApi, 'getEventsInRange').mockImplementation(async (_from, to) => {
+    if (to !== '2026-09-20') return range([])
+    dayCalls += 1
+    if (dayCalls === 1) throw new Error('Network failure')
+    return range([
       rangeItem('a', 'Họp sáng', '2026-09-19T09:00', '2026-09-19T10:00', ['2026-09-19'], '2026-09-19T02:00:00Z'),
-    ]))
+    ])
+  })
   const wrapper = await mountCalendar()
 
   expect(wrapper.get('[data-testid="calendar-error"]').text()).toContain('Không thể tải sự kiện')
@@ -155,7 +162,7 @@ test('a list load error shows retry instead of the empty state, and retry loads 
   await wrapper.get('[data-testid="calendar-retry"]').trigger('click')
   await flushPromises()
 
-  expect(load).toHaveBeenCalledTimes(2)
+  expect(dayCalls).toBe(2)
   expect(wrapper.find('[data-testid="calendar-error"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="calendar-event-name"]').text()).toBe('Họp sáng')
   wrapper.unmount()
@@ -164,12 +171,13 @@ test('a list load error shows retry instead of the empty state, and retry loads 
 test('an account revision change refetches the day', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
   const wrapper = await mountCalendar()
-  expect(load).toHaveBeenCalledTimes(1)
+  // One request for the day panel and one for the six-week grid.
+  expect(load).toHaveBeenCalledTimes(2)
 
   useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
   await flushPromises()
 
-  expect(load).toHaveBeenCalledTimes(2)
+  expect(load).toHaveBeenCalledTimes(4)
   wrapper.unmount()
 })
 
@@ -195,5 +203,116 @@ test('Xóa opens a confirmation naming the event', async () => {
   await wrapper.get('[data-testid="calendar-event-delete"]').trigger('click')
   expect(wrapper.get('[data-testid="event-delete-name"]').text()).toBe('Họp sáng')
   expect(document.activeElement).toBe(wrapper.get('[data-testid="event-delete-cancel"]').element)
+  wrapper.unmount()
+})
+
+const dateText = (wrapper: Awaited<ReturnType<typeof mountCalendar>>) =>
+  wrapper.get('[data-testid="calendar-selected-date"]').text()
+
+test('selecting a day in the grid loads it in the day panel and carries it in the /calendar query', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar()
+
+  await wrapper.get('[data-testid="calendar-day-2026-09-22"]').trigger('click')
+  await flushPromises()
+
+  expect(dateText(wrapper)).toBe('2026-09-22')
+  expect(currentRouter.currentRoute.value.query.date).toBe('2026-09-22')
+  expect(load).toHaveBeenCalledWith('2026-09-22', '2026-09-23')
+  wrapper.unmount()
+})
+
+test('a link with ?date= opens that day and its month', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar('/calendar?date=2026-11-05')
+
+  expect(dateText(wrapper)).toBe('2026-11-05')
+  expect(wrapper.get('[data-testid="calendar-month-title"]').text()).toBe('Tháng 11 năm 2026')
+  expect(load).toHaveBeenCalledWith('2026-11-05', '2026-11-06')
+  wrapper.unmount()
+})
+
+test('browser back and forward return to the previous selected day', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar()
+
+  await wrapper.get('[data-testid="calendar-day-2026-09-22"]').trigger('click')
+  await flushPromises()
+  await wrapper.get('[data-testid="calendar-day-2026-09-23"]').trigger('click')
+  await flushPromises()
+  expect(dateText(wrapper)).toBe('2026-09-23')
+
+  currentRouter.back()
+  await flushPromises()
+  expect(dateText(wrapper)).toBe('2026-09-22')
+
+  currentRouter.back()
+  await flushPromises()
+  expect(dateText(wrapper)).toBe('2026-09-19')
+
+  currentRouter.forward()
+  await flushPromises()
+  expect(dateText(wrapper)).toBe('2026-09-22')
+  wrapper.unmount()
+})
+
+test('an invalid date in the query falls back to account-today', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  for (const bad of ['2026-02-30', 'abc', '2026-9-1']) {
+    const wrapper = await mountCalendar(`/calendar?date=${bad}`)
+    expect(dateText(wrapper)).toBe('2026-09-19')
+    wrapper.unmount()
+  }
+})
+
+test('previous month, next month and "Hôm nay" move the month; today is the account date, not the device date', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2031-01-01T12:00:00Z'))
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar()
+  const title = () => wrapper.get('[data-testid="calendar-month-title"]').text()
+  expect(title()).toBe('Tháng 9 năm 2026')
+
+  await wrapper.get('[data-testid="calendar-next-month"]').trigger('click')
+  await flushPromises()
+  expect(title()).toBe('Tháng 10 năm 2026')
+  // October 2026 starts on a Thursday: its six weeks start on Monday 2026-09-28.
+  expect(load).toHaveBeenCalledWith('2026-09-28', '2026-11-09')
+
+  await wrapper.get('[data-testid="calendar-prev-month"]').trigger('click')
+  await wrapper.get('[data-testid="calendar-prev-month"]').trigger('click')
+  expect(title()).toBe('Tháng 8 năm 2026')
+  // Moving the month does not change the selected day.
+  expect(dateText(wrapper)).toBe('2026-09-19')
+
+  await wrapper.get('[data-testid="calendar-today"]').trigger('click')
+  await flushPromises()
+  expect(title()).toBe('Tháng 9 năm 2026')
+  expect(dateText(wrapper)).toBe('2026-09-19')
+  expect(wrapper.get('[data-testid="calendar-day-2026-09-19"]').find('[data-testid="calendar-day-today-label"]').text()).toBe('Hôm nay')
+  wrapper.unmount()
+})
+
+test('a viewport change keeps the day panel and an open event form mounted with their input', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar()
+  await wrapper.get('[data-testid="calendar-create-event"]').trigger('click')
+  await wrapper.get('[data-testid="event-form-name"]').setValue('Họp dở dang')
+  const panel = wrapper.get('[data-testid="calendar-day-panel"]').element
+  const form = wrapper.get('[data-testid="event-form"]').element
+
+  for (const width of [390, 1440, 390]) {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+  }
+
+  expect(wrapper.get('[data-testid="calendar-day-panel"]').element).toBe(panel)
+  expect(wrapper.get('[data-testid="event-form"]').element).toBe(form)
+  expect((wrapper.get('[data-testid="event-form-name"]').element as HTMLInputElement).value).toBe('Họp dở dang')
+  // One layout holds every action: month and day navigation, the grid and create.
+  for (const id of ['calendar-prev-month', 'calendar-next-month', 'calendar-today', 'calendar-prev-day', 'calendar-next-day', 'calendar-create-event', 'calendar-month-grid']) {
+    expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true)
+  }
   wrapper.unmount()
 })
