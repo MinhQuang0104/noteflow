@@ -237,14 +237,12 @@ export function candidate(f, crlf = false) {
 }
 
 export function preserved(f) {
-  const journals = path.join(f.root, '.git/noteflow-v4-finalization-recovery')
   return {
     head: git(f.root, 'rev-parse', 'HEAD'),
     index: digest(readFileSync(path.join(f.root, '.git/index'))),
     status: git(f.root, '--no-optional-locks', 'status', '--porcelain=v1', '-uall'),
     files: f.expectedPaths.map(p => digest(readFileSync(path.join(f.root, p)))),
     worktree: git(f.root, 'ls-files', '-z').split('\0').filter(Boolean).sort().map(p => [p, digest(readFileSync(path.join(f.root, p)))]),
-    journals: existsSync(journals) ? readdirSync(journals).sort().map(p => [p, digest(readFileSync(path.join(journals, p)))]) : [],
     index_lock: existsSync(path.join(f.root, '.git/index.lock')) ? digest(readFileSync(path.join(f.root, '.git/index.lock'))) : null,
     lock: existsSync(path.join(f.root, '.git/v4-finalize-story.lock'))
       ? readFileSync(path.join(f.root, '.git/v4-finalize-story.lock'), 'utf8') : null

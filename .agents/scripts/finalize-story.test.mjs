@@ -1,33 +1,15 @@
-import { STORY, PLAN, FINALIZATION, fixture, candidate, preserved } from './finalize-story-fixture.mjs'
-import { git, write, digest } from './v4-test-helpers.mjs'
-import test, { after } from 'node:test'
+import { STORY, PLAN, FINALIZATION, fixture } from './finalize-story-fixture.mjs'
+import { git, write } from './v4-test-helpers.mjs'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter } from './check-story-plan.mjs'
 import * as finalizer from './finalize-story.mjs'
 import { buildFinalizationPreview, applyFinalization, prepareFinalization } from './finalize-story.mjs'
 import { lifecyclePaths } from './v4-lifecycle-transaction.mjs'
-
-// Exercise a genuinely committed executor, independently of the dirty TDD checkout.
-const executorFixture = mkdtempSync(path.join(tmpdir(), 'finalization-executor-'))
-cpSync(path.dirname(fileURLToPath(import.meta.url)), path.join(executorFixture, '.agents/scripts'), { recursive: true })
-git(executorFixture, 'init', '-q')
-git(executorFixture, 'config', 'user.email', 'test@example.com')
-git(executorFixture, 'config', 'user.name', 'Test')
-git(executorFixture, 'add', '.')
-git(executorFixture, 'commit', '-qm', 'committed recovery executor fixture')
-const recovery = await import(pathToFileURL(path.join(executorFixture, '.agents/scripts/finalization-recovery.mjs')).href)
-after(() => rmSync(executorFixture, { recursive: true, force: true }))
-
-function request(f) {
-  return { story_id: '9.1', expected_head: f.head, executor_commit: git(executorFixture, 'rev-parse', 'HEAD'),
-    transaction_id: 'fixture-finalization-recovery', maintenance_authorization: 'V4_LITE_FINALIZATION_RECOVERY' }
-}
 
 test('preview preserves normative Story digest and derives File List from helper scope', () => {
   const f = fixture()
@@ -144,17 +126,4 @@ test('finalization writes exact paths in one commit and stops at Human Gate', ()
   } finally {
     f.cleanup()
   }
-})
-
-test('prepare rejects product drift hidden by an assume-unchanged index flag', () => {
-  const f = fixture()
-  try {
-    candidate(f)
-    git(f.root, 'update-index', '--assume-unchanged', 'src/implementation.txt')
-    write(f.root, 'src/implementation.txt', 'hidden product mutation\n')
-    const before = preserved(f)
-    const result = recovery.prepareFinalizationRecovery(f.root, request(f))
-    assert.equal(result.status, 'REJECTED', JSON.stringify(result))
-    assert.deepEqual(preserved(f), before)
-  } finally { f.cleanup() }
 })

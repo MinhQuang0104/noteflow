@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -18,9 +18,10 @@ import {
   renderCompletionBlock,
   validateFinalizationReceipt
 } from './finalization-contract.mjs'
-import { lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
+import { inspectLifecycleTransaction, lifecycleAdmission, runLifecycleTransaction } from './v4-lifecycle-transaction.mjs'
 import {
-  commitExact, gitFailure, parseGitPaths, planRelative, runFinalizationGit, safePath, writeTempThenRename
+  atomicJson, commitExact, dirtyPaths, gitFailure, parseGitPaths, planRelative, readJsonOrNull, runFinalizationGit,
+  safePath, writeTempThenRename
 } from './story-git.mjs'
 
 // The git runner and parsers live in story-git.mjs; they stay importable from here.
@@ -313,6 +314,61 @@ function prepareFailure(status, reasons, extra = {}) {
   }
 }
 
+const normalizeEol = text => text.replace(/\r\n/g, '\n')
+
+// First of the four files that is missing or differs from the projection (CRLF-normalized), else null.
+function divergedCandidatePath(root, preview) {
+  const projected = [
+    [preview.storyPath, preview.nextStoryBytes], [preview.planPath, preview.nextPlanBytes],
+    [preview.sprintPath, preview.nextSprintBytes], [preview.receiptPath, JSON.stringify(preview.receipt, null, 2) + '\n']
+  ]
+  for (const [relative, bytes] of projected) {
+    const file = safePath(root, relative)
+    if (!file || !existsSync(file) || normalizeEol(readFileSync(file, 'utf8')) !== normalizeEol(bytes)) return relative
+  }
+  return null
+}
+
+// A finalize that wrote the four files but did not commit them. The candidate is adopted only
+// if it equals the projection recomputed from committed inputs at HEAD; nothing else is trusted.
+function prepareAdoption(root, storyId, expectedHead) {
+  const refuse = (reason, extra = {}) => prepareFailure('BLOCKED', [reason], extra)
+  const planPath = planRelative(storyId)
+  const committed = relative => {
+    const result = git(root, ['show', expectedHead + ':' + relative])
+    if (result.status !== 0) throw new Error('COMMITTED_SOURCE_MISSING:' + relative)
+    return result.stdout
+  }
+  const sources = { plan: committed(planPath) }
+  const storyPath = frontmatter(sources.plan).story.path
+  sources.story = committed(storyPath)
+  sources.sprint = committed(SPRINT)
+  const receiptPath = finalizationRelative(storyId)
+  const four = [storyPath, receiptPath, planPath, SPRINT]
+  const extra = dirtyPaths(root).filter(item => !four.includes(item))
+  if (extra.length) return refuse('FINALIZATION_CANDIDATE_EXTRA_PATHS', { dirty: extra })
+  if (frontmatter(readText(root, planPath)).human_approval != null) return refuse('HUMAN_APPROVAL_FORBIDDEN')
+  const helper = inspectFinalization(root, storyId, expectedHead)
+  const allowed = ['UNCOMMITTED_FINALIZATION', 'HUMAN_GATE_PENDING']
+  if (!helper.valid || helper.status !== 'RECONCILIATION_REQUIRED' ||
+      !helper.reasons.includes('UNCOMMITTED_FINALIZATION') || helper.reasons.some(reason => !allowed.includes(reason))) {
+    return refuse('FINALIZATION_CANDIDATE_DIVERGED', { helper })
+  }
+  // Only the lifecycle reasons are waived; inspectFinalization checked every substantive obligation.
+  const proven = { ...helper, done_gate_disposition: helper.canonical_disclosures.some(d => d.status !== 'PASS' || d.complete !== true)
+    ? 'READY_WITH_DISCLOSURES' : 'READY' }
+  let preview
+  try { preview = projectFinalization(root, storyId, expectedHead, proven, sources) } catch (error) {
+    return refuse('FINALIZATION_CANDIDATE_DIVERGED', { projection_error: error.message })
+  }
+  const diverged = divergedCandidatePath(root, preview)
+  if (diverged) return refuse('FINALIZATION_CANDIDATE_DIVERGED', { path: diverged })
+  return {
+    status: 'READY', ready: true, valid: true, reasons: [], head: expectedHead,
+    helper: proven, preview, fingerprint: preview.fingerprint, adopt: true
+  }
+}
+
 // options.skipAdmission: the caller already holds the lifecycle transaction (apply).
 export function prepareFinalization(root, storyId, expectedHead, options = {}) {
   try {
@@ -334,6 +390,7 @@ export function prepareFinalization(root, storyId, expectedHead, options = {}) {
       sources = { plan: planText, story: readText(root, plan.story.path), sprint: readText(root, SPRINT) }
     } catch (error) { readError = error }
     const recovery = classifyFinalizationRecovery(root, storyId, expectedHead)
+    if (recovery.classification === 'UNCOMMITTED_FINALIZATION') return prepareAdoption(root, storyId, expectedHead)
     if (recovery.classification !== 'CLEAN_BASE') {
       const status = recovery.classification === 'ORPHAN_FINALIZATION_RECEIPT' ? 'BLOCKED'
         : recovery.classification === 'STALE' ? 'STALE' : 'INVALID'
@@ -408,7 +465,7 @@ function applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite } 
   const prepared = prepareFinalization(root, storyId, expectedHead, { skipAdmission: true })
   if (prepared.status !== 'READY') return prepared
   beforeWrite?.()
-  if (guardChanged(root, storyId, expectedHead, prepared)) {
+  if (!prepared.adopt && guardChanged(root, storyId, expectedHead, prepared)) {
     return prepareFailure('STALE', ['FINALIZATION_GUARD_CHANGED'], { prepared: prepared.fingerprint })
   }
   const preview = prepared.preview
@@ -421,10 +478,16 @@ function applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite } 
       preview.receipt
     )
     if (receiptValidation.errors.length) throw new Error('FINALIZATION_RECEIPT_INVALID:' + receiptValidation.errors.join(','))
-    writeTempThenRename(root, preview.storyPath, preview.nextStoryBytes)
-    writeTempThenRename(root, preview.receiptPath, JSON.stringify(preview.receipt, null, 2) + '\n')
-    writeTempThenRename(root, preview.planPath, preview.nextPlanBytes)
-    writeTempThenRename(root, preview.sprintPath, preview.nextSprintBytes)
+    if (!prepared.adopt) {
+      writeTempThenRename(root, preview.storyPath, preview.nextStoryBytes)
+      writeTempThenRename(root, preview.receiptPath, JSON.stringify(preview.receipt, null, 2) + '\n')
+      writeTempThenRename(root, preview.planPath, preview.nextPlanBytes)
+      writeTempThenRename(root, preview.sprintPath, preview.nextSprintBytes)
+    }
+    if (prepared.adopt && (gitOutput(root, ['rev-parse', 'HEAD'], 'HEAD_UNAVAILABLE') !== expectedHead ||
+        divergedCandidatePath(root, preview))) {
+      return prepareFailure('STALE', ['FINALIZATION_GUARD_CHANGED'], { prepared: prepared.fingerprint })
+    }
     const checkedPlan = validateStoryPlan(root, storyId)
     if (!checkedPlan.valid || checkedPlan.status !== 'READY') {
       throw new Error('POST_WRITE_VALIDATION_FAILED:' + checkedPlan.reasons.join(','))
@@ -441,7 +504,8 @@ function applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite } 
       next_action: { kind: 'complete_story', target: 'story' },
       snapshot: humanGateSnapshot(preview, commitSha),
       commit: commitSha,
-      paths
+      paths,
+      ...(prepared.adopt ? { adopted_candidate: true } : {})
     }
   } catch (error) {
     return {
@@ -456,7 +520,28 @@ function applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite } 
 }
 
 // `beforeWrite` is a test seam (never set by the CLI): it runs after prepare, before the guard.
+// A lock kept by a failed finalize commit is taken over only when its own journal says
+// UNCOMMITTED_FINALIZATION for this Story and the candidate passed the byte-equal check.
+function releaseAdoptableLock(root, storyId, expectedHead) {
+  const state = inspectLifecycleTransaction(root, storyId)
+  const lock = state.lock
+  if (state.status !== 'LOCKED' || lock?.action !== 'finalize_story' || lock.story_id !== storyId) return null
+  const journalPath = path.join(state.directory, 'transaction-' + lock.transaction_id + '.json')
+  const journal = readJsonOrNull(journalPath)
+  if (journal?.action !== 'finalize_story' || journal.story_id !== storyId ||
+      journal.transaction_id !== lock.transaction_id || journal.expected_head !== expectedHead ||
+      journal.result_status !== 'UNCOMMITTED_FINALIZATION') return null
+  const prepared = prepareFinalization(root, storyId, expectedHead)
+  if (prepared.status !== 'READY') return prepared
+  if (!prepared.adopt) return null
+  unlinkSync(state.lock_path)
+  atomicJson(journalPath, { ...journal, phase: 'COMPLETE', superseded_by_adoption: true, updated_at: new Date().toISOString() })
+  return null
+}
+
 export function applyFinalization(root, storyId, expectedHead, { assertFence, beforeWrite } = {}) {
+  const refused = releaseAdoptableLock(root, storyId, expectedHead)
+  if (refused) return refused
   return runLifecycleTransaction(root, { storyId, action: 'finalize_story', expectedHead, ...(assertFence ? { assertFence } : {}) }, () =>
     applyFinalizationMutation(root, storyId, expectedHead, { beforeWrite }))
 }
