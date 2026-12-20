@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { CHILD_SAFETY_RULES, RULE_DIRTY_RECONCILE, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
+import { CHILD_SAFETY_RULES, RULE_DIRTY_RECONCILE, RULE_WORKER_REVIEW, buildChildBrief, childSafetyRules, measure, renderChildBrief, section, sectionNames } from './v4-child-brief.mjs'
 import { childPrompt } from './v4-overnight.mjs'
 import { reviewPrepPrompt } from './v4-overnight-chain.mjs'
 
@@ -35,6 +35,18 @@ test('every kind carries every child safety rule and the one reconcile rule, in 
     const prompt = childPrompt(story, statusFor(kind, target), 'abc123', { resume, brief: { relative: '.agent-state/v4-scratch/child-brief-x.md' } })
     for (const rule of rules) assert.ok(prompt.includes(rule), `prompt misses ${rule.slice(0, 50)}`)
   }
+})
+
+test('verify of a worker slice makes the child its independent Lead reviewer; a Lead slice and other kinds do not get the rule', () => {
+  for (const target of ['B', 'C']) for (const kind of ['verify_slice']) {
+    const brief = render(kind, target)
+    assert.ok(brief.includes(RULE_WORKER_REVIEW), `${kind}/${target}`)
+    for (const text of ['independent Lead reviewer', 'baseline..checkpoint', 'lead-payload.mjs review', 'lead-payload.mjs rework', 'record-review', 'OVERNIGHT_RESULT DONE', 'HIGH_RISK_REQUIRES_HUMAN_REVIEW', 'AI_REVIEW_FORBIDDEN_FLAG'])
+      assert.ok(RULE_WORKER_REVIEW.includes(text), text)
+  }
+  assert.equal(render('verify_slice', 'A').includes(RULE_WORKER_REVIEW), false)
+  for (const kind of ['implement_slice', 'rework_slice']) assert.equal(render(kind, 'B').includes(RULE_WORKER_REVIEW), false, kind)
+  assert.equal(CHILD_SAFETY_RULES.includes(RULE_WORKER_REVIEW), false)
 })
 
 test('a prompt with a brief points at it and drops the startup reading lines; without a brief it is unchanged', () => {

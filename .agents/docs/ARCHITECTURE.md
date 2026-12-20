@@ -124,13 +124,13 @@ renders one brief read-only.
 | Script | Role |
 |---|---|
 | `v4-story-runner.mjs` | CLI over the kernel: named operations, plan binding, `autopilot-status`, owner operations |
-| `v4-action-kernel.mjs`, `v4-slice-transaction.mjs`, `v4-lifecycle-transaction.mjs` | Prepare/checkpoint with Git-common transaction locks, two-commit durability |
+| `v4-action-kernel.mjs`, `v4-slice-transaction.mjs` | Prepare/checkpoint with Git-common transaction locks, two-commit durability; the next `verify_slice` retires an abandoned unwritten metadata transaction |
+| `story-lifecycle.mjs` | Per-Story admission and one-writer lock/journal for finalize/complete/reconcile; `reconcile` projects the Plan lifecycle onto sprint-status in one commit (never to `done`, never writes `human_approval`) |
 | `v4-check-executor.mjs` | Runs a slice's check specs against a captured worktree subject and validates the check evidence (used by the kernel) |
-| `v4-metadata-recovery.mjs`, `finalization-recovery.mjs` | Explicit recovery paths (`RECOVERY_REQUIRED` is not replay permission) |
 | `check-story-plan.mjs`, `v4-separated-plan.mjs` | Plan validation and freshness |
 | `check-artifact-contract.mjs` | Plan/receipt contract per `v4-artifact-contract.md`: normative digest, receipt digests, receipt reads per attempt (worker binding taken from the slice, F-41-2), the Plan-obligation evidence ledger (`validateObligationEvidence`) and versioned rework-receipt reads (`readReworkReceipt`) |
 | `finalization-contract.mjs` | Finalization receipt validation and completion-block rendering for finalize / completion checks; also the shared review contract merged from `v4-finalization-contract.mjs` (P6b): review decisions, evidence-ref order and `scope_digest` freshness (one evidence set or consecutive split sets, F-41-1), canonical-verification applicability (incl. multi-recipe aggregates), `digestValue`, `canonicalPaths` |
-| `start-story.mjs`, `finalize-story.mjs`, `complete-story.mjs`, `reconcile-story-lifecycle.mjs` | Lifecycle actions |
+| `start-story.mjs`, `finalize-story.mjs`, `complete-story.mjs` (reconcile is `story-lifecycle.mjs check|apply`) | Lifecycle actions (`finalize-story.mjs` also adopts an uncommitted four-file candidate that equals the projection at HEAD) |
 | `compile-v4-context.mjs` | Per-action compiled projection (the main token saving) |
 
 ### Gates and policy
@@ -145,6 +145,7 @@ renders one brief read-only.
 | `v4-review-policy.mjs` | Risk-tiered outcome (`PROGRESS`, `APPROVE_ALLOWED`, `REWORK`, `HUMAN_*`, `BLOCKED`); under the owner's own rework (reviewer `human`) a `NEEDS_HUMAN_DECISION` finding with `owner_decision` and a `SPEC_AMBIGUITY` finding with `resolution` count as closed |
 | `.agents/review/targeted-reviewer-contract.md` | How the Lead reviews (same Lead, supplied delta only) |
 | `check-story-finalization.mjs`, `check-story-completion.mjs` | Finalization and Done Gate checks |
+| `story-git.mjs` | Shared git, path, atomic-write and `stableDigest` helpers of the finalization/completion stack, plus `commitExact` (stage exactly the given paths, refuse a different staged set, commit `--only`); the finalization/completion scripts import it instead of keeping copies |
 
 ### Worker (AGY) path
 
@@ -194,7 +195,7 @@ renders one brief read-only.
 | `heavy-run.mjs`, `heavy-container.mjs`, `.agents/config/heavy-tests.json` | Machine-wide heavy test queue: one full suite at a time across all worktrees (named-pipe lock, FIFO tickets in `%LOCALAPPDATA%/noteflow-heavy`), below-normal priority, half of the CPU threads (host processes only; the Docker test services of `compose.local.yaml` carry their own `cpus` limits); bypassed in GitHub Actions. Used by `test:v4`, `local.ps1 test`/`e2e` and Playwright; `test:v4` runs through `heavy-container.mjs`: a tree snapshot taken before queueing, piped into a digest-pinned Node container (4 CPUs, no mount, no network, in-memory disk), no Windows fallback; suites of worktrees older than it are only detected, not queued |
 | `v4-test-inventory.mjs`, `.agents/scripts/v4-test-names.json` | `test:v4` name-inventory guard (committed list of top-level test names) |
 
-Test fixtures (`*-fixture.mjs`, `v4-test-helpers.mjs`, `v4-test-seed-cache.mjs`)
+Test fixtures (`*-fixture.mjs`, `story-fixture.mjs` for the finalization/finalize/completion/lifecycle Story repos, `v4-test-helpers.mjs`, `v4-test-seed-cache.mjs`)
 are test support, not components. `v4-verification-fixture.mjs` is one of them
 (it imports `node:assert`), but `references/runner-payloads.md` cites its
 `verificationTemplate` as the model `plan_template` for a review record.

@@ -137,7 +137,7 @@ test('overnight child prompt spells the allowlisted orca forms for AGY slices', 
   for (const text of ['receipts/story-4-1/<slice>-rework-attempt-<attempt_id>.json', '.agent-state/v4-scratch/rework-4-1-<slice>.json', '--correction-of', 'one --finding "<id>: <summary>" per finding'])
     assert.ok(prompt.includes(text), text)
   const allow = JSON.parse(readFileSync(new URL('../config/overnight-settings.json', import.meta.url), 'utf8')).permissions.allow
-  for (const rule of ['Bash(orca orchestration *)', 'Bash(orca terminal *)']) assert.ok(allow.includes(rule), rule)
+  for (const rule of ['Bash(orca orchestration *)', 'Bash(orca terminal *)', 'Bash(node .agents/scripts/lead-payload.mjs review *)', 'Bash(node .agents/scripts/lead-payload.mjs rework *)']) assert.ok(allow.includes(rule), rule)
 })
 
 test('overnight human evidence ignores an empty human_approval slot written by finalize', () => {
@@ -271,6 +271,7 @@ test('child settings are generated per run: the relative .agents/scripts allow i
   assert.deepEqual(deny, template.permissions.deny)
   assert.equal(allow.length, template.permissions.allow.length)
   assert.ok(allow.includes('Bash(orca orchestration *)'))
+  assert.ok(allow.includes('Bash(node C:/kernel/.agents/scripts/lead-payload.mjs rework *)'))
 })
 
 test('overnight child prompt tells the child its worktree may hold uncommitted changes and points to the reconcile tool', () => {

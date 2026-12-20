@@ -113,3 +113,12 @@ export function softClassifier({ sliceScope = [], sliceFlags = [], policy } = {}
   const resolved = policy ?? loadScopePolicy()
   return file => classifyPath(file, { sliceScope, sliceFlags, policy: resolved }) === SOFT
 }
+
+/**
+ * Like softClassifier, but a path the slice scope names is judged by the soft globs too (scope is ignored): a test file
+ * listed in `scope.paths` is still a test file. The verifier uses it so an in-scope spec that no recipe covers uniquely
+ * (e.g. tests/e2e/*.spec.ts, which several recipes cover at the same directory depth) is not UNMAPPED_CHANGED_PATH.
+ */
+export function testPathClassifier({ sliceFlags = [], policy } = {}) {
+  return softClassifier({ sliceScope: [], sliceFlags, policy })
+}

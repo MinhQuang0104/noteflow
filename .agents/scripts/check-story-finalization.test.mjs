@@ -1,4 +1,4 @@
-import { digest, stableDigest, fixture, run, withFixture, expectStatus } from './check-story-finalization-fixture.mjs'
+import { digest, stableDigest, checkFixture as fixture, runCheck as run, withCheckFixture as withFixture, expectStatus } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

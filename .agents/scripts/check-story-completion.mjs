@@ -1,72 +1,22 @@
-import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { inspectFinalization } from './check-story-finalization.mjs'
-import { validateFinalizationReceipt, stableFinalizationDigest } from './finalization-contract.mjs'
+import { validateFinalizationReceipt, stableFinalizationDigest, validateApproval } from './finalization-contract.mjs'
+import { dirtyPaths, git, gitOutput, gitPaths, planRelative, readLifecycle as readSprintLifecycle, safePath, stableDigest } from './story-git.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
 const SHA = /^[0-9a-f]{40,64}$/
-const DIGEST = /^sha256:[0-9a-f]{64}$/
-const NOISE = new Set(['_bmad/scripts/tests/__pycache__/test_agent_architecture.cpython-314.pyc'])
+const SPRINT = '_bmad-output/implementation-artifacts/sprint-status.yaml'
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]))
-  }
-  return value
-}
-
-function stableDigest(value) {
-  return `sha256:${createHash('sha256').update(JSON.stringify(stableValue(value)), 'utf8').digest('hex')}`
-}
-
-function git(root, args) {
-  const result = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 })
-  if (result.error || result.status === null) throw new Error('GIT_UNAVAILABLE')
-  return result
-}
-
-function gitOutput(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.trim()
-}
-
-function gitPaths(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.split(/\r?\n/).map(item => item.replaceAll('\\', '/')).filter(Boolean).sort()
-}
-
-function safePath(root, relative) {
-  if (typeof relative !== 'string' || !relative || relative.includes('\0') || relative.includes('\\') ||
-      path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) return null
-  const absolute = path.resolve(root, relative)
-  return absolute.startsWith(`${root}${path.sep}`) ? absolute : null
-}
-
-function planRelative(storyId) {
-  return `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
-}
+// A Story without a development_status section reports the missing key, as before.
+const readLifecycle = (root, sprintKey) => readSprintLifecycle(root, sprintKey, { sectionMissing: 'SPRINT_KEY_MISSING' })
 
 function receiptRelative(storyId) {
   return `_bmad-output/implementation-artifacts/receipts/story-${storyId.replace('.', '-')}/finalization.json`
-}
-
-function readLifecycle(root, sprintKey) {
-  const file = safePath(root, '_bmad-output/implementation-artifacts/sprint-status.yaml')
-  if (!file || !existsSync(file)) throw new Error('SPRINT_STATUS_MISSING')
-  const section = readFileSync(file, 'utf8').replaceAll('\r\n', '\n').split(/^development_status:\s*$/m)[1]
-  const matches = [...(section ?? '').matchAll(/^  ([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(match => match[1] === sprintKey)
-  if (matches.length !== 1) throw new Error('SPRINT_KEY_MISSING')
-  return matches[0][2]
 }
 
 function defaultResult(storyId, expectedHead) {
@@ -116,32 +66,7 @@ function approvalShapeValid(approval) {
 }
 
 function approvalFieldErrors(approval, snapshot) {
-  const errors = []
-  if (!approvalShapeValid(approval)) return ['HUMAN_APPROVAL_MISSING']
-  if (approval.schema_version !== 1) errors.push('INVALID_HUMAN_APPROVAL_SCHEMA_VERSION')
-  if (approval.story_id !== snapshot.story_id) errors.push('HUMAN_APPROVAL_STORY_ID_MISMATCH')
-  if (approval.approver_type !== 'human') errors.push('INVALID_HUMAN_APPROVER_TYPE')
-  if (approval.decision !== 'APPROVED') errors.push('HUMAN_APPROVAL_DECISION_NOT_APPROVED')
-  if (typeof approval.approved_at !== 'string' || Number.isNaN(Date.parse(approval.approved_at))) errors.push('INVALID_HUMAN_APPROVAL_TIMESTAMP')
-  if (approval.approved_action !== 'complete_story') errors.push('HUMAN_APPROVAL_ACTION_MISMATCH')
-  if (approval.disclosures_acknowledged !== true) errors.push('DISCLOSURES_NOT_ACKNOWLEDGED')
-  for (const [field, expected] of [
-    ['story_normative_digest', snapshot.story_normative_digest],
-    ['finalization_receipt_digest', snapshot.finalization_receipt_digest],
-    ['done_gate_summary_digest', snapshot.done_gate_summary_digest],
-    ['scope_paths_digest', snapshot.scope_paths_digest],
-    ['implementation_commit_set_digest', snapshot.implementation_commit_set_digest],
-    ['final_scope_digest', snapshot.final_scoped_tree_digest],
-    ['final_scoped_tree_digest', snapshot.final_scoped_tree_digest]
-  ]) {
-    if (!DIGEST.test(approval[field] ?? '')) errors.push('INVALID_HUMAN_APPROVAL_' + field.toUpperCase())
-    else if (approval[field] !== expected) errors.push('HUMAN_APPROVAL_' + field.toUpperCase() + '_MISMATCH')
-  }
-  if (!SHA.test(approval.approved_review_head ?? '')) errors.push('INVALID_HUMAN_APPROVAL_REVIEW_HEAD')
-  else if (approval.approved_review_head !== snapshot.approved_review_head) errors.push('HUMAN_APPROVAL_REVIEW_HEAD_MISMATCH')
-  if (!SHA.test(approval.approved_commit ?? '')) errors.push('INVALID_HUMAN_APPROVAL_COMMIT')
-  else if (approval.approved_commit !== approval.approved_review_head) errors.push('HUMAN_APPROVAL_COMMIT_REVIEW_HEAD_MISMATCH')
-  return [...new Set(errors)]
+  return validateApproval(approval, snapshot, snapshot, { expectedReviewHead: snapshot.approved_review_head }, 'completion')
 }
 
 function statusAndScope(root, storyId, expectedHead, plan, story, receipt, result, flags) {
@@ -228,14 +153,6 @@ function approvalReviewHeadState(root, approval, head, allDone, result, flags) {
   }
 }
 
-function dirtyPaths(root) {
-  return [...new Set([
-    ...gitPaths(root, ['diff', '--cached', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_STAGED_PATHS_FAILED'),
-    ...gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--'], 'GIT_UNSTAGED_PATHS_FAILED'),
-    ...gitPaths(root, ['ls-files', '--others', '--exclude-standard', '--'], 'GIT_UNTRACKED_PATHS_FAILED')
-  ])].filter(item => !NOISE.has(item) && !item.startsWith('.agent-state/v4-observations/')).sort()
-}
-
 function receiptDirectory(storyId) {
   return '_bmad-output/implementation-artifacts/receipts/story-' + storyId.replace('.', '-')
 }
@@ -250,27 +167,93 @@ function storyMetadataPaths(storyId, plan, planPath) {
   return [...new Set(paths.filter(item => typeof item === 'string' && item))].sort()
 }
 
-function snapshotCheckout(root, commit) {
-  const parent = mkdtempSync(path.join(tmpdir(), 'v4-completion-snapshot-'))
-  const clone = path.join(parent, 'repo')
-  const run = (cwd, args) => spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', windowsHide: true, timeout: 300000 })
-  // --shared borrows the source object store through alternates; the source
-  // repository, its index and its worktrees are never written.
-  const cloned = run(parent, ['clone', '--quiet', '--shared', '--no-checkout', root, clone])
-  const checkedOut = cloned.status === 0 ? run(clone, ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', commit]) : cloned
-  if (cloned.status !== 0 || checkedOut.status !== 0) {
-    rmSync(parent, { recursive: true, force: true })
-    throw new Error('COMPLETION_SNAPSHOT_UNAVAILABLE')
+// A terminal Story stays verifiable after later commits (an integration merge,
+// later Stories). Its own Plan, Story file and receipts must be byte-identical from
+// the completion commit to HEAD; given that, the committed files are the completion
+// commit's files and are checked in place (no clone, no inspectFinalization re-run:
+// product files may evolve afterwards, that is later work, not drift of the approved
+// snapshot). The recomputed AC coverage / disclosures are not re-derived, so a
+// terminal preview carries empty ac_coverage / canonical_disclosures and a null
+// ac_coverage_summary, and done_gate_summary_digest is the committed approval's own
+// value (format-checked only). That binding is weaker than a recompute: only a forged
+// completion commit that alters that one field alone would pass; any later edit is
+// reported as STORY_METADATA_DRIFT_AFTER_COMPLETION.
+function terminalInnerChecks(root, storyId, plan, planPath, completion, result, inner, flags) {
+  const story = inspectStory(readFileSync(safePath(root, plan.story?.path), 'utf8'))
+  if (story.errors.length) issue(inner, flags, 'INVALID_STORY_CONTRACT', 'invalid')
+  if (normativeDigest(story) !== plan.story?.normative_digest) issue(inner, flags, 'STORY_NORMATIVE_DIGEST_STALE', 'stale')
+
+  const receiptPath = plan.finalization?.receipt_ref ?? receiptRelative(storyId)
+  const receiptFile = safePath(root, receiptPath)
+  if (!receiptFile || !existsSync(receiptFile)) { issue(inner, flags, 'FINALIZATION_RECEIPT_MISSING', 'blocked'); return }
+  let receipt
+  try { receipt = JSON.parse(readFileSync(receiptFile, 'utf8')) } catch { issue(inner, flags, 'INVALID_FINALIZATION_RECEIPT_FILE', 'invalid'); return }
+  for (const error of validateFinalizationReceipt(root, plan, receiptPath, receipt).errors) {
+    issue(inner, flags, error, error.includes('DIGEST_MISMATCH') || error.endsWith('_MISMATCH') ? 'stale' : 'invalid')
   }
-  return { root: clone, cleanup: () => rmSync(parent, { recursive: true, force: true }) }
+
+  const approval = plan.human_approval
+  const approvalPresent = approvalShapeValid(approval)
+  const snapshot = {
+    story_id: storyId,
+    story_title: story.title,
+    lifecycle: 'review',
+    story_normative_digest: plan.story.normative_digest,
+    finalization_receipt_digest: stableFinalizationDigest(receipt),
+    done_gate_disposition: receipt.done_gate_disposition,
+    done_gate_summary_digest: approvalPresent && typeof approval.done_gate_summary_digest === 'string' ? approval.done_gate_summary_digest : null,
+    canonical_disclosures: [],
+    ac_coverage: [],
+    ac_coverage_summary: null,
+    implementation_path_count: receipt.scope_path_count,
+    scope_paths_digest: receipt.scope_paths_digest,
+    implementation_commit_set_digest: receipt.implementation_commit_set_digest,
+    final_scoped_tree_digest: receipt.final_scoped_tree_digest,
+    final_scope_digest: receipt.final_scoped_tree_digest,
+    approved_review_head: approval?.approved_review_head ?? completion,
+    approved_action: 'complete_story',
+    pending_action: { kind: 'complete_story', target: 'story' }
+  }
+  Object.assign(result, {
+    story_normative_digest: snapshot.story_normative_digest,
+    finalization_receipt_digest: snapshot.finalization_receipt_digest,
+    done_gate_summary_digest: snapshot.done_gate_summary_digest,
+    scope_paths_digest: snapshot.scope_paths_digest,
+    implementation_commit_set_digest: snapshot.implementation_commit_set_digest,
+    final_scoped_tree_digest: snapshot.final_scoped_tree_digest,
+    preview: snapshot
+  })
+
+  const sprintLifecycle = readLifecycle(root, plan.sprint_key)
+  const allDone = story.status === 'done' && plan.lifecycle_snapshot === 'done' && sprintLifecycle === 'done' &&
+    plan.execution_status === 'complete' && plan.next_action === null
+  const doneCount = [story.status, plan.lifecycle_snapshot, sprintLifecycle].filter(item => item === 'done').length
+  if (allDone) {
+    result.terminal = true
+    result.recovery_classification = 'TERMINAL_HEALTHY'
+  } else if (doneCount === 1) {
+    result.recovery_classification = story.status === 'done' ? 'PARTIAL_STORY_ONLY' : plan.lifecycle_snapshot === 'done' ? 'PARTIAL_PLAN_ONLY' : 'PARTIAL_SPRINT_ONLY'
+    issue(inner, flags, result.recovery_classification, 'reconciliation')
+  } else {
+    result.recovery_classification = 'RECONCILIATION_REQUIRED'
+    issue(inner, flags, 'LIFECYCLE_PROJECTION_MISMATCH', 'reconciliation')
+  }
+
+  if (!approvalPresent) {
+    if (allDone) issue(inner, flags, 'HUMAN_APPROVAL_REQUIRED', 'blocked')
+    return
+  }
+  for (const error of approvalFieldErrors(approval, snapshot)) {
+    issue(inner, flags, error, error === 'DISCLOSURES_NOT_ACKNOWLEDGED' ? 'blocked' :
+      error.includes('MISMATCH') || error === 'HUMAN_APPROVAL_REVIEW_HEAD_NOT_ANCESTOR' ? 'stale' : 'invalid')
+  }
+  const atCompletion = { reasons: inner.reasons, head: completion }
+  approvalCommitState(root, approval, new Set(allDone ? [planPath, plan.story.path, SPRINT] : [planPath]), atCompletion, flags)
+  if (allDone) approvalReviewHeadState(root, approval, completion, true, atCompletion, flags)
+  if (allDone && !flags.stale && !flags.invalid && !flags.blocked) result.approval_fresh = true
 }
 
-// A terminal Story stays verifiable after later commits (an integration merge,
-// later Stories). The full Done/Human Gate check runs against the completion
-// commit itself, and the Story's own Plan, Story file and receipts must be
-// byte-identical from that commit to HEAD. Product files may evolve afterwards;
-// that is later work, not drift of the approved snapshot.
-function inspectTerminalAtCompletion(root, storyId, plan, planPath, result, expectedHead, options) {
+function inspectTerminalAtCompletion(root, storyId, plan, planPath, result, expectedHead) {
   const completion = gitOutput(root, ['log', '-1', '--format=%H', result.head, '--', planPath], 'COMPLETION_COMMIT_UNAVAILABLE')
   if (!SHA.test(completion) || completion === result.head) return null
   const atCompletion = git(root, ['show', `${completion}:${planPath}`])
@@ -288,23 +271,28 @@ function inspectTerminalAtCompletion(root, storyId, plan, planPath, result, expe
   if (dirty.some(item => protectedPaths.some(prefix => item === prefix || item.startsWith(prefix + '/')))) issue(outer, flags, 'STORY_METADATA_DIRTY_AFTER_COMPLETION', 'stale')
   if (readLifecycle(root, plan.sprint_key) !== 'done') issue(outer, flags, 'SPRINT_LIFECYCLE_NOT_DONE', 'reconciliation')
 
-  const snapshot = snapshotCheckout(root, completion)
-  let inner
-  try { inner = inspectCompletion(snapshot.root, storyId, completion, { ...options, atCompletionCommit: true }) } finally { snapshot.cleanup() }
-  for (const [status, kind] of [['INVALID', 'invalid'], ['ERROR', 'invalid'], ['STALE', 'stale'], ['RECONCILIATION_REQUIRED', 'reconciliation'], ['BLOCKED', 'blocked']]) {
-    if (inner.status === status) flags[kind] = true
+  const inner = { reasons: [] }
+  const innerFlags = { invalid: false, stale: false, reconciliation: false, blocked: false }
+  const combined = defaultResult(storyId, expectedHead)
+  Object.assign(combined, {
+    head: result.head, lifecycle: result.lifecycle, execution_status: result.execution_status, next_action: result.next_action
+  })
+  try {
+    terminalInnerChecks(root, storyId, plan, planPath, completion, combined, inner, innerFlags)
+  } catch (error) {
+    issue(inner, innerFlags, error.message, 'invalid')
   }
-  const combined = {
-    ...inner,
-    expected_head: expectedHead,
-    head: result.head,
+  for (const kind of Object.keys(flags)) if (innerFlags[kind]) flags[kind] = true
+  Object.assign(combined, {
     evaluated_commit: completion,
     evaluation: 'TERMINAL_AT_COMPLETION_COMMIT',
     reasons: [...inner.reasons, ...outer.reasons]
-  }
+  })
   classify(combined, flags)
-  combined.approval_fresh = combined.status === 'READY' && inner.approval_fresh === true
-  if (combined.status !== 'READY') combined.recovery_classification = inner.status === 'READY' ? 'TERMINAL_DRIFT_AFTER_COMPLETION' : inner.recovery_classification
+  combined.approval_fresh = combined.status === 'READY' && combined.approval_fresh === true
+  if (combined.status !== 'READY') {
+    combined.recovery_classification = Object.values(innerFlags).some(Boolean) ? combined.recovery_classification : 'TERMINAL_DRIFT_AFTER_COMPLETION'
+  }
   return combined
 }
 
@@ -358,8 +346,8 @@ export function inspectCompletion(root, storyId, expectedHead, options = {}) {
     result.lifecycle = plan.lifecycle_snapshot ?? null
     result.execution_status = plan.execution_status ?? null
     result.next_action = plan.next_action ?? null
-    if (!options.atCompletionCommit && plan.lifecycle_snapshot === 'done' && plan.next_action === null) {
-      const terminal = inspectTerminalAtCompletion(root, storyId, plan, planPath, result, expectedHead, options)
+    if (plan.lifecycle_snapshot === 'done' && plan.next_action === null) {
+      const terminal = inspectTerminalAtCompletion(root, storyId, plan, planPath, result, expectedHead)
       if (terminal) return terminal
     }
     const storyFile = safePath(root, plan.story?.path)

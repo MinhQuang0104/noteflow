@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "4.5",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "4d2c09d50edd63d09769cd1d5acf9f60fe62d622",
+  "baseline_commit": "ea411850a175a89bb4a5a698fbb41e46da416a68",
+  "subject_digest": "sha256:d0a985d48f675ec7efcfa0b09fa0596fbbe41da5ac8595f7b1f3f73df8866e16",
+  "created_from_head": "4d2c09d50edd63d09769cd1d5acf9f60fe62d622",
+  "changed_paths_sha256": "sha256:245405576b7867d091f42902021276d29de5f211ec0f636c7c6d7a005450d96e",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/api/__tests__/notes.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at baseline ea411850 plus the slice A dirty set, Windows 11, Node via npm --prefix frontend, backend in the per-worktree Docker test runtime noteflow-test-858f1a1afe6c; 3 files, 160 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at baseline ea411850 plus the slice A dirty set, Windows 11, Node via npm --prefix frontend, backend in the per-worktree Docker test runtime noteflow-test-858f1a1afe6c; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at baseline ea411850 plus the slice A dirty set, Windows 11, Node via npm --prefix frontend, backend in the per-worktree Docker test runtime noteflow-test-858f1a1afe6c; oxlint and eslint clean"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at baseline ea411850 plus the slice A dirty set, Windows 11, Node via npm --prefix frontend, backend in the per-worktree Docker test runtime noteflow-test-858f1a1afe6c; full backend suite 462 passed (3439 assertions), no test warnings; NoteMoveDeleteTest Story 4.5 AC-2 tests pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-858f1a1afe6c-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 4.5 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-5 at baseline ea411850 plus the slice A dirty set, Windows 11, Node via npm --prefix frontend, backend in the per-worktree Docker test runtime noteflow-test-858f1a1afe6c; 175 files pass"
+    }
+  ]
+}

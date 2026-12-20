@@ -325,6 +325,58 @@ test('a stale data epoch and a closed write fence reject move and delete without
         ->and(DB::table('mutation_commands')->whereIn('command_type', ['move_note', 'delete_note'])->count())->toBe(0);
 });
 
+test('Story 4.5 AC-2: a content update after the note is deleted is not found and never recreates the note', function () {
+    $owner = moveDeleteOwner();
+    $sourceId = moveDeleteDefaultNotebook($owner);
+    $note = moveDeleteNote($owner, $sourceId, 'Sẽ bị xóa', 'nội dung');
+    $kept = moveDeleteNote($owner, $sourceId, 'Giữ', '');
+    deleteNoteFor($owner, $note['id'], 1, 1);
+    $revision = moveDeleteRevision($owner);
+
+    $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1, 'title' => 'Bản nháp muộn', 'body' => 'gõ tiếp'];
+    $this->actingAs($owner)->patchJson("/api/v1/notes/{$note['id']}", $command)
+        ->assertNotFound()->assertExactJson(['message' => 'Note not found']);
+    // The identical command sent again, as an unknown-outcome replay would, is still not found.
+    $this->actingAs($owner)->patchJson("/api/v1/notes/{$note['id']}", $command)
+        ->assertNotFound()->assertExactJson(['message' => 'Note not found']);
+
+    expect(DB::table('notes')->where('id', $note['id'])->exists())->toBeFalse()
+        ->and(DB::table('notes')->where('owner_id', $owner->id)->pluck('id')->all())->toBe([$kept['id']])
+        ->and(moveDeleteCounts($owner))->toBe([$sourceId => 1])
+        ->and(moveDeleteRevision($owner))->toBe($revision)
+        ->and(DB::table('mutation_commands')->where('command_type', 'update_note')->count())->toBe(0);
+});
+
+test('Story 4.5 AC-2: the replay of an update acknowledged before the delete returns the stored acknowledgement and never inserts a note', function () {
+    $owner = moveDeleteOwner();
+    $sourceId = moveDeleteDefaultNotebook($owner);
+    $note = moveDeleteNote($owner, $sourceId, 'Trước', '');
+    $commandId = (string) Str::uuid();
+    $update = fn () => app(UpdateNoteUseCase::class)->execute(new UpdateNoteCommand(
+        ownerId: $owner->id, noteId: $note['id'], commandId: $commandId, dataEpoch: 1,
+        baseVersion: 1, title: 'Sau', body: 'đã lưu',
+    ));
+
+    $acknowledged = $update();
+    deleteNoteFor($owner, $note['id'], 2, 1);
+    $revision = moveDeleteRevision($owner);
+
+    expect($update())->toEqual($acknowledged)
+        ->and(DB::table('notes')->where('id', $note['id'])->exists())->toBeFalse()
+        ->and(DB::table('notes')->where('owner_id', $owner->id)->count())->toBe(0)
+        ->and(moveDeleteCounts($owner))->toBe([$sourceId => 0])
+        ->and(moveDeleteRevision($owner))->toBe($revision)
+        ->and(DB::table('mutation_commands')->where('command_type', 'update_note')->count())->toBe(1);
+
+    // A new command for the deleted note is not found and changes nothing.
+    expect(app(UpdateNoteUseCase::class)->execute(new UpdateNoteCommand(
+        ownerId: $owner->id, noteId: $note['id'], commandId: (string) Str::uuid(), dataEpoch: 1,
+        baseVersion: 2, title: 'Tái tạo', body: '',
+    )))->toBeNull()
+        ->and(DB::table('notes')->where('owner_id', $owner->id)->count())->toBe(0)
+        ->and(moveDeleteRevision($owner))->toBe($revision);
+});
+
 test('another owner\'s or an unknown note is not found for move and delete and stays unchanged', function () {
     $owner = moveDeleteOwner();
     $other = moveDeleteOwner(isOwner: false);

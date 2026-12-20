@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { softClassifier } from './scope-policy.mjs'
+import { git, gitOutput, planRelative, readLifecycle, safePath, stableDigest } from './story-git.mjs'
 import {
   inspectStory,
   normativeDigest,
@@ -24,7 +24,8 @@ import {
   reviewDecision,
   reviewEvidenceFreshness,
   reviewReceiptDialect,
-  sliceReviewRequired
+  sliceReviewRequired,
+  validateApproval
 } from './finalization-contract.mjs'
 
 const CODES = { READY: 0, RECONCILIATION_REQUIRED: 1, STALE: 2, BLOCKED: 3, INVALID: 4, ERROR: 5 }
@@ -41,50 +42,17 @@ function canonicalPaths(paths) {
     .filter(Boolean))].sort((left, right) => left < right ? -1 : left > right ? 1 : 0)
 }
 
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]))
-  }
-  return value
-}
-
-export function stableDigest(value) {
-  return `sha256:${createHash('sha256').update(JSON.stringify(stableValue(value)), 'utf8').digest('hex')}`
-}
+export { stableDigest }
 
 export function pathListDigest(paths) {
   const canonical = canonicalPaths(paths)
   return `sha256:${createHash('sha256').update(canonical.length ? `${canonical.join('\n')}\n` : '', 'utf8').digest('hex')}`
 }
 
-function git(root, args) {
-  const result = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 10000 })
-  if (result.error || result.status === null) throw new Error('GIT_UNAVAILABLE')
-  return result
-}
-
-function gitOutput(root, args, failure) {
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error(failure)
-  return result.stdout.trim()
-}
-
 function gitPaths(root, args, failure) {
   const result = git(root, args)
   if (result.status !== 0) throw new Error(failure)
   return canonicalPaths(result.stdout.split(/\r?\n/))
-}
-
-function safePath(root, relative) {
-  if (typeof relative !== 'string' || !relative || relative.includes('\0') || relative.includes('\\') ||
-      path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) return null
-  const absolute = path.resolve(root, relative)
-  return absolute.startsWith(`${root}${path.sep}`) ? absolute : null
-}
-
-function planRelative(storyId) {
-  return `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`
 }
 
 function receiptPrefix(storyId) {
@@ -204,17 +172,6 @@ function canonicalEpicSection(root, storyId, upstream, expectedHead, result) {
   if (workingSection !== headSection) issue(result, 'UPSTREAM_EPIC_WORKTREE_DRIFT', 'stale')
 }
 
-function readLifecycle(root, sprintKey) {
-  const file = safePath(root, '_bmad-output/implementation-artifacts/sprint-status.yaml')
-  if (!file || !existsSync(file)) throw new Error('SPRINT_STATUS_MISSING')
-  const text = readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
-  const section = text.split(/^development_status:\s*$/m)[1]
-  if (!section) throw new Error('SPRINT_STATUS_INVALID')
-  const matches = [...section.matchAll(/^  ([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(match => match[1] === sprintKey)
-  if (matches.length !== 1) throw new Error('SPRINT_KEY_MISSING')
-  return matches[0][2]
-}
-
 function completionHasMaterialContent(source) {
   const match = /<!-- v4:completion:start -->([\s\S]*?)<!-- v4:completion:end -->/.exec(source)
   if (!match) return false
@@ -289,20 +246,19 @@ export function classifyFinalizationRecovery(root, storyId, expectedHead) {
     const reviewHead = approval && (allReview || allDone)
       ? gitOutput(root, ['rev-parse', `${durableApprovalCommit}^`], 'APPROVAL_REVIEW_HEAD_UNAVAILABLE')
       : null
-    const approvalStaticValid = Boolean(allReview || allDone) && approval && typeof approval === 'object' &&
-      approval.schema_version === 1 && approval.approver_type === 'human' && approval.decision === 'APPROVED' &&
-      approval.approved_action === 'complete_story' && approval.disclosures_acknowledged === true &&
-      approval.story_id === storyId && approval.story_normative_digest === plan.story?.normative_digest &&
-      receiptCheck.receipt && approval.finalization_receipt_digest === stableFinalizationDigest(receiptCheck.receipt) &&
-      approval.scope_paths_digest === receiptCheck.receipt.scope_paths_digest &&
-      approval.implementation_commit_set_digest === receiptCheck.receipt.implementation_commit_set_digest &&
-      approval.final_scope_digest === receiptCheck.receipt.final_scoped_tree_digest &&
-      approval.final_scoped_tree_digest === receiptCheck.receipt.final_scoped_tree_digest &&
-      SHA.test(approval.approved_review_head ?? '') && approval.approved_review_head === approval.approved_commit &&
-      reviewHead === approval.approved_review_head &&
-      SHA.test(approval.approved_commit ?? '') && git(root, ['merge-base', '--is-ancestor', approval.approved_commit, head]).status === 0 &&
-      gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${approval.approved_commit}..${head}`, '--'], 'GIT_APPROVAL_DIFF_FAILED')
-        .every(item => approvalAllowedPaths.has(item))
+    const approvalStaticValid = Boolean(allReview || allDone) && approval && typeof approval === 'object' && Boolean(receiptCheck.receipt) &&
+      validateApproval(
+        approval,
+        { ...receiptCheck.receipt, finalization_receipt_digest: stableFinalizationDigest(receiptCheck.receipt) },
+        { story_id: storyId, story_normative_digest: plan.story?.normative_digest },
+        {
+          reviewHead,
+          ancestor: () => git(root, ['merge-base', '--is-ancestor', approval.approved_commit, head]).status === 0,
+          pathsAllowed: () => gitPaths(root, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', `${approval.approved_commit}..${head}`, '--'], 'GIT_APPROVAL_DIFF_FAILED')
+            .every(item => approvalAllowedPaths.has(item))
+        },
+        'recovery'
+      ).length === 0
 
     if (allDone && receiptExists && approvalStaticValid && !receiptCheck.errors.length) {
       return recoveryOutcome('TERMINAL_HEALTHY', ['TERMINAL_HEALTHY'], true)
@@ -745,25 +701,7 @@ function checkHumanApproval(plan, result) {
   result.human_approval_present = true
   if ((plan.lifecycle_snapshot === 'review' && plan.execution_status === 'complete' && plan.next_action?.kind === 'complete_story') ||
       (plan.lifecycle_snapshot === 'done' && plan.execution_status === 'complete' && plan.next_action === null)) return
-  const expected = {
-    story_id: result.story_id,
-    story_normative_digest: result.story_normative_digest,
-    scope_paths_digest: result.scope_paths_digest,
-    implementation_commit_set_digest: result.implementation_commit_set_digest,
-    final_scoped_tree_digest: result.final_scoped_tree_digest,
-    approved_head: result.expected_head
-  }
-  const actualHead = approval.approved_head ?? approval.approved_commit
-  const actual = {
-    story_id: approval.story_id,
-    story_normative_digest: approval.story_normative_digest,
-    scope_paths_digest: approval.scope_paths_digest,
-    implementation_commit_set_digest: approval.implementation_commit_set_digest,
-    final_scoped_tree_digest: approval.final_scoped_tree_digest,
-    approved_head: actualHead
-  }
-  if (approval.decision !== undefined && approval.decision !== 'APPROVE') issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
-  if (Object.entries(expected).some(([key, value]) => actual[key] !== value)) issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
+  if (validateApproval(approval, result, result, { approvedHead: result.expected_head }, 'preflight').length) issue(result, 'HUMAN_APPROVAL_STALE', 'stale')
 }
 
 export function inspectFinalization(root, storyId, expectedHead) {

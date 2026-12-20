@@ -53,6 +53,8 @@ export const RULE_WORKER_LIVE = 'In a worker slice, uncommitted changes in the S
 // Epic 4 pilot run 11: a Story pinned before the transport doc spelled these out stopped as undocumented. The driver states them.
 export const RULE_WORKER_RUN = 'Create the worker Run and Task when absent with exactly: orca orchestration run-create --objective "Story <id> slice <slice>: <one-line goal> (Claude worker)" --json (gives run_…), then orca orchestration task-create --run <run-id> --task-title "<executor>-worker <id>-<slice>" --spec "Story <id> slice <slice>: follow .orca-contract/contract.md in the Story worktree" --json (gives task_…). A correction reuses them (orca orchestration task-list --json, by title). The worktree selector for orca terminal create is path:<absolute Story worktree path>.'
 export const RULE_VERIFY = 'For verify_slice, run every Plan verification obligation that no check spec holds, such as powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e, after verify and before stopping. If any fails, stop with FAILED and name the failing obligation and tests; never report HUMAN_REVIEW_REQUIRED while an obligation fails or was not run. A record-review APPROVE must add each such run to review.commands and cite every obligation in review.obligation_evidence, as references/runner-payloads.md shows.'
+// Story 4.5 slice B: the verify child wrote the review-commands file and stopped with HUMAN_REVIEW_REQUIRED, so the chain parked on a MEDIUM worker slice the policy lets an independent Lead review.
+export const RULE_WORKER_REVIEW = 'This slice was written by a worker (executor claude or agy), not by you, so you are its independent Lead reviewer. After verify and every Plan obligation pass, review the diff baseline..checkpoint yourself against the Plan slice and its ACs, then record it: build the payload with node .agents/scripts/lead-payload.mjs review <story-id> (APPROVE) or, for findings, node .agents/scripts/lead-payload.mjs rework <story-id> (CHANGES_REQUIRED with the findings), and run record-review with it. Review policy REVIEW_REQUIRED for MEDIUM risk is not a reason to stop: do not end with HUMAN_REVIEW_REQUIRED for it. After the review is recorded, end with OVERNIGHT_RESULT DONE <short reason>, for APPROVE and for CHANGES_REQUIRED alike: the chain driver then reads autopilot-status again and continues (finalize, or rework_slice after a recorded rework) instead of parking. Stop with HUMAN_REVIEW_REQUIRED only when the policy outcome is HIGH_RISK_REQUIRES_HUMAN_REVIEW or AI_REVIEW_FORBIDDEN_FLAG.'
 export const RULE_DIRTY_RECONCILE = 'An earlier child may have been interrupted (usage limit, crash, pause), so this worktree may hold uncommitted changes. Run node .agents/scripts/v4-reconcile.mjs <story-id> --json first. WIP_IN_SCOPE: those changes are earlier work of this same action, so inspect them with git status and git diff and continue from them; never delete, overwrite, stage or commit them by hand, and stay inside the action\'s scope. WORKER_LIVE or WORKER_DEAD: follow the worker rule above. Stop with BLOCKED and list the paths only for WIP_OUT_OF_SCOPE (the owner decides); never stop merely because the worktree is dirty.'
 export const RULE_DENIED = 'If a needed command is still denied, stop with BLOCKED and quote the exact denied command; do not try variants.'
 export const RULE_LAST_LINE = 'Make the very last line of your reply exactly one line: OVERNIGHT_RESULT <DONE|HUMAN_REVIEW_REQUIRED|HUMAN_REQUIRED|NEEDS_HUMAN|BLOCKED|FAILED> <short reason>'
@@ -83,9 +85,9 @@ export const CHILD_SAFETY_RULES = Object.freeze([RULE_OWNER_OPERATIONS, RULE_PER
 /** Kernel scripts run by absolute path from the canonical checkout; a Story's branch copy of .agents/scripts never executes. */
 export const ruleKernel = kernel => `Kernel scripts run from outside this worktree: write every kernel command as node ${kernel}/<script>.mjs. Wherever a document shows node .agents/scripts/<script>.mjs, use that absolute path instead; the relative form is denied.`
 export const useKernelPaths = (text, kernel) => (kernel ? String(text).replaceAll('node .agents/scripts/', `node ${kernel}/`) : text)
-export function childSafetyRules(story, { resume = false, kernel = null, flagged = false } = {}) {
+export function childSafetyRules(story, { resume = false, kernel = null, flagged = false, workerVerify = false } = {}) {
   return [...(kernel ? [ruleKernel(kernel)] : []), RULE_OWNER_OPERATIONS, RULE_PERMISSIONS, RULE_WORKTREE, RULE_CHECKS, RULE_HEAVY, workerRule(kernel), RULE_WORKER_LIVE, RULE_WORKER_RUN,
-    correctionRule(story, kernel), softScopeRule({ kernel, flagged }), RULE_VERIFY, RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE]
+    correctionRule(story, kernel), softScopeRule({ kernel, flagged }), RULE_VERIFY, ...(workerVerify ? [RULE_WORKER_REVIEW] : []), RULE_DIRTY_RECONCILE, RULE_DENIED, RULE_LAST_LINE, SHORT_REPLY_RULE]
 }
 
 /** The one prompt line that replaces the AGENTS.md / router / runner-payloads reading lines when a brief exists. */
@@ -205,7 +207,7 @@ export function renderChildBrief({ worktree, story, status, head, kind, slice, r
     ...(model ? [`- Model tier: ${model}`] : []), `- Resume of an earlier child for this action: ${resume ? 'yes' : 'no'}`,
     '', 'This brief was built by the driver for this one step. Read it once; it replaces your startup reading.'].join('\n'))
 
-  add('Safety rules (binding)', childSafetyRules(story, { resume, kernel, flagged }).map(rule => `- ${rule}`).join('\n'))
+  add('Safety rules (binding)', childSafetyRules(story, { resume, kernel, flagged, workerVerify: worker && kindName === 'verify_slice' }).map(rule => `- ${rule}`).join('\n'))
   doc('AGENTS.md', 'AGENTS.md')
   doc('.agents/routing/task-router.md', '.agents/routing/task-router.md')
 

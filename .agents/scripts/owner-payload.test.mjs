@@ -11,8 +11,8 @@ import { claimStory, readRegistryRecord } from './story-registry.mjs'
 import { createRegistryFixture } from './registry-test-fixture.mjs'
 import { PLAN, REVIEW_RECEIPT, fixture, prepareVerification } from './v4-verification-fixture.mjs'
 import { git } from './v4-test-helpers.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
-import { persistApproval } from './check-story-completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
+import { persistApproval } from './story-fixture.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OBLIGATIONS = ['focused fixture passes', 'full e2e suite passes after the checkpoint']
@@ -163,7 +163,8 @@ test('an authorized rework prepares and applies with the kernel and keeps the fi
     assert.equal(built.status, 'READY', JSON.stringify(built))
     assert.equal(built.summary.policy.decision, 'REWORK')
     assert.deepEqual(built.steps.map(item => item.id), ['prepare-rework', 'apply-rework'])
-    assert.ok(built.steps.every(item => !item.args.includes('--lead-generation')), 'unfenced without autopilot')
+    // A claimed Story's rework always carries the claim generation (a chain-covered Story needs it, Story 4.5 2026-12-19).
+    for (const step of built.steps) assert.equal(step.args[step.args.indexOf('--lead-generation') + 1], '3')
     const prepared = execute(f, built.steps[0])
     assert.equal(prepared.status, 'READY', JSON.stringify(prepared.reasons))
     assert.deepEqual(built.steps[1].payloadFrom, { step: 'prepare-rework', field: 'preview', as: 'preview' })

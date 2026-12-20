@@ -1,5 +1,5 @@
 import { runCli } from './v4-story-runner-fixture.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'

@@ -1,5 +1,5 @@
 import { RUNNER, runCli, PLAN, autopilotInput, prepareFinalizeAutopilotFixture } from './v4-story-runner-fixture.mjs'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

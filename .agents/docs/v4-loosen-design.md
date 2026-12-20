@@ -278,6 +278,10 @@ Goal: consumer-test files changed outside the slice scope are admitted and recor
 **Reason codes.** `OUT_OF_SCOPE_CHANGE` is no longer emitted for SOFT adds/modifies; `UNMAPPED_CHANGED_PATH`,
 `UNRELATED_WORKTREE_DRIFT`, `AGY_OWNED_PATH_OUT_OF_SCOPE` are not emitted for SOFT paths. New: `scope_gate.admitted`.
 
+**Follow-up (Story 4.5 B, 2026-12-19).** `sliceSoft` is false for paths named in `scope.paths` (`classifyPath` returns `IN_SCOPE`), and derived coverage
+ties when several recipes cover `tests/e2e/*` (`nearestByDirectory` returns null), so an in-scope new e2e spec stayed `UNMAPPED_CHANGED_PATH`. `check-verification.mjs`
+now also treats an in-scope path matching a soft glob as soft (`testPathClassifier`), unless the slice carries a flagged risk (`sliceFlags`, passed by `runVerificationBundle`).
+
 **Tests.**
 - Change: `check-worker-scope.test.mjs`, `v4-action-kernel.agy.test.mjs` (scope gate cases), `check-story-finalization.test.mjs`
   (UNRELATED_WORKTREE_DRIFT), `check-verification.test.mjs`, `check-slice-verification.test.mjs`, `v4-plan-maintenance.test.mjs`,

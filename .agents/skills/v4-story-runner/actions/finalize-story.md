@@ -42,8 +42,7 @@ Git add failure is `GIT_ADD_FAILED`, distinct from a successful add with
 error, stdout/stderr, timeout and timeout phase. Staged paths use NUL-delimited
 Git output rather than newline/quoted-path parsing.
 
-For an existing four-file `UNCOMMITTED_FINALIZATION` candidate, do not retry this
-finalizer. With explicit maintenance authorization use the separate read-only
-`prepare-finalization-recovery`, then a separately authorized fingerprint-bound
-`apply-finalization-recovery` described in the recovery reference. It consumes
-the unchanged candidate once and stops at HUMAN_GATE_REQUIRED.
+For an existing four-file `UNCOMMITTED_FINALIZATION` candidate, run this finalizer
+again. It commits the candidate only if it is byte-identical (CRLF-normalized) to the
+projection recomputed from committed inputs at HEAD, and otherwise refuses without
+touching the files (see "Uncommitted finalization candidate" in the recovery reference).
