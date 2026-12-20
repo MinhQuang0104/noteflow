@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: claude
@@ -42,10 +42,18 @@ slices:
       - today.spec.ts proves the events section sits after the challenge list in reading order, the challenge list, Done and journal behaviour are unchanged, a successful event mutation invalidating the ["events"] prefix refreshes the section, and an account revision change refetches it
       - calendar.spec.ts proves Calendar and Today use queries under the same ["events"] key prefix and an event created, edited or deleted in Calendar is reflected when Today is shown
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including today-events.spec.ts (an event crossing midnight appears on Today on both account days, a browser context with a device timezone different from the account timezone shows the account-day membership, an event created, edited and deleted in Calendar is reflected on Today without a reload)
+    baseline_commit: 084766a89d56976bece5e3effbe9bf3a70138f9e
+    checkpoint_commit: 4130cfcd46d0b16a7daed12dc100cd39ee46a523
+    subject_digest: sha256:8211631a2ffa035b948b31f10e2afe9b214abc259d98c5ebd0c38e5931731db5
+    changed_paths_sha256: sha256:06362429932be0ac9bacea3cfedf46a119a4b06d3bf2493c38bdcd73523fbd37
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-4/A-implementation.json
+        digest: sha256:4facf6cb8774668502036d9aabac7bdbc55874a56df4f94d29fc069e4555ad29
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
