@@ -1,7 +1,7 @@
 ---
 story_id: "5.2"
 title: Xem lịch tháng và danh sách ngày
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 5.2: Xem lịch tháng và danh sách ngày
