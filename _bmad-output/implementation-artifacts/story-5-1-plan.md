@@ -25,7 +25,7 @@ risk:
   flags: [security, concurrency, migration, public_contract, destructive, time_invariant]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -45,6 +45,14 @@ slices:
       - EventRangeQueryTest proves the day range uses the account timezone and not the server or device timezone, an event appears on every account-local day its half-open interval intersects, an event ending exactly at midnight does not appear on the next day, each event lists exactly the account-local dates it covers inside the span, an event starting before the range and ending inside it appears, the order is starts_at then id, more than 42 days or to not after from is rejected, and another owner's events never appear
       - EventConcurrencyTest proves two concurrent identical creates leave one event and one account_revision step, and two concurrent updates on the same base_version leave one winner and one version conflict
       - EventApiTest and EventContractTest cover guest 401, another owner's event 404, unknown fields 422, field errors for name, start_local, end_local and description, every problem code and every success and problem response against the OpenAPI schemas
+    baseline_commit: 57ba646b196077c1f8d311e9500973bc798fee85
+    checkpoint_commit: c0597f8c446d3238da7bf091dbd740d2a658c642
+    subject_digest: sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1
+    changed_paths_sha256: sha256:5f283ccbd4fce772135a4f2534359a008bd38f692b0aff6254fd1d265040a89b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-1/A-implementation.json
+        digest: sha256:27df9666c0902cf461c80ea016d772dfd35e5324726cbf424e1f9e81bf9ff628
   - id: B
     status: pending
     task_refs: [T-5]
@@ -67,7 +75,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
