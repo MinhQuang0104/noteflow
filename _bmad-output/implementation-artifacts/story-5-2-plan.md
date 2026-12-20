@@ -28,7 +28,7 @@ slices:
     status: pending
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -50,12 +50,12 @@ next_action:
 
 # Story 5.2 execution plan
 
-Slice A (AGY) adds the month grid next to the Story 5.1 day panel: six
+Slice A (Claude worker) adds the month grid next to the Story 5.1 day panel: six
 Monday-first weeks loaded with one day-range request, an event count per day
 taken from the server's account-local dates, keyboard and touch selection with
 text labels for today and the selected day, month navigation, the selected
 date in the /calendar query, and side-by-side or stacked layout. It changes no
-backend, contract or client code. Slice A is MEDIUM with an AGY executor, so it
+backend, contract or client code. Slice A is MEDIUM with a Claude worker executor, so it
 takes the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: a day cell

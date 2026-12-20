@@ -28,7 +28,7 @@ slices:
     status: pending
     task_refs: [T-1, T-2, T-3]
     depends_on: []
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -51,12 +51,12 @@ next_action:
 
 # Story 5.4 execution plan
 
-Slice A (AGY) adds the "Sự kiện hôm nay" section to Today on top of the Story
+Slice A (Claude worker) adds the "Sự kiện hôm nay" section to Today on top of the Story
 5.1 day-range query and typed client: account-today from the account context,
 events in time order with labels for events crossing from or into another day,
 empty, error and link states, and the shared ["events"] query prefix that every
 event mutation invalidates so Today and Calendar converge. It changes no
-backend, contract or client code. Slice A is MEDIUM with an AGY executor, so it
+backend, contract or client code. Slice A is MEDIUM with a Claude worker executor, so it
 takes the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: Today only

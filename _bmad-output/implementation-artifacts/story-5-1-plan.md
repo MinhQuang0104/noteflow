@@ -49,7 +49,7 @@ slices:
     status: pending
     task_refs: [T-5]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -82,10 +82,10 @@ OpenAPI contract, regenerated types and a typed events client. The day-range
 query is owned here so Stories 5.2 and 5.4 reuse it. Slice A is HIGH, so its
 review stops for the owner.
 
-Slice B (AGY) replaces the /calendar placeholder with a Calendar view whose
+Slice B (Claude worker) replaces the /calendar placeholder with a Calendar view whose
 day panel lists the selected day's events, and adds the event form and the
 delete confirmation. Story 5.2 adds the month grid next to this panel.
-Slice B is MEDIUM with an AGY executor, so it takes the independent Lead
+Slice B is MEDIUM with a Claude worker executor, so it takes the independent Lead
 review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: event times
