@@ -63,10 +63,21 @@ function isInstant(value: unknown): value is string {
   return isNonEmptyString(value) && !Number.isNaN(Date.parse(value))
 }
 
+/**
+ * Length in Unicode code points, as the server (mb_strlen), PostgreSQL
+ * (char_length) and OpenAPI maxLength count it; String.length counts UTF-16
+ * code units and would reject saved text with emoji near the limit.
+ */
+function codePointLength(value: string): number {
+  let count = 0
+  for (const _ of value) count += 1
+  return count
+}
+
 function hasEventFields(value: Record<string, unknown>): boolean {
   return isNonEmptyString(value.id) &&
-    isNonEmptyString(value.name) && value.name.length <= EVENT_NAME_MAX_LENGTH &&
-    (value.description === null || (isNonEmptyString(value.description) && value.description.length <= EVENT_DESCRIPTION_MAX_LENGTH)) &&
+    isNonEmptyString(value.name) && codePointLength(value.name) <= EVENT_NAME_MAX_LENGTH &&
+    (value.description === null || (isNonEmptyString(value.description) && codePointLength(value.description) <= EVENT_DESCRIPTION_MAX_LENGTH)) &&
     isInstant(value.starts_at) &&
     isInstant(value.ends_at) &&
     Date.parse(value.ends_at) > Date.parse(value.starts_at) &&

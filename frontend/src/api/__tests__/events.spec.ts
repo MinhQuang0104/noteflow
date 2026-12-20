@@ -130,6 +130,33 @@ test.each([
   expect(error.problem).toBeUndefined()
 })
 
+test('a name and description at their limits in non-BMP characters count code points like the server', async () => {
+  const emojiName = '🎉'.repeat(200)
+  const emojiDescription = '📅'.repeat(5000)
+  expect(emojiName.length).toBe(400)
+  const saved = { ...overnight, name: emojiName, description: emojiDescription }
+
+  stubFetch(jsonResponse({ timezone: 'Asia/Ho_Chi_Minh', from: '2026-12-01', to: '2026-12-03', events: [{ ...overnightItem, ...saved }] }))
+  expect((await getEventsInRange('2026-12-01', '2026-12-03')).events[0]!.name).toBe(emojiName)
+
+  stubFetch(jsonResponse({ event: saved, account_revision: 3, data_epoch: 1 }, 201))
+  expect((await createEvent({ ...createPayload, name: emojiName, description: emojiDescription })).event).toEqual(saved)
+
+  stubFetch(jsonResponse({ event: { ...saved, row_version: 2 }, account_revision: 4, data_epoch: 1 }))
+  expect((await updateEvent(eventId, { ...updatePayload, name: emojiName, description: emojiDescription })).event.row_version).toBe(2)
+})
+
+test.each([
+  ['a name one code point over 200', { name: '🎉'.repeat(201) }],
+  ['a description one code point over 5000', { description: '📅'.repeat(5001) }],
+])('an event with %s is still rejected', async (_label, fields) => {
+  stubFetch(jsonResponse({ timezone: 'Asia/Ho_Chi_Minh', from: '2026-12-01', to: '2026-12-03', events: [{ ...overnightItem, ...fields }] }))
+  expect((await rejection(getEventsInRange('2026-12-01', '2026-12-03'))).status).toBe(200)
+
+  stubFetch(jsonResponse({ event: { ...overnight, ...fields }, account_revision: 3, data_epoch: 1 }, 201))
+  expect((await rejection(createEvent(createPayload))).status).toBe(201)
+})
+
 test('a range without its timezone or with an extra key is rejected', async () => {
   stubFetch(jsonResponse({ from: '2026-12-01', to: '2026-12-03', events: [] }))
   expect((await rejection(getEventsInRange('2026-12-01', '2026-12-03'))).status).toBe(200)
