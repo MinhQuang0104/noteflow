@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:7ee01d1834d915b0412344d02f3141d6d4e099c74d2beb80b65f55d7b148ee70
   dependency_sprint_keys: [3-6-tính-lại-và-chốt-streak-khi-archive, 5-2-xem-lịch-tháng-và-danh-sách-ngày]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [public_contract, time_invariant]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -50,6 +50,29 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-5-3/A-implementation.json
         digest: sha256:5462b8bab0c4873bbdcd63277cfc626729164a51d12ac9de589eafc52773850b
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-3/A-verification.json
+        digest: sha256:dcd514fe5df7800755225dec43d49a174b33672d8f9b4bbb82594e0d38f18a06
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-3/A-review.json
+        digest: sha256:485ba8e00f90d7b135d4c069f62af4f585b2f6332c3cb5eb16708403cf0449db
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 10 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: f9cfd31955d883ca32b19460ee3521790d16f557
+      risk_context_digest: sha256:501d849e2ddf202990d2051d9bcb3cfe4d987a04def96be6440924a726b51813
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
   - id: B
     status: pending
     task_refs: [T-3, T-4]
@@ -71,8 +94,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: implement_slice
+  target: B
 ---
 
 # Story 5.3 execution plan
