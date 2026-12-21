@@ -305,7 +305,13 @@ export function legacyReviewFreshness(review, expectedCommit, expectedRiskDigest
   return { status: declared, reason: null }
 }
 
-export function inferCanonicalApplicability(canonical, expectedPaths) {
+/**
+ * `soft` is the verifier's soft-path predicate for the slice (scope-policy `testPathClassifier` with the slice flags): a test
+ * file it admits needs no recipe coverage, so the verifier leaves it out of both matchedPaths and unmatchedPaths
+ * (check-verification.mjs runRecipe/aggregateResults). Such a changed path is accounted for only when the predicate, recomputed
+ * here from the committed Plan, still admits it; without a predicate every changed path must be matched or unmatched.
+ */
+export function inferCanonicalApplicability(canonical, expectedPaths, { soft = null } = {}) {
   if (canonical?.applicability === 'APPLICABLE' || canonical?.applicability === 'NOT_APPLICABLE') return canonical.applicability
   const paths = canonicalPaths(expectedPaths)
   const changed = canonicalPaths(canonical?.changedPaths)
@@ -320,7 +326,8 @@ export function inferCanonicalApplicability(canonical, expectedPaths) {
   if (!canonical || !(named || aggregate) || !exactList(changed, paths)) return null
   if (!named && !matched.length) return null
   if ([...matched, ...unmatched, ...dependencyOnly].some(item => !paths.includes(item))) return null
-  if (!exactList([...new Set([...matched, ...unmatched])].sort(), paths)) return null
+  const accounted = new Set([...matched, ...unmatched])
+  if (paths.some(item => !accounted.has(item) && !(typeof soft === 'function' && soft(item) === true))) return null
   if (dependencyOnly.some(item => !unmatched.includes(item))) return null
   return 'APPLICABLE'
 }
