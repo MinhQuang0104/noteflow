@@ -7,6 +7,7 @@ import { validateObligationEvidence, validateReviewPayload } from './check-artif
 import { actionFingerprint, reworkDependents } from './v4-action-kernel.mjs'
 import { exitCodeForStatus, extensionInput, leadAuthority, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
 import { decideReviewOutcome } from './v4-review-policy.mjs'
+import { CHECK_CLASSIFICATIONS } from './v4-check-executor.mjs'
 import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
 import { Refusal, assertIndependentFindings, buildReworkRequest, changeEvidence, checkpointPlanTemplate, handoffPaths, isObject, kernelPath, planRelative, refuse, reviewPlanTemplate, same }
   from './v4-plan-template.mjs'
@@ -141,6 +142,11 @@ function verify(context, storyId, input) {
   const ids = new Set()
   const check_specs = input.checks.map(check => {
     if (!isObject(check) || !text(check.id) || ids.has(check.id) || !text(check.classification)) refuse('INVALID', 'CHECK_INVALID')
+    // Refused here with the allowed values, not later by the executor as a bare CLASSIFICATION_INVALID (Story 5.2: "unit").
+    if (!CHECK_CLASSIFICATIONS.includes(check.classification)) {
+      refuse('INVALID', 'CHECK_CLASSIFICATION_INVALID', { id: check.id, classification: check.classification, allowed: [...CHECK_CLASSIFICATIONS],
+        hint: 'unit, feature and e2e tests are behavioral; type-check and lint are static' })
+    }
     ids.add(check.id)
     // `npm` is the shorthand for the Windows shim: cmd.exe runs npm with the given arguments.
     const argv = check.npm !== undefined ? (strings(check.npm) ? ['cmd.exe', '/d', '/s', '/c', 'npm', ...check.npm] : refuse('INVALID', 'CHECK_INVALID'))

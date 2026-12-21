@@ -1,7 +1,7 @@
 // Live view of headless `claude -p` children (night chain design §15). The child streams `stream-json` into a file that
 // `node v4-child-stream.mjs view <streamFile>` (the viewer at the end of this file) follows in an Orca terminal tab. Callers still parse `stdout`: it is the final `result` line, which
 // carries the same fields as `--output-format json`. The view is best effort and never stops a run.
-import { closeSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -78,9 +78,23 @@ export function showChild(ctx, worktree, streamFile, title) {
 }
 
 // ---------- viewer (merged from v4-child-view.mjs): follows the stream-json file and prints a readable transcript ----------
-// Read-only. Exits after the result line, or after 10 minutes without new output.
+// Read-only. A driver child stream (`<run dir>/child-<n>-<id>.stream.jsonl`) is followed until the child has really ended: the
+// driver wrote its `child-<n>-<id>.json` next to it, or the run wrote report.json. A result line alone does not end it (a child
+// waiting on a background e2e run prints a result and goes on when the run finishes, Story 5.2 2026-12-20), and long quiet
+// stretches are normal (e2e queue, usage limit pause), so only 12 hours without output close it. Any other stream (an AI review,
+// a file given by hand) ends at its result line or after 10 minutes without output, as before.
 const POLL_MS = 500
 const IDLE_MS = 10 * 60 * 1000
+const CHILD_IDLE_MS = 12 * 60 * 60 * 1000
+const CHILD_STREAM = /^(child-\d+-.+)\.stream\.jsonl$/
+
+/** For a driver child stream, a function telling whether that child has ended; null for any other stream. */
+export function childEnded(file) {
+  const match = CHILD_STREAM.exec(path.basename(file))
+  if (!match) return null
+  const dir = path.dirname(file)
+  return () => existsSync(path.join(dir, `${match[1]}.json`)) || existsSync(path.join(dir, 'report.json'))
+}
 const RESULT_LINES = 5
 const LINE_CHARS = 200
 
@@ -118,14 +132,19 @@ function print(line) {
   return false
 }
 
-export function followStream(file) {
+export function followStream(file, { pollMs = POLL_MS, idleMs, onEnd = () => {} } = {}) {
   console.log(`Following ${file}`)
+  const ended = childEnded(file)
+  const idleLimit = idleMs ?? (ended ? CHILD_IDLE_MS : IDLE_MS)
   const decoder = new StringDecoder('utf8')
   let offset = 0
   let partial = ''
   let lastGrowth = Date.now()
+  const stop = text => { if (text) console.log(text); onEnd() }
 
   function poll() {
+    // Read before checking `ended`, so the last lines a finished child wrote are still printed.
+    const childDone = ended?.() ?? false
     let size = 0
     try { size = statSync(file).size } catch {}
     if (size > offset) {
@@ -137,16 +156,19 @@ export function followStream(file) {
       lastGrowth = Date.now()
       const lines = (partial + decoder.write(buffer.subarray(0, read))).split('\n')
       partial = lines.pop()
-      for (const line of lines) if (print(line)) return
+      for (const line of lines) if (print(line) && !ended) return stop()
       // The result line may arrive without a trailing newline.
       let last = null
       try { last = JSON.parse(partial) } catch {}
-      if (last?.type === 'result') { print(partial); return }
-    } else if (Date.now() - lastGrowth >= IDLE_MS) {
-      console.log('== no new output for 10 minutes; view closed ==')
-      return
+      if (last?.type === 'result') {
+        print(partial)
+        partial = ''
+        if (!ended) return stop()
+      }
     }
-    setTimeout(poll, POLL_MS)
+    if (childDone && size <= offset) return stop('== child finished; view closed ==')
+    if (Date.now() - lastGrowth >= idleLimit) return stop(`== no new output for ${Math.round(idleLimit / 60000)} minutes; view closed ==`)
+    setTimeout(poll, pollMs)
   }
 
   poll()

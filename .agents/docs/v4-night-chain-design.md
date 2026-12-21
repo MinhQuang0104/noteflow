@@ -210,7 +210,12 @@ chain-authorized Story:
   `MERGE_CONFLICT` today.
 - **Anchors.** (Loosening P2/P5b: no pre-Story anchoring of new Plan paths; claim scope is derived from the committed Plan by `refresh-scope --derive`; the report has a "Lead actions" section.) After each Story merge the driver commits a feature-map anchor
   refresh on `chain` (`chore(chain): refresh anchors after <id>`). This replaces
-  the separate anchor pull request per Story.
+  the separate anchor pull request per Story. The same refresh also runs once
+  right after the sync, before the first Story (`chore(chain): refresh anchors
+  after sync of develop`, event `ANCHORS` with no Story): a Story finished
+  outside the chain leaves its anchors stale on `develop`, and the chain slices
+  touching those maps would otherwise block at verify with `UNEXPLAINED_DRIFT`
+  (Epic 5 run 1, Story 4.5 finalized by hand).
 
 ## 7. Promotion into `develop` and rejection
 
@@ -362,9 +367,15 @@ Deviations from the sections above, as built:
   anchor commit the `chain-revocations.json` blob at the chain tip must be unchanged, else the run stops (`CHAIN_REVOCATIONS_CHANGED`).
 - `PROVISIONAL_DONE` records live in `<git-common-dir>/noteflow-v4-runs/provisional/<id>.json` (not committed) and keep a `history`;
   states are `PROVISIONAL_DONE`, `COMPLETED`, `REJECTED`, `NEEDS_REDO`.
-- `promote` branches at the completion merge commit itself and refuses while any Story that is only `PROVISIONAL_DONE` sits below it
-  on the linear chain. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories
-  are merged, or all earlier Stories are completed.
+- `promote --through <id>` branches at the latest completion merge among the Stories up to `<id>` (completions can land out of chain
+  order: Epic 5 completed 5.2 and 5.4 before 5.1) and refuses while any Story that is only `PROVISIONAL_DONE` sits below it on the
+  linear chain. Later Stories already `COMPLETED` below that commit ride along; the pull request names them and its title lists every
+  Story. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories are merged, or
+  all earlier Stories are completed.
+- `record-complete` merges `--no-ff`; when the only conflict is `sprint-status.yaml` (in a chain it almost always is: the Story moves
+  its own key to `done` next to keys the chain moved for later Stories), it merges that file by line, each side keeping the key lines
+  it changed, and commits with the plain message. Same-line conflicts, changed structure and any other conflicted file still abort
+  with `CHAIN_MERGE_CONFLICT`. The merge commit must show the Story `done`, else it is rolled back (`CHAIN_MERGE_NOT_DONE`).
 - `reject` is all or nothing and refuses a Story that is already `COMPLETED`; it leaves the old Story worktrees and branches in place
   and lists them (`cleanup`), because the driver parks a Story whose worktree still exists.
 - Phase boundaries (PR #36) apply to chain Stories: the driver passes `--session` and resumes a fresh driver session at
@@ -379,7 +390,7 @@ Deviations from the sections above, as built:
 - Canonical kernel (P4, replaces the pilot 2026-12-13 pin rule): every kernel command (`story-registry`, `v4-story-runner`, `start-story`, `check-*`) runs `<kernelDir>/<script>` by absolute path with cwd = the Story worktree. `kernelDir` is the chain worktree's `.agents/scripts` once the sync has merged the integration branch, else the canonical checkout's. The AI reviewer (`driverNode`) runs the driver's own copy. A Story's branch copy of `.agents/scripts` never executes. The child settings are generated per run (`<run dir>/settings.json`) from `overnight-settings.json` with the same absolute paths and no relative `.agents/scripts` allow.
 - Claim-free morning gate: the `PROVISIONAL_DONE` record also stores `worktree` and `controlPlaneCommit`. With no claim, `owner-payload.mjs` `scope-form`, `approve-scope` and `complete` take the Story worktree and pin from that record (an older record: the worktree checked out on its `branch`, and `chainBaseCommit` as pin). The payload has no `generation` and is marked provisional. A claim, when one exists, is used as before; every other owner-payload operation still needs one.
 - Report: "AI-approved slices" also reads first-attempt receipts (`<slice>-review.json`), not only `<slice>-review-attempt-<n>.json`. For a Story finished in an earlier run of the same chain, the stats say so and show chain totals from that chain's earlier `report.json` files (rework rounds, review sessions, minutes, known cost).
-- Live view: the children and the AI reviewer stream to `<run dir>/*.stream.jsonl` and `v4-child-stream.mjs view <file>` shows the latest one in an Orca terminal tab (`child-*.json` keeps the final result line). `run --no-view` turns it off. If the tab cannot be opened the run adds `CHILD_VIEW_UNAVAILABLE` once and goes on headless.
+- Live view: the children and the AI reviewer stream to `<run dir>/*.stream.jsonl` and `v4-child-stream.mjs view <file>` shows the latest one in an Orca terminal tab (`child-*.json` keeps the final result line). `run --no-view` turns it off. If the tab cannot be opened the run adds `CHILD_VIEW_UNAVAILABLE` once and goes on headless. A child's view stays open until the driver writes that `child-*.json` (or the run's `report.json`), not at the first result line and not after 10 quiet minutes: a child waiting on a background e2e run prints a result and goes on later, and e2e queues and usage limit pauses are long (12 h without output still closes it). AI review views end at their result line as before.
 
 Pilot (two Stories with a real dependency) ran 2026-12-13; see §16. The rest of Epic 4 and 5 is not yet run.
 

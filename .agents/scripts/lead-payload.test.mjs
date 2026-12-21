@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { attachPreview, buildLeadPayload } from './lead-payload.mjs'
@@ -102,6 +102,11 @@ test('a verify payload reaches REVIEW_REQUIRED and is left at the owner handoff 
       const result = buildLeadPayload(f.root, 'verify', '9.1', { ...VERIFY, checks: [check] }, { out: path.join(f.root, '.agent-state/bad.json') })
       assert.equal(result.status, 'INVALID', JSON.stringify(result))
     }
+    // An unknown classification is refused here with the allowed values (Story 5.2 child used "unit").
+    const unit = buildLeadPayload(f.root, 'verify', '9.1', { ...VERIFY, checks: [{ ...VERIFY.checks[0], classification: 'unit' }] },
+      { out: path.join(f.root, '.agent-state/unit.json') })
+    assert.deepEqual([unit.status, unit.reasons, unit.id, unit.allowed], ['INVALID', ['CHECK_CLASSIFICATION_INVALID'], 'focused-fixture', ['behavioral', 'static', 'contract', 'map']])
+    assert.equal(existsSync(path.join(f.root, '.agent-state/unit.json')), false)
   } finally { f.cleanup() }
 })
 

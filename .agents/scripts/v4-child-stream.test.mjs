@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { runStreamed, streamArgs } from './v4-child-stream.mjs'
+import { childEnded, followStream, runStreamed, streamArgs } from './v4-child-stream.mjs'
 import { defaultExec, launchChild } from './v4-overnight.mjs'
 import { detectUsageLimit } from './v4-overnight-chain.mjs'
 import { DEFAULT_STORIES, cont, gate, implement, ok, review, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
@@ -136,4 +136,54 @@ test('the child viewer prints tool calls and the result line, then exits', t => 
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /^> Bash git status$/m)
   assert.match(result.stdout, /^== result: success cost USD 0\.25 ==$/m)
+})
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+function follow(t, file, options = {}) {
+  const logs = []
+  t.mock.method(console, 'log', (...args) => { logs.push(args.join(' ')) })
+  let ended = false
+  const done = new Promise(resolve => followStream(file, { pollMs: 10, ...options, onEnd: () => { ended = true; resolve() } }))
+  return { logs, done, ended: () => ended }
+}
+
+test('a driver child stream is followed past a result line until the driver writes the child json (Story 5.2 background e2e)', async t => {
+  const dir = temp(t)
+  const file = path.join(dir, 'child-3-5.2.stream.jsonl')
+  writeFileSync(file, STREAM)
+  const view = follow(t, file)
+  await pause(150)
+  assert.equal(view.ended(), false)
+  assert.equal(view.logs.filter(line => /^== result: success/.test(line)).length, 1)
+  // The child goes on when its background run finishes and prints a second result.
+  appendFileSync(file, lines(TOOL, { ...RESULT, result: 'OVERNIGHT_RESULT DONE e2e passed', total_cost_usd: 0.5 }))
+  await pause(150)
+  assert.equal(view.ended(), false)
+  writeFileSync(path.join(dir, 'child-3-5.2.json'), '{}')
+  await view.done
+  assert.equal(view.logs.filter(line => /^== result: success/.test(line)).length, 2)
+  assert.ok(view.logs.includes('OVERNIGHT_RESULT DONE e2e passed'))
+  assert.equal(view.logs.at(-1), '== child finished; view closed ==')
+})
+
+test('a driver child stream also ends with the run report, prints what is left first, and has its own idle limit', async t => {
+  const dir = temp(t)
+  const file = path.join(dir, 'child-1-9.1.stream.jsonl')
+  writeFileSync(file, lines(TOOL))
+  writeFileSync(path.join(dir, 'report.json'), '{}')
+  const view = follow(t, file)
+  await view.done
+  assert.ok(view.logs.includes('> Bash git status'))
+  assert.equal(view.logs.at(-1), '== child finished; view closed ==')
+  const quiet = path.join(temp(t), 'child-2-9.1.stream.jsonl')
+  writeFileSync(quiet, '')
+  const idle = follow(t, quiet, { idleMs: 60 })
+  await idle.done
+  assert.equal(idle.logs.at(-1), '== no new output for 0 minutes; view closed ==')
+})
+
+test('only driver child streams wait for the child to end', () => {
+  assert.equal(childEnded(path.join(tmpdir(), 'review-1-9.1-A.stream.jsonl')), null)
+  assert.equal(childEnded(path.join(tmpdir(), 'child.stream.jsonl')), null)
+  assert.equal(typeof childEnded(path.join(tmpdir(), 'child-12-9.1.stream.jsonl')), 'function')
 })

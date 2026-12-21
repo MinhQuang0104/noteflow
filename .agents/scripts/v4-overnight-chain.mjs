@@ -864,6 +864,20 @@ export function runChain(ctx) {
   // From here on every kernel command runs the chain worktree's scripts, which now contain the newest integration branch.
   ctx.chain.kernelReady = true
 
+  // Anchors before the first Story (§6): a Story finished outside the chain (Story 4.5, finalized by hand via PR #61) leaves its
+  // feature-map anchors stale on the integration branch, and every chain slice touching those maps then blocks at verify with
+  // UNEXPLAINED_DRIFT (Epic 5 run 1, 2026-12-20). Refresh them once here, exactly as after each chain merge.
+  const startAnchors = refreshChainAnchors(root, `sync of ${integrationBranch}`)
+  if (!['COMMITTED', 'NONE'].includes(startAnchors.status)) return stop('ANCHOR_REFRESH_FAILED', ...(startAnchors.reasons ?? []))
+  if (startAnchors.status === 'COMMITTED') {
+    ctx.chain.tip = startAnchors.commit
+    if (revocationsBlob(ctx, startAnchors.commit) !== ctx.chain.revBlob) return stop('CHAIN_REVOCATIONS_CHANGED')
+  }
+  if (startAnchors.status === 'COMMITTED' || startAnchors.staleAfter?.length) {
+    report.events.push({ at: ctx.now().toISOString(), kind: 'ANCHORS', detail: `before the first Story: ${startAnchors.changed?.length ?? 0} refreshed`,
+      status: startAnchors.status, changed: startAnchors.changed ?? [], stale: startAnchors.staleAfter ?? [] })
+  }
+
   const pending = honourLimitPause(ctx, report)
   if (pending) return stop(...pending)
   const session = `overnight-chain-${runId}`

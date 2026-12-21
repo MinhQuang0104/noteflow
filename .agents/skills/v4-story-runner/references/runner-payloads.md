@@ -22,7 +22,9 @@ node .agents/scripts/lead-payload.mjs <implement|verify|review> <story-id> --inp
   worker slice.
 - `verify` input: `environmentIdentity`, `checks` (`{ id, classification,
   argv | npm, referencedPaths?, timeoutMs? }`; `npm: [...]` becomes the
-  `cmd.exe /d /s /c npm …` argv), `tasks`, `acceptanceCriteria`,
+  `cmd.exe /d /s /c npm …` argv; `classification` is one of `behavioral`
+  (unit, feature and e2e tests), `static` (type-check, lint), `contract`,
+  `map`), `tasks`, `acceptanceCriteria`,
   `canonicalSelector?`. It writes the owner handoff path below; save the verify
   result to the printed `resultFile`.
 - `review` input: `judgment`, `vendor`, `answers` (one string or `{ id: answer }`),
