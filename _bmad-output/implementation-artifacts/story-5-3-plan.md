@@ -74,7 +74,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-3, T-4]
     depends_on: [A]
     executor: claude
@@ -91,10 +91,18 @@ slices:
       - CalendarMonthGrid.spec.ts proves one completions request for exactly the 42 days shown next to the events request, up to 3 badges at 640 px or wider and 2 below with "+N" equal to the hidden count, badges plus N equal to the day's Done challenges, no badge for a day without Done records, the focused cell shows the Done names, the cell's accessible name states the Done challenges, the cell stays the only focusable element, and the Story 5.2 keyboard, selection and event count behaviour still pass
       - calendar.spec.ts proves the day panel "Challenge đã Done" section lists every Done challenge of the selected day with badge and full name, says when none is Done, selecting a cell with +N by click, Enter or touch shows the full list, and a ["challenges"] invalidation (completion ACK or revision change) updates the badges, +N and the list
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including calendar-done.spec.ts (Done today shows a badge with the name on hover, a backfilled day shows a badge, undo removes it, four Done challenges on one day show 2 badges and "+2" on a narrow viewport and 3 and "+1" on a laptop with the full list in the day panel, an ended event and an undone challenge show no badge, an archived challenge keeps its Done days) and the existing calendar-month.spec.ts and events.spec.ts
+    baseline_commit: 235c74d6904e60204194d60729db152f3945fe14
+    checkpoint_commit: 910efd7bd61da46d219e22ff43dd4ac62c01f48f
+    subject_digest: sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3
+    changed_paths_sha256: sha256:2f12a8df1f5148e50af8c7f1205e66f9f327a861767bc8a215ed361acec96126
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-3/B-implementation.json
+        digest: sha256:e58422e2fb9f99ec7baed667e2fd0ad1819e2e7967945c28b9a9f5de4bd6ce4c
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 

@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "story_id": "5.3",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "910efd7bd61da46d219e22ff43dd4ac62c01f48f",
+  "baseline_commit": "235c74d6904e60204194d60729db152f3945fe14",
+  "subject_digest": "sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3",
+  "created_from_head": "910efd7bd61da46d219e22ff43dd4ac62c01f48f",
+  "changed_paths_sha256": "sha256:2f12a8df1f5148e50af8c7f1205e66f9f327a861767bc8a215ed361acec96126",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-3, Windows 11, Node 24 frontend, per-worktree Docker e2e runtime; Lead reruns after the Claude worker's worker_done and PASS scope gate; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-3, Windows 11, Node 24 frontend, per-worktree Docker e2e runtime; Lead reruns after the Claude worker's worker_done and PASS scope gate; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/ChallengeDoneBadge.spec.ts src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-3, Windows 11, Node 24 frontend, per-worktree Docker e2e runtime; Lead reruns after the Claude worker's worker_done and PASS scope gate; 3 files, 36 passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-5-3, Windows 11, Node 24 frontend, per-worktree Docker e2e runtime; Lead reruns after the Claude worker's worker_done and PASS scope gate; full e2e suite: 159 passed, 13 skipped, including calendar-done.spec.ts, calendar-month.spec.ts and events.spec.ts"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_2d209c1b36e7",
+      "task_id": "task_687c7d12fc9d",
+      "dispatch_ids": [
+        "ctx_ca89f41af859"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "e35cf6354c4e673057cb53b900972aeb956e594b07361b48783f5a2d3c8b3230",
+    "worker_report_sha256": "dae2220454b98ddc0aeefa39e2e4c546d9112a45fd0fad277846af14d1c5da83",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "235c74d6904e60204194d60729db152f3945fe14",
+      "allowed": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeDoneBadge.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/components/__tests__/ChallengeDoneBadge.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-done.spec.ts",
+        "tests/e2e/calendar-month.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeDoneBadge.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/components/__tests__/ChallengeDoneBadge.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-done.spec.ts"
+      ]
+    }
+  }
+}
