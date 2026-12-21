@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:0878cf1dfffb65a2c953bfb0758c7c85d3e46d1106e6fa8fcafee66fcc9638c0
 sprint_key: 5-4-xem-event-trong-hôm-nay
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -100,9 +100,7 @@ human_approval:
   approved_commit: "4bf22f9b56c4519633a283d35ee6ea7d9c5f7bf8"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 5.4 execution plan

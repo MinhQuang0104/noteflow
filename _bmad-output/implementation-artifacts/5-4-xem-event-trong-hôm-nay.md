@@ -1,7 +1,7 @@
 ---
 story_id: "5.4"
 title: Xem event trong Hôm nay
-status: review
+status: done
 ---
 
 # Story 5.4: Xem event trong Hôm nay
@@ -98,4 +98,5 @@ As a chủ tài khoản, I want xem event hôm nay cùng challenge, So that tôi
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
