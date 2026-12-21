@@ -79,8 +79,8 @@ development_status:
   5-4-xem-event-trong-hôm-nay: done
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-xuất-backup-đầy-đủ-và-nhất-quán: ready-for-dev
+  epic-6: in-progress
+  6-1-xuất-backup-đầy-đủ-và-nhất-quán: in-progress
   6-2-kiểm-tra-backup-trước-xác-nhận-import: ready-for-dev
   6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: ready-for-dev
   6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: ready-for-dev

@@ -1,7 +1,7 @@
 ---
 story_id: "6.1"
 title: Xuất backup đầy đủ và nhất quán
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 6.1: Xuất backup đầy đủ và nhất quán
