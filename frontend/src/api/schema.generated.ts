@@ -461,6 +461,79 @@ export interface components {
       "current_snapshot": components['schemas']["Event"]
     }
     "EventProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["EventConflictProblemDetails"]
+    "BackupExportProblemDetails": {
+      "message": string
+      "code": "backup_export_failed"
+    }
+    "BackupFile": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+    "BackupCounts": {
+      "notebooks": number
+      "notes": number
+      "challenges": number
+      "challenge_target_periods": number
+      "challenge_daily_records": number
+      "events": number
+    }
+    "BackupData": {
+      "notebooks": Array<components['schemas']["BackupNotebook"]>
+      "notes": Array<components['schemas']["BackupNote"]>
+      "challenges": Array<components['schemas']["BackupChallenge"]>
+      "challenge_target_periods": Array<components['schemas']["BackupChallengeTargetPeriod"]>
+      "challenge_daily_records": Array<components['schemas']["BackupChallengeDailyRecord"]>
+      "events": Array<components['schemas']["BackupEvent"]>
+    }
+    "BackupNotebook": {
+      "id": string
+      "name": string
+      "is_default": boolean
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupNote": {
+      "id": string
+      "notebook_id": string
+      "title": string
+      "body": string
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupChallenge": {
+      "id": string
+      "name": string
+      "description": string | null
+      "start_date": string
+      "archived_on": string | null
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupChallengeTargetPeriod": {
+      "challenge_id": string
+      "effective_from": string
+      "target_days": number
+    }
+    "BackupChallengeDailyRecord": {
+      "challenge_id": string
+      "local_date": string
+      "is_done": boolean
+      "journal": string | null
+    }
+    "BackupEvent": {
+      "id": string
+      "name": string
+      "description": string | null
+      "starts_at": string
+      "ends_at": string
+      "created_at": string
+      "updated_at": string
+    }
   }
 }
 
@@ -574,6 +647,33 @@ export interface operations {
       "403": {
         content: {
           "application/json": components['schemas']["ApiError"]
+        }
+      }
+    }
+  }
+  "exportBackup": {
+    path: "/api/v1/backup/export"
+    method: "GET"
+    parameters: Record<string, never>
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupFile"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "500": {
+        content: {
+          "application/problem+json": components['schemas']["BackupExportProblemDetails"]
         }
       }
     }
