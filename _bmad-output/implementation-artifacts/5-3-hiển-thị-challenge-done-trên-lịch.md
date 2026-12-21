@@ -1,7 +1,7 @@
 ---
 story_id: "5.3"
 title: Hiển thị challenge Done trên lịch
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 5.3: Hiển thị challenge Done trên lịch
