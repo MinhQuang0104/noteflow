@@ -17,7 +17,9 @@ const MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 const DEFAULT_TIMEOUT_MS = 120_000
 const MAX_TIMEOUT_MS = 120_000
 const EXCERPT_BYTES = 2 * 1024
-const CLASSIFICATIONS = new Set(['behavioral', 'static', 'contract', 'map'])
+/** Check classifications the executor accepts: tests of any kind are `behavioral`; type-check and lint are `static`. */
+export const CHECK_CLASSIFICATIONS = Object.freeze(['behavioral', 'static', 'contract', 'map'])
+const CLASSIFICATIONS = new Set(CHECK_CLASSIFICATIONS)
 const TRUSTED_SOURCES = new Set(['recipe', 'focused-manifest'])
 
 function isObject(value) {
