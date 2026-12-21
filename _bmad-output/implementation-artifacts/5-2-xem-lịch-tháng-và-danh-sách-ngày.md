@@ -1,7 +1,7 @@
 ---
 story_id: "5.2"
 title: Xem lịch tháng và danh sách ngày
-status: review
+status: done
 ---
 
 # Story 5.2: Xem lịch tháng và danh sách ngày
@@ -101,4 +101,5 @@ As a chủ tài khoản, I want xem month calendar và ngày đã chọn, So tha
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->

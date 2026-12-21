@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:0f6b599cc179f9ac159a1870bd1c35993099b3a6500c1230eb9a388d0dcbd634
 sprint_key: 5-2-xem-lịch-tháng-và-danh-sách-ngày
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -99,9 +99,7 @@ human_approval:
   approved_commit: "689ca63c91b0f16136a3c120b9c519e7c73d115d"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 5.2 execution plan
