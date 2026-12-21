@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as accountApi from '../../api/account'
 import * as challengesApi from '../../api/challenges'
+import * as eventsApi from '../../api/events'
 import * as notebooksApi from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
@@ -46,6 +47,7 @@ function createTestRouter() {
       { path: '/today', component: TodayView },
       { path: '/challenges/:id', component: TodayView },
       { path: '/notes', component: NotesView },
+      { path: '/calendar', component: TodayView },
     ],
   })
 }
@@ -87,6 +89,93 @@ beforeEach(() => {
     write_state: 'open',
   }
   account.status = 'ready'
+
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(emptyRange)
+})
+
+const emptyRange: eventsApi.EventRangeResult = { timezone: 'Asia/Ho_Chi_Minh', from: '2026-09-19', to: '2026-09-19', events: [] }
+
+function eventItem(id: string, name: string, startsAt: string, startLocal: string, endLocal: string): eventsApi.EventRangeItem {
+  return {
+    id,
+    name,
+    description: null,
+    starts_at: startsAt,
+    ends_at: new Date(Date.parse(startsAt) + 3_600_000).toISOString(),
+    start_local: startLocal,
+    end_local: endLocal,
+    row_version: 1,
+    local_dates: ['2026-09-19'],
+  }
+}
+
+async function mountToday() {
+  const router = createTestRouter()
+  await router.push('/today')
+  const wrapper = mount(TodayView, {
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+test('the events section follows the challenge list in reading order and keeps the challenge rows unchanged', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue({
+    ...emptyRange,
+    events: [eventItem('e1', 'Họp sáng', '2026-09-19T02:00:00Z', '2026-09-19T09:00', '2026-09-19T10:00')],
+  })
+
+  const wrapper = await mountToday()
+
+  const challengesSection = wrapper.get('#today-challenges').element
+  const eventsSection = wrapper.get('#today-events').element
+  expect(challengesSection.compareDocumentPosition(eventsSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng')
+  expect(wrapper.get('[data-testid="today-event-when"]').text()).toBe('09:00 – 10:00')
+  expect(wrapper.get(`[data-testid="today-challenge-${challenge.id}"]`).get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+  expect(wrapper.get('[data-testid="today-journal-link"]').attributes('href')).toBe(`/challenges/${challenge.id}`)
+})
+
+test('a failing events load does not disturb the challenge list', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  vi.spyOn(eventsApi, 'getEventsInRange').mockRejectedValue(new Error('Network failure'))
+
+  const wrapper = await mountToday()
+
+  expect(wrapper.get('[data-testid="today-events-error"]').text()).toContain('Không thể tải sự kiện hôm nay')
+  expect(wrapper.get('#today-challenges').text()).toContain('Đọc sách 30 phút')
+  expect(wrapper.find('#today-challenges-error').exists()).toBe(false)
+})
+
+test('a successful event mutation invalidating the events prefix refreshes the section', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(emptyRange)
+  const wrapper = await mountToday()
+  expect(wrapper.find('[data-testid="today-events-empty"]').exists()).toBe(true)
+
+  load.mockResolvedValue({
+    ...emptyRange,
+    events: [eventItem('e1', 'Mới tạo', '2026-09-19T02:00:00Z', '2026-09-19T09:00', '2026-09-19T10:00')],
+  })
+  await queryClient.invalidateQueries({ queryKey: ['events'] })
+  await flushPromises()
+
+  expect(load).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Mới tạo')
+})
+
+test('an account revision change refetches the events section', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(emptyRange)
+  await mountToday()
+  expect(load).toHaveBeenCalledTimes(1)
+
+  useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
+  await flushPromises()
+
+  expect(load).toHaveBeenCalledTimes(2)
 })
 
 test('shows the account-day challenge list with an entry point to the optional journal detail', async () => {

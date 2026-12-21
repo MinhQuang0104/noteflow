@@ -1,0 +1,195 @@
+{
+  "schema_version": 2,
+  "story_id": "5.1",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "baseline_commit": "416ed54d0db3872264a45a136bcc204a107f3e10",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda; 131 passed, 13 skipped, events.spec.ts 5 tests x laptop and phone passed"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 416ed54d0db3872264a45a136bcc204a107f3e10 --head 17e0d5890f7ccdbac5148a227c0416a13720422b --path frontend/src/components/EventDeleteDialog.vue --path frontend/src/components/EventFormDialog.vue --path frontend/src/components/__tests__/EventDeleteDialog.spec.ts --path frontend/src/components/__tests__/EventFormDialog.spec.ts --path frontend/src/router/__tests__/router.spec.ts --path frontend/src/router/index.ts --path frontend/src/views/CalendarView.vue --path frontend/src/views/__tests__/calendar.spec.ts --path tests/e2e/events.spec.ts --path tests/e2e/helpers/db-helper.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-1, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "UNMAPPED_CHANGED_PATH: all 10 changed paths are in slice B scope.paths (CalendarView, EventFormDialog, EventDeleteDialog, router, 4 unit specs, e2e events.spec.ts and db-helper.php). Each is exercised by the focused unit specs (30 tests, exit 0) or the full e2e suite (events.spec.ts passes on laptop and phone, 131 passed, 13 skipped, none of them events). Reviewed the diff baseline..checkpoint against T-5 and AC-1..AC-4: the day panel starts on the account today, the form invalidates the ['events'] key prefix, server field errors and stale-version conflicts keep the entered input, and the delete dialog does not send on cancel. No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/EventDeleteDialog.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/components/EventFormDialog.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/components/EventFormDialog.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/router/__tests__/router.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/router/__tests__/router.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "tests/e2e/events.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 14,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 15,
+      "evidence_set_digest": "022904b3342bf2662fe70d8bc0fc7a967a011cc7adf3e1feba31ca22cac33a36"
+    }
+  ],
+  "scope_digest": "sha256:aa9cbbe98996d5c223439c42cfc7254f67f7bc9504a3f6c55955533112268dbd",
+  "risk_context_digest": "sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88",
+  "reviewed_commit": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts src/components/__tests__/EventDeleteDialog.spec.ts src/router/__tests__/router.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-slice-b-specs"
+        }
+      ]
+    },
+    {
+      "obligation": "calendar.spec.ts proves /calendar renders the Calendar view, the day panel starts on account-today from the account context and not the device date, previous, next and \"Hôm nay\" change the day, the day's events are listed in time order with both dates for an event crossing midnight, a list load error shows retry instead of the empty state, and an account revision change refetches the day",
+      "evidence": [
+        {
+          "check": "frontend-slice-b-specs"
+        }
+      ]
+    },
+    {
+      "obligation": "EventFormDialog.spec.ts proves labelled name, start date, start time, end date, end time and description fields, the account timezone shown, Lưu sends one create or update with the latest base_version, a successful create or update invalidates every query under the [\"events\"] key prefix, a field error from the server appears next to its field and keeps every entered value, an end not after the start is flagged on the end field before submit, Hủy closes without a request, a stale-version response keeps the input with a notice showing the saved values, and focus is trapped and returns to the trigger on close",
+      "evidence": [
+        {
+          "check": "frontend-slice-b-specs"
+        }
+      ]
+    },
+    {
+      "obligation": "EventDeleteDialog.spec.ts proves the dialog names the event, says there is no restore, focuses \"Hủy\" by default, cancelling or Escape sends nothing and changes nothing, and confirming sends one delete and on success invalidates every query under the [\"events\"] key prefix",
+      "evidence": [
+        {
+          "check": "frontend-slice-b-specs"
+        }
+      ]
+    },
+    {
+      "obligation": "router.spec.ts proves /calendar resolves to the Calendar view and still requires authentication",
+      "evidence": [
+        {
+          "check": "frontend-slice-b-specs"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including events.spec.ts (create an event, reload and see the same local times; create an event crossing midnight and see it on both days; an end before the start shows the error and saves nothing; edit an event; cancel a delete and see no change; confirm a delete and see it gone after reload)",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

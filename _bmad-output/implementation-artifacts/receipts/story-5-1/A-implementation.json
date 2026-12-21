@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "story_id": "5.1",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "c0597f8c446d3238da7bf091dbd740d2a658c642",
+  "baseline_commit": "57ba646b196077c1f8d311e9500973bc798fee85",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "c0597f8c446d3238da7bf091dbd740d2a658c642",
+  "changed_paths_sha256": "sha256:5f283ccbd4fce772135a4f2534359a008bd38f692b0aff6254fd1d265040a89b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; full backend suite: 528 passed (3923 assertions), no warnings"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-5f4fa58accda-backend-test-1 php artisan test --filter=Event",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; 67 passed (493 assertions): EventIntervalTest, EventPersistenceTest, EventUseCasesTest, EventRangeQueryTest, EventConcurrencyTest, EventApiTest, EventContractTest"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-5f4fa58accda-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; 194 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-5f4fa58accda-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; level 6, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; OpenAPI valid"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; schema.generated.ts in sync"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; no lint errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/events.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda (PHP backend-test + PostgreSQL), Node frontend; 31 passed"
+    }
+  ]
+}

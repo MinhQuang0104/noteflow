@@ -8,6 +8,7 @@ use App\Http\Controllers\ChallengeJournalController;
 use App\Http\Controllers\ChallengeProgressController;
 use App\Http\Controllers\ChallengeTargetController;
 use App\Http\Controllers\ChallengeWeekDaysController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\FoundationHealthController;
 use App\Http\Controllers\NotebookController;
 use App\Http\Controllers\NoteController;
@@ -111,3 +112,23 @@ Route::post('/v1/notes/{id}/move', [NoteController::class, 'move'])
 Route::delete('/v1/notes/{id}', [NoteController::class, 'destroy'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('notes.destroy');
+
+Route::get('/v1/events', [EventController::class, 'index'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('events.index');
+
+Route::post('/v1/events', [EventController::class, 'store'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('events.store');
+
+Route::get('/v1/events/{id}', [EventController::class, 'show'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('events.show');
+
+Route::patch('/v1/events/{id}', [EventController::class, 'update'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('events.update');
+
+Route::delete('/v1/events/{id}', [EventController::class, 'destroy'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('events.destroy');

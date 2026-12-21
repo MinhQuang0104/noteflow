@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "story_id": "5.2",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "baseline_commit": "1ffa5986ba06afd4b6e919fca85f8db1d9d84401",
+  "subject_digest": "sha256:92c292e089fb3aeb4d5f7f0cc9e3ef0b2d2097edd5dda0ed5564d68abae3f6ff",
+  "created_from_head": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-2, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done at base 1ffa5986; frontend; vue-tsc --build clean"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-2, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done at base 1ffa5986; frontend; no findings"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-2, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done at base 1ffa5986; frontend; 3 files, 33 tests passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_26a7625f42f8",
+      "task_id": "task_8c9057cf17db",
+      "dispatch_ids": [
+        "ctx_e209251e414b"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "f7a4458cfc105f4987242cd7e1d5a5bda89ba456df3d7047de5024b307f04bb8",
+    "worker_report_sha256": "8f16916bfde5f1353a8843d9e162e9a7b7fc979f69d839cd746edf41bbff8b4c",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "1ffa5986ba06afd4b6e919fca85f8db1d9d84401",
+      "allowed": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-month.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-month.spec.ts"
+      ]
+    }
+  }
+}

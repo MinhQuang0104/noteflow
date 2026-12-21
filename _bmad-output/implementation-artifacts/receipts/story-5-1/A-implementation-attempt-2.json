@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "5.1",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "baseline_commit": "97a93eb977ace3b3cab2722b2f85a932451ad0c9",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/events.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; 34 passed (1 file)"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; no findings"
+    }
+  ]
+}

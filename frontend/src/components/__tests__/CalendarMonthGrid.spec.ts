@@ -1,0 +1,230 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import * as eventsApi from '../../api/events'
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import CalendarMonthGrid from '../CalendarMonthGrid.vue'
+
+let queryClient: QueryClient
+
+function item(id: string, localDates: string[]): eventsApi.EventRangeItem {
+  return {
+    id,
+    name: 'Sự kiện ' + id,
+    description: null,
+    starts_at: '2026-09-19T15:00:00Z',
+    ends_at: '2026-09-19T16:00:00Z',
+    start_local: '2026-09-19T22:00',
+    end_local: '2026-09-19T23:00',
+    row_version: 1,
+    local_dates: localDates,
+  }
+}
+
+function range(events: eventsApi.EventRangeItem[]): eventsApi.EventRangeResult {
+  return { timezone: 'Asia/Ho_Chi_Minh', from: '2026-08-31', to: '2026-10-12', events }
+}
+
+async function mountGrid(props: Partial<{ monthStart: string; selectedDate: string | null; today: string | null }> = {}) {
+  const wrapper = mount(CalendarMonthGrid, {
+    attachTo: document.body,
+    props: { monthStart: '2026-09-01', selectedDate: '2026-09-19', today: '2026-09-19', ...props },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+const cell = (wrapper: Awaited<ReturnType<typeof mountGrid>>, date: string) =>
+  wrapper.get(`[data-testid="calendar-day-${date}"]`)
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.restoreAllMocks()
+
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  auth.generation = 1
+
+  const account = useAccountStore()
+  account.context = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    account_date: '2026-09-19',
+    week: { start_date: '2026-09-14', end_date: '2026-09-20' },
+    account_revision: 1,
+    data_epoch: 1,
+    write_state: 'open',
+  }
+  account.status = 'ready'
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+test('shows six Monday-first weeks and loads exactly those 42 days with one request', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid()
+
+  // September 2026 starts on a Tuesday: the grid runs Monday 2026-08-31 to Sunday 2026-10-11.
+  const dates = wrapper.findAll('[data-date]').map((node) => node.attributes('data-date'))
+  expect(dates).toHaveLength(42)
+  expect(dates[0]).toBe('2026-08-31')
+  expect(dates[41]).toBe('2026-10-11')
+  expect(wrapper.findAll('tbody tr')).toHaveLength(6)
+  expect(wrapper.findAll('thead th').map((node) => node.text())).toEqual(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'])
+  expect(load).toHaveBeenCalledTimes(1)
+  // The range is half-open: 42 days from the first Monday, ending on the Monday after the last Sunday.
+  expect(load).toHaveBeenCalledWith('2026-08-31', '2026-10-12')
+  wrapper.unmount()
+})
+
+test('a month starting on Monday begins its grid on its first day', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid({ monthStart: '2026-06-01', selectedDate: null, today: null })
+
+  expect(wrapper.findAll('[data-date]')[0]?.attributes('data-date')).toBe('2026-06-01')
+  expect(load).toHaveBeenCalledWith('2026-06-01', '2026-07-13')
+  wrapper.unmount()
+})
+
+test('counts events from the server dates: a midnight crossing counts on both days, an end at midnight not on the next', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([
+    item('night', ['2026-09-19', '2026-09-20']),
+    // Ends exactly at 00:00 on the 21st: the server lists only the 20th.
+    item('to-midnight', ['2026-09-20']),
+    item('plain', ['2026-09-19']),
+  ]))
+  const wrapper = await mountGrid()
+
+  const count = (date: string) => cell(wrapper, date).find('[data-testid="calendar-day-count"]')
+  expect(count('2026-09-19').text()).toBe('2 sự kiện')
+  expect(count('2026-09-20').text()).toBe('2 sự kiện')
+  expect(count('2026-09-21').exists()).toBe(false)
+  expect(cell(wrapper, '2026-09-21').attributes('aria-label')).toContain('không có sự kiện')
+  expect(cell(wrapper, '2026-09-19').attributes('aria-label')).toContain('2 sự kiện')
+  wrapper.unmount()
+})
+
+test('exactly one day is focusable and it starts on the selected day', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid({ selectedDate: '2026-09-23' })
+
+  const tabbable = wrapper.findAll('[data-date]').filter((node) => node.attributes('tabindex') === '0')
+  expect(tabbable).toHaveLength(1)
+  expect(tabbable[0]?.attributes('data-date')).toBe('2026-09-23')
+  wrapper.unmount()
+})
+
+test('arrow keys move by day and week, Home and End within the week', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid({ selectedDate: '2026-09-23' })
+  const focused = () => document.activeElement?.getAttribute('data-date')
+  const press = async (key: string) => {
+    await wrapper.get(`[data-date="${focused()}"]`).trigger('keydown', { key })
+    await flushPromises()
+  }
+
+  ;(cell(wrapper, '2026-09-23').element as HTMLElement).focus()
+  await press('ArrowRight')
+  expect(focused()).toBe('2026-09-24')
+  await press('ArrowLeft')
+  await press('ArrowLeft')
+  expect(focused()).toBe('2026-09-22')
+  await press('ArrowDown')
+  expect(focused()).toBe('2026-09-29')
+  await press('ArrowUp')
+  await press('ArrowUp')
+  expect(focused()).toBe('2026-09-15')
+  // 2026-09-15 is a Tuesday: its week runs from Monday the 14th to Sunday the 20th.
+  await press('Home')
+  expect(focused()).toBe('2026-09-14')
+  await press('End')
+  expect(focused()).toBe('2026-09-20')
+  // Still exactly one focusable day, and it is the one that moved.
+  const tabbable = wrapper.findAll('[data-date]').filter((node) => node.attributes('tabindex') === '0')
+  expect(tabbable.map((node) => node.attributes('data-date'))).toEqual(['2026-09-20'])
+  wrapper.unmount()
+})
+
+test('Page Up and Page Down move by month and ask for that month', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid({ selectedDate: '2026-10-31', monthStart: '2026-10-01' })
+  const lastMonthChange = () => {
+    const events = wrapper.emitted('month-change') ?? []
+    return events[events.length - 1]
+  }
+
+  await cell(wrapper, '2026-10-31').trigger('keydown', { key: 'PageUp' })
+  await flushPromises()
+  // 31 October clamps to the end of September.
+  expect(lastMonthChange()).toEqual(['2026-09-01'])
+
+  await wrapper.setProps({ monthStart: '2026-09-01' })
+  await cell(wrapper, '2026-09-30').trigger('keydown', { key: 'PageDown' })
+  await flushPromises()
+  expect(lastMonthChange()).toEqual(['2026-10-01'])
+  wrapper.unmount()
+})
+
+test('Enter, Space and a tap select the day', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid()
+
+  await cell(wrapper, '2026-09-22').trigger('keydown', { key: 'Enter' })
+  await cell(wrapper, '2026-09-23').trigger('keydown', { key: ' ' })
+  await cell(wrapper, '2026-09-24').trigger('click')
+
+  expect(wrapper.emitted('select')).toEqual([['2026-09-22'], ['2026-09-23'], ['2026-09-24']])
+  wrapper.unmount()
+})
+
+test('today and the selected day carry visible text labels and accessible names, not colour alone', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid({ selectedDate: '2026-09-22', today: '2026-09-19' })
+
+  const today = cell(wrapper, '2026-09-19')
+  expect(today.text()).toContain('Hôm nay')
+  expect(today.text()).not.toContain('Đã chọn')
+  expect(today.attributes('aria-label')).toContain('hôm nay')
+  expect(today.attributes('aria-current')).toBe('date')
+
+  const selected = cell(wrapper, '2026-09-22')
+  expect(selected.text()).toContain('Đã chọn')
+  expect(selected.text()).not.toContain('Hôm nay')
+  expect(selected.attributes('aria-label')).toContain('đã chọn')
+
+  const plain = cell(wrapper, '2026-09-23')
+  expect(plain.text()).not.toContain('Hôm nay')
+  expect(plain.text()).not.toContain('Đã chọn')
+  expect(plain.attributes('aria-label')).not.toContain('hôm nay')
+  expect(wrapper.findAll('[data-testid="calendar-day-today-label"]')).toHaveLength(1)
+  expect(wrapper.findAll('[data-testid="calendar-day-selected-label"]')).toHaveLength(1)
+
+  // When one day is both, it carries both labels.
+  await wrapper.setProps({ selectedDate: '2026-09-19' })
+  expect(cell(wrapper, '2026-09-19').text()).toContain('Hôm nay')
+  expect(cell(wrapper, '2026-09-19').text()).toContain('Đã chọn')
+  wrapper.unmount()
+})
+
+test('a load error shows retry and retry loads the six weeks again', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange')
+    .mockRejectedValueOnce(new Error('Network failure'))
+    .mockResolvedValueOnce(range([item('a', ['2026-09-19'])]))
+  const wrapper = await mountGrid()
+
+  expect(wrapper.get('[data-testid="calendar-month-error"]').text()).toContain('Không thể tải sự kiện')
+  await wrapper.get('[data-testid="calendar-month-retry"]').trigger('click')
+  await flushPromises()
+
+  expect(load).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[data-testid="calendar-month-error"]').exists()).toBe(false)
+  expect(cell(wrapper, '2026-09-19').text()).toContain('1 sự kiện')
+  wrapper.unmount()
+})

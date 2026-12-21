@@ -2,26 +2,38 @@
   "schema_version": 1,
   "chain_id": "epic4-pilot",
   "approver_type": "human",
-  "approved_at": "2026-12-15T00:23:19.458Z",
-  "expires_at": "2026-12-22T00:23:19.458Z",
+  "approved_at": "2026-12-20T08:36:32.546Z",
+  "expires_at": "2026-12-27T08:36:32.546Z",
   "forbidden_review_flags": [],
   "stories": [
     {
-      "id": "4.4",
-      "sprint_key": "4-4-chuyển-và-xóa-note-an-toàn",
-      "plan_normative_digest": "sha256:d513fa1c05485ed739240909ce2be28ee981b5747ca07e055518fd4154233384",
+      "id": "5.1",
+      "sprint_key": "5-1-tạo-và-quản-lý-event-có-giờ",
+      "plan_normative_digest": "sha256:8eeb185f1a9f45e3f683b5dce746c3c1d26d74822f3d99bced5fa3006656c975",
       "budgets": {
         "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120
+        "max_minutes_per_slice": 120,
+        "max_extension_minutes_per_slice": 120
       }
     },
     {
-      "id": "4.5",
-      "sprint_key": "4-5-giải-quyết-conflict-note-và-remote-delete",
-      "plan_normative_digest": "sha256:e19f539cbb42764a01a07b8df043c6a4383be1a41a57f0e0c4d8684fb79fe374",
+      "id": "5.2",
+      "sprint_key": "5-2-xem-lịch-tháng-và-danh-sách-ngày",
+      "plan_normative_digest": "sha256:121eafaf3af1c46ce8472d0b9ccaf2c9c0b05af14f6cb1258bcb90e855b27dd5",
       "budgets": {
         "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120
+        "max_minutes_per_slice": 120,
+        "max_extension_minutes_per_slice": 120
+      }
+    },
+    {
+      "id": "5.4",
+      "sprint_key": "5-4-xem-event-trong-hôm-nay",
+      "plan_normative_digest": "sha256:e541be8f07d17849f4857aa1b2571bcf8ea40fd8d6125157d1816c7aca3b6677",
+      "budgets": {
+        "max_rework_per_slice": 3,
+        "max_minutes_per_slice": 120,
+        "max_extension_minutes_per_slice": 120
       }
     }
   ]

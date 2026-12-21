@@ -1279,6 +1279,259 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/events:
+    get:
+      operationId: listEventsInRange
+      summary: List the owner's events on a span of account-local days
+      description: >-
+        from and to are account-local dates in the account timezone, from
+        inclusive and to exclusive, with to after from and at most 42 days
+        apart; they are the only accepted query parameters. Returns the events
+        whose half-open [starts_at, ends_at) interval intersects the UTC
+        interval of those days, ordered by starts_at then id. Each event lists
+        the account-local dates it covers inside the span, computed on the
+        server, so an event that ends exactly at midnight does not belong to
+        the next day and no client converts instants to days.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Events on the requested days, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventRangeResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      operationId: createEvent
+      summary: Create a timed event
+      description: >-
+        start_local and end_local are account-local date-times with minute
+        precision (YYYY-MM-DDTHH:MM) in the account timezone; the server turns
+        them into UTC instants. A local time that does not exist in that
+        timezone is a field error; an ambiguous one takes the earlier instant.
+        The end must be after the start, reported on end_local; an event may
+        cross midnight. The name is trimmed and required with at most 200
+        characters; the description is trimmed, optional, at most 5000
+        characters, and a blank one is stored as null. There is no all-day,
+        recurrence or reminder. An identical command replays its stored
+        acknowledgement; a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Event created or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/StateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/events/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEvent
+      summary: Read one event of the owner
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: The event
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      operationId: updateEvent
+      summary: Replace the name, start, end and description of an event
+      description: >-
+        Applies the createEvent field rules. base_version is the row_version
+        the client last saw; a stale one is a version_conflict carrying the
+        current event, without changing data. A real change advances
+        row_version and account_revision once; an update without a real change
+        keeps them. An identical command replays its stored acknowledgement; a
+        reused command ID with a different payload is rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventRequest'
+      responses:
+        '200':
+          description: Event updated, unchanged, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/EventProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: deleteEvent
+      summary: Permanently delete an event
+      description: >-
+        Sent only after the owner confirms. The command travels in the JSON
+        body. The event row is removed: there is no trash, restore or
+        soft-delete state. A stale base_version is a version_conflict carrying
+        the current event, without deleting. A real delete advances
+        account_revision once; an identical command replays its stored
+        acknowledgement and a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteEventRequest'
+      responses:
+        '200':
+          description: Event deleted or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDeletionResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/EventProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
 components:
   securitySchemes:
     sanctumCookie:
@@ -1374,6 +1627,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/NoteUpdateProblemDetails'
+    EventProblemDetails:
+      description: Event update or delete version conflict, or state problem
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/EventProblemDetails'
     NoteCreateValidationError:
       description: >-
         Request validation failed, or the note would be empty (note_empty, as
@@ -2890,3 +3152,275 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/NoteSearchResult'
+    Event:
+      type: object
+      additionalProperties: false
+      description: >-
+        A single timed event. starts_at and ends_at are UTC instants of the
+        half-open interval [starts_at, ends_at), with ends_at after starts_at.
+        start_local and end_local are the same instants in the account
+        timezone with minute precision; clients display them and never convert
+        instants with the device timezone.
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - start_local
+        - end_local
+        - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        start_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        end_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        row_version:
+          type: integer
+          minimum: 1
+    EventRangeItem:
+      type: object
+      additionalProperties: false
+      description: >-
+        An Event on the requested span with the account-local dates its
+        interval covers inside that span, in order.
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - start_local
+        - end_local
+        - row_version
+        - local_dates
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        start_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        end_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        row_version:
+          type: integer
+          minimum: 1
+        local_dates:
+          type: array
+          minItems: 1
+          maxItems: 42
+          items:
+            type: string
+            format: date
+    EventRangeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - timezone
+        - from
+        - to
+        - events
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA account timezone the days and local times use.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRangeItem'
+    EventResult:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+    EventMutationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+        - account_revision
+        - data_epoch
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+        account_revision:
+          type: integer
+          minimum: 0
+        data_epoch:
+          type: integer
+          minimum: 1
+    CreateEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - name
+        - start_local
+        - end_local
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          description: Trimmed by the server; required with at most 200 characters after trimming.
+        description:
+          type: string
+          nullable: true
+          description: Trimmed by the server; at most 5000 characters; blank or null means no description.
+        start_local:
+          type: string
+          description: Account-local start, YYYY-MM-DDTHH:MM.
+        end_local:
+          type: string
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start.
+    UpdateEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+        - name
+        - description
+        - start_local
+        - end_local
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the event.
+        name:
+          type: string
+          description: Trimmed by the server; required with at most 200 characters after trimming.
+        description:
+          type: string
+          nullable: true
+          description: Trimmed by the server; at most 5000 characters; blank or null clears it.
+        start_local:
+          type: string
+          description: Account-local start, YYYY-MM-DDTHH:MM.
+        end_local:
+          type: string
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start.
+    DeleteEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the event.
+    EventDeletionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_event_id
+        - account_revision
+        - data_epoch
+      properties:
+        deleted_event_id:
+          type: string
+          format: uuid
+        account_revision:
+          type: integer
+          minimum: 1
+        data_epoch:
+          type: integer
+          minimum: 1
+    EventConflictProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - resource_id
+        - current_version
+        - current_snapshot
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - version_conflict
+        resource_id:
+          type: string
+          format: uuid
+        current_version:
+          type: integer
+          minimum: 1
+          description: The row_version of the current event.
+        current_snapshot:
+          $ref: '#/components/schemas/Event'
+    EventProblemDetails:
+      oneOf:
+        - $ref: '#/components/schemas/StateProblemDetails'
+        - $ref: '#/components/schemas/EventConflictProblemDetails'
