@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "story_id": "5.3",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "f9cfd31955d883ca32b19460ee3521790d16f557",
+  "baseline_commit": "62338ec611a9eaa61ed90e8f1f57fbb57947d3e2",
+  "subject_digest": "sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3",
+  "created_from_head": "f9cfd31955d883ca32b19460ee3521790d16f557",
+  "changed_paths_sha256": "sha256:0d0542a4097ac165a9ea8223f198a80a42e3aea3ed74628a6d08395ac02a4856",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; full backend suite: 546 passed (4030 assertions), including CompletionRangeApiTest, CompletionRangeQueryTest, CompletionRangeContractTest"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-098ad8f2132b-backend-test-1 php artisan test --filter=CompletionRange",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; 18 passed (107 assertions) after the pint and phpstan fixes"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-098ad8f2132b-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; 199 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-098ad8f2132b-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; openapi.yaml valid"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; schema.generated.ts in sync"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test container noteflow-test-098ad8f2132b-backend-test-1 (PHP/PostgreSQL), Node 24 frontend; 43 passed"
+    }
+  ]
+}

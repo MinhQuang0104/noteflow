@@ -25,7 +25,7 @@ risk:
   flags: [public_contract, time_invariant]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -42,6 +42,14 @@ slices:
       - CompletionRangeQueryTest proves the span uses the account timezone and not the server or device timezone, from is inclusive and to exclusive, a Done record and a backfilled Done record appear on their account-local date, a record with is_done false and a day without a record do not, an undo removes the record from the next read, an archived challenge's Done days up to its archive date still appear, events never appear, the order is local_date then challenge name then challenge_id, and another owner's records never appear
       - CompletionRangeApiTest and CompletionRangeContractTest cover guest 401, a span over 42 days, to not after from and malformed dates as field problems, an empty span result, and every success and problem response against the OpenAPI schemas
       - challenges.spec.ts proves the client sends from and to, parses the items, uses a query key under the ["challenges"] prefix, and surfaces a field problem
+    baseline_commit: 62338ec611a9eaa61ed90e8f1f57fbb57947d3e2
+    checkpoint_commit: f9cfd31955d883ca32b19460ee3521790d16f557
+    subject_digest: sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3
+    changed_paths_sha256: sha256:0d0542a4097ac165a9ea8223f198a80a42e3aea3ed74628a6d08395ac02a4856
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-5-3/A-implementation.json
+        digest: sha256:5462b8bab0c4873bbdcd63277cfc626729164a51d12ac9de589eafc52773850b
   - id: B
     status: pending
     task_refs: [T-3, T-4]
@@ -63,7 +71,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
