@@ -1,0 +1,106 @@
+---
+schema_version: 2
+story_id: "6.3"
+story:
+  path: _bmad-output/implementation-artifacts/6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử.md
+  normative_digest: sha256:8b6414963634b88fa522962172ff6fc48b5080499d350470ebf29bef9253859a
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:b08a683dd1b31c6256fd827afc988fa4c7d50212e10b8fbb1b52cbab49da4a5c
+sprint_key: 6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:8b6414963634b88fa522962172ff6fc48b5080499d350470ebf29bef9253859a
+  approved_at: 2026-12-21
+readiness:
+  status: READY
+  story_normative_digest: sha256:8b6414963634b88fa522962172ff6fc48b5080499d350470ebf29bef9253859a
+  dependency_sprint_keys: [6-2-kiểm-tra-backup-trước-xác-nhận-import]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, migration, destructive, concurrency, idempotency, public_contract]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [migration, destructive, concurrency, idempotency]
+    scope:
+      paths: [backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php, backend/app/Modules/Backup/Domain/ImportOperation.php, backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php, backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php, backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php, backend/app/Modules/Backup/Application/StartRestoreUseCase.php, backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php, backend/app/Modules/Backup/Application/ReconcileImportOperation.php, backend/app/Providers/AppServiceProvider.php, backend/config/backup.php, backend/tests/Feature/BackupImportOperationPersistenceTest.php, backend/tests/Feature/BackupRestoreTest.php, backend/tests/Feature/BackupRestoreFailureTest.php, backend/tests/Feature/BackupRestoreConcurrencyTest.php, backend/tests/Feature/BackupImportReconciliationTest.php, backend/tests/Feature/BackupRoundTripTest.php]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - BackupImportOperationPersistenceTest proves PostgreSQL rejects an unknown status, a second pending operation of the same owner, write_state importing without an active operation, an active operation of another owner and a write_state outside open and importing
+      - BackupRestoreTest proves the start step commits the pending operation, write_state importing and the active operation before the replacement begins (observed from a second connection through the fault port), that a stale data_epoch, a write_state other than open, a fingerprint that differs from the file and an invalid file are rejected with no operation and no fence, and that a successful replacement leaves exactly the snapshot's facts, one default notebook, every version at 1, the snapshot timezone, data_epoch and account_revision each one higher, the operation succeeded with to_epoch and finished_at, no active operation and write_state open
+      - BackupRestoreFailureTest injects a failure after the deletes and a constraint violation inside the replacement and proves the previous facts, data_epoch and account_revision are unchanged, the operation is failed with a safe error code, the fence is reopened only by the locked failure step, and a new restore can then succeed
+      - BackupRestoreConcurrencyTest proves a product write that holds the account lock finishes before the fence is set, a write that arrives while the fence is set is refused with write_fence_active and changes nothing, a second restore while one is pending is refused, and two starts with the same operation ID leave one operation
+      - BackupImportReconciliationTest proves a pending operation with a live lease stays pending, an expired one is marked failed (restore_interrupted) and the fence reopened only after the account lock is taken and the operation re-read as pending, reconciliation waits while a replacement holds the lock and then sees succeeded, and a late replacement whose operation was reconciled stops without writing
+      - BackupRoundTripTest exports a seeded dataset (notebooks, notes, active and archived challenges with target changes, Done, undone and journal-only records, events crossing midnight, a non-default timezone), restores it over a different dataset, exports again and proves the data section and payload_sha256 are identical, and that challenge progress, current, longest and archived streaks, the week history, the event day range and note search return the same results as before
+  - id: B
+    status: pending
+    task_refs: [T-4]
+    depends_on: [A]
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency, idempotency, public_contract]
+    scope:
+      paths: [backend/app/Http/Controllers/BackupImportController.php, backend/app/Http/Controllers/AccountContextController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Feature/BackupImportApiTest.php, backend/tests/Feature/WriteFenceTest.php, backend/tests/Feature/AccountContextTest.php, backend/tests/Contract/BackupImportContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/backup.ts, frontend/src/api/__tests__/backup.spec.ts, frontend/src/api/__tests__/account.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts src/api/__tests__/account.spec.ts in frontend
+      - BackupImportApiTest covers guest 401, a successful import returning succeeded with the new data_epoch and account_revision, a replay of the same operation_id and fingerprint returning the same operation without a second restore, a different fingerprint under the same operation_id as idempotency_key_reused, stale_data_epoch, import_in_progress while another operation is pending, backup_invalid, backup_too_large, GET of an unknown or another owner's operation as not found, GET of a succeeded, failed and interrupted operation, and no backup content in the log
+      - WriteFenceTest sets write_state importing with an active operation and proves every product mutation endpoint (challenge create, update, archive, completion, journal, pending target set and cancel; notebook create, update and delete; note create, update, move and delete; event create, update and delete) returns 423 write_fence_active and leaves facts and account_revision unchanged, while every read endpoint still answers
+      - AccountContextTest proves active_import_operation_id is null when open and the operation ID while importing
+      - BackupImportContractTest checks every success and problem response of both endpoints and the extended account context against the OpenAPI schemas
+      - backup.spec.ts and account.spec.ts prove the import client sends operation_id, data_epoch, fingerprint and the file unchanged, the status client reads an operation by ID, a network failure is reported as an unknown outcome and not as failed, and an account context without active_import_operation_id still parses
+      - tests/e2e/helpers/db-helper.php reset deletes the owner's import operations and restores write_state open with no active operation (inspected in the diff; the full e2e suite is run by Story 6.4)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 6.3 execution plan
+
+Slice A (Lead) builds restore in the Backup module without HTTP: the
+backup_import_operations table and the active operation on account_states,
+the start step that commits the operation and the write fence, the
+replacement transaction that swaps every fact and opens the fence in the same
+commit, the locked failure step, reconciliation of an interrupted operation,
+and the round-trip proof through the Story 6.1 export. Slice B (Lead) exposes
+it: POST /v1/backup/imports and GET /v1/backup/imports/{operationId}, the
+account context field, a fence proof across every product mutation, the
+contract and the typed client. Both slices are HIGH, so they take the AI or
+owner review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-12-21:
+restore runs synchronously inside the confirm request (start step committed
+first, then the replacement), so no queue worker is added; the confirm request
+carries the file again with the preflight fingerprint and the server
+revalidates it; the operation ID is generated by the client so a lost response
+can be queried and a resend replays instead of restoring twice; the lease is
+120 seconds (config backup.restore_lease_seconds) and reconciliation runs when
+the status is read; versions restart at 1 under the new epoch; the backup
+module writes every product table directly inside one transaction, the
+orchestration exception ARCHITECTURE-PROPOSAL declares for backup;
+active_import_operation_id is nullable and not required in the OpenAPI
+schema, so existing client mocks of the account context stay valid.
+
+Sequencing: slice A adds a migration and slice B edits contracts/openapi.yaml,
+backend/routes/api.php and frontend/src/api/schema.generated.ts after Story
+6.2. The full e2e suite is not an obligation here because no UI changes;
+Story 6.4 runs it with the restore journey.
+
+No feature map is added: the slices are verified by the obligations above, and
+any changed path outside a recipe is disclosed at finalization as before.
