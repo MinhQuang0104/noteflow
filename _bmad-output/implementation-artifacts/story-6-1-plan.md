@@ -25,7 +25,7 @@ risk:
   flags: [security, public_contract]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -44,6 +44,14 @@ slices:
       - BackupExportTest proves the snapshot holds every notebook, note, challenge (active and archived), target period, daily record (Done, undone with a journal, journal only) and event of the owner with the timezone, holds no other owner's data, holds no users, sessions, tokens, revision, epoch, write state, ledger, operation or version fields, reads in one REPEATABLE READ read-only transaction (a write committed by another connection after the export transaction started is absent), uses one time context for exported_at and the file name, is accepted by the validator, and leaves account_revision unchanged
       - BackupExportApiTest and BackupExportContractTest cover guest 401, the attachment headers and file name in the account-local date, Cache-Control private, no-store, a forced reader or validator failure returning backup_export_failed with no snapshot body, no payload in the log, and every success and problem response against the OpenAPI schemas
       - backup.spec.ts proves the client returns a file only for a complete response with format "noteflow-backup" and schema_version 1, and rejects a problem response, a truncated or unparsable body and a wrong format marker without returning a file
+    baseline_commit: d911df2fb50d7024de2a14d834411ba1fe2b3f2c
+    checkpoint_commit: 74e27585cabd511ef101bd86847c4a59a58961db
+    subject_digest: sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab
+    changed_paths_sha256: sha256:0786a6c364d2eb426bf9ee52041fe08c96537abf523be245d12a5f56ff9d4ff1
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-6-1/A-implementation.json
+        digest: sha256:6c62cd68597b2c11b3875fef452176a2fa86b3b48db8681214b3243eb85b8b98
   - id: B
     status: pending
     task_refs: [T-4]
@@ -64,7 +72,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
