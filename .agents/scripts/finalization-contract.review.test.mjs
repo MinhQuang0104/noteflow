@@ -122,3 +122,26 @@ test('a changed test file the verifier left soft is accounted for only by the re
   // Only a predicate returning exactly true counts.
   assert.equal(inferCanonicalApplicability(aggregate, paths, { soft: () => 'yes' }), null)
 })
+
+test('a changed file covered only by derived recipe coverage is accounted for (Story 5.3 A)', async () => {
+  const { testPathClassifier } = await import('./scope-policy.mjs')
+  // Shape of the Story 5.3 slice A verification: the new use case is derived-covered by challenges-backend, so it is in
+  // coveredPaths (and derived_coverage) but in neither matchedPaths nor unmatchedPaths.
+  const useCase = 'backend/app/Modules/Challenges/Application/UseCases/GetCompletionsInRangeQuery.php'
+  const paths = ['backend/app/Http/Controllers/ChallengeCompletionRangeController.php', useCase, 'backend/routes/api.php',
+    'backend/tests/Feature/CompletionRangeApiTest.php', 'contracts/openapi.yaml', 'frontend/src/api/challenges.ts'].sort()
+  const aggregate = {
+    schema_version: 2, featureId: null, changedPaths: paths,
+    matchedPaths: ['backend/routes/api.php', 'contracts/openapi.yaml', 'frontend/src/api/challenges.ts'],
+    coveredPaths: [useCase, 'backend/routes/api.php', 'contracts/openapi.yaml', 'frontend/src/api/challenges.ts'],
+    unmatchedPaths: ['backend/app/Http/Controllers/ChallengeCompletionRangeController.php'],
+    derived_coverage: [{ path: useCase, recipe: 'challenges-backend' }],
+    recipes: [{ featureId: 'challenge-list' }, { featureId: 'challenges-backend' }],
+  }
+  const soft = testPathClassifier({ sliceFlags: ['public_contract', 'time_invariant'] })
+  assert.equal(inferCanonicalApplicability(aggregate, paths, { soft }), 'APPLICABLE')
+  // Without the covered path the use case is unaccounted, as before the fix.
+  assert.equal(inferCanonicalApplicability({ ...aggregate, coveredPaths: [] }, paths, { soft }), null)
+  // A covered path outside the changed paths is invalid provenance.
+  assert.equal(inferCanonicalApplicability({ ...aggregate, coveredPaths: [...aggregate.coveredPaths, 'outside.ts'] }, paths, { soft }), null)
+})
