@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:0878cf1dfffb65a2c953bfb0758c7c85d3e46d1106e6fa8fcafee66fcc9638c0
 sprint_key: 5-4-xem-event-trong-hôm-nay
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -83,10 +83,24 @@ finalization:
   implementation_commit_set_digest: sha256:7980246fdbf0226ec8fe403527871f52ee64b7be9a38e9d678eb2be94a6f76a0
   final_scoped_tree_digest: sha256:3948c417c248a1fdd54c4f7a370e8508b723456711b9eb16275c349fafe070db
   prepared_from_head: 56a9040515553a1dca0a26d56c663ac2461fb36b
-human_approval: null
-next_action:
-  kind: complete_story
-  target: story
+human_approval:
+  schema_version: 1
+  story_id: "5.4"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-21T12:23:25.715Z"
+  story_normative_digest: "sha256:e541be8f07d17849f4857aa1b2571bcf8ea40fd8d6125157d1816c7aca3b6677"
+  finalization_receipt_digest: "sha256:535e8668c819722d6dc2182cd1a21edeaf6e9e6d11e46ea14cea77a7c8d6c86d"
+  done_gate_summary_digest: "sha256:80350b10fab5e10a68b07df1219d2d8827edc8638b2945c094036400efd93b10"
+  scope_paths_digest: "sha256:77fc486d2a69c81d4ad62c5309319181b43445d61ad7a266e5819faebc5c2f0b"
+  implementation_commit_set_digest: "sha256:7980246fdbf0226ec8fe403527871f52ee64b7be9a38e9d678eb2be94a6f76a0"
+  final_scope_digest: "sha256:3948c417c248a1fdd54c4f7a370e8508b723456711b9eb16275c349fafe070db"
+  final_scoped_tree_digest: "sha256:3948c417c248a1fdd54c4f7a370e8508b723456711b9eb16275c349fafe070db"
+  approved_review_head: "4bf22f9b56c4519633a283d35ee6ea7d9c5f7bf8"
+  approved_commit: "4bf22f9b56c4519633a283d35ee6ea7d9c5f7bf8"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 5.4 execution plan
