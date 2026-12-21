@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { promoteChain, recordComplete, rejectStory, revokeChain } from './v4-chain.mjs'
+import { mergeSprintStatusLines, promoteChain, recordComplete, rejectStory, revokeChain } from './v4-chain.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH, loadChainCoverage, readAnyProvisionalRecord, readChainRevocations } from './v4-chain-authorization.mjs'
 
 // Night chain C5: record-complete, promote, reject and revoke on a temporary repository with a real chain worktree.
@@ -20,11 +20,13 @@ function git(cwd, ...args) {
   return result.stdout.trim()
 }
 const write = (cwd, file, text) => { mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true }); writeFileSync(path.join(cwd, file), text) }
-const sprint = states => `development_status:\n  # keys\n${Object.entries(states).map(([id, state]) => `  ${key(id)}: ${state}\n  # sep ${id}\n`).join('')}`
+// `adjacent` writes the keys on consecutive lines, as the real sprint-status.yaml does (git then sees neighbouring edits as one conflict).
+const sprint = (states, adjacent = false) =>
+  `development_status:\n  # keys\n${Object.entries(states).map(([id, state]) => `  ${key(id)}: ${state}\n${adjacent ? '' : `  # sep ${id}\n`}`).join('')}`
 const planText = (id, deps = []) => `---\nsprint_key: "${key(id)}"\nreadiness:\n  dependency_sprint_keys: [${deps.map(dep => `"${key(dep)}"`).join(', ')}]\n---\n`
 
 // develop with Plans for the Stories; branch `chain` (own worktree) carrying the authorization.
-function setup(t, stories = { '9.1': [], '9.2': ['9.1'], '9.3': [] }) {
+function setup(t, stories = { '9.1': [], '9.2': ['9.1'], '9.3': [] }, { adjacent = false } = {}) {
   const holder = mkdtempSync(path.join(tmpdir(), 'v4-chain-c5-'))
   const root = path.join(holder, 'main')
   mkdirSync(root)
@@ -32,7 +34,7 @@ function setup(t, stories = { '9.1': [], '9.2': ['9.1'], '9.3': [] }) {
   git(root, 'init', '-q', '-b', 'develop')
   for (const [name, value] of [['user.name', 'Test'], ['user.email', 'test@example.invalid'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) git(root, 'config', name, value)
   const ids = Object.keys(stories)
-  write(root, SPRINT, sprint(Object.fromEntries(ids.map(id => [id, 'backlog']))))
+  write(root, SPRINT, sprint(Object.fromEntries(ids.map(id => [id, 'backlog'])), adjacent))
   for (const id of ids) write(root, plan(id), planText(id, stories[id]))
   git(root, 'add', '-A'); git(root, 'commit', '-qm', 'base')
   const worktree = path.join(holder, 'chain')
@@ -165,6 +167,73 @@ test('promote refuses a target that would carry a Story that is only PROVISIONAL
   const refused = promoteChain(f.root, { through: '9.1', push: () => assert.fail('no push'), openPr: () => assert.fail('no pr') })
   assert.deepEqual([refused.status, refused.reasons, refused.story], ['BLOCKED', ['UNFINISHED_STORY_BELOW_TARGET'], '9.3'])
   assert.equal(git(f.root, 'branch', '--list', 'promote/*'), '')
+})
+
+test('mergeSprintStatusLines takes each side\'s own key change and refuses a real conflict or a changed structure', () => {
+  const base = 'development_status:\n  a-s: review\n  b-s: ready-for-dev\n  c-s: ready-for-dev\n'
+  const ours = 'development_status:\n  a-s: review\n  b-s: done\n  c-s: done\n'
+  const theirs = 'development_status:\n  a-s: done\n  b-s: ready-for-dev\n  c-s: ready-for-dev\n'
+  assert.equal(mergeSprintStatusLines(base, ours, theirs), 'development_status:\n  a-s: done\n  b-s: done\n  c-s: done\n')
+  assert.equal(mergeSprintStatusLines(base.replaceAll('\n', '\r\n'), ours.replaceAll('\n', '\r\n'), theirs.replaceAll('\n', '\r\n')),
+    'development_status:\r\n  a-s: done\r\n  b-s: done\r\n  c-s: done\r\n')
+  // Both sides changed the same key differently.
+  assert.equal(mergeSprintStatusLines(base, ours, base.replace('b-s: ready-for-dev', 'b-s: review')), null)
+  // A line the Story side changed is not a key line, or names a different key.
+  assert.equal(mergeSprintStatusLines(base, ours, base.replace('development_status:', 'other:')), null)
+  assert.equal(mergeSprintStatusLines(base, ours, base.replace('a-s: review', 'z-s: done')), null)
+  // A line added or removed on either side.
+  assert.equal(mergeSprintStatusLines(base, ours, theirs + '  d-s: backlog\n'), null)
+  assert.equal(mergeSprintStatusLines(base, ours.replace('  c-s: done\n', ''), theirs), null)
+})
+
+test('completions out of chain order on adjacent sprint keys: record-complete merges sprint-status by line and promote targets the latest completion (Epic 5)', t => {
+  const f = setup(t, { '9.1': [], '9.2': [], '9.3': [] }, { adjacent: true })
+  const one = f.finish('9.1')
+  const two = f.finish('9.2')
+  const three = f.finish('9.3')
+  // Morning: 9.2 and 9.3 complete first, 9.1 last. Each completion edits a key next to one the chain changed since.
+  for (const [id, info] of [['9.2', two], ['9.3', three], ['9.1', one]]) {
+    f.complete(id, info)
+    const result = recordComplete(f.root, { storyId: id, now: FIXED })
+    assert.equal(result.status, 'COMPLETED', `${id}: ${JSON.stringify(result)}`)
+    assert.equal(result.merged, true)
+    assert.equal(git(f.worktree, 'log', '-1', '--format=%B'), `chore(chain): complete Story ${id}`)
+    assert.equal(git(f.worktree, 'rev-list', '--parents', '-1', 'HEAD').split(' ').length, 3)
+    assert.equal(git(f.worktree, 'status', '--porcelain'), '')
+  }
+  assert.match(readFileSync(path.join(f.worktree, SPRINT), 'utf8'), /9-1-s: done\n {2}9-2-s: done\n {2}9-3-s: done\n/)
+  const oneMerge = f.record('9.1').completion_merge_commit
+  const calls = []
+  const push = (root, branch) => calls.push(['push', branch])
+  const openPr = (root, args) => { calls.push(['pr', args]); return 'https://github.com/example/repo/pull/8' }
+  // Through the last Story: 9.3's own completion merge has 9.1 still in review, so the target is 9.1's later one.
+  const all = promoteChain(f.root, { through: '9.3', push, openPr })
+  assert.equal(all.status, 'PROMOTED', JSON.stringify(all))
+  assert.deepEqual([all.commit, all.stories, all.carried], [oneMerge, ['9.1', '9.2', '9.3'], []])
+  assert.equal(calls[1][1].title, 'chain: promote through 9.3')
+  assert.match(calls[1][1].body, /the completion merge of Story 9\.1\./)
+  // Through the first Story: 9.2 and 9.3 were completed below its completion merge and ride along, named in the PR.
+  calls.length = 0
+  const first = promoteChain(f.root, { through: '9.1', push, openPr })
+  assert.equal(first.status, 'PROMOTED', JSON.stringify(first))
+  assert.deepEqual([first.branch, first.commit, first.stories, first.carried], ['promote/9.1', oneMerge, ['9.1', '9.2', '9.3'], ['9.2', '9.3']])
+  assert.equal(calls[1][1].title, 'chain: promote Stories 9.1, 9.2, 9.3')
+  assert.match(calls[1][1].body, /- Story 9\.2 \(9-2-s\)\n- Story 9\.3 \(9-3-s\)\n\nStories 9\.2, 9\.3 come after 9\.1/)
+})
+
+test('record-complete still aborts when sprint-status conflicts on the same key', t => {
+  const f = setup(t, { '9.1': [], '9.2': [] }, { adjacent: true })
+  const one = f.finish('9.1')
+  f.complete('9.1', one)
+  // The chain moved 9.1's own key meanwhile (not something the driver does; stands in for any same-line conflict).
+  f.setState('9.1', 'in-progress')
+  git(f.worktree, 'add', '-A'); git(f.worktree, 'commit', '-qm', 'chain edits 9.1 key')
+  const tip = git(f.worktree, 'rev-parse', 'HEAD')
+  const refused = recordComplete(f.root, { storyId: '9.1' })
+  assert.deepEqual([refused.status, refused.reasons], ['BLOCKED', ['CHAIN_MERGE_CONFLICT']])
+  assert.equal(git(f.worktree, 'rev-parse', 'HEAD'), tip)
+  assert.equal(git(f.worktree, 'status', '--porcelain'), '')
+  assert.equal(f.record('9.1').state, 'PROVISIONAL_DONE')
 })
 
 test('reject reverts the Story and its dependents in reverse chain order and leaves independent Stories alone', t => {

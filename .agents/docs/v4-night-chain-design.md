@@ -362,9 +362,15 @@ Deviations from the sections above, as built:
   anchor commit the `chain-revocations.json` blob at the chain tip must be unchanged, else the run stops (`CHAIN_REVOCATIONS_CHANGED`).
 - `PROVISIONAL_DONE` records live in `<git-common-dir>/noteflow-v4-runs/provisional/<id>.json` (not committed) and keep a `history`;
   states are `PROVISIONAL_DONE`, `COMPLETED`, `REJECTED`, `NEEDS_REDO`.
-- `promote` branches at the completion merge commit itself and refuses while any Story that is only `PROVISIONAL_DONE` sits below it
-  on the linear chain. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories
-  are merged, or all earlier Stories are completed.
+- `promote --through <id>` branches at the latest completion merge among the Stories up to `<id>` (completions can land out of chain
+  order: Epic 5 completed 5.2 and 5.4 before 5.1) and refuses while any Story that is only `PROVISIONAL_DONE` sits below it on the
+  linear chain. Later Stories already `COMPLETED` below that commit ride along; the pull request names them and its title lists every
+  Story. One-at-a-time promotion therefore works only when completion merges come in chain order before later Stories are merged, or
+  all earlier Stories are completed.
+- `record-complete` merges `--no-ff`; when the only conflict is `sprint-status.yaml` (in a chain it almost always is: the Story moves
+  its own key to `done` next to keys the chain moved for later Stories), it merges that file by line, each side keeping the key lines
+  it changed, and commits with the plain message. Same-line conflicts, changed structure and any other conflicted file still abort
+  with `CHAIN_MERGE_CONFLICT`. The merge commit must show the Story `done`, else it is rolled back (`CHAIN_MERGE_NOT_DONE`).
 - `reject` is all or nothing and refuses a Story that is already `COMPLETED`; it leaves the old Story worktrees and branches in place
   and lists them (`cleanup`), because the driver parks a Story whose worktree still exists.
 - Phase boundaries (PR #36) apply to chain Stories: the driver passes `--session` and resumes a fresh driver session at

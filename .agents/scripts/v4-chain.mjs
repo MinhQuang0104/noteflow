@@ -150,8 +150,50 @@ const chainOrderPlan = (root, ref, id) => {
 }
 const storyOfKey = key => key.split('-').slice(0, 2).join('.')
 
+const SPRINT_STATUS_PATH = '_bmad-output/implementation-artifacts/sprint-status.yaml'
+const SPRINT_LINE = /^( {2}[^\s:#]+:)\s*([^\s#]+)\s*$/
+
+/**
+ * Three-way merge of sprint-status.yaml by line, for the conflict every chain completion hits: the Story branch moved its own
+ * key to `done` while the chain moved the neighbouring keys of later Stories (git sees adjacent edits as one conflict). The
+ * three versions must have the same lines in the same order, differing only in the values of key lines; each line takes the
+ * side that changed it. Returns the merged text, or null when both sides changed the same line differently or the structure
+ * differs (then the caller aborts as before).
+ */
+export function mergeSprintStatusLines(base, ours, theirs) {
+  const split = text => text.replaceAll('\r\n', '\n').split('\n')
+  const [b, o, t] = [split(base), split(ours), split(theirs)]
+  if (o.length !== b.length || t.length !== b.length) return null
+  const merged = []
+  for (let index = 0; index < b.length; index += 1) {
+    const [lb, lo, lt] = [b[index], o[index], t[index]]
+    if (lo === lt || lt === lb) { merged.push(lo); continue }
+    if (lo === lb) {
+      const [kb, kt] = [lb.match(SPRINT_LINE), lt.match(SPRINT_LINE)]
+      if (!kb || !kt || kb[1] !== kt[1]) return null
+      merged.push(lt); continue
+    }
+    return null
+  }
+  return merged.join(ours.includes('\r\n') ? '\r\n' : '\n')
+}
+
+/** After a failed `git merge`, resolves it when sprint-status.yaml is the only conflicted file and merges by line. */
+function resolveSprintStatusConflict(chainRoot) {
+  const conflicted = git(chainRoot, 'diff', '--name-only', '--diff-filter=U').stdout.split(/\r?\n/).filter(Boolean)
+  if (conflicted.length !== 1 || conflicted[0] !== SPRINT_STATUS_PATH) return false
+  // Raw stage contents: git() trims its output, which would change the first and last lines.
+  const stage = n => spawnSync('git', ['show', `:${n}:${SPRINT_STATUS_PATH}`], { cwd: chainRoot, encoding: 'utf8', windowsHide: true, timeout: 120000 })
+  const [base, ours, theirs] = [stage(1), stage(2), stage(3)]
+  if ([base, ours, theirs].some(item => item.error || item.status !== 0)) return false
+  const merged = mergeSprintStatusLines(base.stdout, ours.stdout, theirs.stdout)
+  if (merged === null) return false
+  writeFileSync(path.join(chainRoot, SPRINT_STATUS_PATH), merged)
+  return git(chainRoot, 'add', '--', SPRINT_STATUS_PATH).status === 0
+}
+
 function sprintStateAt(root, ref, key) {
-  const shown = git(root, 'show', `${ref}:_bmad-output/implementation-artifacts/sprint-status.yaml`)
+  const shown = git(root, 'show', `${ref}:${SPRINT_STATUS_PATH}`)
   if (shown.status !== 0) return null
   const section = shown.stdout.replaceAll('\r\n', '\n').split(/^development_status:\s*$/m)[1] ?? ''
   const matches = [...section.matchAll(/^ {2}([^\s:#]+):\s*([^\s#]+)\s*$/gm)].filter(item => item[1] === key)
@@ -220,10 +262,17 @@ export function recordComplete(root, { storyId, now = new Date() } = {}) {
     let merged = false
     if (!merge) {
       if (isAncestor(tip, context.tip)) refuse('BLOCKED', 'CHAIN_MERGE_NOT_FOUND')
-      const result = git(context.chainRoot, 'merge', '--no-ff', '-m', `chore(chain): complete Story ${storyId}`, record.branch)
-      if (result.status !== 0) { git(context.chainRoot, 'merge', '--abort'); refuse('BLOCKED', 'CHAIN_MERGE_CONFLICT', { detail: (result.stdout + result.stderr).split(/\r?\n/).slice(0, 3).join(' | ') }) }
+      const message = `chore(chain): complete Story ${storyId}`
+      const result = git(context.chainRoot, 'merge', '--no-ff', '-m', message, record.branch)
+      if (result.status !== 0) {
+        // The usual conflict is sprint-status.yaml alone (adjacent keys of later Stories); merge it by line and commit with
+        // the plain message (no "# Conflicts" lines). Anything else aborts as before.
+        const resolved = resolveSprintStatusConflict(context.chainRoot) && git(context.chainRoot, 'commit', '-q', '-m', message).status === 0
+        if (!resolved) { git(context.chainRoot, 'merge', '--abort'); refuse('BLOCKED', 'CHAIN_MERGE_CONFLICT', { detail: (result.stdout + result.stderr).split(/\r?\n/).slice(0, 3).join(' | ') }) }
+      }
       merge = gitOk(context.chainRoot, 'rev-parse', 'HEAD')
       merged = true
+      if (sprintStateAt(root, merge, plan.sprint_key) !== 'done') { rollback(context.chainRoot, context.tip); refuse('BLOCKED', 'CHAIN_MERGE_NOT_DONE') }
     }
     writeRecord(root, storyId, { state: 'COMPLETED', completion_merge_commit: merge, completed_at: now.toISOString() }, now)
     return { status: 'COMPLETED', reasons: [], storyId, completionMergeCommit: merge, merged, branch: context.chainBranch }
@@ -241,9 +290,10 @@ function pushBranch(root, branch) {
 }
 
 /**
- * `promote --through <id>`: branch `promote/<id>` at the completion merge of that Story, pushed alone, and a pull request into
- * the integration branch. Needs every Story up to and including <id> `done` on the chain, and no Story that is only
- * PROVISIONAL_DONE merged below that commit (the chain is linear, so such a Story would ride along unapproved).
+ * `promote --through <id>`: branch `promote/<id>` at the latest completion merge of the Stories up to and including <id> (usually
+ * <id>'s own), pushed alone, and a pull request into the integration branch. Needs every Story up to and including <id> `done`
+ * there, and no Story that is only PROVISIONAL_DONE merged below that commit (the chain is linear, so such a Story would ride
+ * along unapproved). Later Stories already COMPLETED below it ride along and are named in the pull request.
  * `push` and `openPr` are injectable for tests.
  */
 export function promoteChain(root, { through, push = pushBranch, openPr = openPullRequest } = {}) {
@@ -253,10 +303,19 @@ export function promoteChain(root, { through, push = pushBranch, openPr = openPu
     const order = context.authorization.stories.map(entry => entry.id)
     const upto = order.indexOf(through)
     if (upto < 0) refuse('BLOCKED', 'STORY_NOT_IN_CHAIN')
-    const record = readAnyProvisionalRecord(root, through)
-    if (record?.state !== 'COMPLETED' || record.chain_id !== context.authorization.chain_id || !SHA.test(record.completion_merge_commit ?? '')) refuse('BLOCKED', 'STORY_NOT_COMPLETED', { story: through })
-    const target = record.completion_merge_commit
+    const chainId = context.authorization.chain_id
+    const completionOf = id => {
+      const item = readAnyProvisionalRecord(root, id)
+      return item?.state === 'COMPLETED' && item.chain_id === chainId && SHA.test(item.completion_merge_commit ?? '') ? item.completion_merge_commit : null
+    }
+    if (!completionOf(through)) refuse('BLOCKED', 'STORY_NOT_COMPLETED', { story: through })
     const isAncestor = (a, b) => git(root, 'merge-base', '--is-ancestor', a, b).status === 0
+    // Completions can land out of chain order (Epic 5: 5.1's completion merge came after 5.2's and 5.4's), so the target is
+    // the latest completion merge among the Stories up to <id>: only there is every one of them done.
+    const completions = order.slice(0, upto + 1).map(id => ({ id, commit: completionOf(id) })).filter(item => item.commit)
+    const latest = completions.find(item => completions.every(other => isAncestor(other.commit, item.commit)))
+    if (!latest) refuse('BLOCKED', 'COMPLETION_MERGES_DIVERGE')
+    const target = latest.commit
     if (!isAncestor(target, context.tip)) refuse('BLOCKED', 'COMPLETION_NOT_ON_CHAIN')
     const stories = []
     for (const id of order.slice(0, upto + 1)) {
@@ -266,19 +325,27 @@ export function promoteChain(root, { through, push = pushBranch, openPr = openPu
     }
     for (const id of order) {
       const other = readAnyProvisionalRecord(root, id)
-      if (other?.state === 'PROVISIONAL_DONE' && other.chain_id === context.authorization.chain_id && SHA.test(other.chain_merge_commit ?? '') && isAncestor(other.chain_merge_commit, target)) refuse('BLOCKED', 'UNFINISHED_STORY_BELOW_TARGET', { story: id })
+      if (other?.state === 'PROVISIONAL_DONE' && other.chain_id === chainId && SHA.test(other.chain_merge_commit ?? '') && isAncestor(other.chain_merge_commit, target)) refuse('BLOCKED', 'UNFINISHED_STORY_BELOW_TARGET', { story: id })
     }
+    // Later Stories already completed below the target ride along; they are approved and done, and the PR names them.
+    const carried = order.slice(upto + 1).filter(id => completionOf(id) && isAncestor(completionOf(id), target))
+      .map(id => ({ id, sprintKey: chainOrderPlan(root, target, id)?.sprint_key ?? '?' }))
     const { promotePrefix } = loadBranching()
     const branch = `${promotePrefix}${through}`
     const existing = git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`)
     if (existing.status === 0 && existing.stdout !== target) refuse('BLOCKED', 'PROMOTE_BRANCH_EXISTS_ELSEWHERE', { branch })
     if (existing.status !== 0) gitOk(root, 'branch', branch, target)
     push(root, branch)
-    const body = [`Promotes the chain \`${context.authorization.chain_id}\` through Story ${through} into \`${context.integrationBranch}\`.`, '', 'Stories (chain order, all Human Gate approved and completed on the chain):',
-      ...stories.map(item => `- Story ${item.id} (${item.sprintKey})`), '', `Branch \`${branch}\` is the chain at \`${target.slice(0, 12)}\`, the completion merge of Story ${through}.`, '',
+    const all = [...stories, ...carried]
+    const body = [`Promotes the chain \`${chainId}\` through Story ${through} into \`${context.integrationBranch}\`.`, '', 'Stories (chain order, all Human Gate approved and completed on the chain):',
+      ...all.map(item => `- Story ${item.id} (${item.sprintKey})`),
+      ...(carried.length ? ['', `Stories ${carried.map(item => item.id).join(', ')} come after ${through} in chain order but were completed below this commit, so they are included.`] : []),
+      '', `Branch \`${branch}\` is the chain at \`${target.slice(0, 12)}\`, the completion merge of Story ${latest.id}.`, '',
       '🤖 Generated with [Claude Code](https://claude.com/claude-code)'].join('\n')
-    const url = openPr(root, { branch, base: context.integrationBranch, title: `chain: promote through ${through}`, body })
-    return { status: 'PROMOTED', reasons: [], through, branch, commit: target, base: context.integrationBranch, stories: stories.map(item => item.id), url }
+    const title = carried.length ? `chain: promote Stories ${all.map(item => item.id).join(', ')}` : `chain: promote through ${through}`
+    const url = openPr(root, { branch, base: context.integrationBranch, title, body })
+    return { status: 'PROMOTED', reasons: [], through, branch, commit: target, base: context.integrationBranch, stories: all.map(item => item.id),
+      carried: carried.map(item => item.id), url }
   } catch (error) { return failed(error) }
 }
 
