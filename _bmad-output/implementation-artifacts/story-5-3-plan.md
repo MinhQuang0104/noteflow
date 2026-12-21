@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:6702ae64c648f8caceba6beb62e89723c2aa0c90de1ab4fb17c1b584e82378b8
 sprint_key: 5-3-hiển-thị-challenge-done-trên-lịch
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -124,8 +124,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-5-3/finalization.json
+  receipt_digest: sha256:8b7b0ac99ba1e5e4589a8cbb594fff398e61e2f4dc18eaefdaa444d843b0f096
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:a3f5d99845d8caeb9ed430e18b1c02aa00795ed35c4fcbfb7a712955f4603ba7
+  implementation_commit_set_digest: sha256:2d1ec37a1fdb9ff863e44522dc7ba849118bc3ad0f07a447ed00e1be485e7cc2
+  final_scoped_tree_digest: sha256:b690f92210573e9bd7555d84adb179d18962c87b9bc8850a0e2710e8ab564159
+  prepared_from_head: ed4e8b4a812e66cb4ba60e7a266430819ab1234b
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 
