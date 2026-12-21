@@ -34,6 +34,8 @@ export type PendingTarget = components['schemas']['PendingTarget']
 export type SetPendingTargetRequest = components['schemas']['SetPendingTargetRequest']
 export type CancelPendingTargetRequest = components['schemas']['CancelPendingTargetRequest']
 export type PendingTargetMutationResult = components['schemas']['PendingTargetMutationResult']
+export type CompletionRangeItem = components['schemas']['CompletionRangeItem']
+export type CompletionRangeResult = components['schemas']['CompletionRangeResult']
 export type ProblemDetails =
   | StateProblemDetails
   | ChallengeConflictProblemDetails
@@ -565,6 +567,55 @@ export async function getChallengeProgressSummary(id: string): Promise<Challenge
   const result = await requestJson<unknown>(`/api/v1/challenges/${encodeURIComponent(id)}/progress`)
   if (!isChallengeProgressSummary(result)) {
     throw new ChallengeApiError('Progress summary did not match the contract.', 200)
+  }
+  return result
+}
+
+/** The widest span of account-local days one completions request may cover. */
+export const COMPLETION_RANGE_MAX_DAYS = 42
+
+function isCompletionRangeItem(value: unknown): value is CompletionRangeItem {
+  return isRecord(value) && hasExactKeys(value, ['local_date', 'challenge_id', 'challenge_name']) &&
+    isCalendarDate(value.local_date) &&
+    typeof value.challenge_id === 'string' && value.challenge_id.length > 0 &&
+    typeof value.challenge_name === 'string' && value.challenge_name.length > 0
+}
+
+/**
+ * A completions span is trusted only with the exact contract keys and every item on a day from
+ * (inclusive) to to (exclusive), ordered by local_date.
+ */
+export function isCompletionRangeResult(value: unknown): value is CompletionRangeResult {
+  if (!isRecord(value) || !hasExactKeys(value, ['timezone', 'from', 'to', 'items']) ||
+    typeof value.timezone !== 'string' || value.timezone.length === 0 ||
+    !isCalendarDate(value.from) || !isCalendarDate(value.to) || !Array.isArray(value.items)) return false
+  const from = value.from
+  const to = value.to
+  const items: unknown[] = value.items
+  return items.every(isCompletionRangeItem) &&
+    (items as CompletionRangeItem[]).every((item, index, all) =>
+      item.local_date >= from && item.local_date < to &&
+      (index === 0 || item.local_date >= (all[index - 1] as CompletionRangeItem).local_date))
+}
+
+/**
+ * Lives under ['challenges'] so revision polling, the completion acknowledgement and an epoch reset
+ * refresh it with every other challenge read.
+ */
+export function completionRangeQueryKey(from: string, to: string) {
+  return ['challenges', 'completions', from, to] as const
+}
+
+/**
+ * The owner's Done records on the account-local days from (inclusive) to to (exclusive), at most
+ * 42 days, active and archived challenges alike, ordered by day, then name. A bad span is a
+ * ChallengeApiError with its field errors; a failed load is an error, never an empty list.
+ */
+export async function getCompletionsInRange(from: string, to: string): Promise<CompletionRangeResult> {
+  const params = new URLSearchParams({ from, to })
+  const result = await requestJson<unknown>(`/api/v1/challenge-completions?${params.toString()}`)
+  if (!isCompletionRangeResult(result) || result.from !== from || result.to !== to) {
+    throw new ChallengeApiError('Completions did not match the contract.', 200)
   }
   return result
 }

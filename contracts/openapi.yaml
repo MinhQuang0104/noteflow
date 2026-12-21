@@ -1279,6 +1279,58 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenge-completions:
+    get:
+      operationId: listChallengeCompletionsInRange
+      summary: List the owner's Done records on a span of account-local days
+      description: >-
+        from and to are account-local dates in the account timezone, from
+        inclusive and to exclusive, with to after from and at most 42 days
+        apart; they are the only accepted query parameters, and a bad span is
+        a field problem on from or to. Returns the stored Done records
+        (is_done true) of the owner's active and archived challenges on those
+        days, ordered by local_date, then challenge_name, then challenge_id.
+        local_date is the account-local day of the record, so no client
+        converts it with the device timezone. A record that is not Done, a day
+        without a record and events never appear.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Done records on the requested days, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletionRangeResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/events:
     get:
       operationId: listEventsInRange
@@ -2384,6 +2436,47 @@ components:
             - after_archive
             - null
           description: null exactly when editable is true.
+    CompletionRangeItem:
+      type: object
+      additionalProperties: false
+      description: One challenge Done on one account-local day.
+      required:
+        - local_date
+        - challenge_id
+        - challenge_name
+      properties:
+        local_date:
+          type: string
+          format: date
+        challenge_id:
+          type: string
+          format: uuid
+        challenge_name:
+          type: string
+          minLength: 1
+    CompletionRangeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - timezone
+        - from
+        - to
+        - items
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA account timezone the days use.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletionRangeItem'
     ChallengeWeek:
       type: object
       additionalProperties: false
