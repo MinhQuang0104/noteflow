@@ -76,7 +76,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: checkpointed
+    status: pending
     task_refs: [T-4]
     depends_on: [A]
     executor: claude
@@ -92,18 +92,30 @@ slices:
       - BackupExportPanel.spec.ts proves "Xuất bản sao lưu" starts one export and is disabled while it runs with a "Đang tạo bản sao lưu…" status, a success saves exactly one file and shows its name and time, a failure shows the reason and "Thử lại" and saves no file, "Thử lại" starts a new export, the unsaved-data notice appears only while a note or journal draft is dirty, saving, failed or conflicting, and status messages are announced through a live region
       - account-time.spec.ts proves the Cài đặt view still shows the read-only timezone and now shows the "Sao lưu dữ liệu" section
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-export.spec.ts (seed notebooks, notes, challenges with Done, journal, targets and an archive, and events; export from Cài đặt; the downloaded file parses, has schema_version 1, the expected counts and names, and contains no password, session, token or epoch field)
-    baseline_commit: 6448a02110ff9e8da9d9e7d4e97f90d296e7dcd0
-    checkpoint_commit: 4b8490f037cc49637dcd7f81a0d045ce345b9daa
-    subject_digest: sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab
-    changed_paths_sha256: sha256:046868996cd125268dec6c9d360baebcdc32ef500563396c951df2266653d1ba
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-6-1/B-implementation.json
-        digest: sha256:f63576bae5717b975f17798d5b4bff34a585834728826ff5640bb3500f088576
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 6448a02110ff9e8da9d9e7d4e97f90d296e7dcd0
+        checkpoint_commit: 4b8490f037cc49637dcd7f81a0d045ce345b9daa
+        subject_digest: sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab
+        changed_paths_sha256: sha256:046868996cd125268dec6c9d360baebcdc32ef500563396c951df2266653d1ba
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-6-1/B-implementation.json
+            digest: sha256:f63576bae5717b975f17798d5b4bff34a585834728826ff5640bb3500f088576
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-1/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-1/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-1/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 ---
 
