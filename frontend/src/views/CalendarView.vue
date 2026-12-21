@@ -4,7 +4,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getEventsInRange, type CalendarEvent, type EventRangeItem } from '../api/events'
+import { completionRangeQueryKey, getCompletionsInRange } from '../api/challenges'
 import CalendarMonthGrid from '../components/CalendarMonthGrid.vue'
+import ChallengeDoneBadge from '../components/ChallengeDoneBadge.vue'
 import EventDeleteDialog from '../components/EventDeleteDialog.vue'
 import EventFormDialog from '../components/EventFormDialog.vue'
 import { useAccountStore } from '../stores/account'
@@ -108,6 +110,24 @@ watch(
     if (selectedDate.value !== null) void refetch()
   },
 )
+
+// Done challenges of the selected day. Under ['challenges'], so a completion acknowledgement or a
+// revision change refreshes the list together with the month badges.
+const {
+  data: doneData,
+  isLoading: isDoneLoading,
+  isError: isDoneError,
+  refetch: refetchDone,
+} = useQuery({
+  queryKey: computed(() => completionRangeQueryKey(selectedDate.value as string, shiftDate(selectedDate.value as string, 1))),
+  queryFn: () => {
+    const day = selectedDate.value as string
+    return getCompletionsInRange(day, shiftDate(day, 1))
+  },
+  enabled: computed(() => selectedDate.value !== null),
+})
+
+const doneChallenges = computed(() => doneData.value?.items ?? [])
 
 const events = computed<EventRangeItem[]>(() => {
   const list = rangeData.value?.events ?? []
@@ -317,6 +337,36 @@ async function onDeleted(): Promise<void> {
           </div>
         </li>
       </ul>
+
+      <section v-if="selectedDate !== null" aria-labelledby="calendar-done-heading" class="mt-4 border-t border-slate-100 pt-4" data-testid="calendar-done-section">
+        <h3 id="calendar-done-heading" class="text-base font-semibold text-slate-900">Challenge đã Done</h3>
+        <p v-if="isDoneLoading" class="py-3 text-sm text-slate-500" role="status">Đang tải challenge đã Done…</p>
+        <div v-else-if="isDoneError" class="py-3 text-sm text-rose-800" role="alert" data-testid="calendar-day-done-error">
+          <p>Không thể tải challenge đã Done của ngày này.</p>
+          <button
+            type="button"
+            data-testid="calendar-day-done-retry"
+            class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
+            @click="() => refetchDone()"
+          >
+            Thử lại
+          </button>
+        </div>
+        <p v-else-if="doneChallenges.length === 0" class="py-3 text-sm text-slate-500" data-testid="calendar-done-empty">
+          Không có challenge nào Done trong ngày này.
+        </p>
+        <ul v-else class="mt-2 space-y-2" role="list" data-testid="calendar-done-list">
+          <li
+            v-for="entry in doneChallenges"
+            :key="entry.challenge_id"
+            class="flex items-center gap-2 text-sm text-slate-900"
+            data-testid="calendar-done-item"
+          >
+            <ChallengeDoneBadge :challenge-id="entry.challenge_id" :name="entry.challenge_name" />
+            <span data-testid="calendar-done-name">{{ entry.challenge_name }}</span>
+          </li>
+        </ul>
+      </section>
     </section>
     </div>
 
