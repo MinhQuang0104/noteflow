@@ -1,7 +1,7 @@
 ---
 story_id: "5.1"
 title: Tạo và quản lý event có giờ
-status: review
+status: done
 ---
 
 # Story 5.1: Tạo và quản lý event có giờ
@@ -139,4 +139,5 @@ As a chủ tài khoản, I want CRUD event đơn lẻ, So that tôi theo dõi l�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
