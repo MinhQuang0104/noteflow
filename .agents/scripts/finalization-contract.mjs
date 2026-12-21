@@ -309,7 +309,9 @@ export function legacyReviewFreshness(review, expectedCommit, expectedRiskDigest
  * `soft` is the verifier's soft-path predicate for the slice (scope-policy `testPathClassifier` with the slice flags): a test
  * file it admits needs no recipe coverage, so the verifier leaves it out of both matchedPaths and unmatchedPaths
  * (check-verification.mjs runRecipe/aggregateResults). Such a changed path is accounted for only when the predicate, recomputed
- * here from the committed Plan, still admits it; without a predicate every changed path must be matched or unmatched.
+ * here from the committed Plan, still admits it; without a predicate every changed path must be matched, covered or unmatched.
+ * A covered path (coveredPaths, which includes derived_coverage: a new file a recipe claims by directory, Story 5.3 A) is
+ * accounted for too: the verifier ran that recipe's checks for it, so it is neither unmapped nor missing.
  */
 export function inferCanonicalApplicability(canonical, expectedPaths, { soft = null } = {}) {
   if (canonical?.applicability === 'APPLICABLE' || canonical?.applicability === 'NOT_APPLICABLE') return canonical.applicability
@@ -317,6 +319,7 @@ export function inferCanonicalApplicability(canonical, expectedPaths, { soft = n
   const changed = canonicalPaths(canonical?.changedPaths)
   const matched = canonicalPaths(canonical?.matchedPaths)
   const unmatched = canonicalPaths(canonical?.unmatchedPaths)
+  const covered = canonicalPaths(canonical?.coveredPaths)
   const dependencyOnly = canonicalPaths(canonical?.dependencyOnlyPaths)
   // A schema-2 aggregate of several recipes has featureId null; it is applicable when
   // every recipe is named and at least one changed path matched (Story 2.2 F-22-2).
@@ -325,8 +328,8 @@ export function inferCanonicalApplicability(canonical, expectedPaths, { soft = n
   const named = typeof canonical?.featureId === 'string' && canonical.featureId
   if (!canonical || !(named || aggregate) || !exactList(changed, paths)) return null
   if (!named && !matched.length) return null
-  if ([...matched, ...unmatched, ...dependencyOnly].some(item => !paths.includes(item))) return null
-  const accounted = new Set([...matched, ...unmatched])
+  if ([...matched, ...unmatched, ...covered, ...dependencyOnly].some(item => !paths.includes(item))) return null
+  const accounted = new Set([...matched, ...unmatched, ...covered])
   if (paths.some(item => !accounted.has(item) && !(typeof soft === 'function' && soft(item) === true))) return null
   if (dependencyOnly.some(item => !unmatched.includes(item))) return null
   return 'APPLICABLE'
