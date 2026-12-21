@@ -1,0 +1,107 @@
+---
+schema_version: 2
+story_id: "6.4"
+story:
+  path: _bmad-output/implementation-artifacts/6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ.md
+  normative_digest: sha256:5ba014f4ccbe17f9820d8baf9878be48f6c12543352279713ce05170a1de6c34
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:db11c7a5c10870510fc192d9f5283159414e102bd9b9e18a934ddce5662fbfc3
+sprint_key: 6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:5ba014f4ccbe17f9820d8baf9878be48f6c12543352279713ce05170a1de6c34
+  approved_at: 2026-12-21
+readiness:
+  status: READY
+  story_normative_digest: sha256:5ba014f4ccbe17f9820d8baf9878be48f6c12543352279713ce05170a1de6c34
+  dependency_sprint_keys: [6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, idempotency]
+    scope:
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit in frontend - the full unit suite passes
+      - sync.spec.ts proves that write_state importing blocks reconcileBeforeWrite and every draft save without marking anything saved, that each poll while importing reads the active operation's status, that a new data epoch resets every owner query (challenges, challenge-journal, notebooks, notes, note search, events, challenge completions) and refetches them before writes are allowed, that late responses and ACKs of the old epoch are dropped, and that after a failed operation writes resume only when the account context reports open
+      - backupImport.spec.ts proves one import per confirm with a fresh operation ID, succeeded and failed responses settling the state, a network error, timeout or aborted response making it unknown, no second import and no write while unknown, reconciliation by operation status on reconnect, focus and explicit check until succeeded or failed, an unknown state surviving an account poll that still shows importing, and logout clearing the store
+      - noteDrafts.spec.ts and journalDrafts.spec.ts prove a dirty, saving or retrying draft of the old epoch is quarantined after an epoch change with its text kept, its pending command and retries cancelled, never sent again, readable and discardable, and that a draft typed while importing stays dirty and is sent only after the fence opens in the same epoch
+      - completionConflicts.spec.ts proves a conflict of the old epoch is dropped after the epoch change and never sent
+  - id: B
+    status: pending
+    task_refs: [T-3, T-4]
+    depends_on: [A]
+    executor: claude
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/BackupImportDialog.vue, frontend/src/components/__tests__/BackupImportDialog.spec.ts, frontend/src/components/BackupImportPanel.vue, frontend/src/components/__tests__/BackupImportPanel.spec.ts, frontend/src/components/RestoreStatusBanner.vue, frontend/src/components/__tests__/RestoreStatusBanner.spec.ts, frontend/src/components/QuarantinedDraftNotice.vue, frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/views/NotesView.vue, frontend/src/views/ChallengesView.vue, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/__tests__/journal.spec.ts, tests/e2e/backup-restore.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit in frontend - the full unit suite passes
+      - BackupImportDialog.spec.ts and BackupImportPanel.spec.ts prove the confirm action "Thay thế toàn bộ dữ liệu" appears only for a valid preflight, "Hủy" stays the default focus, confirming with a dirty, failed or conflicting draft first asks to save, resolve or discard and sends nothing until that is done, confirming sends one import, "Đang khôi phục dữ liệu…" has no cancel, a success shows the result, a failure says the previous data is kept with "Thử lại", and an unknown outcome shows "Chưa xác định được kết quả nhập" with "Kiểm tra kết quả" and no new import
+      - RestoreStatusBanner.spec.ts and AppShell.spec.ts prove the app-wide banner on every route while importing or unknown, its live-region announcement, that write actions are disabled under it, and that it disappears only when the account context is open and the outcome is settled
+      - QuarantinedDraftNotice.spec.ts, notes.spec.ts and journal.spec.ts prove a quarantined note or journal draft is shown read-only with "Sao chép nội dung" copying its text and "Bỏ bản nháp" removing it, the restored saved content stays in the editor, and nothing is sent
+      - notes.spec.ts also proves that after a restore an open note or notebook the restored data no longer has returns to the notebook list with a notice, and the selection is kept when it still exists
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts (two contexts: B types an unsaved note, A exports, changes data and restores the backup, B sees the lock banner and cannot save, both then show the backup's data, B's old draft is quarantined, copied and discarded; A's import response is aborted after the server handled it and A shows the unknown state, then "Kiểm tra kết quả" shows succeeded; with the db helper's restore-failure trigger armed, a restore fails, the data is kept and "Thử lại" succeeds after the trigger is removed) and the existing backup-export and backup-preflight specs
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 6.4 execution plan
+
+Slice A (Lead) finishes the client side of AD-8 and AD-9 in the stores: the
+sync coordinator reads the active operation while the fence is set, resets
+every owner query on a new epoch (today it resets only challenges and
+journals) and refetches before writes resume; a session-only restore store
+runs the initiating device's confirm, settles it from the response or, when
+the response is lost, holds an unknown state and reconciles it from the
+operation status. The note and journal draft stores already quarantine a draft
+of another epoch; this slice proves it for restore and adds the discard path.
+Slice A is HIGH (concurrency), so it takes the AI or owner review path.
+
+Slice B (Claude worker) adds the screens: the confirm action and unsaved-draft
+guard in the Story 6.2 dialog, the restoring, unknown, success and failure
+states, an app-wide banner on every device, the quarantined-draft notice with
+copy and discard, and navigation cleanup after a restore; and the two-device
+restore e2e. Slice B is MEDIUM with a Claude worker executor, so it takes the
+independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-12-21: a
+quarantined note or journal draft is recovered by reading and copying it, then
+discarding it; it is never resent or merged into the restored data (the owner
+placed this recovery in Story 6.4 on 2026-12-14); the restore state and
+operation ID live in memory only, so a reload during an import relies on the
+account context's active operation and the new epoch, not on stored state; the
+e2e loses the import response by letting the request reach the server and
+aborting it in the browser, and fails a restore through a db helper command
+that installs a temporary PostgreSQL trigger raising on insert into events, so
+the replacement transaction fails after its deletes and rolls back for real
+(the e2e backend runs as a separate process, so the Story 6.3 in-process fault
+port cannot be armed from the test); the helper's reset drops that trigger.
+
+Sequencing: this Story edits only frontend stores, components, views and the
+e2e helper after Story 6.3; it adds no endpoint or contract change.
+
+No feature map is added: the slices are verified by the obligations above, and
+any changed path outside a recipe is disclosed at finalization as before.

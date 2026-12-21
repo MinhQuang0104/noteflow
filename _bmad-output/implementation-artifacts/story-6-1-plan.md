@@ -1,0 +1,104 @@
+---
+schema_version: 2
+story_id: "6.1"
+story:
+  path: _bmad-output/implementation-artifacts/6-1-xuất-backup-đầy-đủ-và-nhất-quán.md
+  normative_digest: sha256:6ba8f48bce774fdeb5aefcdb868dd51eef982248a09a5a820346ced8d83d3310
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:278becd39cdda682776c3bdc9904343508f436084c590391de0903d814c8a45f
+sprint_key: 6-1-xuất-backup-đầy-đủ-và-nhất-quán
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:6ba8f48bce774fdeb5aefcdb868dd51eef982248a09a5a820346ced8d83d3310
+  approved_at: 2026-12-21
+readiness:
+  status: READY
+  story_normative_digest: sha256:6ba8f48bce774fdeb5aefcdb868dd51eef982248a09a5a820346ced8d83d3310
+  dependency_sprint_keys: [5-3-hiển-thị-challenge-done-trên-lịch]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, public_contract]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, public_contract]
+    scope:
+      paths: [contracts/backup/backup-v1.schema.json, backend/app/Modules/Backup/Domain/CanonicalJson.php, backend/app/Modules/Backup/Domain/BackupValidator.php, backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php, backend/app/Modules/Backup/Application/ExportBackupQuery.php, backend/app/Http/Controllers/BackupExportController.php, backend/routes/api.php, contracts/openapi.yaml, backend/tests/Unit/CanonicalJsonTest.php, backend/tests/Unit/BackupValidatorTest.php, backend/tests/Feature/BackupExportTest.php, backend/tests/Feature/BackupExportApiTest.php, backend/tests/Contract/BackupExportContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/backup.ts, frontend/src/api/__tests__/backup.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts in frontend
+      - CanonicalJsonTest proves sorted keys at every depth, no insignificant whitespace, unescaped UTF-8 and slashes, list order kept, and the same SHA-256 for the same data in any key order
+      - BackupValidatorTest proves a valid snapshot passes, and that a wrong format marker, an unsupported schema_version, a missing or extra field, a count mismatch, a payload_sha256 mismatch, an invalid timezone, a duplicate ID, zero or two default notebooks, a note in a missing notebook, a record or target of a missing challenge, a target outside 1 to 7, a duplicate record per challenge and date, a first target not effective on start_date, a later target not on a Monday or more than one later target, archived_on before start_date, a record outside start_date to archived_on, an event not ending after it starts and an over-long field each fail with their own reason code and the JSON path of the offending record; a parity test proves backup-v1.schema.json lists exactly the fields the validator accepts
+      - BackupExportTest proves the snapshot holds every notebook, note, challenge (active and archived), target period, daily record (Done, undone with a journal, journal only) and event of the owner with the timezone, holds no other owner's data, holds no users, sessions, tokens, revision, epoch, write state, ledger, operation or version fields, reads in one REPEATABLE READ read-only transaction (a write committed by another connection after the export transaction started is absent), uses one time context for exported_at and the file name, is accepted by the validator, and leaves account_revision unchanged
+      - BackupExportApiTest and BackupExportContractTest cover guest 401, the attachment headers and file name in the account-local date, Cache-Control private, no-store, a forced reader or validator failure returning backup_export_failed with no snapshot body, no payload in the log, and every success and problem response against the OpenAPI schemas
+      - backup.spec.ts proves the client returns a file only for a complete response with format "noteflow-backup" and schema_version 1, and rejects a problem response, a truncated or unparsable body and a wrong format marker without returning a file
+  - id: B
+    status: pending
+    task_refs: [T-4]
+    depends_on: [A]
+    executor: claude
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/BackupExportPanel.vue, frontend/src/components/__tests__/BackupExportPanel.spec.ts, frontend/src/views/AccountSettingsView.vue, frontend/src/views/__tests__/account-time.spec.ts, tests/e2e/backup-export.spec.ts, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/BackupExportPanel.spec.ts src/views/__tests__/account-time.spec.ts in frontend
+      - BackupExportPanel.spec.ts proves "Xuất bản sao lưu" starts one export and is disabled while it runs with a "Đang tạo bản sao lưu…" status, a success saves exactly one file and shows its name and time, a failure shows the reason and "Thử lại" and saves no file, "Thử lại" starts a new export, the unsaved-data notice appears only while a note or journal draft is dirty, saving, failed or conflicting, and status messages are announced through a live region
+      - account-time.spec.ts proves the Cài đặt view still shows the read-only timezone and now shows the "Sao lưu dữ liệu" section
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-export.spec.ts (seed notebooks, notes, challenges with Done, journal, targets and an archive, and events; export from Cài đặt; the downloaded file parses, has schema_version 1, the expected counts and names, and contains no password, session, token or epoch field)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 6.1 execution plan
+
+Slice A (Lead) creates the Backup module's export side: backup schema v1 (a
+JSON Schema file documenting the format and a PHP validator that is the
+authority), canonical JSON and payload_sha256, the export query that reads
+every fact table in one read-only REPEATABLE READ transaction, and GET
+/v1/backup/export that returns the validated file or a backup_export_failed
+problem. The validator already holds every rule restore needs, so Stories 6.2
+(preflight) and 6.3 (restore) reuse it unchanged. Slice A is HIGH (security,
+public contract), so it takes the AI or owner review path.
+
+Slice B (Claude worker) adds the "Sao lưu dữ liệu" section to Cài đặt with the
+export button, its running, success and failure states and the unsaved-data
+notice. Slice B is MEDIUM with a Claude worker executor, so it takes the
+independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-12-21:
+the backup file goes through the API, not private object storage (one owner
+and a small dataset; no S3 SDK, bucket or presigned URLs), recorded as a
+deviation from the AD-9 transport; the export is synchronous, so an error
+returns a problem and no file, and there is no export operation row; the
+PHP validator is the authority and backup-v1.schema.json documents the format
+with a parity test, because adding a JSON Schema library to the backend image
+is not worth it for one schema; row and component versions are not facts and
+are not exported (restore starts every version at 1 under a new epoch);
+created_at and updated_at are exported for notebooks, notes, challenges and
+events because lists order by them.
+
+Sequencing: slice A edits contracts/openapi.yaml, backend/routes/api.php and
+frontend/src/api/schema.generated.ts after Story 5.3, so this Story depends on
+5.3 to keep the chain's contract edits in order.
+
+No feature map is added: the slices are verified by the obligations above, and
+any changed path outside a recipe is disclosed at finalization as before.

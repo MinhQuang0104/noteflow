@@ -1,0 +1,98 @@
+---
+schema_version: 2
+story_id: "6.2"
+story:
+  path: _bmad-output/implementation-artifacts/6-2-kiểm-tra-backup-trước-xác-nhận-import.md
+  normative_digest: sha256:2cd8b2a655f02d26b17f9c0a9a415236bb4078dad662c5e84f765830f3be17cb
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:d0d50315e19239cc16fa08b7e0337b735285ed3c5b1be3398e9b0e9fa4451086
+sprint_key: 6-2-kiểm-tra-backup-trước-xác-nhận-import
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:2cd8b2a655f02d26b17f9c0a9a415236bb4078dad662c5e84f765830f3be17cb
+  approved_at: 2026-12-21
+readiness:
+  status: READY
+  story_normative_digest: sha256:2cd8b2a655f02d26b17f9c0a9a415236bb4078dad662c5e84f765830f3be17cb
+  dependency_sprint_keys: [6-1-xuất-backup-đầy-đủ-và-nhất-quán]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, public_contract]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, public_contract]
+    scope:
+      paths: [backend/app/Modules/Backup/Application/PreflightBackupQuery.php, backend/app/Modules/Backup/Domain/BackupValidator.php, backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php, backend/app/Http/Controllers/BackupImportController.php, backend/config/backup.php, backend/routes/api.php, contracts/openapi.yaml, deploy/nginx/noteflow.conf, backend/tests/Unit/BackupValidatorTest.php, backend/tests/Feature/BackupPreflightTest.php, backend/tests/Feature/BackupPreflightApiTest.php, backend/tests/Contract/BackupPreflightContractTest.php, frontend/src/api/schema.generated.ts, frontend/src/api/backup.ts, frontend/src/api/__tests__/backup.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts in frontend
+      - BackupPreflightTest proves a file exported by Story 6.1 passes with the right summary and a fingerprint equal to the SHA-256 of the bytes, that unreadable JSON, a non-backup JSON document, schema_version 2, a missing data section, an edited record without a new hash, a count mismatch and an invalid record each fail with their own reason code, and that after every passing or failing preflight the owner's facts, account_revision, data_epoch and write_state are unchanged and no file is stored
+      - BackupPreflightApiTest and BackupPreflightContractTest cover guest 401, a body over 5 MB as 413 backup_too_large, a wrong content type, the 422 backup_invalid reason codes and JSON path, no file content in the log or error message beyond the JSON path, and every success and problem response against the OpenAPI schemas
+      - backup.spec.ts proves the preflight client rejects a file over 5 MB before upload, sends the bytes unchanged, parses the summary and fingerprint, and surfaces backup_invalid and backup_too_large with their reason
+      - deploy/nginx/noteflow.conf sets a request body limit of at least 6 MB for /api/v1/backup/imports and keeps the default elsewhere (inspected in the diff)
+  - id: B
+    status: pending
+    task_refs: [T-3]
+    depends_on: [A]
+    executor: claude
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/components/BackupImportPanel.vue, frontend/src/components/__tests__/BackupImportPanel.spec.ts, frontend/src/components/BackupImportDialog.vue, frontend/src/components/__tests__/BackupImportDialog.spec.ts, frontend/src/views/AccountSettingsView.vue, frontend/src/views/__tests__/account-time.spec.ts, tests/e2e/backup-preflight.spec.ts, tests/e2e/fixtures/backup-invalid.json, tests/e2e/helpers/db-helper.php]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run src/components/__tests__/BackupImportPanel.spec.ts src/components/__tests__/BackupImportDialog.spec.ts src/views/__tests__/account-time.spec.ts in frontend
+      - BackupImportPanel.spec.ts proves a labelled .json chooser, one preflight per chosen file with a "Đang kiểm tra tệp…" status, an invalid file showing its reason with no continue action, a file over 5 MB rejected before upload, choosing another file replacing the previous result, and a valid file opening the inspect dialog
+      - BackupImportDialog.spec.ts proves the export time in the account timezone, the timezone, the counts of notebooks, notes, challenges, Done days, journals and events, the replace-all and no-merge warning, "Hủy" focused on open, Hủy, Escape and closing sending no request, focus trapped and returned to the chooser, a scrollable body on a 360 px viewport, and labels for every value
+      - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-preflight.spec.ts (export a backup, choose it and see its summary and warning, cancel and confirm the data and revision are unchanged; choose backup-invalid.json and an edited export and see their reasons with no continue action; keyboard-only path on a laptop and the dialog on a narrow viewport)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 6.2 execution plan
+
+Slice A (Lead) adds the stateless preflight: POST /v1/backup/imports/preflight
+reads at most 5 MB, runs the Story 6.1 BackupValidator, and returns the summary
+and the file fingerprint or a typed reason, without writing anything. The
+nginx body limit for the import routes rises to fit the file. Slice A is HIGH
+(security, public contract), so it takes the AI or owner review path.
+
+Slice B (Claude worker) adds "Nhập bản sao lưu" to Cài đặt: the file chooser,
+the checking and invalid states, and the inspect dialog with the summary, the
+replace-all warning and "Hủy" as the safe default. Slice B is MEDIUM with a
+Claude worker executor, so it takes the independent Lead review path.
+
+Lead decisions confirmed by the owner with planning approval on 2026-12-21:
+the file is uploaded directly to the API (no object storage); preflight keeps
+nothing on the server, so Story 6.3's confirm request sends the same file again
+with the fingerprint shown here and the server revalidates it, which AD-9 asks
+for anyway; the size limit is 5 MB (about a hundred times the expected owner
+dataset, below PHP's default 8 MB post limit), with nginx raised to 6 MB for
+the import routes only; the inspect dialog in this Story offers only "Hủy" and
+Story 6.4 adds the confirm action with its unsaved-draft guard, because a
+confirm button without restore behind it would promise a result this Story
+cannot give.
+
+Sequencing: slice A edits contracts/openapi.yaml, backend/routes/api.php,
+frontend/src/api/schema.generated.ts and the 6.1 validator after Story 6.1.
+
+No feature map is added: the slices are verified by the obligations above, and
+any changed path outside a recipe is disclosed at finalization as before.
