@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { completionRangeQueryKey, getCompletionsInRange } from '../api/challenges'
 import { getEventsInRange } from '../api/events'
 import { useAccountStore } from '../stores/account'
+import ChallengeDoneBadge from './ChallengeDoneBadge.vue'
 
 const props = defineProps<{
   /** First day (YYYY-MM-01) of the month shown. */
@@ -87,6 +89,66 @@ const counts = computed(() => {
   return result
 })
 
+// Done records of the same six weeks, one request. They live under ['challenges'], so a completion
+// acknowledgement, revision polling or an epoch reset refreshes them without a watcher here.
+const {
+  data: doneData,
+  isError: isDoneError,
+  refetch: refetchDone,
+} = useQuery({
+  queryKey: computed(() => completionRangeQueryKey(gridStart.value, gridEnd.value)),
+  queryFn: () => getCompletionsInRange(gridStart.value, gridEnd.value),
+})
+
+interface DoneChallenge {
+  id: string
+  name: string
+}
+
+/** Done challenges per account-local day, in the server's order (day, then name). */
+const doneByDate = computed(() => {
+  const result: Record<string, DoneChallenge[]> = {}
+  for (const entry of doneData.value?.items ?? []) {
+    ;(result[entry.local_date] ??= []).push({ id: entry.challenge_id, name: entry.challenge_name })
+  }
+  return result
+})
+
+function doneOf(date: string): DoneChallenge[] {
+  return doneByDate.value[date] ?? []
+}
+
+/** Badges a cell holds: 3 from 640 px wide, 2 below. */
+const WIDE_VIEWPORT = 640
+const viewportWidth = ref(typeof window === 'undefined' ? WIDE_VIEWPORT : window.innerWidth)
+const badgeCapacity = computed(() => (viewportWidth.value >= WIDE_VIEWPORT ? 3 : 2))
+
+function onResize(): void {
+  viewportWidth.value = window.innerWidth
+}
+
+onMounted(() => {
+  onResize()
+  window.addEventListener('resize', onResize)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+
+function shownDone(date: string): DoneChallenge[] {
+  return doneOf(date).slice(0, badgeCapacity.value)
+}
+
+function hiddenDoneCount(date: string): number {
+  return Math.max(0, doneOf(date).length - badgeCapacity.value)
+}
+
+/** The grid has keyboard focus: only then does the focused cell spell out its Done names. */
+const gridFocused = ref(false)
+
+function onFocusOut(event: FocusEvent): void {
+  const next = event.relatedTarget
+  if (!(next instanceof Node) || !root.value?.contains(next)) gridFocused.value = false
+}
+
 /** The one focusable day: the day last moved to, else the selected day, else the month's first day. */
 const focusedRaw = ref<string | null>(null)
 const focusedDate = computed(() => {
@@ -163,6 +225,8 @@ function dayName(date: string): string {
   if (date === props.selectedDate) parts.push('đã chọn')
   const count = counts.value[date] ?? 0
   parts.push(count === 0 ? 'không có sự kiện' : `${count} sự kiện`)
+  const done = doneOf(date)
+  if (done.length > 0) parts.push(`${done.length} challenge đã Done: ${done.map((entry) => entry.name).join(', ')}`)
   return parts.join(', ')
 }
 
@@ -172,7 +236,18 @@ function dayNumber(date: string): number {
 </script>
 
 <template>
-  <div ref="root" data-testid="calendar-month-grid">
+  <div ref="root" data-testid="calendar-month-grid" @focusin="gridFocused = true" @focusout="onFocusOut">
+    <div v-if="isDoneError" class="mb-3 text-sm text-rose-800" role="alert" data-testid="calendar-done-error">
+      <p>Không thể tải challenge đã Done của tháng này.</p>
+      <button
+        type="button"
+        data-testid="calendar-done-retry"
+        class="mt-1 font-semibold text-indigo-700 underline hover:text-indigo-900"
+        @click="() => refetchDone()"
+      >
+        Thử lại
+      </button>
+    </div>
     <div v-if="isError" class="mb-3 text-sm text-rose-800" role="alert" data-testid="calendar-month-error">
       <p>Không thể tải sự kiện của tháng này.</p>
       <button
@@ -218,6 +293,16 @@ function dayNumber(date: string): number {
               <span v-if="date === today" class="text-[0.7rem] font-semibold text-emerald-700" aria-hidden="true" data-testid="calendar-day-today-label">Hôm nay</span>
               <span v-if="date === selectedDate" class="text-[0.7rem] font-semibold text-indigo-700" aria-hidden="true" data-testid="calendar-day-selected-label">Đã chọn</span>
               <span v-if="countLabel(date)" class="text-[0.7rem] text-slate-600" aria-hidden="true" data-testid="calendar-day-count">{{ countLabel(date) }}</span>
+              <span v-if="doneOf(date).length > 0" class="flex flex-wrap items-center gap-0.5" aria-hidden="true" data-testid="calendar-day-done">
+                <ChallengeDoneBadge v-for="entry in shownDone(date)" :key="entry.id" :challenge-id="entry.id" :name="entry.name" />
+                <span v-if="hiddenDoneCount(date) > 0" class="text-[0.7rem] font-semibold text-slate-700" data-testid="calendar-day-done-more">+{{ hiddenDoneCount(date) }}</span>
+              </span>
+              <span
+                v-if="gridFocused && date === focusedDate && doneOf(date).length > 0"
+                class="text-[0.7rem] leading-tight text-slate-700"
+                aria-hidden="true"
+                data-testid="calendar-day-done-names"
+              >{{ doneOf(date).map((entry) => entry.name).join(', ') }}</span>
             </button>
           </td>
         </tr>

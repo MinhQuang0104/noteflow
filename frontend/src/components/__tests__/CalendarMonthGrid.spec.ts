@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import * as challengesApi from '../../api/challenges'
 import * as eventsApi from '../../api/events'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
@@ -41,10 +42,30 @@ async function mountGrid(props: Partial<{ monthStart: string; selectedDate: stri
 const cell = (wrapper: Awaited<ReturnType<typeof mountGrid>>, date: string) =>
   wrapper.get(`[data-testid="calendar-day-${date}"]`)
 
+let doneRecords: challengesApi.CompletionRangeItem[] = []
+let loadDone: ReturnType<typeof vi.spyOn>
+
+function done(date: string, id: string, name: string): challengesApi.CompletionRangeItem {
+  return { local_date: date, challenge_id: id, challenge_name: name }
+}
+
+function setWidth(width: number): void {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+  window.dispatchEvent(new Event('resize'))
+}
+
 beforeEach(() => {
   setActivePinia(createPinia())
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.restoreAllMocks()
+  doneRecords = []
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+  loadDone = vi.spyOn(challengesApi, 'getCompletionsInRange').mockImplementation(async (from, to) => ({
+    timezone: 'Asia/Ho_Chi_Minh',
+    from,
+    to,
+    items: doneRecords.filter((entry) => entry.local_date >= from && entry.local_date < to),
+  }))
 
   const auth = useAuthStore()
   auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
@@ -210,6 +231,96 @@ test('today and the selected day carry visible text labels and accessible names,
   await wrapper.setProps({ selectedDate: '2026-09-19' })
   expect(cell(wrapper, '2026-09-19').text()).toContain('Hôm nay')
   expect(cell(wrapper, '2026-09-19').text()).toContain('Đã chọn')
+  wrapper.unmount()
+})
+
+test('loads the completions of exactly the 42 days shown with one request next to the events request', async () => {
+  const events = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid()
+
+  expect(loadDone).toHaveBeenCalledTimes(1)
+  expect(loadDone).toHaveBeenCalledWith('2026-08-31', '2026-10-12')
+  expect(events).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+})
+
+test('shows up to 3 badges from 640 px wide and 2 below, with +N for exactly the hidden count', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = [
+    ...['a', 'b', 'c', 'd'].map((id) => done('2026-09-19', id, 'Challenge ' + id)),
+    ...['a', 'b', 'c'].map((id) => done('2026-09-20', id, 'Challenge ' + id)),
+    done('2026-09-21', 'a', 'Challenge a'),
+  ]
+  const wrapper = await mountGrid()
+  const badges = (date: string) => cell(wrapper, date).findAll('[data-testid="challenge-done-badge"]').length
+  const more = (date: string) => cell(wrapper, date).find('[data-testid="calendar-day-done-more"]')
+
+  setWidth(640)
+  await flushPromises()
+  expect([badges('2026-09-19'), more('2026-09-19').text()]).toEqual([3, '+1'])
+  expect(badges('2026-09-20')).toBe(3)
+  expect(more('2026-09-20').exists()).toBe(false)
+  expect(badges('2026-09-21')).toBe(1)
+
+  setWidth(639)
+  await flushPromises()
+  expect([badges('2026-09-19'), more('2026-09-19').text()]).toEqual([2, '+2'])
+  expect([badges('2026-09-20'), more('2026-09-20').text()]).toEqual([2, '+1'])
+  expect(badges('2026-09-21')).toBe(1)
+
+  // Badges plus N always equal the day's Done challenges.
+  for (const [date, total] of [['2026-09-19', 4], ['2026-09-20', 3], ['2026-09-21', 1]] as const) {
+    const hidden = Number(more(date).exists() ? more(date).text().slice(1) : 0)
+    expect(badges(date) + hidden).toBe(total)
+  }
+  // A day without Done records shows no badge and no +N.
+  expect(cell(wrapper, '2026-09-22').find('[data-testid="calendar-day-done"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('the cell stays the only focusable element and its accessible name states the Done challenges', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = ['a', 'b', 'c', 'd'].map((id) => done('2026-09-19', id, 'Challenge ' + id))
+  const wrapper = await mountGrid()
+
+  const label = cell(wrapper, '2026-09-19').attributes('aria-label') ?? ''
+  expect(label).toContain('4 challenge đã Done: Challenge a, Challenge b, Challenge c, Challenge d')
+  // The +N hides names only visually: the accessible name still lists all four.
+  expect(cell(wrapper, '2026-09-20').attributes('aria-label')).not.toContain('Done')
+  expect(wrapper.findAll('button')).toHaveLength(42)
+  expect(wrapper.findAll('[tabindex]').filter((node) => node.attributes('tabindex') === '0')).toHaveLength(1)
+  expect(wrapper.findAll('[data-testid="challenge-done-badge"]').every((node) => node.element.closest('button') !== null)).toBe(true)
+  expect(wrapper.find('[data-testid="challenge-done-badge"]').attributes('tabindex')).toBeUndefined()
+  wrapper.unmount()
+})
+
+test('the focused cell shows the names of its Done challenges', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách'), done('2026-09-19', 'b', 'Thiền'), done('2026-09-20', 'a', 'Đọc sách')]
+  const wrapper = await mountGrid()
+  const names = () => wrapper.findAll('[data-testid="calendar-day-done-names"]')
+
+  expect(names()).toHaveLength(0)
+  ;(cell(wrapper, '2026-09-19').element as HTMLElement).focus()
+  await cell(wrapper, '2026-09-19').trigger('focusin')
+  await flushPromises()
+  expect(names()).toHaveLength(1)
+  expect(names()[0]?.text()).toBe('Đọc sách, Thiền')
+  expect(cell(wrapper, '2026-09-19').find('[data-testid="calendar-day-done-names"]').exists()).toBe(true)
+  wrapper.unmount()
+})
+
+test('a completions load error shows retry and never an empty badge list', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  loadDone.mockRejectedValueOnce(new Error('Network failure'))
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách')]
+  const wrapper = await mountGrid()
+
+  expect(wrapper.get('[data-testid="calendar-done-error"]').text()).toContain('Không thể tải challenge đã Done')
+  await wrapper.get('[data-testid="calendar-done-retry"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="calendar-done-error"]').exists()).toBe(false)
+  expect(cell(wrapper, '2026-09-19').findAll('[data-testid="challenge-done-badge"]')).toHaveLength(1)
   wrapper.unmount()
 })
 

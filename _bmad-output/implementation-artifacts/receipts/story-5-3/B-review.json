@@ -1,0 +1,215 @@
+{
+  "schema_version": 2,
+  "story_id": "5.3",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "910efd7bd61da46d219e22ff43dd4ac62c01f48f",
+  "baseline_commit": "235c74d6904e60204194d60729db152f3945fe14",
+  "subject_digest": "sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3",
+  "created_from_head": "910efd7bd61da46d219e22ff43dd4ac62c01f48f",
+  "changed_paths_sha256": "sha256:2f12a8df1f5148e50af8c7f1205e66f9f327a861767bc8a215ed361acec96126",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree, Windows 11"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "lint",
+      "environment": "Story worktree, Windows 11"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/ChallengeDoneBadge.spec.ts src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "full e2e: 159 passed, 13 skipped, includes calendar-done, calendar-month, events specs"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 235c74d6904e60204194d60729db152f3945fe14 --head 910efd7bd61da46d219e22ff43dd4ac62c01f48f --path frontend/src/components/CalendarMonthGrid.vue --path frontend/src/components/ChallengeDoneBadge.vue --path frontend/src/components/__tests__/CalendarMonthGrid.spec.ts --path frontend/src/components/__tests__/ChallengeDoneBadge.spec.ts --path frontend/src/views/CalendarView.vue --path frontend/src/views/__tests__/calendar.spec.ts --path tests/e2e/calendar-done.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Reviewed diff 235c74d6..910efd7b against slice B tasks T-3/T-4 and AC-1..AC-4: badge component (first upper-case letter, id-hashed fixed palette, hover title, non-focusable, aria-hidden), month grid (one completions request for the 42 shown days, 3 badges at >=640px else 2, +N equals hidden count, focused cell shows names, cell accessible name lists Done challenges, cell stays the only focusable element), day panel section with empty state, error retry and full list, all under the ['challenges'] query key so invalidation refreshes them. No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/ChallengeDoneBadge.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeDoneBadge.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/CalendarView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "frontend/src/views/__tests__/calendar.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    },
+    {
+      "path": "tests/e2e/calendar-done.spec.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "fc6b54390dff3f07d01ccb56ce754722ebc9684365ab9a12fb44dc408b2f8dd0"
+    }
+  ],
+  "scope_digest": "sha256:35b2ec3350883b2b9c44dcec944f148d33395acebb1af0cfbd43c84825d7bded",
+  "risk_context_digest": "sha256:501d849e2ddf202990d2051d9bcb3cfe4d987a04def96be6440924a726b51813",
+  "reviewed_commit": "910efd7bd61da46d219e22ff43dd4ac62c01f48f",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeDoneBadge.spec.ts src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "calendar-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeDoneBadge.spec.ts proves the badge shows the upper-case first letter of the trimmed challenge name, the same challenge ID always gets the same colour from a fixed palette, the name is shown on hover, and the badge itself is not focusable and not the only carrier of the name",
+      "evidence": [
+        {
+          "check": "calendar-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "CalendarMonthGrid.spec.ts proves one completions request for exactly the 42 days shown next to the events request, up to 3 badges at 640 px or wider and 2 below with \"+N\" equal to the hidden count, badges plus N equal to the day's Done challenges, no badge for a day without Done records, the focused cell shows the Done names, the cell's accessible name states the Done challenges, the cell stays the only focusable element, and the Story 5.2 keyboard, selection and event count behaviour still pass",
+      "evidence": [
+        {
+          "check": "calendar-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "calendar.spec.ts proves the day panel \"Challenge đã Done\" section lists every Done challenge of the selected day with badge and full name, says when none is Done, selecting a cell with +N by click, Enter or touch shows the full list, and a [\"challenges\"] invalidation (completion ACK or revision change) updates the badges, +N and the list",
+      "evidence": [
+        {
+          "check": "calendar-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including calendar-done.spec.ts (Done today shows a badge with the name on hover, a backfilled day shows a badge, undo removes it, four Done challenges on one day show 2 badges and \"+2\" on a narrow viewport and 3 and \"+1\" on a laptop with the full list in the day panel, an ended event and an undone challenge show no badge, an archived challenge keeps its Done days) and the existing calendar-month.spec.ts and events.spec.ts",
+      "evidence": [
+        {
+          "command": 3
+        }
+      ]
+    }
+  ]
+}

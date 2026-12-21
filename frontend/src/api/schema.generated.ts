@@ -200,6 +200,17 @@ export interface components {
       "editable": boolean
       "not_editable_reason": "before_start" | "future" | "after_archive" | null
     }
+    "CompletionRangeItem": {
+      "local_date": string
+      "challenge_id": string
+      "challenge_name": string
+    }
+    "CompletionRangeResult": {
+      "timezone": string
+      "from": string
+      "to": string
+      "items": Array<components['schemas']["CompletionRangeItem"]>
+    }
     "ChallengeWeek": {
       "start_date": string
       "end_date": string
@@ -1667,6 +1678,46 @@ export interface operations {
       "423": {
         content: {
           "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "listChallengeCompletionsInRange": {
+    path: "/api/v1/challenge-completions"
+    method: "GET"
+    parameters: {
+      "query:from": {
+        name: "from"
+        in: "query"
+        required: true
+        schema: string
+      }
+      "query:to": {
+        name: "to"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["CompletionRangeResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
         }
       }
     }
