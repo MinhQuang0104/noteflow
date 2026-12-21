@@ -262,6 +262,25 @@ test('a successful sync merges develop into chain and records the new tip', t =>
   assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE')
 })
 
+test('anchors left stale on develop are refreshed on the chain after the sync, before the first Story starts (Epic 5 run 1)', t => {
+  // Map g anchors shared.txt with a blob that no longer matches, as a Story finished outside the chain leaves it.
+  const w = world(t, { stories: [DEFAULT_STORIES[0]], maps: [{ id: 'f', covered_paths: ['backend/app/F1.php'] }, { id: 'g', covered_paths: ['shared.txt'] }] })
+  w.statuses('9.1', cont(), gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PROVISIONAL_DONE', JSON.stringify(w.story('9.1').stop))
+  const commits = w.chainCommits()
+  const refresh = commits.indexOf('chore(chain): refresh anchors after sync of develop')
+  assert.ok(refresh > commits.indexOf('chore(chain): merge Story 9.1'), commits.join(' | '))
+  const event = w.report.events.find(item => item.kind === 'ANCHORS' && !item.story)
+  assert.deepEqual([event.status, event.changed, event.detail], ['COMMITTED', ['.agents/features/g.json:shared.txt'], 'before the first Story: 1 refreshed'])
+  const blob = sh(w.root, 'rev-parse', 'chain:shared.txt')
+  assert.equal(JSON.parse(sh(w.root, 'show', 'chain:.agents/features/g.json')).anchor_blobs['shared.txt'], blob)
+  // The Story branch (second parent of its chain merge) starts from the refreshed chain.
+  const refreshCommit = sh(w.root, 'log', '--format=%H', '--grep', '^chore(chain): refresh anchors after sync of develop$', 'chain')
+  assert.equal(sh(w.root, 'merge-base', '--is-ancestor', refreshCommit, `${w.story('9.1').chainMergeCommit}^2`), '')
+})
+
 test('a chain merge conflict aborts the merge and parks the Story as CHAIN_MERGE_CONFLICT; the next Story still runs', t => {
   const stories = [{ id: '9.1', key: '9-1-one', file: 'backend/app/F1.php' }, { id: '9.3', key: '9-3-three', file: 'backend/app/F3.php' }]
   const w = world(t, { stories })

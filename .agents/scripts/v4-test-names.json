@@ -306,6 +306,7 @@
   "an unrelated untracked file is never staged",
   "anchors changed by an earlier attempt of the slice are expected drift, not unexplained (Story 1.7 F-17-6)",
   "anchors changed by an earlier reviewed slice of the Story are explained drift (Story 2.2 F-22-1)",
+  "anchors left stale on develop are refreshed on the chain after the sync, before the first Story starts (Epic 5 run 1)",
   "anchors of changed files are refreshed in one commit that passes check-feature-map",
   "apply never writes or alters human_approval",
   "apply projects the lifecycle in one two-file commit and keeps every other Plan field",

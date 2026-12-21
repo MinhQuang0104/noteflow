@@ -210,7 +210,12 @@ chain-authorized Story:
   `MERGE_CONFLICT` today.
 - **Anchors.** (Loosening P2/P5b: no pre-Story anchoring of new Plan paths; claim scope is derived from the committed Plan by `refresh-scope --derive`; the report has a "Lead actions" section.) After each Story merge the driver commits a feature-map anchor
   refresh on `chain` (`chore(chain): refresh anchors after <id>`). This replaces
-  the separate anchor pull request per Story.
+  the separate anchor pull request per Story. The same refresh also runs once
+  right after the sync, before the first Story (`chore(chain): refresh anchors
+  after sync of develop`, event `ANCHORS` with no Story): a Story finished
+  outside the chain leaves its anchors stale on `develop`, and the chain slices
+  touching those maps would otherwise block at verify with `UNEXPLAINED_DRIFT`
+  (Epic 5 run 1, Story 4.5 finalized by hand).
 
 ## 7. Promotion into `develop` and rejection
 
