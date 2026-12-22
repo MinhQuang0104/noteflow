@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:d0d50315e19239cc16fa08b7e0337b735285ed3c5b1be3398e9b0e9fa4451086
 sprint_key: 6-2-kiểm-tra-backup-trước-xác-nhận-import
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: in-progress
+execution_status: in-progress
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -63,8 +63,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: start_story
-  target: story
+  kind: implement_slice
+  target: A
 ---
 
 # Story 6.2 execution plan

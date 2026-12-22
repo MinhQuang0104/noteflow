@@ -1,7 +1,7 @@
 ---
 story_id: "6.2"
 title: Kiểm tra backup trước xác nhận import
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 6.2: Kiểm tra backup trước xác nhận import
