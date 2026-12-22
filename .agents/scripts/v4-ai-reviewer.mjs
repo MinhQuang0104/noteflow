@@ -10,7 +10,7 @@ import { exitCodeForStatus } from './v4-story-runner.mjs'
 import { handoffPaths } from './v4-plan-template.mjs'
 import { resolveClaude } from './v4-overnight.mjs'
 import { runStreamed } from './v4-child-stream.mjs'
-import { MODEL_TIERS } from './v4-child-brief.mjs'
+import { EFFORT_LEVELS, MODEL_TIERS, effortFor, modelsThatRan } from './v4-model-tiers.mjs'
 import { REVIEW_STATUSES, openFindings, ownerDecisionsFor, previousReview, readOwnerDecisions, readReviewHistory, reviewHistoryPath, unchangedScope, unexplainedNewFindings } from './v4-ai-review-history.mjs'
 
 // AI reviewer launcher (night chain C1, .agents/docs/v4-night-chain-design.md §4). It starts a fresh,
@@ -18,7 +18,8 @@ import { REVIEW_STATUSES, openFindings, ownerDecisionsFor, previousReview, readO
 // through the kernel's record-review as reviewer type `ai_reviewer`. The kernel, not this script, decides
 // whether the chain authorization allows the approval. This script never edits the checkout.
 
-export const AI_REVIEW_MODEL = MODEL_TIERS.ai_review
+export const AI_REVIEW_MODEL = MODEL_TIERS.ai_review.model
+export const AI_REVIEW_EFFORT = effortFor('ai_review')
 const SETTINGS = '.agents/config/ai-reviewer-settings.json'
 const REVIEWER_TOOLS = 'Read,Glob,Grep,Bash'
 const MARKER = 'AI_REVIEW_VERDICT '
@@ -133,8 +134,8 @@ function checkPriorFindings(verdict, priorFindings) {
   return { reasons: [], stillPresent }
 }
 
-function runClaude(deps, worktree, prompt, model, timeoutMs, streamFile) {
-  const args = ['-p', '--model', model, '--restricted', '--tools', REVIEWER_TOOLS, '--settings', path.join(worktree, SETTINGS),
+function runClaude(deps, worktree, prompt, model, effort, timeoutMs, streamFile) {
+  const args = ['-p', '--model', model, '--effort', effort, '--restricted', '--tools', REVIEWER_TOOLS, '--settings', path.join(worktree, SETTINGS),
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   const options = { cwd: worktree, input: prompt, timeoutMs }
   const result = streamFile ? runStreamed(deps.exec, deps.claude, args, { ...options, streamFile }) : deps.exec(deps.claude, args, options)
@@ -158,7 +159,8 @@ export function runAiReview(options, deps = {}) {
   const meta = {}
   const result = reviewOnce(options, { ...deps, meta })
   // The driver sums the real spend of the reviewer session (claude -p total_cost_usd) into its report.
-  return meta.costUsd === undefined ? result : { ...result, cost_usd: meta.costUsd }
+  const extra = { ...(meta.costUsd === undefined ? {} : { cost_usd: meta.costUsd }), ...(meta.models !== undefined ? { models: meta.models } : {}) }
+  return { ...result, ...extra }
 }
 
 function reviewOnce(options, deps = {}) {
@@ -210,12 +212,19 @@ function reviewOnce(options, deps = {}) {
     const stem = path.join(scratch, `${storyId.replace('.', '-')}-${sliceId}-ai-review`)
     writeFileSync(`${stem}-prompt.txt`, prompt)
 
-    const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.timeoutMs ?? 1800000, options.streamFile)
+    const { result, parsed } = runClaude(deps, worktree, prompt, options.model ?? AI_REVIEW_MODEL, options.effort ?? AI_REVIEW_EFFORT, options.timeoutMs ?? 1800000, options.streamFile)
     writeFileSync(`${stem}-output.json`, result.stdout || result.stderr || '')
     if (Number.isFinite(Number(parsed?.total_cost_usd))) deps.meta.costUsd = Number(parsed.total_cost_usd)
     // The detail lets the night chain driver tell an account usage limit (a pause) from a real failure.
     if (!parsed || parsed.is_error === true) return stop('REVIEWER_FAILED', result.error ?? parsed?.subtype ?? 'NO_JSON_OUTPUT',
       { transcript: `${stem}-output.json`, terminal_reason: parsed?.terminal_reason ?? null, detail: String(parsed?.result ?? result.stderr ?? '').slice(0, 500) })
+    // Claude Code can switch models by itself: an approval is only valid when exactly the requested model ran.
+    const requested = options.model ?? AI_REVIEW_MODEL
+    const ran = modelsThatRan(parsed)
+    deps.meta.models = ran
+    if (!ran || ran.some(item => item !== requested)) {
+      return stop('MODEL_MISMATCH', [`requested ${requested}, ran ${ran ? ran.join(', ') : 'unknown (modelUsage missing)'}`], { requested_model: requested, models: ran, transcript: `${stem}-output.json` })
+    }
     if (!text(parsed.session_id)) return stop('REVIEWER_FAILED', 'SESSION_ID_MISSING')
     const checked = parseVerdict(parsed.result, pending, priorFindings, ownerDecisions)
     if (!checked.ok) return stop('INVALID_VERDICT', checked.reasons)
@@ -252,7 +261,7 @@ function resolveClaudeForReview(env = process.env) {
   return env.AI_REVIEWER_CLAUDE || resolveClaude(env)
 }
 
-const USAGE = 'USAGE: v4-ai-reviewer <epic.story> <slice> --worktree <path> [--verify-result <file>] [--verify-payload <file>] [--commands-file <json>] [--lead-generation <n>] [--history-file <path>] [--stream-file <path>] [--model <id>]'
+const USAGE = 'USAGE: v4-ai-reviewer <epic.story> <slice> --worktree <path> [--verify-result <file>] [--verify-payload <file>] [--commands-file <json>] [--lead-generation <n>] [--history-file <path>] [--stream-file <path>] [--model <id>] [--effort <low|medium|high|xhigh|max>]'
 
 function main(argv) {
   const [storyId, sliceId, ...tail] = argv
@@ -268,6 +277,7 @@ function main(argv) {
     else if (flag === '--history-file') options.historyFile = value
     else if (flag === '--stream-file') options.streamFile = path.resolve(value)
     else if (flag === '--model') options.model = value
+    else if (flag === '--effort' && EFFORT_LEVELS.includes(value)) options.effort = value
     else return stop('INVALID', USAGE)
     index++
   }

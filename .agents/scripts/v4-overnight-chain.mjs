@@ -14,7 +14,8 @@ import { Refusal, assertIndependentFindings, buildReworkRequest, handoffPaths } 
 import { appendReviewEntry, buildReviewEntry, readOwnerDecisions, readReviewHistory } from './v4-ai-review-history.mjs'
 import { loadChainDecisionReport } from './v4-plan-maintenance.mjs'
 import { showChild } from './v4-child-stream.mjs'
-import { briefPointer, modelFor } from './v4-child-brief.mjs'
+import { briefPointer } from './v4-child-brief.mjs'
+import { effortFor, modelFor } from './v4-model-tiers.mjs'
 import { classifyStory, MAX_WORKER_RESTARTS } from './v4-reconcile.mjs'
 import { refreshChainAnchors } from './v4-chain-anchors.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_CONTROL_PATHS, CHAIN_REVOCATIONS_PATH, chainRevocation, loadChainAuthorization, readProvisionalRecord, storyChainStart } from './v4-chain-authorization.mjs'
@@ -221,10 +222,10 @@ function honourLimitPause(ctx, report) {
 }
 
 // Real spend per session, split by kind (child / reviewer). costUsd stays the known total. A missing number is recorded as null, never as 0.
-export function addCost(log, kind, step, value, model = null) {
+export function addCost(log, kind, step, value, model = null, extra = {}) {
   const usd = value === null || value === undefined || value === '' ? NaN : Number(value)
   const known = Number.isFinite(usd)
-  ;(log.sessions ??= []).push({ kind, step, ...(model ? { model } : {}), usd: known ? usd : null })
+  ;(log.sessions ??= []).push({ kind, step, ...(model ? { model } : {}), ...(extra.effort ? { effort: extra.effort } : {}), ...(extra.models ? { models: extra.models } : {}), ...(extra.mismatch ? { model_mismatch: true } : {}), usd: known ? usd : null })
   if (known) log.costUsd = Math.round((log.costUsd + usd) * 10000) / 10000
 }
 
@@ -252,7 +253,7 @@ function runChild(ctx, run, story, label, prompt, state, viewLabel = label, { sl
     const startedAt = ctx.now().getTime()
     const out = launchChild(ctx, run.dir, story, prompt(resumed), run.counter, label, viewLabel)
     recordActive(ctx, story, startedAt, slice, workState)
-    addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model)
+    addCost(story.log, 'child', label, out.parsed?.total_cost_usd, out.summary.model, { effort: out.summary.effort, models: out.summary.models, mismatch: out.summary.model_mismatch })
     const violations = safetyViolations(ctx, state)
     if (violations.length) return { ...out, stopRun: violations }
     const ended = out.summary.terminal_reason !== 'completed' || out.parsed?.is_error === true
@@ -401,7 +402,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   // Durable memory of every AI verdict of this Story: the reviewer reads the open findings from it, the driver appends to it.
   const common = git(ctx, story.worktree, ['rev-parse', '--git-common-dir'])
   const historyFile = path.join(path.resolve(story.worktree, common), 'noteflow-v4-runs', 'ai-reviews', `${story.id}.json`)
-  args.push('--history-file', historyFile, '--model', modelFor('ai_review', ctx.childModels))
+  args.push('--history-file', historyFile, '--model', modelFor('ai_review', ctx.childModels), '--effort', effortFor('ai_review'))
   let invalid = 0
   for (;;) {
     const verdict = withUsageLimit(ctx, run, story, `ai-review/${slice}`, state, () => {
@@ -421,7 +422,7 @@ function reviewStep(ctx, run, story, status, head, state, log) {
     if (verdict.stopRun) return { kind: 'RUN_STOP', reasons: verdict.stopRun }
     if (verdict.suspended) return { kind: 'RUN_STOP', reasons: ['USAGE_LIMIT_SUSPENDED'] }
     const result = verdict.result
-    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd, modelFor('ai_review', ctx.childModels))
+    addCost(log, 'reviewer', `ai-review/${slice}`, result.cost_usd, modelFor('ai_review', ctx.childModels), { effort: effortFor('ai_review'), models: result.models ?? null, mismatch: result.status === 'MODEL_MISMATCH' })
     log.reviews.push({ slice, status: result.status, verdict: result.verdict ?? null, reasons: result.reasons ?? [] })
     if (result.verdict) {
       try {
@@ -775,6 +776,12 @@ export function renderChainReport(report) {
   for (const story of acted) {
     lines.push(`### Story ${story.id}`, '')
     for (const action of story.leadActions) lines.push(`- ${action.at} ${action.kind}: ${action.detail}`)
+    lines.push('')
+  }
+  const mismatched = report.stories.flatMap(story => (story.stats?.sessions ?? []).filter(item => item.model_mismatch).map(item => ({ story: story.id, ...item })))
+  if (mismatched.length) {
+    lines.push('## Model mismatch', '')
+    for (const item of mismatched) lines.push(`- Story ${item.story} ${item.kind}/${item.step}: requested ${item.model ?? 'unknown'}${item.effort ? ` (effort ${item.effort})` : ''}, ran ${(item.models ?? ['unknown']).join(', ')}`)
     lines.push('')
   }
   lines.push('## Needs you', '')

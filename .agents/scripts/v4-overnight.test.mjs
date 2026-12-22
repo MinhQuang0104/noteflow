@@ -6,8 +6,9 @@ import path from 'node:path'
 
 import {
   baselineViolations, captureBaseline, childPrompt, childResult, generateChildSettings, humanEvidence,
-  latestReportFile, preflight, renderRunSummary,
+  latestReportFile, launchChild, preflight, renderRunSummary,
 } from './v4-overnight.mjs'
+import { MODEL_TIERS } from './v4-model-tiers.mjs'
 
 function planText(extra = '') {
   return `---\nschema_version: 2\nstory_id: "9.1"\nslices:\n  - id: A\n    status: pending\n    scope:\n      paths: [backend/app/Feature.php]\n${extra}---\n# Plan\n`
@@ -277,4 +278,42 @@ test('child settings are generated per run: the relative .agents/scripts allow i
 test('overnight child prompt tells the child its worktree may hold uncommitted changes and points to the reconcile tool', () => {
   const prompt = childPrompt({ id: '9.1', worktree: 'C:/w/story-9-1', generation: 1 }, { next_action: { kind: 'implement_slice' } }, 'a')
   assert.match(prompt, /may hold uncommitted changes.*v4-reconcile\.mjs/)
+})
+
+function childRun(kind, modelUsage, override) {
+  const root = mkdtempSync(path.join(tmpdir(), 'overnight-launch-'))
+  try {
+    mkdirSync(path.join(root, '.agents/config'), { recursive: true })
+    writeFileSync(path.join(root, '.agents/config/overnight-settings.json'), JSON.stringify({ permissions: { allow: [] } }))
+    const runDir = path.join(root, 'run'); mkdirSync(runDir)
+    const calls = []
+    const exec = (command, args) => { calls.push(args); return { status: 0, stderr: '', error: null, stdout: JSON.stringify({ result: 'OVERNIGHT_RESULT DONE ok', terminal_reason: 'completed', ...(modelUsage ? { modelUsage } : {}) }) } }
+    const ctx = { root, exec, claude: 'claude', childTimeoutMs: 1000, childModels: override }
+    const { summary } = launchChild(ctx, runDir, { id: '9.1', worktree: root, checks: [] }, 'prompt', 1, kind)
+    return { args: calls[0], summary }
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+test('a child launches with --model and --effort from the table and records effort and the models that ran', () => {
+  const tier = MODEL_TIERS.verify_slice
+  const { args, summary } = childRun('verify_slice/A', { [tier.model]: { canonicalModel: tier.model } })
+  assert.equal(args[args.indexOf('--model') + 1], tier.model)
+  assert.equal(args[args.indexOf('--effort') + 1], tier.effort)
+  assert.deepEqual([summary.model, summary.effort, summary.models, summary.model_mismatch], [tier.model, tier.effort, [tier.model], undefined])
+})
+
+test('a child that ran another model, or reported no modelUsage, is recorded, never guessed and never stopped', () => {
+  const other = childRun('implement_slice', { 'claude-sonnet-5-5-x': {}, 'claude-haiku-x': { canonicalModel: 'claude-haiku-x' } })
+  assert.deepEqual(other.summary.models, ['claude-sonnet-5-5-x', 'claude-haiku-x'])
+  assert.equal(other.summary.model_mismatch, true)
+  assert.equal(other.summary.status, 'DONE')
+  const none = childRun('implement_slice', null)
+  assert.equal(none.summary.models, null)
+  assert.equal(none.summary.model_mismatch, undefined)
+  assert.equal(childRun('implement_slice', null, { implement_slice: 'custom-model' }).args.includes('custom-model'), true)
+})
+
+test('the run summary shows the effort and a model mismatch of a session', () => {
+  const text = renderRunSummary({ runId: 'r', summary: 's', stories: [{ id: '9.1', outcome: 'PARKED', stats: { costUsd: 1, sessions: [{ kind: 'reviewer', step: 'ai-review/A', model: 'm1', effort: 'medium', models: ['m2'], model_mismatch: true, usd: 1 }] } }] })
+  assert.match(text, /\[m1, medium; MODEL MISMATCH, ran m2\]/)
 })

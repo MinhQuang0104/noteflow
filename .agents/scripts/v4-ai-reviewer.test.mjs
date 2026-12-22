@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AI_REVIEW_MODEL, buildReviewPrompt, parseVerdict, runAiReview } from './v4-ai-reviewer.mjs'
+import { AI_REVIEW_EFFORT, AI_REVIEW_MODEL, buildReviewPrompt, parseVerdict, runAiReview } from './v4-ai-reviewer.mjs'
 import { buildLeadPayload, attachPreview } from './lead-payload.mjs'
 import { validateReceipt } from './check-artifact-contract.mjs'
 import { CHAIN_AUTHORIZATION_PATH } from './v4-chain-authorization.mjs'
@@ -137,7 +137,7 @@ const verdictLine = (pending, extra = {}) => `looked at it\nAI_REVIEW_VERDICT ${
   acceptance_criteria: [{ id: 'AC-1', test: 'src/feature.test.mjs: asserts the rendered outcome', asserts_outcome: true, note: 'ok' }],
   obligation_evidence: [[{ check: 'focused-fixture' }], [{ command: 0 }]], findings: [], ...extra })}`
 
-function fakeDeps(f, { text, claudeFails = false, noSession = false } = {}) {
+function fakeDeps(f, { text, claudeFails = false, noSession = false, modelUsage } = {}) {
   const calls = []
   const exec = (command, args, options = {}) => {
     if (command !== 'fake-claude') {
@@ -146,7 +146,9 @@ function fakeDeps(f, { text, claudeFails = false, noSession = false } = {}) {
     }
     calls.push({ args, input: options.input, cwd: options.cwd })
     if (claudeFails) return { status: 1, stdout: '', stderr: 'boom', error: null }
+    const asked = args[args.indexOf('--model') + 1]
     return { status: 0, stderr: '', error: null, stdout: JSON.stringify({ type: 'result', is_error: false,
+      ...(modelUsage === null ? {} : { modelUsage: modelUsage ?? { [asked]: { canonicalModel: asked } } }),
       ...(noSession ? {} : { session_id: 'sess-fake' }), result: text ?? verdictLine(f.result.pending) }) }
   }
   const record = (worktree, storyId, head, file) => KERNEL['record-review'](worktree, { ...JSON.parse(readFileSync(file, 'utf8')), ...f.fields, operation: 'record-review' })
@@ -180,7 +182,8 @@ test('the launcher runs a fresh read-only Opus session, records its APPROVE as a
     assert.equal(result.receipt, REVIEW_RECEIPT)
     const [call] = deps.calls
     assert.equal(deps.calls.length, 1)
-    assert.equal(call.args[call.args.indexOf('--model') + 1], 'claude-opus-5-5')
+    assert.equal(call.args[call.args.indexOf('--model') + 1], AI_REVIEW_MODEL)
+    assert.equal(call.args[call.args.indexOf('--effort') + 1], AI_REVIEW_EFFORT)
     assert.equal(call.args[call.args.indexOf('--tools') + 1], 'Read,Glob,Grep,Bash')
     for (const flag of ['--restricted', '--strict-mcp-config', '--output-format']) assert.ok(call.args.includes(flag), flag)
     assert.equal(call.args[call.args.indexOf('--permission-prompts') + 1], 'none')
@@ -190,7 +193,7 @@ test('the launcher runs a fresh read-only Opus session, records its APPROVE as a
     const receipt = JSON.parse(readFileSync(path.join(f.root, REVIEW_RECEIPT), 'utf8'))
     assert.equal(receipt.reviewer.type, 'ai_reviewer')
     assert.equal(receipt.reviewer.session_id, 'sess-fake')
-    assert.equal(receipt.reviewer.model, 'claude-opus-5-5')
+    assert.equal(receipt.reviewer.model, AI_REVIEW_MODEL)
     assert.equal(receipt.reviewer.prompt_digest, `sha256:${(await_digest(call.input))}`)
     assert.equal(git(f.root, 'status', '--porcelain').split('\n').filter(line => line && !line.includes('.agent-state')).length, 0)
   } finally { f.cleanup() }
@@ -458,5 +461,52 @@ test('the launcher names the unchanged files, flags an unexplained new finding a
       assert.equal(unknown.unexplained_new_findings, undefined)
       assert.doesNotMatch(failing.calls[0].input, /did NOT change since then/)
     })
+  } finally { f.cleanup() }
+})
+
+// Claude Code can switch models by itself: only a run of exactly the requested model may be approved.
+for (const [name, modelUsage, ranText] of [
+  ['another model ran', { 'claude-sonnet-5-5': { canonicalModel: 'claude-sonnet-5-5' } }, /ran claude-sonnet-5-5/],
+  ['two models ran', { [AI_REVIEW_MODEL]: { canonicalModel: AI_REVIEW_MODEL }, 'claude-sonnet-5-5': {} }, /ran claude-opus-5-5, claude-sonnet-5-5/],
+  ['modelUsage is empty', {}, /modelUsage missing/],
+  ['modelUsage is missing', null, /modelUsage missing/]
+]) {
+  test(`the reviewer stops with MODEL_MISMATCH and records nothing when ${name}`, () => {
+    const f = pendingReview({ authorization: () => ({}) })
+    try {
+      const result = runAiReview(options(f), fakeDeps(f, { modelUsage }))
+      assert.equal(result.status, 'MODEL_MISMATCH', JSON.stringify(result))
+      assert.match(result.reasons[0], new RegExp(`requested ${AI_REVIEW_MODEL}`))
+      assert.match(result.reasons[0], ranText)
+      assert.equal(result.verdict, undefined)
+      assert.equal(result.recorded, undefined)
+      assert.equal(existsSync(path.join(f.root, REVIEW_RECEIPT)), false)
+    } finally { f.cleanup() }
+  })
+}
+
+test('the reviewer names the canonical model when the modelUsage key is an alias, and a CHANGES_REQUIRED verdict is also checked', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const alias = runAiReview(options(f), fakeDeps(f, { modelUsage: { 'opus[1m]': { canonicalModel: AI_REVIEW_MODEL } } }))
+    assert.equal(alias.status, 'RECORDED', JSON.stringify(alias))
+    assert.deepEqual(alias.models, [AI_REVIEW_MODEL])
+  } finally { f.cleanup() }
+  const g = pendingReview({ authorization: () => ({}) })
+  try {
+    const changes = verdictLine(g.result.pending, { judgment: 'CHANGES_REQUIRED', findings: [{ id: 'F-1', class: 'VALID', summary: 's', paths: ['src/feature.txt'] }] })
+    const result = runAiReview(options(g), fakeDeps(g, { text: changes, modelUsage: { 'claude-sonnet-5-5': {} } }))
+    assert.equal(result.status, 'MODEL_MISMATCH', JSON.stringify(result))
+  } finally { g.cleanup() }
+})
+
+test('the reviewer CLI takes --effort, defaults it from the table and rejects an unknown level', () => {
+  const f = pendingReview({ authorization: () => ({}) })
+  try {
+    const deps = fakeDeps(f)
+    assert.equal(runAiReview({ ...options(f), effort: 'high' }, deps).status, 'RECORDED')
+    assert.equal(deps.calls[0].args[deps.calls[0].args.indexOf('--effort') + 1], 'high')
+    const bad = spawnSync(process.execPath, [path.join(HERE, 'v4-ai-reviewer.mjs'), '9.1', 'A', '--worktree', f.root, '--effort', 'turbo'], { encoding: 'utf8', windowsHide: true })
+    assert.equal(JSON.parse(bad.stdout).status, 'INVALID')
   } finally { f.cleanup() }
 })

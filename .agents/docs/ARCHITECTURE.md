@@ -92,10 +92,14 @@ Human Gate moves to the morning (`complete_story`, `record-complete`), and
 `promote --through <id>` opens the pull request into `develop`. `reject` and
 `revoke` are the owner's undo and kill switch.
 
-Model tiers: child `claude -p` sessions get `--model` from the one table in
-`MODEL_TIERS` in `.agents/scripts/v4-child-brief.mjs` (implement, rework and AI review on Opus 5.5;
-verify and finalize on Sonnet 5.5). `ctx.childModels` overrides a known kind, and
-reports record the model per session.
+Model tiers: the one table of model and effort per step is `MODEL_TIERS` in
+`.agents/scripts/v4-model-tiers.mjs` (implement, rework and AI review on Opus 5.5; verify, finalize and
+the Claude worker on Sonnet 5.5; every effort `medium`). Child sessions and the AI reviewer pass both
+`--model` and `--effort` explicitly, because `claude -p --restricted` ignores user settings; the Claude
+worker's launch command takes them from the same table. `ctx.childModels` overrides the model of a
+known kind. Claude Code can switch models by itself, so the reports record the effort and the models
+that really ran (`modelUsage`) per session; a child mismatch is only shown in the report, while the
+AI reviewer stops with `MODEL_MISMATCH` (see `v4-night-chain-design.md` §4).
 
 Child brief docs and soft scope: when the driver passes `kernel`, `v4-child-brief.mjs` reads the
 control-plane docs (AGENTS.md, router, v4-story-runner skill, action files, runner-payloads, worker
@@ -152,7 +156,8 @@ renders one brief read-only.
 | File | Role |
 |---|---|
 | `build-worker-contract.mjs` + `.agents/templates/worker-contract.md` | Contract from the compiled projection; scope = slice `scope.paths` |
-| `v4-worker-executors.mjs` | Worker executors (`claude`, `agy`), the pinned Claude worker model and effort, its per-attempt `dontAsk` permission settings and launch command (the builder returns them as `launch` for a `claude` slice) |
+| `v4-model-tiers.mjs` | The single model and effort table per step (children, AI reviewer, Claude worker), `modelFor`, `effortFor`, and `modelsThatRan` (the models in a `claude -p` result's `modelUsage`) |
+| `v4-worker-executors.mjs` | Worker executors (`claude`, `agy`), the Claude worker model and effort (derived from the table), its per-attempt `dontAsk` permission settings and launch command (the builder returns them as `launch` for a `claude` slice) |
 | `.agents/skills/v4-story-runner/references/worker-executor.md`, `claude-worker-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
 | `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done`; an unallowed test-file add or modify that `scope-policy.mjs` classifies SOFT goes to `admitted` instead of a violation (a delete still fails) |
 | `scope-policy.mjs` + `.agents/config/scope-policy.json` | Soft scope (loosening P3): `classifyPath` → IN_SCOPE / SOFT / HARD. Soft globs are test files (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`); hard are migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth paths, every `hot-paths.json` entry and the authority paths, and a hard rule beats a soft glob. A slice flagged auth, security, migration, destructive or concurrency admits nothing. Used by the scope gate, `v4-action-kernel.mjs` (`scope_gate.admitted`, owned-path check, recheck), `check-story-finalization.mjs` (`UNRELATED_WORKTREE_DRIFT`) and `check-verification.mjs` (`UNMAPPED_CHANGED_PATH`) |
@@ -348,7 +353,7 @@ Boundaries:
 | 2026-12-19 | Loosening P4: a Story always runs the canonical integration-branch kernel by absolute path with cwd = the Story worktree; its branch copy of `.agents/scripts` never executes. The pin enforcement is removed (`pinStatus`, `CONTROL_PLANE_DRIFT`, `policy-drift`, `PINNED_KERNEL_STALE`; `controlPlaneCommit` is informational) and the child settings are generated per run with absolute kernel paths. A Plan whose schema the kernel does not read stops with `PLAN_SCHEMA_UNSUPPORTED` | `v4-loosen-design.md` P4 |
 | 2026-12-19 | Loosening P6c (design only, no code change): shrink the finalization/recovery stack (4,713 LOC in 11 files) to about 2,850 by deriving state from git and the committed Plan instead of replaying journals; six steps, hard lines unchanged | `v4-loosen-p6c-design.md` |
 | 2026-12-19 | Child brief reads control-plane docs from the kernel checkout when `kernel` is given; new `RULE_SOFT_SCOPE` (soft globs and flagged risks from the kernel policy; flagged slice: soft admission off); `render` CLI command | chain brief fix |
-| 2026-12-19 | Loosening P6b: queue mode of `v4-overnight.mjs` removed (owner Q2); `v4-finalization-contract.mjs` merged into `finalization-contract.mjs`, `v4-child-view.mjs` into `v4-child-stream.mjs` (`node v4-child-stream.mjs view <file>`), `v4-model-tiers.mjs` into `v4-child-brief.mjs`; `agy-executor.md` is now `worker-executor.md`, `agy-transport.md` archived, `AgyScopeGateError`/`inspectAgyScope` renamed to worker names (emitted `AGY_SCOPE_*` reasons kept for old receipts); `executor: agy` Plans are still read | `v4-loosen-design.md` §P6 |
+| 2026-12-19 | Loosening P6b: queue mode of `v4-overnight.mjs` removed (owner Q2); `v4-finalization-contract.mjs` merged into `finalization-contract.mjs`, `v4-child-view.mjs` into `v4-child-stream.mjs` (`node v4-child-stream.mjs view <file>`), `v4-model-tiers.mjs` into `v4-child-brief.mjs` (split out again as the model and effort table, 2026-12-22); `agy-executor.md` is now `worker-executor.md`, `agy-transport.md` archived, `AgyScopeGateError`/`inspectAgyScope` renamed to worker names (emitted `AGY_SCOPE_*` reasons kept for old receipts); `executor: agy` Plans are still read | `v4-loosen-design.md` §P6 |
 
 ## 7. Current state and known gaps
 

@@ -5,6 +5,8 @@
 // scope gate, Lead verification and review. Reason codes keep their `AGY_`
 // prefix for compatibility with recorded evidence.
 
+import { MODEL_TIERS } from './v4-model-tiers.mjs'
+
 export const WORKER_EXECUTORS = Object.freeze(['agy', 'claude'])
 export const SLICE_EXECUTORS = Object.freeze(['lead', ...WORKER_EXECUTORS])
 
@@ -15,8 +17,8 @@ export function isWorkerExecutor(executor) {
 // The Claude worker's model and effort are pinned here, not chosen in an app,
 // so the launch command and the contract name the same model.
 export const CLAUDE_WORKER = Object.freeze({
-  model: 'claude-sonnet-5-5',
-  effort: 'medium',
+  model: MODEL_TIERS.claude_worker.model,
+  effort: MODEL_TIERS.claude_worker.effort,
 })
 
 export function workerRuntimeLabel(executor) {
