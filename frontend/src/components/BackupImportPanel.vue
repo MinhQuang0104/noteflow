@@ -7,13 +7,16 @@ import {
   preflightBackup,
   type BackupPreflightSummary,
 } from '../api/backup'
+import { useBackupImportStore } from '../stores/backupImport'
 import BackupImportDialog from './BackupImportDialog.vue'
+
+const restore = useBackupImportStore()
 
 type ImportState =
   | { kind: 'idle' }
   | { kind: 'checking'; fileName: string }
   | { kind: 'invalid'; fileName: string; message: string }
-  | { kind: 'valid'; fileName: string; summary: BackupPreflightSummary }
+  | { kind: 'valid'; fileName: string; summary: BackupPreflightSummary; file: File }
 
 const state = ref<ImportState>({ kind: 'idle' })
 const chooserRef = ref<HTMLInputElement | null>(null)
@@ -33,7 +36,7 @@ async function onChoose(event: Event): Promise<void> {
   try {
     const summary = await preflightBackup(file)
     if (current !== attempt) return
-    state.value = { kind: 'valid', fileName: file.name, summary }
+    state.value = { kind: 'valid', fileName: file.name, summary, file }
   } catch (error) {
     if (current !== attempt) return
     state.value = {
@@ -79,6 +82,8 @@ async function closeDialog(): Promise<void> {
 
     <div id="backup-import-status" class="mt-4 text-sm" role="status" aria-live="polite" data-testid="backup-import-status">
       <template v-if="state.kind === 'checking'">Đang kiểm tra tệp…</template>
+      <template v-else-if="restore.status === 'importing'">Đang khôi phục dữ liệu…</template>
+      <template v-else-if="restore.status === 'unknown'">Chưa xác định được kết quả nhập.</template>
       <template v-else-if="state.kind === 'valid'">Tệp hợp lệ. Hãy xem tóm tắt trong hộp thoại.</template>
     </div>
     <p v-if="state.kind === 'invalid'" id="backup-import-error" class="mt-2 text-sm text-rose-800" role="alert" data-testid="backup-import-error">
@@ -89,6 +94,7 @@ async function closeDialog(): Promise<void> {
       v-if="state.kind === 'valid'"
       :summary="state.summary"
       :file-name="state.fileName"
+      :file="state.file"
       @cancel="closeDialog"
     />
   </section>

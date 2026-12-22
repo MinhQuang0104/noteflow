@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeArchiveDialog from '../ChallengeArchiveDialog.vue'
 
 const challengeId = 'c1000000-0000-4000-8000-000000000001'
@@ -42,6 +42,8 @@ beforeEach(() => {
     write_state: 'open',
   }
   account.status = 'ready'
+
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
 })
 
 afterEach(() => {
@@ -210,6 +212,102 @@ test('confirming sends one archive with the latest base_version', async () => {
   // Emits success with the result and closes
   expect(wrapper.emitted('success')).toEqual([[mutationResult]])
   expect(wrapper.emitted('close')).toHaveLength(1)
+})
+
+test('a write_state other than open holds the archive: nothing is sent and the dialog stays open', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+  useAccountStore().context!.write_state = 'locked_for_import'
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(useSyncStore().reconcileBeforeWrite).not.toHaveBeenCalled()
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('Challenge chưa được lưu trữ.')
+  expect(wrapper.emitted('success')).toBeUndefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+})
+
+test('an unknown local restore outcome holds the archive until it is released', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockResolvedValue({
+    challenge: {
+      id: challengeId,
+      name: challengeName,
+      description: null,
+      start_date: '2026-09-01',
+      archived_on: accountDate,
+      target_days: 3,
+      row_version: baseVersion + 1,
+      created_at: '2026-09-01T00:00:00Z',
+      updated_at: '2026-09-19T00:00:00Z',
+    },
+    account_revision: 6,
+    data_epoch: 2,
+  })
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('Chưa rõ kết quả khôi phục.')
+
+  release()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+})
+
+test('an epoch reset still loading holds the archive', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+  useSyncStore().epochResetPending = true
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.find('#archive-dialog-error').exists()).toBe(true)
+})
+
+test('a preflight that refuses the write holds the archive', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#archive-dialog-error').text()).toBe('Challenge chưa được lưu trữ. Đang khôi phục.')
+})
+
+test('an epoch change detected by the preflight refuses the archive confirmed in the old epoch', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+  // The preflight finds a new epoch, resets and refetches every owner query, and then allows writes.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+    return { allowed: true }
+  })
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.emitted('success')).toBeUndefined()
+  expect(wrapper.get('#archive-dialog-error').text()).toBe(`Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}`)
+  expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeUndefined()
 })
 
 test('shows error message and keeps dialog open when archive fails', async () => {

@@ -666,6 +666,55 @@ test('does not send a change while account writes are blocked', async () => {
   expect(mark).not.toHaveBeenCalled()
 })
 
+test('does not send a change while the local restore outcome is unknown, and sends it once released', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockImplementation(async () => stored(ack('2026-09-17', true, 1)))
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  expect(w.get('#history-action-btn').attributes('aria-disabled')).toBe('true')
+  expect(w.text()).toContain('Chưa rõ kết quả khôi phục.')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  expect(mark).not.toHaveBeenCalled()
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+
+  release()
+  await flushPromises()
+  expect(w.get('#history-action-btn').attributes('aria-disabled')).toBe('false')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  expect(mark).toHaveBeenCalledTimes(1)
+})
+
+test('does not send a change while a new epoch\'s caches are still loading', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  useSyncStore().epochResetPending = true
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  expect(w.get('#history-action-btn').attributes('aria-disabled')).toBe('true')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  expect(mark).not.toHaveBeenCalled()
+})
+
+test('a preflight that refuses the write sends nothing and never shows the change as saved', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+  const w = await mountHistory()
+
+  await select(w, '2026-09-17')
+  await w.get('#history-action-btn').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(mark).not.toHaveBeenCalled()
+  expect(w.get('#history-error-status').text()).toBe('Chưa thể ghi nhận. Đang khôi phục.')
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+})
+
 test('a failed week load offers a retry and keeps today\'s journal', async () => {
   vi.mocked(challengesApi.getChallengeWeekDays)
     .mockRejectedValueOnce(new Error('offline'))

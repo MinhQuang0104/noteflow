@@ -1,9 +1,16 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { BackupPreflightSummary } from '../../api/backup'
+import * as backupApi from '../../api/backup'
+import { flushPromises } from '@vue/test-utils'
 import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useBackupImportStore } from '../../stores/backupImport'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
+import { useNoteDraftsStore } from '../../stores/noteDrafts'
+import { useSyncStore } from '../../stores/sync'
 import BackupImportDialog from '../BackupImportDialog.vue'
 
 const summary: BackupPreflightSummary = {
@@ -24,11 +31,17 @@ const summary: BackupPreflightSummary = {
   journals: 1,
 }
 
+const backupBlob = new Blob(['{}'], { type: 'application/json' })
+
 let fetchSpy: ReturnType<typeof vi.fn<typeof fetch>>
 
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.restoreAllMocks()
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  auth.generation = 1
   fetchSpy = vi.fn<typeof fetch>()
   vi.stubGlobal('fetch', fetchSpy)
   const account = useAccountStore()
@@ -54,7 +67,7 @@ function mountDialog() {
   document.body.appendChild(opener)
   opener.focus()
   const wrapper = mount(BackupImportDialog, {
-    props: { summary, fileName: 'noteflow-backup-2026-09-21.json' },
+    props: { summary, fileName: 'noteflow-backup-2026-09-21.json', file: backupBlob },
     attachTo: document.body,
   })
   return { wrapper, opener }
@@ -99,7 +112,7 @@ test('warns that current data is replaced and not merged', () => {
   expect(warning).toContain('không gộp')
 })
 
-test('is a labelled modal dialog and offers only Hủy, focused on open', () => {
+test('is a labelled modal dialog offering Hủy (focused on open) and the replace action', () => {
   const { wrapper } = mountDialog()
 
   const dialog = wrapper.get('[role="alertdialog"]')
@@ -107,7 +120,7 @@ test('is a labelled modal dialog and offers only Hủy, focused on open', () => 
   expect(dialog.attributes('aria-labelledby')).toBe('backup-import-title')
   expect(dialog.attributes('aria-describedby')).toBe('backup-import-description')
   expect(wrapper.get('#backup-import-title').text()).toBe('Kiểm tra bản sao lưu')
-  expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Hủy'])
+  expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Hủy', 'Thay thế toàn bộ dữ liệu'])
   expect(document.activeElement).toBe(wrapper.get('[data-testid="backup-import-cancel"]').element)
 })
 
@@ -135,15 +148,17 @@ test('Tab and Shift+Tab keep focus inside the dialog', async () => {
   const cancel = wrapper.get('[data-testid="backup-import-cancel"]').element as HTMLElement
   const dialog = wrapper.get('[data-testid="backup-import-dialog"]')
 
+  const confirm = wrapper.get('[data-testid="backup-import-confirm"]').element as HTMLElement
+  confirm.focus()
   const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
-  cancel.dispatchEvent(tab)
+  confirm.dispatchEvent(tab)
   expect(tab.defaultPrevented).toBe(true)
   expect(document.activeElement).toBe(cancel)
 
   const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
   cancel.dispatchEvent(back)
   expect(back.defaultPrevented).toBe(true)
-  expect(document.activeElement).toBe(cancel)
+  expect(document.activeElement).toBe(confirm)
 
   // Focus that escaped the dialog is pulled back in.
   opener.focus()
@@ -176,4 +191,160 @@ test('falls back to the file timezone when the account has none loaded', () => {
   const { wrapper } = mountDialog()
 
   expect(wrapper.get('[data-testid="backup-import-timezone"]').text()).toBe('Asia/Ho_Chi_Minh')
+})
+
+function operation(status: 'pending' | 'succeeded' | 'failed', id: string): backupApi.BackupImportOperation {
+  return {
+    operation_id: id,
+    status,
+    error_code: status === 'failed' ? 'restore_failed' : null,
+    account_revision: 2,
+    data_epoch: 2,
+    finished_at: status === 'pending' ? null : '2026-09-21T10:00:00Z',
+  } as backupApi.BackupImportOperation
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
+const confirmButton = (wrapper: ReturnType<typeof mountDialog>['wrapper']) => wrapper.get('[data-testid="backup-import-confirm"]')
+
+describe('restore confirmation', () => {
+  beforeEach(() => {
+    vi.spyOn(useSyncStore(), 'reconcile').mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    useNoteDraftsStore().reset()
+    useJournalDraftsStore().reset()
+  })
+
+  test('Hủy keeps the default focus and the replace action is a separate button', () => {
+    const { wrapper } = mountDialog()
+
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="backup-import-cancel"]').element)
+    expect(confirmButton(wrapper).text()).toBe('Thay thế toàn bộ dữ liệu')
+  })
+
+  test('confirming sends exactly one import with the preflight fingerprint and the same file', async () => {
+    const spy = vi.spyOn(backupApi, 'importBackup').mockReturnValue(deferred<backupApi.BackupImportOperation>().promise)
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    const request = spy.mock.calls[0]![0]
+    expect(request.fingerprint).toBe(summary.fingerprint)
+    expect(request.file).toBe(backupBlob)
+    expect(request.dataEpoch).toBe(1)
+  })
+
+  test('"Đang khôi phục dữ liệu…" has no cancel, ignores Escape and the backdrop', async () => {
+    vi.spyOn(backupApi, 'importBackup').mockReturnValue(deferred<backupApi.BackupImportOperation>().promise)
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="backup-import-dialog"]').trigger('keydown', { key: 'Escape' })
+    await wrapper.get('[data-testid="backup-import-backdrop"]').trigger('click')
+
+    expect(wrapper.get('#backup-import-title').text()).toBe('Đang khôi phục dữ liệu…')
+    expect(wrapper.findAll('button')).toHaveLength(0)
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+  })
+
+  test('a success shows the result and closing it leaves the restore store idle', async () => {
+    vi.spyOn(backupApi, 'importBackup').mockImplementation(async (request) => operation('succeeded', request.operationId))
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="backup-import-success"]').text()).toContain('Đã khôi phục dữ liệu')
+    await wrapper.get('[data-testid="backup-import-close"]').trigger('click')
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(useBackupImportStore().status).toBe('idle')
+  })
+
+  test('a failure says the previous data is kept and "Thử lại" sends a new import', async () => {
+    const spy = vi.spyOn(backupApi, 'importBackup').mockImplementation(async (request) => operation('failed', request.operationId))
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="backup-import-failure"]').text()).toContain('Dữ liệu trước đó được giữ nguyên')
+    await wrapper.get('[data-testid="backup-import-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(spy).toHaveBeenCalledTimes(2)
+    expect(spy.mock.calls[1]![0].operationId).not.toBe(spy.mock.calls[0]![0].operationId)
+  })
+
+  test('a lost response shows "Chưa xác định được kết quả nhập" and "Kiểm tra kết quả" reads the status without a new import', async () => {
+    const importSpy = vi.spyOn(backupApi, 'importBackup').mockRejectedValue(
+      new backupApi.BackupImportError('mất kết nối', 'unknown_outcome', null, 'op'),
+    )
+    const statusSpy = vi.spyOn(backupApi, 'getBackupImport').mockImplementation(async (id) => operation('succeeded', id))
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('#backup-import-title').text()).toBe('Chưa xác định được kết quả nhập')
+    expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Kiểm tra kết quả'])
+    await wrapper.get('[data-testid="backup-import-dialog"]').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+
+    await wrapper.get('[data-testid="backup-import-check"]').trigger('click')
+    await flushPromises()
+
+    expect(statusSpy).toHaveBeenCalledTimes(1)
+    expect(importSpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="backup-import-success"]').exists()).toBe(true)
+  })
+
+  test.each(['dirty', 'error', 'conflict'] as const)('a %s note draft blocks the confirm: it asks to save or resolve and sends nothing', async (kind) => {
+    const spy = vi.spyOn(backupApi, 'importBackup')
+    const notes = useNoteDraftsStore()
+    const id = notes.createDraft('nb-1')!
+    notes.editDraft(id, { body: 'chưa lưu' })
+    if (kind !== 'dirty') notes.getDraft(id)!.status = kind
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="backup-import-guard"]').text()).toContain('Lưu bản nháp')
+    expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  test('the guard clears once no draft is left, and then the confirm sends one import', async () => {
+    const spy = vi.spyOn(backupApi, 'importBackup').mockImplementation(async (request) => operation('succeeded', request.operationId))
+    const notes = useNoteDraftsStore()
+    const id = notes.createDraft('nb-1')!
+    notes.editDraft(id, { body: 'chưa lưu' })
+    const { wrapper } = mountDialog()
+
+    await confirmButton(wrapper).trigger('click')
+    expect(spy).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(true)
+
+    const record = notes.getDraft(id)!
+    record.acknowledgedClientRevision = record.clientRevision
+    record.status = 'saved'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(false)
+
+    await confirmButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
 })

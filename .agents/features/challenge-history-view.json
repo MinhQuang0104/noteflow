@@ -28,8 +28,8 @@
     "tests/e2e/challenge-archive-streak.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/ChallengeWeekHistory.vue": "c2f7af8f4f4c6cedda06b10d07cb332be8c15d14",
-    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "ada6ddd5c3496642074076478cd63a8caa5456aa",
+    "frontend/src/components/ChallengeWeekHistory.vue": "70de9ccbf0f07333c2aafc7fef685705d8f005a8",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "f7b8bed02a77e410da1dd759dbfd1d7631fc5996",
     "frontend/src/views/ChallengesView.vue": "33137819ab8661f0332cd6cf02ab647e12e383a4",
     "frontend/src/components/ChallengeJournalEditor.vue": "d3d1f1a8f71368d597fc6c6c5610715a40626854",
     "frontend/src/views/__tests__/challenges.spec.ts": "5cd88201cec2396f1773cba307a26a72512a94a2",

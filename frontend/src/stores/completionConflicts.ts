@@ -135,6 +135,18 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
   // A new data epoch (import/reset) or another owner makes every conflict meaningless.
   watch(() => [account.context?.data_epoch, auth.owner?.id, auth.generation], discardForeign)
 
+  // The sync coordinator reports a new epoch before it resets the caches: every conflict of an
+  // earlier epoch is dropped at once with its pending resolution, so none is ever sent again.
+  sync.onDataEpochChange((_previousEpoch, nextEpoch) => {
+    const kept: Record<string, CompletionConflict> = {}
+    let changed = false
+    for (const [key, record] of Object.entries(conflicts.value)) {
+      if (record.dataEpoch === nextEpoch) kept[key] = record
+      else changed = true
+    }
+    if (changed) conflicts.value = kept
+  })
+
   function currentKey(challengeId: string, localDate: string): string | null {
     if (auth.status !== 'authenticated' || !auth.owner) return null
     return conflictKey(auth.owner.id, challengeId, localDate)

@@ -14,7 +14,7 @@ import {
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 type FieldKey = 'name' | 'start' | 'end' | 'description'
 
@@ -162,6 +162,19 @@ async function submit(): Promise<void> {
   }
 
   busy.value = true
+  // The account write fence (a restore in progress, an unknown restore outcome or a
+  // new data epoch still loading) holds the save: nothing is sent, the input stays.
+  if (sync.writeFenceHeld) {
+    busy.value = false
+    generalError.value = `Chưa lưu được sự kiện. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
+  const writeCheck = await sync.reconcileBeforeWrite()
+  if (!writeCheck.allowed) {
+    busy.value = false
+    generalError.value = `Chưa lưu được sự kiện. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
   commandId ??= generateCommandId()
   const common = {
     command_id: commandId,

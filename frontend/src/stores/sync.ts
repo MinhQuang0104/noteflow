@@ -1,14 +1,54 @@
 import type { QueryClient } from '@tanstack/vue-query'
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import * as accountApi from '../api/account'
 import type { AccountContext } from '../api/account'
+import * as backupApi from '../api/backup'
+import type { BackupImportOperation } from '../api/backup'
 import { queryClient as defaultQueryClient } from '../queryClient'
 import { useAccountStore } from './account'
 import { useAuthStore, type AuthStatus } from './auth'
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'paused' | 'error'
+
+/** The result of the write preflight. fenced is true when writes wait for the account write fence to open. */
+export interface WritePreflight {
+  allowed: boolean
+  reason?: string
+  fenced?: boolean
+}
+
+/** A local reason to hold every write, for example a restore whose outcome is not known yet; null when none. */
+export type WriteBlocker = () => string | null
+
+/** Called once per data epoch change, before the owner caches are reset and refetched. */
+export type DataEpochListener = (previousEpoch: number, nextEpoch: number) => void
+
+/** Called when the write fence opens again in the current data epoch. */
+export type WritesResumedListener = (dataEpoch: number) => void
+
+/**
+ * The root key of every owner query cache the app registers. A new data epoch
+ * resets each of them (challenges with their completions, progress and week
+ * days, archived challenges, journals, notebooks, notes and events) and
+ * refetches the active ones before writes are allowed again. Note search keeps
+ * no query cache: the open search overlay listens to onDataEpochChange, drops
+ * its old-epoch results and searches again.
+ */
+export const OWNER_QUERY_ROOTS = [
+  ['challenges'],
+  ['archived-challenges'],
+  ['challenge-journal'],
+  ['notebooks'],
+  ['notes'],
+  ['events'],
+] as const
+
+export const WRITE_FENCE_MESSAGE = 'Tài khoản đang khôi phục dữ liệu nên tạm khóa ghi. Nội dung đang nhập được giữ lại và chưa được lưu.'
+const EPOCH_RESET_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế. Đang tải lại dữ liệu mới trước khi cho phép ghi.'
+/** A write started in an older data epoch is refused: it was based on data that a restore has replaced. */
+export const EPOCH_CHANGED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên thao tác này không được gửi. Hãy kiểm tra dữ liệu mới rồi thử lại.'
 
 const BASE_POLL_INTERVAL_MS = 5000
 const MAX_BACKOFF_DELAY_MS = 30000
@@ -32,6 +72,89 @@ export const useSyncStore = defineStore('sync', () => {
   const inFlight = ref<boolean>(false)
   const consecutiveFailures = ref<number>(0)
   const pendingConvergence = ref<boolean>(false)
+  /** True from a data epoch change until every owner query was reset and refetched for the new epoch. */
+  const epochResetPending = ref<boolean>(false)
+  /** The last status read of the account's active restore operation while the write fence was closed. */
+  const activeImport = ref<BackupImportOperation | null>(null)
+
+  const writeBlockers = new Set<WriteBlocker>()
+  const epochListeners = new Set<DataEpochListener>()
+  const writesResumedListeners = new Set<WritesResumedListener>()
+  // Bumped by every registration so the fence recomputes when a blocker comes or goes.
+  const blockerRegistrations = ref(0)
+
+  function localWriteBlock(): string | null {
+    void blockerRegistrations.value
+    for (const blocker of writeBlockers) {
+      const reason = blocker()
+      if (reason) return reason
+    }
+    return null
+  }
+
+  /**
+   * True while a known fence holds every write: the account context reports a
+   * write_state other than open, an epoch reset is outstanding, or a local
+   * blocker (an unknown restore outcome) is set. Drafts typed meanwhile stay
+   * unsaved in memory and are sent only after it is released in their epoch.
+   */
+  const writeFenceHeld = computed<boolean>(() =>
+    epochResetPending.value ||
+    localWriteBlock() !== null ||
+    (account.context !== null && account.context.write_state !== 'open'),
+  )
+
+  /** The reason the fence holds writes, for drafts and actions to show; null when it does not. */
+  const writeFenceReason = computed<string | null>(() => {
+    const local = localWriteBlock()
+    if (local) return local
+    if (epochResetPending.value) return EPOCH_RESET_MESSAGE
+    if (account.context !== null && account.context.write_state !== 'open') return WRITE_FENCE_MESSAGE
+    return null
+  })
+
+  function registerWriteBlocker(blocker: WriteBlocker): () => void {
+    writeBlockers.add(blocker)
+    blockerRegistrations.value++
+    return () => {
+      writeBlockers.delete(blocker)
+      blockerRegistrations.value++
+    }
+  }
+
+  function onDataEpochChange(listener: DataEpochListener): () => void {
+    epochListeners.add(listener)
+    return () => epochListeners.delete(listener)
+  }
+
+  function onWritesResumed(listener: WritesResumedListener): () => void {
+    writesResumedListeners.add(listener)
+    return () => writesResumedListeners.delete(listener)
+  }
+
+  function notifyEpochChange(previousEpoch: number, nextEpoch: number): void {
+    for (const listener of epochListeners) {
+      try {
+        listener(previousEpoch, nextEpoch)
+      } catch {
+        // One store's failure never stops the others from quarantining their old-epoch state.
+      }
+    }
+  }
+
+  // Fires on the held → released edge only, so a draft held by the fence is sent once, in the epoch it was typed in.
+  watch(writeFenceHeld, (held, wasHeld) => {
+    if (held || !wasHeld) return
+    if (auth.status !== 'authenticated' || account.context === null || account.context.write_state !== 'open') return
+    const epoch = account.context.data_epoch
+    for (const listener of writesResumedListeners) {
+      try {
+        listener(epoch)
+      } catch {
+        // A failing listener keeps its own drafts unsaved; the others still resume.
+      }
+    }
+  })
 
   // Internal concurrency & generation tracking
   let pollTimer: ReturnType<typeof setTimeout> | null = null
@@ -72,6 +195,16 @@ export const useSyncStore = defineStore('sync', () => {
     }, delay)
   }
 
+  /** Reads a restore operation by ID; an unreadable status is null and the fence stays as the account reports it. */
+  async function readActiveImport(operationId: string): Promise<BackupImportOperation | null> {
+    try {
+      const operation = await backupApi.getBackupImport(operationId)
+      return operation.operation_id === operationId ? operation : null
+    } catch {
+      return null
+    }
+  }
+
   async function reconcileInternal(): Promise<boolean> {
     if (auth.status !== 'authenticated') {
       syncStatus.value = 'idle'
@@ -90,7 +223,7 @@ export const useSyncStore = defineStore('sync', () => {
     const currentReqGen = ++requestGeneration.value
 
     try {
-      const nextContext: AccountContext = await accountApi.getAccountContext()
+      let nextContext: AccountContext = await accountApi.getAccountContext()
 
       // Fencing check 1: Auth generation rotated or status changed while request was in flight (S14-F02)
       if (auth.generation !== capturedAuthGen || auth.status !== 'authenticated') {
@@ -99,6 +232,29 @@ export const useSyncStore = defineStore('sync', () => {
 
       // Fencing check 2: Newer request already finished (out of order response)
       if (currentReqGen < latestCompletedRequestGeneration.value) {
+        return false
+      }
+
+      // While the write fence is closed, each poll reads the active restore
+      // operation by its ID; that read also lets the server settle an
+      // interrupted operation. A settled operation is followed by a fresh
+      // account read, so the fence state used below is the server's latest.
+      if (nextContext.write_state !== 'open' && nextContext.active_import_operation_id) {
+        const operation = await readActiveImport(nextContext.active_import_operation_id)
+        if (auth.generation !== capturedAuthGen || auth.status !== 'authenticated' || currentReqGen !== requestGeneration.value) {
+          return false
+        }
+        if (operation) activeImport.value = operation
+        if (operation && operation.status !== 'pending') {
+          nextContext = await accountApi.getAccountContext()
+          if (auth.generation !== capturedAuthGen || auth.status !== 'authenticated' || currentReqGen !== requestGeneration.value) {
+            return false
+          }
+        }
+      }
+
+      // Data epochs only grow: a response carrying an older epoch is a late answer and is dropped.
+      if (lastEpoch.value !== null && nextContext.data_epoch < lastEpoch.value) {
         return false
       }
       latestCompletedRequestGeneration.value = currentReqGen
@@ -114,7 +270,7 @@ export const useSyncStore = defineStore('sync', () => {
       const prevEpoch = lastEpoch.value
       const epochChanged = prevEpoch !== null && nextContext.data_epoch !== prevEpoch
       const revisionAdvanced = prevRevision !== null && nextContext.account_revision > prevRevision
-      const needsConvergence = epochChanged || revisionAdvanced || pendingConvergence.value
+      const needsConvergence = epochChanged || revisionAdvanced || pendingConvergence.value || epochResetPending.value
 
       // Monotonic revision check: if same epoch, do NOT regress revision on late responses
       if (prevEpoch === null || nextContext.data_epoch === prevEpoch) {
@@ -139,6 +295,16 @@ export const useSyncStore = defineStore('sync', () => {
       }
       account.status = 'ready'
 
+      if (epochChanged && prevEpoch !== null) {
+        // Writes stay closed until every owner query of the new epoch is
+        // refetched. Old-epoch ACK convergence is cancelled, and the draft and
+        // conflict stores quarantine or drop their old-epoch state now, so no
+        // old retry, ACK or draft reaches the server or the editor.
+        epochResetPending.value = true
+        ackConvergenceGeneration++
+        notifyEpochChange(prevEpoch, nextContext.data_epoch)
+      }
+
       // Observable query convergence (S14-F03, S14-F04)
       if (needsConvergence) {
         // Carry the debt across any async boundary; clear it only after both query refetches succeed.
@@ -152,12 +318,12 @@ export const useSyncStore = defineStore('sync', () => {
           account.context?.data_epoch === nextContext.data_epoch
 
         try {
-          if (epochChanged) {
-            // S14-F03, S14-F04: resetQueries preserves active query listeners; throwOnError ensures failures reject
-            await Promise.all([
-              currentQueryClient.resetQueries({ queryKey: ['challenges'] }, { throwOnError: true }),
-              currentQueryClient.resetQueries({ queryKey: ['challenge-journal'] }, { throwOnError: true }),
-            ])
+          if (epochChanged || epochResetPending.value) {
+            // S14-F03, S14-F04: resetQueries preserves active query listeners; throwOnError ensures failures reject.
+            // A new epoch resets every owner cache, not only challenges and journals.
+            await Promise.all(OWNER_QUERY_ROOTS.map((queryKey) =>
+              currentQueryClient.resetQueries({ queryKey: [...queryKey] }, { throwOnError: true }),
+            ))
           } else {
             // S14-F04: throwOnError ensures refetch rejection is not swallowed by TanStack Query
             await Promise.all([
@@ -179,6 +345,8 @@ export const useSyncStore = defineStore('sync', () => {
           }
 
           pendingConvergence.value = false
+          // Every owner query of this epoch is refetched: only now may writes resume.
+          epochResetPending.value = false
         } catch {
           if (!isCurrentConvergence()) return false
           pendingConvergence.value = true
@@ -413,7 +581,13 @@ export const useSyncStore = defineStore('sync', () => {
     return true
   }
 
-  async function reconcileBeforeWrite(): Promise<{ allowed: boolean; reason?: string }> {
+  async function reconcileBeforeWrite(): Promise<WritePreflight> {
+    // A local restore whose outcome is unknown holds every write until it is reconciled by operation ID.
+    const localBlock = localWriteBlock()
+    if (localBlock) {
+      return { allowed: false, reason: localBlock, fenced: true }
+    }
+
     // S14-F01: Guard connectivity & visibility before attempting write
     if (!isOnline.value) {
       return {
@@ -442,6 +616,15 @@ export const useSyncStore = defineStore('sync', () => {
       ok = false
     }
 
+    // A restore that became unknown or an epoch reset that started while this preflight ran still holds the write.
+    const lateLocalBlock = localWriteBlock()
+    if (lateLocalBlock) {
+      return { allowed: false, reason: lateLocalBlock, fenced: true }
+    }
+    if (epochResetPending.value) {
+      return { allowed: false, reason: EPOCH_RESET_MESSAGE, fenced: true }
+    }
+
     // S14-F01: Fail closed if reconcile returned false, auth changed, or connection/visibility dropped mid-flight
     if (
       !ok ||
@@ -466,10 +649,8 @@ export const useSyncStore = defineStore('sync', () => {
     }
 
     if (account.context.write_state !== 'open') {
-      return {
-        allowed: false,
-        reason: `Tài khoản đang tạm khóa ghi (${account.context.write_state}). Vui lòng chờ hoàn tất.`,
-      }
+      // The write is held, not failed: input stays in memory and is never reported as saved.
+      return { allowed: false, reason: WRITE_FENCE_MESSAGE, fenced: true }
     }
 
     return { allowed: true }
@@ -572,6 +753,8 @@ export const useSyncStore = defineStore('sync', () => {
     lastWriteState.value = null
     inFlight.value = false
     pendingConvergence.value = false
+    epochResetPending.value = false
+    activeImport.value = null
     consecutiveFailures.value = 0
     requestGeneration.value++
     latestCompletedRequestGeneration.value = 0
@@ -615,6 +798,13 @@ export const useSyncStore = defineStore('sync', () => {
     inFlight,
     consecutiveFailures,
     pendingConvergence,
+    epochResetPending,
+    activeImport,
+    writeFenceHeld,
+    writeFenceReason,
+    registerWriteBlocker,
+    onDataEpochChange,
+    onWritesResumed,
     start,
     stop,
     poll,

@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as accountApi from '../../api/account'
 import * as authApi from '../../api/auth'
 import * as challengesApi from '../../api/challenges'
 import type { Notebook, NotebookListResult } from '../../api/notebooks'
@@ -913,9 +914,12 @@ describe('useNoteDraftsStore', () => {
       drafts.flush('note-a')
       await settle()
       expect(update).not.toHaveBeenCalled()
-      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'blocked', body: 'kept', error: { kind: 'preflight' } })
+      // Story 6.4: a draft held by the write fence stays dirty, never saved, with the fence reason.
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'dirty', body: 'kept', error: { kind: 'preflight' } })
 
+      vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không thể kết nối mạng.' })
       account.context!.write_state = 'open'
+      await settle()
       vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không thể kết nối mạng.' })
       drafts.editDraft('note-a', { body: 'kept more' })
       drafts.flush('note-a')
@@ -1889,6 +1893,163 @@ describe('useNoteDraftsStore', () => {
       drafts.flushAll()
       await settle()
       expect(update).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('Story 6.4: restore epoch quarantine and the write fence', () => {
+    /** Drives the real sync coordinator to a new data epoch, as a poll after a restore does. */
+    async function changeEpoch(nextEpoch: number, writeState: 'open' | 'locked_for_import' = 'open'): Promise<void> {
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      sync.lastEpoch = account.context!.data_epoch
+      sync.lastRevision = account.context!.account_revision
+      vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({
+        ...account.context!,
+        account_revision: 1,
+        data_epoch: nextEpoch,
+        write_state: writeState,
+      })
+      await sync.reconcile(true)
+      sync.stop()
+      await settle()
+    }
+
+    it('quarantines dirty, saving and retrying drafts of the old epoch with their text, cancels their commands and never sends them', async () => {
+      const saving = deferred<NoteMutationResult>()
+      const update = vi.spyOn(notesApi, 'updateNote').mockImplementation((id) => {
+        if (id === 'note-saving') return saving.promise
+        return Promise.reject(new TypeError('Failed to fetch'))
+      })
+      for (const id of ['note-dirty', 'note-saving', 'note-retry', 'note-clean']) drafts.hydrate(note(id, 'T', 'saved', 5))
+      drafts.editDraft('note-saving', { body: 'saving text' })
+      drafts.flush('note-saving')
+      drafts.editDraft('note-retry', { body: 'retry text' })
+      drafts.flush('note-retry')
+      await settle()
+      expect(drafts.getDraft('note-retry')).toMatchObject({ status: 'error', error: { kind: 'network' }, pendingCommand: { kind: 'update' } })
+      drafts.editDraft('note-dirty', { body: 'dirty text' })
+      expect(update).toHaveBeenCalledTimes(2)
+
+      await changeEpoch(5)
+
+      // The old-epoch drafts left the live set: the editor gets fresh drafts of the restored notes.
+      for (const id of ['note-dirty', 'note-saving', 'note-retry', 'note-clean']) expect(drafts.getDraft(id)).toBeUndefined()
+      expect(drafts.getQuarantined('note-clean')).toBeUndefined()
+      expect(drafts.getQuarantined('note-dirty')).toMatchObject({ status: 'quarantined', body: 'dirty text', pendingCommand: null, error: { kind: 'stale_context' } })
+      expect(drafts.getQuarantined('note-saving')).toMatchObject({ status: 'quarantined', body: 'saving text', pendingCommand: null })
+      expect(drafts.getQuarantined('note-retry')).toMatchObject({ status: 'quarantined', body: 'retry text', pendingCommand: null })
+      expect(drafts.quarantinedNotes()).toHaveLength(3)
+
+      // The late ACK of the old epoch reaches neither the draft nor the sync coordinator.
+      saving.resolve(mutation(note('note-saving', 'T', 'saving text', 6), 4))
+      await settle()
+      expect(sync.recordMutationAck).not.toHaveBeenCalled()
+      expect(drafts.getQuarantined('note-saving')).toMatchObject({ status: 'quarantined', body: 'saving text' })
+
+      // No timer, retry or flush ever sends an old-epoch draft again.
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 10)
+      for (const id of ['note-dirty', 'note-saving', 'note-retry']) await drafts.save(id)
+      drafts.flushAll()
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+
+      // The restored note seeds a fresh saved draft next to the quarantined one.
+      drafts.hydrate(note('note-dirty', 'Restored', 'restored body', 1))
+      expect(drafts.getDraft('note-dirty')).toMatchObject({ status: 'saved', body: 'restored body', dataEpoch: 5 })
+      expect(drafts.getQuarantined('note-dirty')).toMatchObject({ body: 'dirty text' })
+      expect(drafts.hasUnsavedNotes()).toBe(true)
+
+      expect(drafts.discardQuarantined('note-dirty')).toBe(true)
+      expect(drafts.discardQuarantined('note-dirty')).toBe(false)
+      expect(drafts.discardQuarantined('note-saving')).toBe(true)
+      expect(drafts.discardQuarantined('note-retry')).toBe(true)
+      expect(drafts.quarantinedNotes()).toHaveLength(0)
+      expect(drafts.getDraft('note-dirty')).toMatchObject({ status: 'saved', body: 'restored body' })
+      expect(drafts.hasUnsavedNotes()).toBe(false)
+      expect(update).toHaveBeenCalledTimes(2)
+    })
+
+    it('quarantines a brand-new draft with a pending create of the old epoch and never resends the create', async () => {
+      const create = vi.spyOn(notesApi, 'createNote').mockRejectedValue(new TypeError('Failed to fetch'))
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'new', body: 'brand new' })
+      drafts.flush(clientId)
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+
+      await changeEpoch(5)
+
+      expect(drafts.getDraft(clientId)).toBeUndefined()
+      expect(drafts.getQuarantined(clientId)).toMatchObject({ status: 'quarantined', body: 'brand new', pendingCommand: null })
+      await drafts.save(clientId)
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 10)
+      expect(create).toHaveBeenCalledOnce()
+    })
+
+    it('keeps a draft typed while importing dirty and sends it once only after the fence opens in the same epoch', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote').mockImplementation(async (_id, request) =>
+        mutation(note('note-a', 'T', request.body, 6), 4))
+      drafts.hydrate(note('note-a', 'T', 'saved', 5))
+      account.context = { ...account.context!, write_state: 'locked_for_import' }
+
+      drafts.editDraft('note-a', { body: 'typed while importing' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+      drafts.flush('note-a')
+      await settle()
+      expect(update).not.toHaveBeenCalled()
+      expect(sync.reconcileBeforeWrite).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'dirty', body: 'typed while importing', error: { kind: 'preflight' } })
+      expect(drafts.isDirty('note-a')).toBe(true)
+
+      account.context = { ...account.context!, write_state: 'open' }
+      await settle()
+
+      expect(update).toHaveBeenCalledOnce()
+      expect(update.mock.calls[0]?.[1]).toMatchObject({ body: 'typed while importing', data_epoch: 4 })
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'typed while importing' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+      expect(update).toHaveBeenCalledOnce()
+    })
+
+    it('holds a draft whose preflight reports the fence and never marks it saved', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+      vi.mocked(sync.reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục', fenced: true })
+      drafts.hydrate(note('note-a', 'T', 'saved', 5))
+      drafts.editDraft('note-a', { body: 'held' })
+      drafts.flush('note-a')
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+
+      expect(update).not.toHaveBeenCalled()
+      // Held once: the follow-up save does not loop on the fence.
+      expect(sync.reconcileBeforeWrite).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'dirty', body: 'held', error: { kind: 'preflight', message: 'Đang khôi phục' } })
+    })
+
+    it('quarantines a draft typed while importing when the fence opens in a new epoch, and never sends it', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+      drafts.hydrate(note('note-a', 'T', 'saved', 5))
+      account.context = { ...account.context!, write_state: 'locked_for_import' }
+      drafts.editDraft('note-a', { body: 'typed while importing' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+
+      await changeEpoch(5)
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+
+      expect(update).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(drafts.getQuarantined('note-a')).toMatchObject({ status: 'quarantined', body: 'typed while importing' })
+    })
+
+    it('drops epoch-quarantined drafts on logout', async () => {
+      vi.spyOn(authApi, 'logout').mockResolvedValue(undefined)
+      drafts.hydrate(note('note-a', 'T', 'saved', 5))
+      drafts.editDraft('note-a', { body: 'private' })
+      await changeEpoch(5)
+      expect(drafts.quarantinedNotes()).toHaveLength(1)
+
+      await auth.logOut()
+
+      expect(drafts.quarantinedDrafts).toEqual({})
     })
   })
 })

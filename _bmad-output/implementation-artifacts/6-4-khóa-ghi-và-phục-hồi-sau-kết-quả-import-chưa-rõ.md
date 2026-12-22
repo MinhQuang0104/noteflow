@@ -1,7 +1,7 @@
 ---
 story_id: "6.4"
 title: Khóa ghi và phục hồi sau kết quả import chưa rõ
-status: ready-for-dev
+status: review
 ---
 
 # Story 6.4: Khóa ghi và phục hồi sau kết quả import chưa rõ
@@ -64,3 +64,84 @@ As a chủ tài khoản, I want mọi thiết bị dừng ghi và xác minh kế
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-14--client-navigation-and-private-cache-lifecycle-proposed
 - ux: docs/ux/ux-spec.md#pf-10-xuất-và-nhập-bản-sao-lưu
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-6-4/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-4.json (sha256:069265d975a3e8416cc3f522acdc2e2f95b0fa97d6400a9999f219f35104f569); _bmad-output/implementation-artifacts/receipts/story-6-4/B-verification-attempt-3.json (sha256:fa0c31996d73f1ea9169eacd95e16d0974de38650073ced26cd7d58ba52bef58)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-4.json (sha256:069265d975a3e8416cc3f522acdc2e2f95b0fa97d6400a9999f219f35104f569); _bmad-output/implementation-artifacts/receipts/story-6-4/B-verification-attempt-3.json (sha256:fa0c31996d73f1ea9169eacd95e16d0974de38650073ced26cd7d58ba52bef58)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-4.json (sha256:069265d975a3e8416cc3f522acdc2e2f95b0fa97d6400a9999f219f35104f569); _bmad-output/implementation-artifacts/receipts/story-6-4/B-verification-attempt-3.json (sha256:fa0c31996d73f1ea9169eacd95e16d0974de38650073ced26cd7d58ba52bef58)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-4.json (sha256:069265d975a3e8416cc3f522acdc2e2f95b0fa97d6400a9999f219f35104f569); _bmad-output/implementation-artifacts/receipts/story-6-4/B-verification-attempt-3.json (sha256:fa0c31996d73f1ea9169eacd95e16d0974de38650073ced26cd7d58ba52bef58)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** account state báo `write_state` khác open **When** client quan sát operation đang active **Then** client pause draft saves và product mutations, giữ bản đang nhập trong phiên và không báo thao tác đã được lưu.
+- Evidenced behavior: **Given** thiết bị import mất kết nối trước response **When** reconnect **Then** client hiển thị kết quả chưa rõ, query operation ID và không cho import/write lại trước reconcile.
+- Evidenced behavior: **Given** restore succeeded **When** thiết bị khác nhận epoch mới **Then** dừng retry cũ, clear server cache, quarantine old drafts và refetch trước enable writes.
+- Evidenced behavior: **Given** restore failed chắc chắn **When** client reconcile operation status và account state **Then** client chỉ mở lại mutation/draft save sau khi `write_state` trở về open và owner có thể retry.
+
+### File List
+
+- frontend/src/components/AppShell.vue
+- frontend/src/components/BackupImportDialog.vue
+- frontend/src/components/BackupImportPanel.vue
+- frontend/src/components/ChallengeArchiveDialog.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/EventDeleteDialog.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/NoteSearchOverlay.vue
+- frontend/src/components/QuarantinedDraftNotice.vue
+- frontend/src/components/RestoreStatusBanner.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/components/__tests__/BackupImportDialog.spec.ts
+- frontend/src/components/__tests__/BackupImportPanel.spec.ts
+- frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/EventDeleteDialog.spec.ts
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/components/__tests__/NoteSearchOverlay.spec.ts
+- frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts
+- frontend/src/components/__tests__/RestoreStatusBanner.spec.ts
+- frontend/src/stores/__tests__/backupImport.spec.ts
+- frontend/src/stores/__tests__/completionConflicts.spec.ts
+- frontend/src/stores/__tests__/journalDrafts.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/backupImport.ts
+- frontend/src/stores/completionConflicts.ts
+- frontend/src/stores/journalDrafts.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/stores/sync.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/backup-preflight.spec.ts
+- tests/e2e/backup-restore.spec.ts
+- tests/e2e/challenge-progress.spec.ts
+- tests/e2e/done-conflict.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

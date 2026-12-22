@@ -128,6 +128,7 @@ async function installFakeServer(page: Page, initialRecords?: [string, DayRecord
     account_revision: server.revision,
     data_epoch: 1,
     write_state: 'open',
+    active_import_operation_id: null,
   }))
 
   await page.route(/\/api\/v1\/challenges(\/.*)?(\?.*)?$/, async (route) => {
@@ -157,6 +158,22 @@ async function installFakeServer(page: Page, initialRecords?: [string, DayRecord
 
     if (path === `/challenges/${challengeId}` && request.method() === 'GET') {
       return json(route, 200, { challenge })
+    }
+
+    // The write preflight refetches every challenge query, the progress summary included.
+    if (path === `/challenges/${challengeId}/progress` && request.method() === 'GET') {
+      return json(route, 200, {
+        counting_from: startDate,
+        warm_up_active: false,
+        streak_unit: null,
+        current_streak: null,
+        longest_streak: null,
+        current_target: server.targetDays,
+        pending_target: null,
+        longest_streak_by_unit: { week: null, day: null },
+        final: false,
+        final_week_status: null,
+      })
     }
 
     const weekMatch = path.match(/^\/challenges\/([^/]+)\/weeks\/(\d{4}-\d{2}-\d{2})\/days$/)

@@ -6,6 +6,7 @@ import { ref, type Ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../../components/NoteSearchOverlay.vue'
+import * as accountApi from '../../api/account'
 import * as notebooksApi from '../../api/notebooks'
 import { NotebookApiError, type Notebook } from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
@@ -2035,6 +2036,106 @@ test('a list refetch without a note that has a clean draft drops the draft silen
   expect(find('note-remote-deleted-notice').exists()).toBe(false)
   expect(find(`note-item-${noteA.id}`).exists()).toBe(false)
   expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})
+
+/** The account moves to a new data epoch (a restore) with these notes and notebooks. */
+async function restoreTo(notes: Note[], notebooks: Notebook[]) {
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+  const context = { ...useAccountStore().context!, account_revision: 2, data_epoch: 2 }
+  vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue(context)
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes }))
+  await sync.reconcile(true)
+  await flushPromises()
+}
+
+async function setupRestore(url = '/notes') {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace(url)
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  // The sync coordinator has seen epoch 1 before the restore.
+  vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...useAccountStore().context! })
+  await useSyncStore().reconcile(true)
+  return { ...view, find, updateSpy }
+}
+
+test('a restore quarantines the open unsaved note: read-only, copied, discarded, never sent, restored content stays', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const view = await setupRestore()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+
+  await restoreTo([noteB], [defaultNotebook, regularNotebook])
+
+  expect(view.find('quarantined-draft-text').text()).toBe(LOCAL_BODY)
+  expect(view.find('quarantined-draft').element.querySelector('textarea, input')).toBeNull()
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.body().value).toBe('Nội dung của ghi chú B')
+
+  await view.click('quarantined-draft-copy')
+  expect(writeText).toHaveBeenCalledWith(`Ghi chú A\n\n${LOCAL_BODY}`)
+
+  await view.click('quarantined-draft-discard')
+  expect(view.find('quarantined-draft').exists()).toBe(false)
+  expect(useNoteDraftsStore().quarantinedNotes()).toHaveLength(0)
+  expect(view.updateSpy).not.toHaveBeenCalled()
+
+  view.wrapper.unmount()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('after a restore an open note the restored data no longer has returns to the list with a notice', async () => {
+  const view = await setupRestore(`/notes?notebook=${defaultNotebook.id}&note=${noteA.id}`)
+  expect(view.title().value).toBe('Ghi chú A')
+
+  await restoreTo([noteB], [defaultNotebook, regularNotebook])
+
+  expect(view.find('restore-navigation-notice').text()).toContain('Ghi chú bạn đang mở không còn')
+  expect(view.router.currentRoute.value.query.note).not.toBe(noteA.id)
+
+  await view.click('restore-navigation-notice-dismiss')
+  expect(view.find('restore-navigation-notice').exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test('after a restore an open notebook the restored data no longer has returns to the notebook list with a notice', async () => {
+  const view = await setupRestore(`/notes?notebook=${regularNotebook.id}`)
+  expect(view.find('selected-notebook-title').text()).toBe(regularNotebook.name)
+
+  await restoreTo([noteB], [defaultNotebook])
+
+  expect(view.find('restore-navigation-notice').text()).toContain('Cuốn vở bạn đang mở không còn')
+  expect(view.find(`notebook-item-${regularNotebook.id}`).exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test('after a restore the selection is kept, without a notice, when the note still exists', async () => {
+  const view = await setupRestore(`/notes?notebook=${defaultNotebook.id}&note=${noteB.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+
+  await restoreTo([noteA, noteB], [defaultNotebook, regularNotebook])
+
+  expect(view.find('restore-navigation-notice').exists()).toBe(false)
+  expect(view.router.currentRoute.value.query.note).toBe(noteB.id)
+  expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})
+
+test('writes are disabled under the restore lock', async () => {
+  const view = await setupRestore()
+
+  useAccountStore().context = { ...useAccountStore().context!, write_state: 'locked_for_import' }
+  await flushPromises()
+
+  expect(view.find('create-note-button').attributes('disabled')).toBeDefined()
+  expect(view.find('create-notebook-button').attributes('disabled')).toBeDefined()
 
   view.wrapper.unmount()
 })

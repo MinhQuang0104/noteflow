@@ -17,7 +17,7 @@ import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   challengeId: string
@@ -178,6 +178,10 @@ const mutationBlockedReason = computed<string | null>(() => {
   if (account.context.write_state !== 'open') {
     return `Chưa thể ghi nhận: tài khoản đang tạm khóa ghi (${account.context.write_state}).`
   }
+  // An unknown restore outcome or an epoch reset still loading holds the write as well.
+  if (sync.writeFenceHeld) {
+    return `Chưa thể ghi nhận. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+  }
   return null
 })
 
@@ -259,6 +263,21 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
   const commandId = sameCommand ? retry.commandId : generateCommandId()
   const authGeneration = auth.generation
   actionStates.value[key] = { status: 'saving', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
+
+  // Reconcile first: a fence that closed, a restore that became unknown or an epoch change since the last poll holds the write.
+  const writeCheck = await sync.reconcileBeforeWrite()
+  if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+  if (!writeCheck.allowed || account.context?.data_epoch !== context.data_epoch) {
+    actionStates.value[key] = {
+      status: 'failed',
+      isDone,
+      baseVersion,
+      dataEpoch: context.data_epoch,
+      commandId,
+      message: `Chưa thể ghi nhận. ${writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
+    }
+    return
+  }
 
   try {
     const result = await markChallengeCompletion(challengeId, date, {

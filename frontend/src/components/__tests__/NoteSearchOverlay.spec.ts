@@ -1,7 +1,13 @@
+import { QueryClient } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as accountApi from '../../api/account'
+import type { AccountContext } from '../../api/account'
 import type { NoteSearchResult } from '../../api/notes'
+import { useAuthStore } from '../../stores/auth'
+import { useSyncStore } from '../../stores/sync'
 import NoteSearchOverlay from '../NoteSearchOverlay.vue'
 
 const result = (id: string, label: string, extra: Partial<NoteSearchResult> = {}): NoteSearchResult => ({
@@ -26,6 +32,7 @@ describe('NoteSearchOverlay', () => {
   let opener: HTMLButtonElement
 
   beforeEach(() => {
+    setActivePinia(createPinia())
     searches = []
     wrapper = null
     // A response arrives only when the test sends it, and an aborted request still gets one.
@@ -48,6 +55,7 @@ describe('NoteSearchOverlay', () => {
     wrapper?.unmount()
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   function open() {
@@ -160,6 +168,93 @@ describe('NoteSearchOverlay', () => {
     await options()[2]!.trigger('click')
 
     expect(wrapper!.emitted('open-result')!.map((args) => (args[0] as NoteSearchResult).id)).toEqual(['n2', 'n3'])
+  })
+
+  describe('on a new data epoch', () => {
+    const context = (dataEpoch: number): AccountContext => ({
+      timezone: 'Asia/Ho_Chi_Minh',
+      account_date: '2026-09-19',
+      week: { start_date: '2026-09-14', end_date: '2026-09-20' },
+      account_revision: 1,
+      data_epoch: dataEpoch,
+      write_state: 'open',
+    })
+
+    /** Signs the owner in at epoch 1 with the sync coordinator already synced, like the running app. */
+    async function syncedAtEpochOne() {
+      const auth = useAuthStore()
+      auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
+      auth.status = 'authenticated'
+      auth.generation = 1
+      const sync = useSyncStore()
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      const accountRead = vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue(context(1))
+      expect(await sync.reconcile(true)).toBe(true)
+      expect(sync.lastEpoch).toBe(1)
+      return { sync, accountRead }
+    }
+
+    it('aborts the running old-epoch search, ignores its late response and searches the new data again', async () => {
+      const { sync, accountRead } = await syncedAtEpochOne()
+      open()
+      await input().setValue('học')
+      expect(searches).toHaveLength(1)
+
+      accountRead.mockResolvedValue(context(2))
+      await sync.reconcile(true)
+      await flushPromises()
+
+      expect(searches[0]!.signal?.aborted).toBe(true)
+      expect(searches).toHaveLength(2)
+      expect(new URL(searches[1]!.url, 'http://x').searchParams.get('q')).toBe('học')
+
+      await searches[0]!.respond([result('old', 'Trước khôi phục')])
+      expect(options()).toHaveLength(0)
+      await searches[1]!.respond([result('new', 'Sau khôi phục')])
+      expect(labels()).toEqual(['Sau khôi phục'])
+      sync.stop()
+    })
+
+    it('drops results shown from the old epoch at once and shows only the new search', async () => {
+      const { sync, accountRead } = await syncedAtEpochOne()
+      open()
+      await input().setValue('học')
+      await searches[0]!.respond([result('old', 'Trước khôi phục')])
+      expect(labels()).toEqual(['Trước khôi phục'])
+
+      accountRead.mockResolvedValue(context(2))
+      const reconciling = sync.reconcile(true)
+      await flushPromises()
+
+      expect(options()).toHaveLength(0)
+      expect(searches).toHaveLength(2)
+      await searches[1]!.respond([result('new', 'Sau khôi phục')])
+      expect(labels()).toEqual(['Sau khôi phục'])
+      expect(await reconciling).toBe(true)
+      sync.stop()
+    })
+
+    it('stays idle with an empty query and stops listening once closed', async () => {
+      const { sync, accountRead } = await syncedAtEpochOne()
+      open()
+      await flushPromises()
+
+      accountRead.mockResolvedValue(context(2))
+      await sync.reconcile(true)
+      await flushPromises()
+      expect(searches).toHaveLength(0)
+      expect(wrapper!.find('[data-testid="note-search-prompt"]').exists()).toBe(true)
+
+      await input().setValue('học')
+      expect(searches).toHaveLength(1)
+      wrapper!.unmount()
+      wrapper = null
+      accountRead.mockResolvedValue(context(3))
+      await sync.reconcile(true)
+      await flushPromises()
+      expect(searches).toHaveLength(1)
+      sync.stop()
+    })
   })
 
   it('closes on Escape and returns focus to the control that opened it', async () => {

@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.4",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "888d1337eeadd3b7a119441b7d87546b46fe8a03",
+  "checkpoint_commit": "7b2495b257a9669b0cd1e8f315f2280f2a8fc409",
+  "implementation_receipt_digest": "sha256:04bcec9f754bcf2bfd283aaae79c4efdd04c4ddfc6c19b6db16c6c8ffcfa9462",
+  "rework_paths": [
+    "frontend/src/components/AppShell.vue",
+    "frontend/src/components/BackupImportDialog.vue",
+    "frontend/src/components/BackupImportPanel.vue",
+    "frontend/src/components/ChallengeJournalEditor.vue",
+    "frontend/src/components/QuarantinedDraftNotice.vue",
+    "frontend/src/components/RestoreStatusBanner.vue",
+    "frontend/src/components/__tests__/AppShell.spec.ts",
+    "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+    "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+    "frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts",
+    "frontend/src/components/__tests__/RestoreStatusBanner.spec.ts",
+    "frontend/src/views/CalendarView.vue",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/journal.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/backup-preflight.spec.ts",
+    "tests/e2e/backup-restore.spec.ts",
+    "tests/e2e/helpers/db-helper.php"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "L-B-1",
+      "class": "VALID",
+      "summary": "The Plan e2e obligation (scripts/local.ps1 e2e, full suite) failed at verify of slice B: 5 failed, 172 passed. (1) tests/e2e/challenge-progress.spec.ts:231 (Story 3.1, laptop+phone): '#history-save-status' never appears; the page shows 'Chưa thể ghi nhận. Không thể đồng bộ trạng thái mới nhất trước khi ghi.' and 'Không thể đồng bộ danh sách mới nhất'. Root cause: slice A made ChallengeWeekHistory.changeCompletion (and TodayView.handleMarkDone) call sync.reconcileBeforeWrite(); after a write the fake server bumps account_revision, so the next reconcile refetches the ['challenges'] queries, and the spec's fake server (installFakeServer, catch-all 404 'Unexpected ...' at line 224) does not answer every refetched challenges route, so the refetch throws, syncStatus becomes error and the write is refused. Fix the test, not the product: make the fake server answer every GET the history/today views refetch (find the 404 paths, e.g. with a console/route log), and keep the account route returning the fields reconcile reads (write_state 'open', data_epoch 1, account_revision, active_import_operation_id null). The fence behaviour itself is the Story's intended AC. (2) tests/e2e/done-conflict.spec.ts:96 (Story 2.6, real backend, laptop+phone): laptop 'browserContext.close: Target page, context or browser has been closed', phone 90 s timeout; the console logged 'Cannot read properties of undefined (reading local_date)' repeatedly. Find whether a slice A/B change (TodayView.handleMarkDone, ChallengeWeekHistory.changeCompletion, completion conflict snapshot with the new reconcile/epoch path) reads local_date from an undefined object in the two-device conflict flow; fix the product bug if so (these files are in slice A scope: report it as BLOCKED with the exact file and line if a slice A product file must change), or the test if the test is wrong. (3) tests/e2e/backup-restore.spec.ts:74 [phone] (this slice's new test): browserContext.close fails with 'Target page, context or browser has been closed'; make the test close its contexts safely and wait for its own end state so it passes on phone. Then rerun the full e2e suite (scripts/local.ps1 e2e) and confirm 0 failed.",
+      "paths": [
+        "tests/e2e/challenge-progress.spec.ts",
+        "tests/e2e/done-conflict.spec.ts",
+        "tests/e2e/backup-restore.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:2b753c87bab3bf90b47525336231be74f1ebae530a63da968e4524aa0a2ca0e1"
+}
