@@ -1,7 +1,7 @@
 ---
 story_id: "6.1"
 title: Xuất backup đầy đủ và nhất quán
-status: review
+status: done
 ---
 
 # Story 6.1: Xuất backup đầy đủ và nhất quán
@@ -119,4 +119,5 @@ As a chủ tài khoản, I want tải backup toàn bộ dữ liệu đã lưu, S
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
