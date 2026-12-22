@@ -37,8 +37,8 @@ slices:
     verification_obligations:
       - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
       - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
-      - BackupImportOperationPersistenceTest proves PostgreSQL rejects an unknown status, a second pending operation of the same owner, write_state importing without an active operation, an active operation of another owner and a write_state outside open and importing
-      - BackupRestoreTest proves the start step commits the pending operation, write_state importing and the active operation before the replacement begins (observed from a second connection through the fault port), that a stale data_epoch, a write_state other than open, a fingerprint that differs from the file and an invalid file are rejected with no operation and no fence, and that a successful replacement leaves exactly the snapshot's facts, one default notebook, every version at 1, the snapshot timezone, data_epoch and account_revision each one higher, the operation succeeded with to_epoch and finished_at, no active operation and write_state open
+      - BackupImportOperationPersistenceTest proves PostgreSQL rejects an unknown status, a second pending operation of the same owner, an active operation while write_state is open, an active operation of another owner and a write_state outside open and locked_for_import
+      - BackupRestoreTest proves the start step commits the pending operation, write_state locked_for_import and the active operation before the replacement begins (observed from a second connection through the fault port), that a stale data_epoch, a write_state other than open, a fingerprint that differs from the file and an invalid file are rejected with no operation and no fence, and that a successful replacement leaves exactly the snapshot's facts, one default notebook, every version at 1, the snapshot timezone, data_epoch and account_revision each one higher, the operation succeeded with to_epoch and finished_at, no active operation and write_state open
       - BackupRestoreFailureTest injects a failure after the deletes and a constraint violation inside the replacement and proves the previous facts, data_epoch and account_revision are unchanged, the operation is failed with a safe error code, the fence is reopened only by the locked failure step, and a new restore can then succeed
       - BackupRestoreConcurrencyTest proves a product write that holds the account lock finishes before the fence is set, a write that arrives while the fence is set is refused with write_fence_active and changes nothing, a second restore while one is pending is refused, and two starts with the same operation ID leave one operation
       - BackupImportReconciliationTest proves a pending operation with a live lease stays pending, an expired one is marked failed (restore_interrupted) and the fence reopened only after the account lock is taken and the operation re-read as pending, reconciliation waits while a replacement holds the lock and then sees succeeded, and a late replacement whose operation was reconciled stops without writing
@@ -59,8 +59,8 @@ slices:
       - npm run contract:validate and npm run contract:check in frontend
       - npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts src/api/__tests__/account.spec.ts in frontend
       - BackupImportApiTest covers guest 401, a successful import returning succeeded with the new data_epoch and account_revision, a replay of the same operation_id and fingerprint returning the same operation without a second restore, a different fingerprint under the same operation_id as idempotency_key_reused, stale_data_epoch, import_in_progress while another operation is pending, backup_invalid, backup_too_large, GET of an unknown or another owner's operation as not found, GET of a succeeded, failed and interrupted operation, and no backup content in the log
-      - WriteFenceTest sets write_state importing with an active operation and proves every product mutation endpoint (challenge create, update, archive, completion, journal, pending target set and cancel; notebook create, update and delete; note create, update, move and delete; event create, update and delete) returns 423 write_fence_active and leaves facts and account_revision unchanged, while every read endpoint still answers
-      - AccountContextTest proves active_import_operation_id is null when open and the operation ID while importing
+      - WriteFenceTest sets write_state locked_for_import with an active operation and proves every product mutation endpoint (challenge create, update, archive, completion, journal, pending target set and cancel; notebook create, update and delete; note create, update, move and delete; event create, update and delete) returns 423 write_fence_active and leaves facts and account_revision unchanged, while every read endpoint still answers
+      - AccountContextTest proves active_import_operation_id is null when open and the operation ID while write_state is locked_for_import
       - BackupImportContractTest checks every success and problem response of both endpoints and the extended account context against the OpenAPI schemas
       - backup.spec.ts and account.spec.ts prove the import client sends operation_id, data_epoch, fingerprint and the file unchanged, the status client reads an operation by ID, a network failure is reported as an unknown outcome and not as failed, and an account context without active_import_operation_id still parses
       - tests/e2e/helpers/db-helper.php reset deletes the owner's import operations and restores write_state open with no active operation (inspected in the diff; the full e2e suite is run by Story 6.4)
@@ -96,6 +96,18 @@ module writes every product table directly inside one transaction, the
 orchestration exception ARCHITECTURE-PROPOSAL declares for backup;
 active_import_operation_id is nullable and not required in the OpenAPI
 schema, so existing client mocks of the account context stay valid.
+
+Lead Plan maintenance 1 (night chain, 2026-12-22, slice A not started):
+the Story calls the fenced state "importing"; since Story 2.1 the stored
+value and the public AccountContext.write_state enum are locked_for_import,
+so "importing" means locked_for_import and nothing is renamed (no contract
+or e2e helper change). The database check is one-directional: a non-null
+active_import_operation_id requires write_state locked_for_import, while
+locked_for_import without an operation stays legal, because 23 existing
+backend tests and the e2e helper set it to exercise the write fence. The
+restore use case always sets both together under the account_states lock,
+and failure and reconciliation reopen the fence only for their own
+operation. No acceptance criterion changes.
 
 Sequencing: slice A adds a migration and slice B edits contracts/openapi.yaml,
 backend/routes/api.php and frontend/src/api/schema.generated.ts after Story
