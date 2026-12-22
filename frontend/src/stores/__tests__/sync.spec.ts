@@ -4,8 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as accountApi from '../../api/account'
 import * as authApi from '../../api/auth'
+import * as backupApi from '../../api/backup'
+import type { BackupImportOperation } from '../../api/backup'
+import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../account'
 import { useAuthStore } from '../auth'
+import { NOTE_SAVE_DELAY_MS, useNoteDraftsStore } from '../noteDrafts'
 import { useSyncStore } from '../sync'
 
 describe('useSyncStore', () => {
@@ -1476,5 +1480,245 @@ describe('useSyncStore', () => {
     expect(sync.syncStatus).not.toBe('error')
     expect(sync.syncError).toBeNull()
     sync.stop()
+  })
+
+  describe('Story 6.4: write fence, active restore operation and epoch reset', () => {
+    const baseContext = {
+      timezone: 'Asia/Ho_Chi_Minh' as const,
+      account_date: '2026-09-19',
+      week: { start_date: '2026-09-15', end_date: '2026-09-21' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open' as const,
+    }
+    const locked = { ...baseContext, write_state: 'locked_for_import' as const, active_import_operation_id: 'op-1' }
+
+    function operation(status: 'pending' | 'succeeded' | 'failed', dataEpoch = 1): BackupImportOperation {
+      return {
+        operation_id: 'op-1',
+        status,
+        error_code: status === 'failed' ? 'restore_failed' : null,
+        account_revision: 1,
+        data_epoch: dataEpoch,
+        finished_at: status === 'pending' ? null : '2026-09-19T10:00:00Z',
+      }
+    }
+
+    function prepareOwner() {
+      const sync = prepareAuthenticatedSync()
+      useAuthStore().owner = { id: 42, name: 'Owner', email: 'owner@example.test' }
+      return sync
+    }
+
+    it('refuses every write while write_state is locked and holds a draft without marking it saved', async () => {
+      const sync = prepareOwner()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(locked)
+      vi.spyOn(backupApi, 'getBackupImport').mockResolvedValue(operation('pending'))
+      const update = vi.spyOn(notesApi, 'updateNote')
+
+      const preflight = await sync.reconcileBeforeWrite()
+
+      expect(preflight).toMatchObject({ allowed: false, fenced: true })
+      expect(sync.writeFenceHeld).toBe(true)
+      expect(sync.writeFenceReason).toBeTruthy()
+
+      const drafts = useNoteDraftsStore()
+      drafts.hydrate({
+        id: 'note-a', notebook_id: 'nb', title: 'T', body: 'saved', label: 'T',
+        row_version: 1, content_version: 1, membership_version: 1,
+        created_at: '2026-09-19T08:00:00Z', updated_at: '2026-09-19T08:00:00Z',
+      })
+      drafts.editDraft('note-a', { body: 'kept in memory' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+      drafts.flush('note-a')
+      await flushPendingConvergence()
+
+      expect(update).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'dirty', body: 'kept in memory' })
+      expect(drafts.isDirty('note-a')).toBe(true)
+      sync.stop()
+    })
+
+    it('reads the active operation status by ID on each poll while the fence is closed', async () => {
+      const sync = prepareOwner()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(locked)
+      const read = vi.spyOn(backupApi, 'getBackupImport').mockResolvedValue(operation('pending'))
+
+      await sync.start()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(read).toHaveBeenLastCalledWith('op-1')
+      expect(sync.activeImport).toMatchObject({ operation_id: 'op-1', status: 'pending' })
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(sync.writeFenceHeld).toBe(true)
+
+      // An open account needs no operation read.
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(baseContext)
+      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(sync.writeFenceHeld).toBe(false)
+      sync.stop()
+    })
+
+    it('keeps the fence while an unreadable operation status leaves the account locked', async () => {
+      const sync = prepareOwner()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(locked)
+      vi.spyOn(backupApi, 'getBackupImport').mockRejectedValue(new backupApi.BackupImportError('lost', 'unknown_outcome', null, 'op-1'))
+
+      expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
+      expect(sync.writeFenceHeld).toBe(true)
+      sync.stop()
+    })
+
+    it('after a failed operation reopens writes only once the account context reports open', async () => {
+      const sync = prepareOwner()
+      const resumed = vi.fn<(dataEpoch: number) => void>()
+      sync.onWritesResumed(resumed)
+      // The operation read settles it as failed, but the fresh account read still reports the lock.
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(locked)
+      const read = vi.spyOn(backupApi, 'getBackupImport').mockResolvedValue(operation('failed'))
+
+      expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
+      expect(read).toHaveBeenCalledWith('op-1')
+      expect(accountApi.getAccountContext).toHaveBeenCalledTimes(2)
+      expect(sync.activeImport).toMatchObject({ status: 'failed' })
+      await flushPendingConvergence()
+      expect(resumed).not.toHaveBeenCalled()
+
+      // The account context opens: writes resume in the same epoch with the previous data.
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(baseContext)
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      await flushPendingConvergence()
+      expect(resumed).toHaveBeenCalledExactlyOnceWith(1)
+      expect(sync.lastEpoch).toBe(1)
+      sync.stop()
+    })
+
+    it('settles an interrupted operation through the status read and uses the fresh account context', async () => {
+      const sync = prepareOwner()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValueOnce(locked).mockResolvedValue(baseContext)
+      vi.spyOn(backupApi, 'getBackupImport').mockResolvedValue({ ...operation('failed'), error_code: 'restore_interrupted' })
+
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      expect(accountApi.getAccountContext).toHaveBeenCalledTimes(2)
+      expect(useAccountStore().context?.write_state).toBe('open')
+      sync.stop()
+    })
+
+    it('on a new epoch reports it, resets every owner query and refetches them before writes are allowed', async () => {
+      const sync = prepareOwner()
+      const order: string[] = []
+      sync.onDataEpochChange((previous, next) => order.push(`epoch ${previous}->${next}`))
+      const keys = [
+        ['challenges'],
+        ['challenges', 'completions', '2026-09-01', '2026-10-13'],
+        ['challenges', 'challenge-a', 'week-days', '2026-09-15'],
+        ['archived-challenges'],
+        ['challenge-journal', 'challenge-a', '2026-09-19'],
+        ['notebooks'],
+        ['notes', 'nb'],
+        ['note-search', 'query'],
+        ['events', 'day', '2026-09-19'],
+      ]
+      const fetches = new Map<string, number>()
+      const notesFetch = createDeferredInvalidation()
+      const unsubscribers = keys.map((queryKey) => {
+        const name = JSON.stringify(queryKey)
+        const observer = new QueryObserver(queryClient, {
+          queryKey,
+          initialData: { epoch: 1 },
+          staleTime: Infinity,
+          retry: false,
+          queryFn: async () => {
+            order.push(`fetch ${name}`)
+            fetches.set(name, (fetches.get(name) ?? 0) + 1)
+            if (queryKey[0] === 'notes') await notesFetch.promise
+            return { epoch: 2 }
+          },
+        })
+        return observer.subscribe(() => {})
+      })
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2, account_revision: 1 })
+
+      const reconciling = sync.reconcile(true)
+      await flushPendingConvergence()
+
+      // The epoch report comes first, then every owner query refetches; writes stay held meanwhile.
+      expect(order[0]).toBe('epoch 1->2')
+      for (const queryKey of keys) expect(fetches.get(JSON.stringify(queryKey))).toBe(1)
+      expect(sync.epochResetPending).toBe(true)
+      expect(sync.writeFenceHeld).toBe(true)
+
+      notesFetch.resolve()
+      expect(await reconciling).toBe(true)
+      expect(sync.epochResetPending).toBe(false)
+      expect(sync.writeFenceHeld).toBe(false)
+      expect(sync.lastEpoch).toBe(2)
+      for (const queryKey of keys) expect(queryClient.getQueryData(queryKey)).toEqual({ epoch: 2 })
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      expect(order.filter((entry) => entry.startsWith('epoch'))).toEqual(['epoch 1->2'])
+
+      unsubscribers.forEach((unsubscribe) => unsubscribe())
+      sync.stop()
+    })
+
+    it('keeps writes held while the owner caches of a new epoch cannot be refetched', async () => {
+      const sync = prepareOwner()
+      vi.spyOn(queryClient, 'resetQueries').mockRejectedValue(new Error('refetch failed'))
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2 })
+
+      expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
+      expect(sync.epochResetPending).toBe(true)
+      // The next try resets the caches again before anything is written.
+      expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
+      expect(queryClient.resetQueries).toHaveBeenCalledWith({ queryKey: ['notes'] }, { throwOnError: true })
+
+      vi.mocked(queryClient.resetQueries).mockResolvedValue()
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      expect(sync.epochResetPending).toBe(false)
+      sync.stop()
+    })
+
+    it('drops late account responses and ACKs of the old epoch', async () => {
+      const sync = prepareOwner()
+      vi.spyOn(queryClient, 'resetQueries').mockResolvedValue()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2, account_revision: 1 })
+      expect(await sync.reconcile(true)).toBe(true)
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+      // A late ACK of epoch 1 is refused and starts no convergence.
+      expect(await sync.recordMutationAck(9, 1, 1)).toBe(false)
+      expect(invalidate).not.toHaveBeenCalled()
+      expect(sync.lastRevision).toBe(1)
+
+      // A late account answer of epoch 1 never moves the client back.
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 1, account_revision: 9 })
+      expect(await sync.reconcile(true)).toBe(false)
+      expect(sync.lastEpoch).toBe(2)
+      expect(useAccountStore().context?.data_epoch).toBe(2)
+      sync.stop()
+    })
+
+    it('holds every write while a local blocker is set, without a network preflight', async () => {
+      const sync = prepareOwner()
+      let blocked = true
+      const unregister = sync.registerWriteBlocker(() => (blocked ? 'Chưa xác định được kết quả nhập.' : null))
+      await flushPendingConvergence()
+      const accountReads = vi.mocked(accountApi.getAccountContext).mock.calls.length
+
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: false, reason: 'Chưa xác định được kết quả nhập.', fenced: true })
+      expect(accountApi.getAccountContext).toHaveBeenCalledTimes(accountReads)
+      expect(sync.writeFenceHeld).toBe(true)
+
+      blocked = false
+      unregister()
+      expect(sync.writeFenceHeld).toBe(false)
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      sync.stop()
+    })
   })
 })
