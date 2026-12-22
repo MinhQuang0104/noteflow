@@ -29,10 +29,12 @@ export type DataEpochListener = (previousEpoch: number, nextEpoch: number) => vo
 export type WritesResumedListener = (dataEpoch: number) => void
 
 /**
- * The root key of every owner query cache. A new data epoch resets each of
- * them (challenges with their completions, progress and week days, archived
- * challenges, journals, notebooks, notes, note search and events) and refetches
- * the active ones before writes are allowed again.
+ * The root key of every owner query cache the app registers. A new data epoch
+ * resets each of them (challenges with their completions, progress and week
+ * days, archived challenges, journals, notebooks, notes and events) and
+ * refetches the active ones before writes are allowed again. Note search keeps
+ * no query cache: the open search overlay listens to onDataEpochChange, drops
+ * its old-epoch results and searches again.
  */
 export const OWNER_QUERY_ROOTS = [
   ['challenges'],
@@ -40,7 +42,6 @@ export const OWNER_QUERY_ROOTS = [
   ['challenge-journal'],
   ['notebooks'],
   ['notes'],
-  ['note-search'],
   ['events'],
 ] as const
 

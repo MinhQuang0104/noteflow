@@ -11,7 +11,7 @@ import {
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   /** The saved event the owner is about to delete; its name is shown in the question. */
@@ -52,6 +52,18 @@ async function confirm(): Promise<void> {
   if (busy.value) return
   busy.value = true
   error.value = null
+  // The account write fence holds the delete: nothing is sent and the event stays.
+  if (sync.writeFenceHeld) {
+    busy.value = false
+    error.value = `Sự kiện chưa bị xóa và được giữ nguyên. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
+  const writeCheck = await sync.reconcileBeforeWrite()
+  if (!writeCheck.allowed) {
+    busy.value = false
+    error.value = `Sự kiện chưa bị xóa và được giữ nguyên. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
   // One command per confirmation; a retry after a lost answer reuses it so the server replays instead of repeating.
   commandId ??= generateCommandId()
 

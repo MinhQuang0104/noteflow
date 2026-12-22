@@ -22,7 +22,7 @@ import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteS
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 type Pane = 'notebooks' | 'list' | 'editor'
 
@@ -669,6 +669,17 @@ function closeCreateForm() {
   createError.value = null
 }
 
+/**
+ * The write check before a notebook change. The account write fence (a restore in
+ * progress, an unknown restore outcome or a new data epoch still loading) holds the
+ * change: it returns the reason and nothing is sent. Null when the change may go.
+ */
+async function notebookWriteHeld(): Promise<string | null> {
+  if (sync.writeFenceHeld) return sync.writeFenceReason ?? WRITE_FENCE_MESSAGE
+  const check = await sync.reconcileBeforeWrite()
+  return check.allowed ? null : (check.reason ?? WRITE_FENCE_MESSAGE)
+}
+
 async function handleCreateSubmit() {
   if (isCreateSubmitting.value) return
   const trimmed = createName.value.trim()
@@ -684,6 +695,11 @@ async function handleCreateSubmit() {
   isCreateSubmitting.value = true
 
   try {
+    const held = await notebookWriteHeld()
+    if (held) {
+      createError.value = held
+      return
+    }
     const result = await createNotebook({
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,
@@ -759,6 +775,11 @@ async function handleRenameSubmit(notebook: Notebook) {
   isRenameSubmitting.value = true
 
   try {
+    const held = await notebookWriteHeld()
+    if (held) {
+      renameError.value = held
+      return
+    }
     const result = await renameNotebook(notebook.id, {
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,
@@ -876,6 +897,13 @@ async function handleConfirmDelete() {
 
   try {
     isDeleting.value = true
+    const held = await notebookWriteHeld()
+    if (held) {
+      actionErrors.value[target.id] = held
+      isConfirmDialogOpen.value = false
+      notebookToDelete.value = null
+      return
+    }
     const result = await deleteNotebook(target.id, {
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,

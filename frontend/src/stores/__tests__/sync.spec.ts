@@ -1,4 +1,5 @@
-import { QueryClient, QueryObserver } from '@tanstack/vue-query'
+import { QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,11 +7,42 @@ import * as accountApi from '../../api/account'
 import * as authApi from '../../api/auth'
 import * as backupApi from '../../api/backup'
 import type { BackupImportOperation } from '../../api/backup'
+import { completionRangeQueryKey } from '../../api/challenges'
+import * as notebooksApi from '../../api/notebooks'
+import type { Notebook } from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
+import NotesView from '../../views/NotesView.vue'
 import { useAccountStore } from '../account'
 import { useAuthStore } from '../auth'
 import { NOTE_SAVE_DELAY_MS, useNoteDraftsStore } from '../noteDrafts'
-import { useSyncStore } from '../sync'
+import { OWNER_QUERY_ROOTS, useSyncStore } from '../sync'
+
+/**
+ * One key of each owner query the app registers, spelled as its component builds it,
+ * so the epoch reset is proven against the real caches and not against keys made up
+ * for the test.
+ */
+const APP_OWNER_QUERY_KEYS = [
+  ['challenges'], // ChallengesView, TodayView
+  completionRangeQueryKey('2026-09-01', '2026-10-13'), // CalendarMonthGrid, CalendarView
+  ['challenges', 'challenge-a', 'progress'], // ChallengeProgressSummary, ChallengeTargetEditor
+  ['challenges', 'challenge-a', 'week-days', '2026-09-15'], // ChallengeWeekHistory
+  ['archived-challenges'], // ChallengesView
+  ['challenge-journal', 'challenge-a', '2026-09-19'], // ChallengeJournalEditor
+  ['notebooks'], // NotesView
+  ['notes', 'nb'], // NotesView
+  ['events', 'day', '2026-09-19'], // TodayEvents, CalendarView
+  ['events', 'month', '2026-08-31'], // CalendarMonthGrid
+] as const
+
+describe('OWNER_QUERY_ROOTS', () => {
+  it('names exactly the roots of the owner queries the app registers, with no key that matches nothing', () => {
+    const appRoots = [...new Set(APP_OWNER_QUERY_KEYS.map((key) => key[0]))].sort()
+    expect(OWNER_QUERY_ROOTS.map((root) => root[0]).sort()).toEqual(appRoots)
+    // Note search keeps no query cache; the open search overlay reruns itself on an epoch change.
+    expect(OWNER_QUERY_ROOTS.map((root) => root[0])).not.toContain('note-search')
+  })
+})
 
 describe('useSyncStore', () => {
   let queryClient: QueryClient
@@ -1613,17 +1645,7 @@ describe('useSyncStore', () => {
       const sync = prepareOwner()
       const order: string[] = []
       sync.onDataEpochChange((previous, next) => order.push(`epoch ${previous}->${next}`))
-      const keys = [
-        ['challenges'],
-        ['challenges', 'completions', '2026-09-01', '2026-10-13'],
-        ['challenges', 'challenge-a', 'week-days', '2026-09-15'],
-        ['archived-challenges'],
-        ['challenge-journal', 'challenge-a', '2026-09-19'],
-        ['notebooks'],
-        ['notes', 'nb'],
-        ['note-search', 'query'],
-        ['events', 'day', '2026-09-19'],
-      ]
+      const keys: unknown[][] = APP_OWNER_QUERY_KEYS.map((key) => [...key])
       const fetches = new Map<string, number>()
       const notesFetch = createDeferredInvalidation()
       const unsubscribers = keys.map((queryKey) => {
@@ -1720,5 +1742,133 @@ describe('useSyncStore', () => {
       expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
       sync.stop()
     })
+  })
+})
+
+describe('the write fence holds every notebook change of the Notes view', () => {
+  const notebook: Notebook = {
+    id: 'nb-reg-2',
+    name: 'Dự án Alpha',
+    is_default: false,
+    row_version: 1,
+    note_count: 0,
+    created_at: '2026-11-02T08:00:00Z',
+    updated_at: '2026-11-02T08:00:00Z',
+  }
+  let viewQueryClient: QueryClient
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    viewQueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const auth = useAuthStore()
+    auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
+    auth.status = 'authenticated'
+    auth.generation = 1
+    const account = useAccountStore()
+    account.context = {
+      timezone: 'Asia/Ho_Chi_Minh',
+      account_date: '2026-11-14',
+      week: { start_date: '2026-11-09', end_date: '2026-11-15' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open',
+    }
+    account.status = 'ready'
+    vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+    vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [notebook] })
+    vi.spyOn(notesApi, 'getNotebookNotes').mockResolvedValue({ notes: [] })
+  })
+
+  afterEach(() => {
+    useNoteDraftsStore().reset()
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  async function mountNotes() {
+    const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient: viewQueryClient }]] } })
+    await flushPromises()
+    return wrapper
+  }
+
+  /** Each way the fence can be held: the account reports a restore, the local restore outcome is unknown, or the server check refuses. */
+  const fences: Array<[string, () => string]> = [
+    ['the account reports write_state locked_for_import', () => {
+      useAccountStore().context = { ...useAccountStore().context!, write_state: 'locked_for_import' }
+      return 'tạm khóa ghi'
+    }],
+    ['a local restore outcome is unknown', () => {
+      useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+      return 'Chưa rõ kết quả khôi phục.'
+    }],
+    ['the write check finds the fence closed on the server', () => {
+      vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+      return 'Đang khôi phục.'
+    }],
+  ]
+
+  it.each(fences)('creating a notebook sends nothing while %s and keeps the typed name', async (_label, hold) => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+    const wrapper = await mountNotes()
+    const reason = hold()
+
+    await wrapper.get('[data-testid="create-notebook-button"]').trigger('click')
+    await wrapper.get('[data-testid="create-notebook-name-input"]').setValue('Vở mới')
+    await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(create).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="create-notebook-error"]').text()).toContain(reason)
+    expect(wrapper.get<HTMLInputElement>('[data-testid="create-notebook-name-input"]').element.value).toBe('Vở mới')
+    expect(wrapper.get('[data-testid="notebook-list"]').text()).not.toContain('Vở mới')
+    wrapper.unmount()
+  })
+
+  it.each(fences)('renaming a notebook sends nothing while %s and keeps the typed name', async (_label, hold) => {
+    const rename = vi.spyOn(notebooksApi, 'renameNotebook')
+    const wrapper = await mountNotes()
+    const reason = hold()
+
+    await wrapper.get(`[data-testid="rename-notebook-button-${notebook.id}"]`).trigger('click')
+    await wrapper.get(`[data-testid="rename-notebook-name-input-${notebook.id}"]`).setValue('Tên mới')
+    await wrapper.get(`[data-testid="rename-notebook-form-${notebook.id}"]`).trigger('submit')
+    await flushPromises()
+
+    expect(rename).not.toHaveBeenCalled()
+    expect(wrapper.get(`[data-testid="rename-notebook-error-${notebook.id}"]`).text()).toContain(reason)
+    expect(wrapper.get<HTMLInputElement>(`[data-testid="rename-notebook-name-input-${notebook.id}"]`).element.value).toBe('Tên mới')
+    wrapper.unmount()
+  })
+
+  it.each(fences)('deleting a notebook sends nothing while %s and keeps the notebook', async (_label, hold) => {
+    const remove = vi.spyOn(notebooksApi, 'deleteNotebook')
+    const wrapper = await mountNotes()
+    const reason = hold()
+
+    await wrapper.get(`[data-testid="delete-notebook-button-${notebook.id}"]`).trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(remove).not.toHaveBeenCalled()
+    expect(wrapper.get(`[data-testid="delete-error-${notebook.id}"]`).text()).toContain(reason)
+    expect(wrapper.get('[data-testid="notebook-list"]').text()).toContain('Dự án Alpha')
+    wrapper.unmount()
+  })
+
+  it('sends each notebook change once the write check allows it', async () => {
+    const created: Notebook = { ...notebook, id: 'nb-new', name: 'Vở mới' }
+    const create = vi.spyOn(notebooksApi, 'createNotebook').mockResolvedValue({ notebook: created, account_revision: 2, data_epoch: 1 })
+    vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+    const wrapper = await mountNotes()
+
+    await wrapper.get('[data-testid="create-notebook-button"]').trigger('click')
+    await wrapper.get('[data-testid="create-notebook-name-input"]').setValue('Vở mới')
+    await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="notebook-list"]').text()).toContain('Vở mới')
+    wrapper.unmount()
   })
 })

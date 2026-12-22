@@ -68,6 +68,59 @@ beforeEach(() => {
   }
   account.status = 'ready'
   vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+})
+
+test('Lưu sends nothing while the account write fence is held and keeps every entered value', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockResolvedValue(mutationResult(savedEvent))
+  const account = useAccountStore()
+  account.context = { ...account.context!, write_state: 'locked_for_import' }
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Họp nhóm', 'start-time': '09:00', 'end-time': '10:00', description: 'Phòng B' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(create).not.toHaveBeenCalled()
+  expect(useSyncStore().reconcileBeforeWrite).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-form-error"]').text()).toContain('tạm khóa ghi')
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Họp nhóm')
+  expect(wrapper.get('[data-testid="event-form-description"]').element).toHaveProperty('value', 'Phòng B')
+  expect(wrapper.get('[data-testid="event-form-save"]').attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})
+
+test('an edit sends no update while a local restore outcome is unknown', async () => {
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(savedEvent))
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  const wrapper = mountForm(savedEvent)
+
+  await fill(wrapper, { name: 'Họp nhóm tuần' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-form-error"]').text()).toContain('Chưa rõ kết quả khôi phục.')
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Họp nhóm tuần')
+  release()
+  wrapper.unmount()
+})
+
+test('Lưu sends nothing when the write check finds the fence closed on the server', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockResolvedValue(mutationResult(savedEvent))
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+  const wrapper = mountForm()
+
+  await fill(wrapper, { name: 'Họp nhóm' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(create).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-form-error"]').text()).toContain('Đang khôi phục.')
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  wrapper.unmount()
 })
 
 afterEach(() => {

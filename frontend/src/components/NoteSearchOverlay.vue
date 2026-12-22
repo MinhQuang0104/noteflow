@@ -19,6 +19,7 @@ import {
   NOTE_SEARCH_MAX_QUERY_LENGTH,
   type NoteSearchResult,
 } from '../api/notes'
+import { useSyncStore } from '../stores/sync'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -64,6 +65,11 @@ async function run(text: string): Promise<void> {
 }
 
 watch(trimmed, (text) => void run(text))
+
+// A new data epoch replaced the account's notes: the old-epoch search is aborted,
+// its results are dropped (a late response is ignored by the sequence) and the
+// current query is searched again against the new data.
+const stopEpochListener = useSyncStore().onDataEpochChange(() => void run(trimmed.value))
 
 const activeId = computed(() => results.value[activeIndex.value] ? `note-search-option-${activeIndex.value}` : undefined)
 
@@ -116,7 +122,10 @@ function trapFocus(event: KeyboardEvent): void {
 }
 
 onMounted(() => inputRef.value?.focus())
-onBeforeUnmount(() => latest.cancel())
+onBeforeUnmount(() => {
+  stopEpochListener()
+  latest.cancel()
+})
 </script>
 
 <template>
