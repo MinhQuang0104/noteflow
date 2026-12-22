@@ -75,7 +75,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-4]
     depends_on: [A]
     executor: lead
@@ -95,10 +95,18 @@ slices:
       - BackupImportContractTest checks every success and problem response of both endpoints and the extended account context against the OpenAPI schemas
       - backup.spec.ts and account.spec.ts prove the import client sends operation_id, data_epoch, fingerprint and the file unchanged, the status client reads an operation by ID, a network failure is reported as an unknown outcome and not as failed, and an account context without active_import_operation_id still parses
       - tests/e2e/helpers/db-helper.php reset deletes the owner's import operations and restores write_state open with no active operation (inspected in the diff; the full e2e suite is run by Story 6.4)
+    baseline_commit: e783f3620af6dc2a87fa19d9e8ddad040a61d62b
+    checkpoint_commit: 69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a
+    subject_digest: sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30
+    changed_paths_sha256: sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-6-3/B-implementation.json
+        digest: sha256:abd7b4b82ee0c626656a247400e2df52edff969559adf17d54f5a6496b1e41d5
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
