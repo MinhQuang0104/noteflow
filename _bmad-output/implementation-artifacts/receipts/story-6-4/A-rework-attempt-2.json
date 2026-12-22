@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.4",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "78bb7b3f6ddf441f1f6a5502bebf16e27bbaaa9a",
+  "checkpoint_commit": "16d0538e55b98244d9b012194baa01981b8d8219",
+  "implementation_receipt_digest": "sha256:2387c2f2e033a2d7187dc9faffae189276c57e4ef12a72f26209a74706514c10",
+  "rework_paths": [
+    "frontend/src/stores/__tests__/backupImport.spec.ts",
+    "frontend/src/stores/__tests__/completionConflicts.spec.ts",
+    "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/__tests__/sync.spec.ts",
+    "frontend/src/stores/backupImport.ts",
+    "frontend/src/stores/completionConflicts.ts",
+    "frontend/src/stores/journalDrafts.ts",
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/stores/sync.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "e882ff7b-1c69-4a64-8d6b-6681f1a2324a",
+    "prompt_digest": "sha256:8b24e570d44611828646b57107782ef312d52d27f453f2285859dbd865a23cba"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-1 and T-1 require the client to block every product change while write_state is not open or the restore outcome is unknown. Only drafts, note moves and deletes, and challenge actions use reconcileBeforeWrite or writeFenceHeld. Event create/update/delete (EventFormDialog.vue:177-178, EventDeleteDialog.vue:59) and notebook create/rename/delete (NotesView.vue:687, 762, 879) send with no write check while the fence is held, including on the device whose import outcome is unknown. No test shows these changes are held.",
+      "paths": [
+        "frontend/src/stores/sync.ts",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/views/NotesView.vue"
+      ],
+      "missed_reason": "The slice scope lists only stores, so the event and notebook change paths outside the stores were never brought under the new fence, and the sync tests check the write check in isolation instead of every caller that sends a change."
+    },
+    {
+      "id": "F-2",
+      "class": "VALID",
+      "summary": "OWNER_QUERY_ROOTS includes ['note-search'], but no vue-query query uses that key. Note search results live inside NoteSearchOverlay.vue via createLatestNoteSearch (api/notes.ts:276), so a new data epoch never clears or reruns an open search, and results from before the restore can stay on screen. The sync.spec epoch-reset test passes only because it builds its own ['note-search'] query, so it proves nothing about the app.",
+      "paths": [
+        "frontend/src/stores/sync.ts",
+        "frontend/src/stores/__tests__/sync.spec.ts",
+        "frontend/src/components/NoteSearchOverlay.vue"
+      ],
+      "missed_reason": "The test builds its own query keys instead of using the keys the app registers, so a cache key that matches nothing still passes."
+    }
+  ],
+  "findings_digest": "sha256:48555ad0a839adbb10db3adf5eb0dd04769fd6323d5dbe42cde97fa2fbde36b2"
+}

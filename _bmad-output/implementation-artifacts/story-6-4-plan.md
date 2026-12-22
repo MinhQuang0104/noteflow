@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -42,14 +42,26 @@ slices:
       - backupImport.spec.ts proves one import per confirm with a fresh operation ID, succeeded and failed responses settling the state, a network error, timeout or aborted response making it unknown, no second import and no write while unknown, reconciliation by operation status on reconnect, focus and explicit check until succeeded or failed, an unknown state surviving an account poll that still shows importing, and logout clearing the store
       - noteDrafts.spec.ts and journalDrafts.spec.ts prove a dirty, saving or retrying draft of the old epoch is quarantined after an epoch change with its text kept, its pending command and retries cancelled, never sent again, readable and discardable, and that a draft typed while importing stays dirty and is sent only after the fence opens in the same epoch
       - completionConflicts.spec.ts proves a conflict of the old epoch is dropped after the epoch change and never sent
-    baseline_commit: 78bb7b3f6ddf441f1f6a5502bebf16e27bbaaa9a
-    checkpoint_commit: 16d0538e55b98244d9b012194baa01981b8d8219
-    subject_digest: sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169
-    changed_paths_sha256: sha256:b9be90e0856966a9ec36370b57ea712970b1b80ab22ef62779f6233243a5843a
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-implementation.json
-        digest: sha256:2387c2f2e033a2d7187dc9faffae189276c57e4ef12a72f26209a74706514c10
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 78bb7b3f6ddf441f1f6a5502bebf16e27bbaaa9a
+        checkpoint_commit: 16d0538e55b98244d9b012194baa01981b8d8219
+        subject_digest: sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169
+        changed_paths_sha256: sha256:b9be90e0856966a9ec36370b57ea712970b1b80ab22ef62779f6233243a5843a
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-implementation.json
+            digest: sha256:2387c2f2e033a2d7187dc9faffae189276c57e4ef12a72f26209a74706514c10
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-review-attempt-2.json
   - id: B
     status: pending
     task_refs: [T-3, T-4]
@@ -72,7 +84,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
