@@ -141,8 +141,8 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
       expect(noteTitles()).toEqual([ORIGINAL])
       expect(seed<{ body: string }>('get-note', original.id).body).toBe('Nội dung gốc')
     } finally {
-      await contextA.close()
-      await contextB.close()
+      // A context that is already gone must not hide the test's own result.
+      await Promise.allSettled([contextA.close(), contextB.close()])
     }
   })
 
