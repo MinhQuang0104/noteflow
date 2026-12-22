@@ -71,7 +71,8 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
     resetTestDatabase()
   })
 
-  test('two devices: B sees the lock and its draft is never saved, A restores, both show the backup and B\'s old draft is quarantined, copied and discarded', async ({ browser }) => {
+  test('two devices: B sees the lock and its draft is never saved, A restores, both show the backup and B\'s old draft is quarantined, copied and discarded', async ({ browser, isMobile }) => {
+    test.skip(isMobile, 'The two-device flow reads the three-column notes layout; the one-pane phone layout is covered by note-autosave.spec.ts')
     test.setTimeout(90_000)
     const original = seed<{ id: string }>('seed-note', ORIGINAL, 'Nội dung gốc', '5')
     const contextA = await browser.newContext()
