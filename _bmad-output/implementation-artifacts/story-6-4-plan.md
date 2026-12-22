@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [concurrency, idempotency]
     scope:
-      paths: [frontend/src/stores/sync.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/EventDeleteDialog.vue, frontend/src/components/__tests__/EventDeleteDialog.spec.ts, frontend/src/components/NoteSearchOverlay.vue, frontend/src/components/__tests__/NoteSearchOverlay.spec.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/views/NotesView.vue]
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/EventDeleteDialog.vue, frontend/src/components/__tests__/EventDeleteDialog.spec.ts, frontend/src/components/NoteSearchOverlay.vue, frontend/src/components/__tests__/NoteSearchOverlay.spec.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/components/ChallengeArchiveDialog.vue, frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -147,3 +147,11 @@ an epoch change. Slice A's concurrency flag disables soft admission, so these
 files and their specs are added to slice A's scope. NotesView.vue is shared
 with slice B: slice A only adds the write check to the notebook actions, slice
 B keeps its UI work there. No acceptance criterion changes.
+
+Lead Plan maintenance 2 (night chain, 2026-12-22, slice A rework attempt 3):
+the AI review found three more product writes without the fence check:
+TodayView.vue handleMarkDone, ChallengeArchiveDialog.vue confirmArchive and
+ChallengeWeekHistory.vue changeCompletion. A search of every caller of the
+write functions in api/challenges.ts, events.ts, notebooks.ts and notes.ts
+found no other unguarded caller, so these three files and their specs are
+added to slice A's scope. No acceptance criterion changes.
