@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -62,6 +62,14 @@ slices:
           path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-verification-attempt-2.json
         review:
           path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-review-attempt-2.json
+    baseline_commit: 40b7a12390861a9a1e858273de003ae6a12a1fa5
+    checkpoint_commit: 9c4adb562ee69df5da74d38d87027d6c7ad80f3b
+    subject_digest: sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169
+    changed_paths_sha256: sha256:98f4bb0013dd8b714077082fdeb354fe807d154f307ed65030b4eafc9cfa2935
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-6-4/A-implementation-attempt-2.json
+        digest: sha256:31d51c7beb11ac8bda863ab8626c4e6b42baaaf8979ff7f5fbebadcbcdeb5a96
   - id: B
     status: pending
     task_refs: [T-3, T-4]
@@ -84,7 +92,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
