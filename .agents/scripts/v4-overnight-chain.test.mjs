@@ -955,6 +955,9 @@ test('review-prep prompt asks for --result-out at the handoff result path and no
   assert.ok(prompt.includes('--result-out .agent-state/v4-scratch/4-6-A-verify-result.json'))
   assert.ok(prompt.includes('Never redirect output with > or >>'))
   assert.ok(!prompt.includes('Write tool (the exact stdout'))
+  // Story 6.2 A: an obligation "inspected in the diff" had no citable evidence, so the AI review was PLAN_OBLIGATION_EVIDENCE_INVALID.
+  assert.ok(prompt.includes('an obligation checked by inspection'))
+  assert.ok(prompt.includes('git diff <slice baseline_commit> HEAD -- <file>'))
 })
 
 test('review-prep prompt carries the short reply rule', () => {
