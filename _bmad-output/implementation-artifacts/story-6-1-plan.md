@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:278becd39cdda682776c3bdc9904343508f436084c590391de0903d814c8a45f
 sprint_key: 6-1-xuất-backup-đầy-đủ-và-nhất-quán
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -170,9 +170,7 @@ human_approval:
   approved_commit: "6eac8ad6a1341f2bf6a52b6d73f7b8504c5a6545"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 6.1 execution plan

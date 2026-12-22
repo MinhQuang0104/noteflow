@@ -80,7 +80,7 @@ development_status:
   epic-5-retrospective: optional
 
   epic-6: in-progress
-  6-1-xuất-backup-đầy-đủ-và-nhất-quán: review
+  6-1-xuất-backup-đầy-đủ-và-nhất-quán: done
   6-2-kiểm-tra-backup-trước-xác-nhận-import: ready-for-dev
   6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: ready-for-dev
   6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: ready-for-dev
