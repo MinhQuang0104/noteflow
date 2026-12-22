@@ -1,7 +1,7 @@
 ---
 story_id: "6.3"
 title: Khôi phục toàn bộ dataset nguyên tử
-status: ready-for-dev
+status: review
 ---
 
 # Story 6.3: Khôi phục toàn bộ dataset nguyên tử
@@ -69,3 +69,78 @@ As a chủ tài khoản, I want restore toàn bộ hoặc giữ nguyên dữ li�
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-15--phptypescript-api-contract-ownership-adopted
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-PROPOSAL.md#backup-transaction
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-6-3/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/A-verification.json (sha256:0082fe47ae423172800f78b76542177af44f57e264489c3fa741e1d255dcf3ae); _bmad-output/implementation-artifacts/receipts/story-6-3/B-verification.json (sha256:b2f54f1c7fa4fa8bc3098cb0c7cc77bedb1b8181058e4ce6d37a06a3f06cfb6b)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/B-verification.json (sha256:b2f54f1c7fa4fa8bc3098cb0c7cc77bedb1b8181058e4ce6d37a06a3f06cfb6b)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/A-verification.json (sha256:0082fe47ae423172800f78b76542177af44f57e264489c3fa741e1d255dcf3ae)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/A-verification.json (sha256:0082fe47ae423172800f78b76542177af44f57e264489c3fa741e1d255dcf3ae)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/A-verification.json (sha256:0082fe47ae423172800f78b76542177af44f57e264489c3fa741e1d255dcf3ae); _bmad-output/implementation-artifacts/receipts/story-6-3/B-verification.json (sha256:b2f54f1c7fa4fa8bc3098cb0c7cc77bedb1b8181058e4ce6d37a06a3f06cfb6b)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-3/A-verification.json (sha256:0082fe47ae423172800f78b76542177af44f57e264489c3fa741e1d255dcf3ae)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** preflight hợp lệ và owner confirm **When** restore được bắt đầu **Then** server tạo durable import operation và bật account write fence trước khi replacement bắt đầu **And** operation status có thể được query bằng operation ID.
+- Evidenced behavior: **Given** import operation đang active **When** có product mutation từ bất kỳ thiết bị nào **Then** server chặn mutation bằng trạng thái lỗi typed phù hợp và không cho write đi xuyên qua fence.
+- Evidenced behavior: **Given** restore thành công **When** transaction commit **Then** mọi module facts được replace nguyên tử, constraints giữ đúng, epoch/revision tăng, operation chuyển sang succeeded và fence được mở theo cùng quy tắc commit của AD-9.
+- Evidenced behavior: **Given** lỗi được inject giữa restore **When** transaction fail **Then** rollback toàn bộ, dataset/epoch cũ còn nguyên, operation chuyển sang failed và fence chỉ được mở lại theo recovery/locking rule của AD-9.
+- Evidenced behavior: **Given** thiết bị khởi tạo import mất response **When** kết nối lại **Then** kết quả operation vẫn query được bằng operation ID **And** server không yêu cầu suy đoán thành công hay thất bại từ trạng thái kết nối.
+- Evidenced behavior: **Given** snapshot restored **When** kiểm chứng round trip **Then** notebooks/notes/challenges/daily records/targets/events/timezone và derived results khớp backup.
+
+### File List
+
+- backend/app/Http/Controllers/AccountContextController.php
+- backend/app/Http/Controllers/BackupImportController.php
+- backend/app/Modules/Backup/Application/ReconcileImportOperation.php
+- backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php
+- backend/app/Modules/Backup/Application/StartRestoreUseCase.php
+- backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php
+- backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php
+- backend/app/Modules/Backup/Domain/ImportOperation.php
+- backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php
+- backend/app/Providers/AppServiceProvider.php
+- backend/config/backup.php
+- backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php
+- backend/routes/api.php
+- backend/tests/Contract/BackupImportContractTest.php
+- backend/tests/Feature/AccountContextTest.php
+- backend/tests/Feature/BackupImportApiTest.php
+- backend/tests/Feature/BackupImportOperationPersistenceTest.php
+- backend/tests/Feature/BackupImportReconciliationTest.php
+- backend/tests/Feature/BackupRestoreConcurrencyTest.php
+- backend/tests/Feature/BackupRestoreFailureTest.php
+- backend/tests/Feature/BackupRestoreTest.php
+- backend/tests/Feature/BackupRoundTripTest.php
+- backend/tests/Feature/WriteFenceTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/account.spec.ts
+- frontend/src/api/__tests__/backup.spec.ts
+- frontend/src/api/backup.ts
+- frontend/src/api/schema.generated.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

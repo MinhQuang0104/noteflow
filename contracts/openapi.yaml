@@ -250,6 +250,189 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/BackupInvalidProblemDetails'
+  /api/v1/backup/imports:
+    post:
+      operationId: importBackup
+      summary: Replace every owner fact with a confirmed backup file
+      description: >-
+        Restores the file a preflight accepted, replacing every fact of the
+        owner (no merge). The body is the same file bytes, unchanged; the
+        query carries the client operation ID, the data epoch the owner
+        confirmed and the preflight fingerprint. The server first commits a
+        pending operation together with the write fence (write_state
+        locked_for_import), so every product mutation from any device is
+        refused with 423 write_fence_active, then revalidated facts, a new
+        data_epoch and account_revision, the succeeded status and the reopened
+        fence commit in one transaction. A failed restore changes no fact,
+        epoch or revision and is recorded as failed. The response is the
+        operation as committed. The same operation_id with the same
+        fingerprint returns the stored operation without restoring again; a
+        client that lost the response reads it with GET
+        /api/v1/backup/imports/{operation_id} and never infers the outcome
+        from the connection. Nothing from the file is logged.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: query
+          required: true
+          description: Client-generated lowercase UUID naming this restore; resending it replays the operation.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        - name: data_epoch
+          in: query
+          required: true
+          description: The account data epoch the owner confirmed the restore against.
+          schema:
+            type: integer
+            minimum: 1
+        - name: fingerprint
+          in: query
+          required: true
+          description: The preflight fingerprint, SHA-256 of the file bytes in lowercase hex.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). The server revalidates the file and
+          requires its SHA-256 to equal fingerprint.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: >-
+            The operation as committed: succeeded, failed (nothing changed),
+            or, for a resend while the first request still runs, pending
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            stale_data_epoch (the account epoch is no longer the confirmed one)
+            or idempotency_key_reused (the operation_id names a restore of
+            another file); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: >-
+            The query parameters are invalid, the file is not a valid backup
+            (backup_invalid) or is not the file the preflight checked
+            (backup_fingerprint_mismatch); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BackupInvalidProblemDetails'
+                  - $ref: '#/components/schemas/BackupImportProblemDetails'
+        '423':
+          description: Another restore holds the write fence (import_in_progress); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+  /api/v1/backup/imports/{operation_id}:
+    get:
+      operationId: getBackupImport
+      summary: Read the result of a restore by its operation ID
+      description: >-
+        Returns the owner's restore operation. A pending operation whose
+        execution lease has expired is reconciled first: under the account
+        lock, if it is still pending, it is marked failed
+        (restore_interrupted) and the write fence is reopened; time alone
+        never marks it failed while its restore still holds the lock. An
+        unknown ID or another owner's operation is not found.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The operation as currently committed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No restore operation of this owner has this ID
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
   /api/v1/challenges:
     get:
       operationId: getChallenges
@@ -1935,6 +2118,15 @@ components:
           enum:
             - open
             - locked_for_import
+        active_import_operation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The restore operation holding the write fence while write_state is
+            locked_for_import, readable at GET /api/v1/backup/imports/{operation_id};
+            null while writes are open. Clients must accept a context without
+            this field.
     AccountWeek:
       type: object
       additionalProperties: false
@@ -3733,6 +3925,76 @@ components:
           description: >-
             JSON path of the offending value or record, for example
             $.data.notes[2].notebook_id; $ when the whole file is at fault.
+    BackupImportOperation:
+      type: object
+      additionalProperties: false
+      description: >-
+        The durable result of one restore. pending while the restore runs
+        (the write fence is held), succeeded when every fact of the file was
+        installed in one commit, failed when nothing was changed (error_code
+        says why; restore_interrupted when the executor stopped and its lease
+        expired). data_epoch and account_revision are the account's current
+        values when the response was produced; after a succeeded restore the
+        epoch is the restored one, so every command, draft and acknowledgement
+        of the previous epoch is stale.
+      required:
+        - operation_id
+        - status
+        - error_code
+        - data_epoch
+        - account_revision
+        - finished_at
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - succeeded
+            - failed
+        error_code:
+          type: string
+          nullable: true
+          enum:
+            - restore_failed
+            - restore_constraint_violation
+            - restore_interrupted
+            - null
+        data_epoch:
+          type: integer
+          minimum: 1
+        account_revision:
+          type: integer
+          minimum: 0
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: UTC instant the operation succeeded or failed; null while pending.
+    BackupImportProblemDetails:
+      type: object
+      additionalProperties: false
+      description: >-
+        A restore refused before any change (import_in_progress,
+        stale_data_epoch, idempotency_key_reused, backup_fingerprint_mismatch)
+        or an operation ID that names no operation of this owner
+        (import_operation_not_found).
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - import_in_progress
+            - stale_data_epoch
+            - backup_fingerprint_mismatch
+            - idempotency_key_reused
+            - import_operation_not_found
     BackupTooLargeProblemDetails:
       type: object
       additionalProperties: false

@@ -17,4 +17,20 @@ return [
 
     'import_max_bytes' => 5 * 1024 * 1024,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Restore execution lease
+    |--------------------------------------------------------------------------
+    |
+    | How long, in seconds, a started restore may hold its pending operation
+    | before reconciliation may conclude it was interrupted (Story 6.3, AD-9).
+    | An expired lease alone never proves failure: reconciliation marks the
+    | operation failed only under the account lock, after re-reading it as
+    | still pending, and a replacement that finds its lease gone stops
+    | without writing.
+    |
+    */
+
+    'restore_lease_seconds' => 120,
+
 ];

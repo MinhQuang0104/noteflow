@@ -68,6 +68,22 @@ $action = $argv[1] ?? 'reset';
 
 switch ($action) {
     case 'reset':
+        if ($pdo->query("SELECT to_regclass('public.backup_import_operations')")->fetchColumn()) {
+            // Release the owner's write fence first: an active operation may
+            // not be deleted while it holds it. Then drop every import
+            // operation of the owner, so each spec starts open with none.
+            $pdo->exec("
+                UPDATE account_states
+                SET write_state = 'open', active_import_operation_id = NULL
+                FROM users
+                WHERE account_states.owner_id = users.id AND users.email = 'owner@example.test'
+            ");
+            $pdo->exec("
+                DELETE FROM backup_import_operations
+                USING users
+                WHERE backup_import_operations.owner_id = users.id AND users.email = 'owner@example.test'
+            ");
+        }
         $pdo->exec('DELETE FROM mutation_commands');
         if ($pdo->query("SELECT to_regclass('public.events')")->fetchColumn()) {
             $pdo->exec('DELETE FROM events');

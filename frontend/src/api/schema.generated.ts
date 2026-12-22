@@ -29,6 +29,7 @@ export interface components {
       "account_revision": number
       "data_epoch": number
       "write_state": "open" | "locked_for_import"
+      "active_import_operation_id"?: string | null
     }
     "AccountWeek": {
       "start_date": string
@@ -480,6 +481,18 @@ export interface components {
       "reason": "unreadable" | "not_a_backup" | "unsupported_version" | "incomplete" | "hash_mismatch" | "count_mismatch" | "invalid_record"
       "path": string
     }
+    "BackupImportOperation": {
+      "operation_id": string
+      "status": "pending" | "succeeded" | "failed"
+      "error_code": "restore_failed" | "restore_constraint_violation" | "restore_interrupted" | null
+      "data_epoch": number
+      "account_revision": number
+      "finished_at": string | null
+    }
+    "BackupImportProblemDetails": {
+      "message": string
+      "code": "import_in_progress" | "stale_data_epoch" | "backup_fingerprint_mismatch" | "idempotency_key_reused" | "import_operation_not_found"
+    }
     "BackupTooLargeProblemDetails": {
       "message": string
       "code": "backup_too_large"
@@ -749,6 +762,121 @@ export interface operations {
       "422": {
         content: {
           "application/problem+json": components['schemas']["BackupInvalidProblemDetails"]
+        }
+      }
+    }
+  }
+  "importBackup": {
+    path: "/api/v1/backup/imports"
+    method: "POST"
+    parameters: {
+      "query:operation_id": {
+        name: "operation_id"
+        in: "query"
+        required: true
+        schema: string
+      }
+      "query:data_epoch": {
+        name: "data_epoch"
+        in: "query"
+        required: true
+        schema: number
+      }
+      "query:fingerprint": {
+        name: "fingerprint"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupImportOperation"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+      "413": {
+        content: {
+          "application/problem+json": components['schemas']["BackupTooLargeProblemDetails"]
+        }
+      }
+      "415": {
+        content: {
+          "application/problem+json": components['schemas']["BackupUnsupportedMediaTypeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+          "application/problem+json": components['schemas']["BackupInvalidProblemDetails"] | components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+    }
+  }
+  "getBackupImport": {
+    path: "/api/v1/backup/imports/{operation_id}"
+    method: "GET"
+    parameters: {
+      "path:operation_id": {
+        name: "operation_id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupImportOperation"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
         }
       }
     }
