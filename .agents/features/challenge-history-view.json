@@ -48,7 +48,7 @@
     "tests/e2e/challenge-streak.spec.ts": "b41fbb18ee9c1613ec90c48e73c6b519bd5b6051",
     "frontend/src/components/ChallengeTargetEditor.vue": "b25583c42ff9381702661a236721dfe6e865f0c4",
     "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts": "255a3cb6b520e82415aab84034cf0198547461d4",
-    "tests/e2e/challenge-target.spec.ts": "72e75d8b0d29c18793c8fc4c35cd57d08b3afa33",
+    "tests/e2e/challenge-target.spec.ts": "841ffe90401a058ba13d2493f337acf405a9f3e8",
     "tests/e2e/challenge-archive-streak.spec.ts": "294ce8c344221fefe7a2256e156017a58bf65b40"
   }
 }

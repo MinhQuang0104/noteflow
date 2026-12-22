@@ -25,7 +25,7 @@
     "frontend/src/views/__tests__/notes.spec.ts": "9e1ada37c4ca7d7c2485d816326c2214508e0c03",
     "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
     "tests/e2e/notebooks.spec.ts": "80b465deb641ce317a9c27453c4103c84f790225",
-    "tests/e2e/helpers/db-helper.php": "66a03b2428fef925ab291b6d2680e7b536e3bfad",
+    "tests/e2e/helpers/db-helper.php": "4ecfd818ecd3e55bebf55eaeddeaaa54a4b2f709",
     "frontend/src/components/NoteEditor.vue": "754a55e90e6b58169406b7028c6abc8116f6f45d",
     "tests/e2e/quick-note.spec.ts": "909602c13a5a6e8289965ea8763a916d4cae838e",
     "frontend/src/components/AppShell.vue": "2a4ffd2aef97d0b7fd315855f6dde0ab3607da1d",
