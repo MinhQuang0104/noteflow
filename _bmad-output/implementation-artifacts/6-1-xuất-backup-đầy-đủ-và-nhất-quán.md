@@ -1,7 +1,7 @@
 ---
 story_id: "6.1"
 title: Xuất backup đầy đủ và nhất quán
-status: in-progress
+status: review
 ---
 
 # Story 6.1: Xuất backup đầy đủ và nhất quán
@@ -63,3 +63,60 @@ As a chủ tài khoản, I want tải backup toàn bộ dữ liệu đã lưu, S
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-PROPOSAL.md#backup-transaction
 - ux: docs/ux/ux-spec.md#pf-10-xuất-và-nhập-bản-sao-lưu
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-6-1/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-1/A-verification.json (sha256:1a9d0b7509317e817ef7d83fd715394a628dc97ddf62c2ecc654fd4a075c2de3); _bmad-output/implementation-artifacts/receipts/story-6-1/B-verification-attempt-2.json (sha256:755430c95e2e762c7437c1235034ecd8250fe0b98292b0b3cf9dcfcc9c5fb2c3)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-1/A-verification.json (sha256:1a9d0b7509317e817ef7d83fd715394a628dc97ddf62c2ecc654fd4a075c2de3)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-1/A-verification.json (sha256:1a9d0b7509317e817ef7d83fd715394a628dc97ddf62c2ecc654fd4a075c2de3); _bmad-output/implementation-artifacts/receipts/story-6-1/B-verification-attempt-2.json (sha256:755430c95e2e762c7437c1235034ecd8250fe0b98292b0b3cf9dcfcc9c5fb2c3)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** dataset hợp lệ **When** export **Then** snapshot schemaVersion 1 chứa đúng facts FR-040 từ một REPEATABLE READ snapshot/time context.
+- Evidenced behavior: **Given** export **When** kiểm tra manifest **Then** không chứa credentials/session/draft/lock/ledger/operation hoặc nội dung chưa ACK.
+- Evidenced behavior: **Given** export lỗi/timeout **When** operation kết thúc chưa thành công **Then** không cung cấp file thiếu như backup hợp lệ và có status/retry rõ.
+
+### File List
+
+- backend/app/Http/Controllers/BackupExportController.php
+- backend/app/Modules/Backup/Application/ExportBackupQuery.php
+- backend/app/Modules/Backup/Domain/BackupValidator.php
+- backend/app/Modules/Backup/Domain/CanonicalJson.php
+- backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php
+- backend/routes/api.php
+- backend/tests/Contract/BackupExportContractTest.php
+- backend/tests/Feature/BackupExportApiTest.php
+- backend/tests/Feature/BackupExportTest.php
+- backend/tests/Unit/BackupValidatorTest.php
+- backend/tests/Unit/CanonicalJsonTest.php
+- contracts/backup/backup-v1.schema.json
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/backup.spec.ts
+- frontend/src/api/backup.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/BackupExportPanel.vue
+- frontend/src/components/__tests__/BackupExportPanel.spec.ts
+- frontend/src/views/AccountSettingsView.vue
+- frontend/src/views/__tests__/account-time.spec.ts
+- tests/e2e/backup-export.spec.ts
+- tests/e2e/challenge-target.spec.ts
+- tests/e2e/helpers/db-helper.php
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
