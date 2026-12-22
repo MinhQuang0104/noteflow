@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:b08a683dd1b31c6256fd827afc988fa4c7d50212e10b8fbb1b52cbab49da4a5c
 sprint_key: 6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -153,9 +153,7 @@ human_approval:
   approved_commit: "35de22b13103fb397af3831df04ec23440fbaaaa"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 6.3 execution plan

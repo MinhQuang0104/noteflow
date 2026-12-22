@@ -1,7 +1,7 @@
 ---
 story_id: "6.3"
 title: Khôi phục toàn bộ dataset nguyên tử
-status: review
+status: done
 ---
 
 # Story 6.3: Khôi phục toàn bộ dataset nguyên tử
@@ -143,4 +143,5 @@ As a chủ tài khoản, I want restore toàn bộ hoặc giữ nguyên dữ li�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
