@@ -4,7 +4,9 @@ Use only for authorized agent/control-plane, orchestration, or worker-contract m
 
 Do not alter worker ownership, isolation, dispatch, review, integration, or Human Gate. The Runner is routing glue: one validated action, existing freshness/exact-scope/receipt/recovery/one-action guards, and existing owners for coding, evidence, review, and human approval. A common entry never executes; recovery and implementation recipes are lazy subordinate references.
 
-A Story runs the canonical integration-branch kernel by absolute path (`node <kernel>/<script>.mjs`, cwd = the Story worktree); its branch copy of `.agents/scripts` never executes, so a kernel change reaches a Story only through the integration branch.
+A kernel change reaches a Story only through the integration branch (`node <kernel>/<script>.mjs`, cwd = the Story worktree; root `AGENTS.md`, Checkout safety).
+
+A control-plane change may drive a Story once the focused tests for the files it touches pass locally; the full `npm run test:v4` runs in CI (`gh workflow run ci.yml --ref <branch>`) and must be green before the owner merges. A change to receipt/Plan validation, the registry, or the verification gate also needs one local full `npm run test:v4` on the exact commit (one green run on the identical tree is enough). No full Windows rerun is required.
 
 Open V3 policy only for affected boundaries; load recovery/failover when observed or authorized.
 
