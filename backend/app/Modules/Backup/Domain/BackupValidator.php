@@ -375,7 +375,7 @@ final class BackupValidator
         }
         foreach (array_keys($value) as $field) {
             if (! in_array((string) $field, $fields, true)) {
-                throw new InvalidBackupException(InvalidBackupException::UNKNOWN_FIELD, $path.'.'.$field);
+                throw new InvalidBackupException(InvalidBackupException::UNKNOWN_FIELD, $path.'.'.$field, $path);
             }
         }
     }

@@ -587,6 +587,38 @@ test('the public path of an unknown field names its holder, never the field name
     'at the top level' => [fn (): array => [...bvSnapshot(), 'bí mật' => true], '$'],
 ]);
 
+test('a path-like unknown field name never reaches the public path or the message', function (Closure $snapshot, string $field, string $publicPath) {
+    $exception = bvRejection($snapshot());
+
+    expect($exception->reason)->toBe(InvalidBackupException::UNKNOWN_FIELD)
+        ->and($exception->publicPath())->toBe($publicPath)
+        ->and($exception->publicPath())->not->toContain($field)
+        ->and($exception->getMessage())->toBe("The backup is invalid: unknown_field at {$publicPath}.")
+        ->and($exception->getMessage())->not->toContain($field);
+})->with([
+    'at the top level, shaped like a record path' => [
+        fn (): array => [...bvSnapshot(), 'data.abc[12].x' => true], 'data.abc[12].x', '$',
+    ],
+    'at the top level, shaped like the counts holder' => [
+        fn (): array => [...bvSnapshot(), 'counts.notes' => 1], 'counts.notes', '$',
+    ],
+    'in data, shaped like a record' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['data']['secret[99].z'] = [];
+
+        return $snapshot;
+    }, 'secret[99].z', '$.data'],
+    'in counts, shaped like a record' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['counts']['secret[1].y'] = 1;
+
+        return $snapshot;
+    }, 'secret[1].y', '$.counts'],
+    'in a record, shaped like a nested record' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['notes'][0]['events[7].z'] = 1;
+    }), 'events[7].z', '$.data.notes[0]'],
+]);
+
 test('an unreadable file maps to the unreadable public reason at the root', function () {
     $exception = new InvalidBackupException(InvalidBackupException::UNREADABLE, '$');
 

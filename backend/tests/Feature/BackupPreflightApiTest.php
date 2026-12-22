@@ -248,6 +248,15 @@ test('every backup_invalid reason carries its JSON path and a message with no fi
     'invalid_record (an unknown field named by the file)' => [fn (): string => bpaBytes(bpaFile(function (array &$data): void {
         $data['notes'][0][BPA_SECRET_KEY] = BPA_SECRET_TITLE;
     })), 'invalid_record', '$.data.notes[0]'],
+    'invalid_record (a top-level unknown field shaped like a record path)' => [
+        fn (): string => bpaBytes([...bpaFile(), 'data.abc[12].x' => true]), 'invalid_record', '$',
+    ],
+    'invalid_record (an unknown collection shaped like a record)' => [function (): string {
+        $file = bpaFile();
+        $file['data']['secret[99].z'] = [];
+
+        return bpaBytes($file);
+    }, 'invalid_record', '$.data'],
 ]);
 
 test('preflight leaves account_revision, data_epoch and write_state unchanged', function () {

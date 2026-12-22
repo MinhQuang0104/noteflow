@@ -98,14 +98,19 @@ final class InvalidBackupException extends DomainException
 
     private const DATA_SECTION_PATH_PATTERN = '/^\$\.data(\.[a-z_]+)?$/';
 
-    /** The objects that can hold an unknown field: a record, counts, data or the file itself. */
-    private const FIELD_HOLDER_PATTERN = '/^(\$\.data\.[a-z_]+\[\d+\]|\$\.counts|\$\.data)\./';
-
+    /**
+     * @param  string  $path  The full internal JSON path. For unknown_field it ends with the
+     *                        unknown name, which is file content.
+     * @param  string|null  $holderPath  For unknown_field, the schema-derived path of the object
+     *                                   that holds the unknown name ($, $.counts, $.data or a
+     *                                   record). Never parsed back out of $path.
+     */
     public function __construct(
         public readonly string $reason,
         public readonly string $path,
+        public readonly ?string $holderPath = null,
     ) {
-        parent::__construct(sprintf('The backup is invalid: %s at %s.', $reason, $path));
+        parent::__construct(sprintf('The backup is invalid: %s at %s.', $reason, $this->publicPath()));
     }
 
     /**
@@ -131,8 +136,10 @@ final class InvalidBackupException extends DomainException
     /**
      * The JSON path that may be shown to the owner. Every path segment comes
      * from schema v1 or a record index, except the name of an unknown field,
-     * which is file content: for unknown_field the path of the object that
-     * holds it is returned instead.
+     * which is file content: for unknown_field the holder path given by the
+     * validator is returned instead. The internal path is never reparsed,
+     * since a file-chosen name can itself look like a path; without a holder
+     * the root is returned.
      */
     public function publicPath(): string
     {
@@ -140,8 +147,6 @@ final class InvalidBackupException extends DomainException
             return $this->path;
         }
 
-        // The unknown name may itself hold dots or brackets, so the holder is
-        // matched from the start of the path, never cut from its end.
-        return preg_match(self::FIELD_HOLDER_PATTERN, $this->path, $holder) === 1 ? $holder[1] : '$';
+        return $this->holderPath ?? '$';
     }
 }
