@@ -7,7 +7,7 @@ import test from 'node:test'
 
 import { createV4Fixture } from './v4-architecture-fixture.mjs'
 import { claimStory, registryPaths } from './story-registry.mjs'
-import { checkCommand, claudeWorkerSettings } from './v4-worker-executors.mjs'
+import { CLAUDE_WORKER, checkCommand, claudeWorkerSettings } from './v4-worker-executors.mjs'
 
 const SCRIPT = path.resolve('.agents/scripts/build-worker-contract.mjs')
 const TEMPLATE = readFileSync('.agents/templates/worker-contract.md', 'utf8')
@@ -184,13 +184,13 @@ test('builder emits a Claude worker contract with pinned model, settings and lau
     assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
     assert.equal(result.json.executor, 'claude')
     const bytes = readFileSync(out, 'utf8')
-    assert.match(bytes, /Worker: Claude Code, claude-sonnet-5-5 at effort medium \(fixed\)/)
-    assert.match(bytes, /Claude Code worker \(claude-sonnet-5-5, effort medium\); Run run-1/)
+    assert.ok(bytes.includes(`Worker: Claude Code, ${CLAUDE_WORKER.model} at effort medium (fixed)`))
+    assert.ok(bytes.includes(`Claude Code worker (${CLAUDE_WORKER.model}, effort medium); Run run-1`))
     assert.doesNotMatch(bytes, /Antigravity/)
     const settingsPath = '.agent-state/v4-auto/workers/task-1/claude-settings-attempt-1.json'
     assert.deepEqual(result.json.launch, {
-      agent: 'claude', model: 'claude-sonnet-5-5', effort: 'medium', settings_path: settingsPath,
-      command: `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings ${settingsPath}`,
+      agent: 'claude', model: CLAUDE_WORKER.model, effort: 'medium', settings_path: settingsPath,
+      command: `claude --model ${CLAUDE_WORKER.model} --effort medium --permission-mode dontAsk --setting-sources user --settings ${settingsPath}`,
     })
     const settings = JSON.parse(readFileSync(path.join(fixture.root, settingsPath), 'utf8'))
     assert.equal(settings.permissions.defaultMode, 'dontAsk')

@@ -7,14 +7,14 @@ import { addCost } from './v4-overnight-chain.mjs'
 
 test('model tiers: the whole table is pinned (the only literal test; every other test compares with the table)', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(MODEL_TIERS)), {
-    implement_slice: { model: 'claude-opus-5-5', effort: 'medium' },
-    rework_slice: { model: 'claude-opus-5-5', effort: 'medium' },
-    verify_slice: { model: 'claude-sonnet-5-5', effort: 'medium' },
-    finalize_story: { model: 'claude-sonnet-5-5', effort: 'medium' },
-    ai_review: { model: 'claude-opus-5-5', effort: 'medium' },
-    claude_worker: { model: 'claude-sonnet-5-5', effort: 'medium' }
+    implement_slice: { model: 'claude-opus-5-6', effort: 'medium' },
+    rework_slice: { model: 'claude-opus-5-6', effort: 'medium' },
+    verify_slice: { model: 'claude-sonnet-5-6', effort: 'medium' },
+    finalize_story: { model: 'claude-sonnet-5-6', effort: 'medium' },
+    ai_review: { model: 'claude-opus-5-6', effort: 'medium' },
+    claude_worker: { model: 'claude-sonnet-5-6', effort: 'medium' }
   })
-  assert.deepEqual(JSON.parse(JSON.stringify(DEFAULT_TIER)), { model: 'claude-opus-5-5', effort: 'medium' })
+  assert.deepEqual(JSON.parse(JSON.stringify(DEFAULT_TIER)), { model: 'claude-opus-5-6', effort: 'medium' })
   assert.ok(Object.isFrozen(MODEL_TIERS) && Object.isFrozen(MODEL_TIERS.ai_review) && Object.isFrozen(DEFAULT_TIER))
 })
 
@@ -51,7 +51,7 @@ test('model tiers: the Claude worker and the AI reviewer derive from the table a
 })
 
 test('model tiers: modelsThatRan reads canonicalModel, else the key, and is null when modelUsage is missing or empty', () => {
-  assert.deepEqual(modelsThatRan({ modelUsage: { 'opus[1m]': { canonicalModel: 'claude-opus-5-5' } } }), ['claude-opus-5-5'])
+  assert.deepEqual(modelsThatRan({ modelUsage: { 'opus[1m]': { canonicalModel: 'claude-opus-5-6' } } }), ['claude-opus-5-6'])
   assert.deepEqual(modelsThatRan({ modelUsage: { a: {}, b: { canonicalModel: 'b' } } }), ['a', 'b'])
   for (const parsed of [null, {}, { modelUsage: {} }, { modelUsage: [] }, { modelUsage: 'x' }]) assert.equal(modelsThatRan(parsed), null)
 })

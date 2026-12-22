@@ -7,8 +7,8 @@ signal table and the correction loop. An `executor: agy` Plan slice is delivered
 the same way (the Antigravity transport is archived in
 `docs/agent-architecture/archive/agy-transport.md`).
 
-The worker is a Claude Code session on `claude-sonnet-5-5` at effort `medium`
-(D2 amendment 2026-12-12), pinned in `.agents/scripts/v4-worker-executors.mjs`.
+The worker is a Claude Code session on `claude-sonnet-5-6` at effort `medium`
+(D2 amendments 2026-12-12 and 2026-12-22), pinned in `.agents/scripts/v4-model-tiers.mjs`.
 A Story keeps the worker model it started with; a model change is an owner
 decision recorded as a D2 amendment, not a per-slice choice.
 
@@ -45,7 +45,7 @@ Delivery recipe, one attempt:
    command below is `path:<absolute Story worktree path>`.
 2. Build the contract (`worker-executor.md`, step 3). Its result carries
    `launch.command`, for example
-   `claude --model claude-sonnet-5-5 --effort medium --permission-mode dontAsk --setting-sources user --settings .agent-state/v4-auto/workers/<task-id>/claude-settings-attempt-<n>.json`.
+   `claude --model claude-sonnet-5-6 --effort medium --permission-mode dontAsk --setting-sources user --settings .agent-state/v4-auto/workers/<task-id>/claude-settings-attempt-<n>.json`.
    Use that command verbatim; never add flags or edit the settings file.
 3. Start the worker in the worktree (selector `path:<absolute Story worktree path>`):
    `orca terminal create --worktree <explicit selector> --title claude-worker-<task-id> --command "<launch.command>" --json`,

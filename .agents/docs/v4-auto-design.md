@@ -54,6 +54,35 @@ receipts still validate. A Lead review of a Claude worker's diff counts as
 independent, as for AGY. Sonnet was chosen over Opus 5.5 (twice the price, and
 the Lead's own model) and Haiku 5.5 (cheaper, but more correction rounds).
 
+D2 amendment (owner, 2026-12-22): the owner approved moving the night-chain
+children, the AI reviewer and the Claude worker from Opus/Sonnet 5.5 to Opus 5.6
+(`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`), all at effort `medium`;
+Haiku stays `claude-haiku-5-5`. Per-token prices are unchanged ($4/$20 Opus,
+$2/$10 Sonnet per MTok). Effort levels do not map one-to-one across versions, so
+the levels are retested. No Story was in progress at the switch. The implement
+step is measured on the next real Story; a step returns to 5.5 if it misses known
+defects, needs more rework rounds, or costs over 25% more with no quality gain.
+The one table is `.agents/scripts/v4-model-tiers.mjs`; older receipts that name 5.5
+stay valid.
+
+Reviewer pilot (2026-12-22): six recorded review prompts were replayed on isolated
+checkouts of their checkpoints, one run per setting, nothing recorded. Four held a
+defect that a later rework confirmed; two had been approved.
+
+| Reviewer | Confirmed defects found | Cost, 6 runs | Minutes, 6 runs |
+|---|---|---|---|
+| Opus 5.5 `medium` | 0 of 4 | $2.93 | 7.1 |
+| Opus 5.6 `medium` | 2 of 4 | $5.17 | 6.3 |
+| Opus 5.6 `high` | 3 of 4 | $7.13 | 8.8 |
+
+The review step moves to Opus 5.6 `medium`: it costs about 76% more per review, but
+finds more, so the 25% rule does not send it back. Opus 5.5 had found all four
+defects in the original runs, so single runs vary and the counts are indicative
+only. On one approved slice both 5.6 settings reported a date edge case that the
+original review had missed, so expect more findings and possibly more rework rounds.
+`high` is the first setting to try if a defect still gets through. The implement,
+verify, finalize and worker steps have not been measured on 5.6 yet.
+
 ## 1. Target flow (one Story)
 
 ```text

@@ -56,7 +56,7 @@ workers; keep dependent steps in one worker.
 | Work | Model | Flags |
 |---|---|---|
 | Search, inventory, read and summarize, log triage | Haiku | `--model claude-haiku-5-5` |
-| Code, tests, docs, refactors, small-diff review | Sonnet | `--model claude-sonnet-5-5 --effort medium` |
+| Code, tests, docs, refactors, small-diff review | Sonnet | `--model claude-sonnet-5-6 --effort medium` |
 | Hard design or a tricky bug | stay with the Opus Lead, or an Opus worker only if the owner asks | — |
 
 ## Procedure
