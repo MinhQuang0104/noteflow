@@ -465,6 +465,30 @@ export interface components {
       "message": string
       "code": "backup_export_failed"
     }
+    "BackupPreflightSummary": {
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "done_days": number
+      "journals": number
+      "fingerprint": string
+    }
+    "BackupInvalidProblemDetails": {
+      "message": string
+      "code": "backup_invalid"
+      "reason": "unreadable" | "not_a_backup" | "unsupported_version" | "incomplete" | "hash_mismatch" | "count_mismatch" | "invalid_record"
+      "path": string
+    }
+    "BackupTooLargeProblemDetails": {
+      "message": string
+      "code": "backup_too_large"
+      "max_bytes": number
+    }
+    "BackupUnsupportedMediaTypeProblemDetails": {
+      "message": string
+      "code": "backup_unsupported_media_type"
+    }
     "BackupFile": {
       "format": "noteflow-backup"
       "schema_version": 1
@@ -674,6 +698,57 @@ export interface operations {
       "500": {
         content: {
           "application/problem+json": components['schemas']["BackupExportProblemDetails"]
+        }
+      }
+    }
+  }
+  "preflightBackupImport": {
+    path: "/api/v1/backup/imports/preflight"
+    method: "POST"
+    parameters: Record<string, never>
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupPreflightSummary"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "413": {
+        content: {
+          "application/problem+json": components['schemas']["BackupTooLargeProblemDetails"]
+        }
+      }
+      "415": {
+        content: {
+          "application/problem+json": components['schemas']["BackupUnsupportedMediaTypeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/problem+json": components['schemas']["BackupInvalidProblemDetails"]
         }
       }
     }

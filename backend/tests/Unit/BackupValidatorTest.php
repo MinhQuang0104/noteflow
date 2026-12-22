@@ -398,9 +398,17 @@ test('a collection that is not a list fails with invalid_value', function () {
 });
 
 test('every reason code is distinct', function () {
-    $codes = (new ReflectionClass(InvalidBackupException::class))->getConstants();
+    // The reason codes are the public string constants; PUBLIC_* are the import reasons they map to.
+    $codes = [];
+    foreach ((new ReflectionClass(InvalidBackupException::class))->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC) as $constant) {
+        if (is_string($constant->getValue()) && ! str_starts_with($constant->getName(), 'PUBLIC_')) {
+            $codes[] = $constant->getValue();
+        }
+    }
 
-    expect(array_unique($codes))->toHaveCount(count($codes));
+    expect($codes)->toContain('unreadable')
+        ->and(array_unique($codes))->toHaveCount(count($codes))
+        ->and(array_unique(InvalidBackupException::PUBLIC_REASONS))->toHaveCount(count(InvalidBackupException::PUBLIC_REASONS));
 });
 
 test('the exception message names the reason and path but no value of the snapshot', function () {
@@ -484,4 +492,104 @@ test('backup-v1.schema.json lists exactly the fields the validator accepts', fun
         ->and($schema['$defs']['event']['properties']['description']['maxLength'])->toBe(BackupValidator::EVENT_DESCRIPTION_MAX_LENGTH)
         ->and($schema['$defs']['challenge_target_period']['properties']['target_days']['minimum'])->toBe(BackupValidator::TARGET_DAYS_MIN)
         ->and($schema['$defs']['challenge_target_period']['properties']['target_days']['maximum'])->toBe(BackupValidator::TARGET_DAYS_MAX);
+});
+
+/** @param  array<mixed>  $snapshot */
+function bvRejection(array $snapshot): InvalidBackupException
+{
+    try {
+        (new BackupValidator)->validate($snapshot);
+    } catch (InvalidBackupException $exception) {
+        return $exception;
+    }
+
+    Assert::fail('Expected the backup to be rejected.');
+}
+
+test('every validator rejection maps to one public import reason', function (Closure $snapshot, string $publicReason, string $publicPath) {
+    $exception = bvRejection($snapshot());
+
+    expect($exception->publicReason())->toBe($publicReason)
+        ->and(InvalidBackupException::PUBLIC_REASONS)->toContain($publicReason)
+        ->and($exception->publicPath())->toBe($publicPath);
+})->with([
+    'a list instead of an object' => [fn (): array => [1, 2], 'not_a_backup', '$.format'],
+    'a wrong format marker' => [fn (): array => [...bvSnapshot(), 'format' => 'other-backup'], 'not_a_backup', '$.format'],
+    'schema_version 2' => [fn (): array => [...bvSnapshot(), 'schema_version' => 2], 'unsupported_version', '$.schema_version'],
+    'a missing data section' => [function (): array {
+        $snapshot = bvSnapshot();
+        unset($snapshot['data']);
+
+        return $snapshot;
+    }, 'incomplete', '$.data'],
+    'a missing collection' => [function (): array {
+        $snapshot = bvSnapshot();
+        unset($snapshot['data']['events'], $snapshot['counts']['events']);
+
+        return $snapshot;
+    }, 'incomplete', '$.counts.events'],
+    'a null data section' => [fn (): array => [...bvSnapshot(), 'data' => null], 'incomplete', '$.data'],
+    'a collection that is not a list' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['data']['notes'] = 'none';
+
+        return $snapshot;
+    }, 'incomplete', '$.data.notes'],
+    'an edited record without a new hash' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['data']['notes'][0]['title'] = 'Đã sửa';
+
+        return $snapshot;
+    }, 'hash_mismatch', '$.payload_sha256'],
+    'a count mismatch' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['counts']['notes'] = 2;
+
+        return $snapshot;
+    }, 'count_mismatch', '$.counts.notes'],
+    'a record missing a field' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        unset($data['notes'][0]['body']);
+    }), 'invalid_record', '$.data.notes[0].body'],
+    'a record with a dangling reference' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['notes'][0]['notebook_id'] = BV_MISSING;
+    }), 'invalid_record', '$.data.notes[0].notebook_id'],
+    'an invalid envelope value' => [fn (): array => [...bvSnapshot(), 'timezone' => 'Mars/Base'], 'invalid_record', '$.timezone'],
+    'a negative count' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['counts']['events'] = -1;
+
+        return $snapshot;
+    }, 'invalid_record', '$.counts.events'],
+]);
+
+test('the public path of an unknown field names its holder, never the field name from the file', function (Closure $snapshot, string $publicPath) {
+    $exception = bvRejection($snapshot());
+
+    expect($exception->reason)->toBe(InvalidBackupException::UNKNOWN_FIELD)
+        ->and($exception->publicPath())->toBe($publicPath)
+        ->and($exception->publicPath())->not->toContain('bí mật');
+})->with([
+    'in a record' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['notes'][0]['bí mật.x[0].y'] = 1;
+    }), '$.data.notes[0]'],
+    'in counts' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['counts']['bí mật'] = 1;
+
+        return $snapshot;
+    }, '$.counts'],
+    'in data' => [function (): array {
+        $snapshot = bvSnapshot();
+        $snapshot['data']['bí mật'] = [];
+
+        return $snapshot;
+    }, '$.data'],
+    'at the top level' => [fn (): array => [...bvSnapshot(), 'bí mật' => true], '$'],
+]);
+
+test('an unreadable file maps to the unreadable public reason at the root', function () {
+    $exception = new InvalidBackupException(InvalidBackupException::UNREADABLE, '$');
+
+    expect($exception->publicReason())->toBe('unreadable')
+        ->and($exception->publicPath())->toBe('$');
 });

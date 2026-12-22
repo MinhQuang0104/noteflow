@@ -62,10 +62,86 @@ final class InvalidBackupException extends DomainException
 
     public const BLANK_FIELD = 'blank_field';
 
+    /** The uploaded bytes are not one readable UTF-8 JSON document (raised by preflight and restore, not the validator). */
+    public const UNREADABLE = 'unreadable';
+
+    /*
+     * The public reasons an import (preflight in Story 6.2, restore in Story
+     * 6.3) reports to the owner. Every validator reason maps to exactly one.
+     */
+    public const PUBLIC_UNREADABLE = 'unreadable';
+
+    public const PUBLIC_NOT_A_BACKUP = 'not_a_backup';
+
+    public const PUBLIC_UNSUPPORTED_VERSION = 'unsupported_version';
+
+    public const PUBLIC_INCOMPLETE = 'incomplete';
+
+    public const PUBLIC_HASH_MISMATCH = 'hash_mismatch';
+
+    public const PUBLIC_COUNT_MISMATCH = 'count_mismatch';
+
+    public const PUBLIC_INVALID_RECORD = 'invalid_record';
+
+    public const PUBLIC_REASONS = [
+        self::PUBLIC_UNREADABLE,
+        self::PUBLIC_NOT_A_BACKUP,
+        self::PUBLIC_UNSUPPORTED_VERSION,
+        self::PUBLIC_INCOMPLETE,
+        self::PUBLIC_HASH_MISMATCH,
+        self::PUBLIC_COUNT_MISMATCH,
+        self::PUBLIC_INVALID_RECORD,
+    ];
+
+    /** The envelope (not a record) paths: $, $.field, $.counts.collection and $.data.collection. */
+    private const ENVELOPE_PATH_PATTERN = '/^\$(\.[a-z_]+){0,2}$/';
+
+    private const DATA_SECTION_PATH_PATTERN = '/^\$\.data(\.[a-z_]+)?$/';
+
+    /** The objects that can hold an unknown field: a record, counts, data or the file itself. */
+    private const FIELD_HOLDER_PATTERN = '/^(\$\.data\.[a-z_]+\[\d+\]|\$\.counts|\$\.data)\./';
+
     public function __construct(
         public readonly string $reason,
         public readonly string $path,
     ) {
         parent::__construct(sprintf('The backup is invalid: %s at %s.', $reason, $path));
+    }
+
+    /**
+     * The reason shown to the owner: a file that cannot be read, is not a
+     * NoteFlow backup, has an unsupported schema version, misses part of the
+     * envelope or data section, fails its payload digest or a count, or holds
+     * a record (or envelope value) that schema v1 rejects.
+     */
+    public function publicReason(): string
+    {
+        return match (true) {
+            $this->reason === self::UNREADABLE => self::PUBLIC_UNREADABLE,
+            $this->reason === self::INVALID_FORMAT => self::PUBLIC_NOT_A_BACKUP,
+            $this->reason === self::UNSUPPORTED_SCHEMA_VERSION => self::PUBLIC_UNSUPPORTED_VERSION,
+            $this->reason === self::MISSING_FIELD && preg_match(self::ENVELOPE_PATH_PATTERN, $this->path) === 1 => self::PUBLIC_INCOMPLETE,
+            $this->reason === self::INVALID_VALUE && preg_match(self::DATA_SECTION_PATH_PATTERN, $this->path) === 1 => self::PUBLIC_INCOMPLETE,
+            $this->reason === self::PAYLOAD_SHA256_MISMATCH => self::PUBLIC_HASH_MISMATCH,
+            $this->reason === self::COUNT_MISMATCH => self::PUBLIC_COUNT_MISMATCH,
+            default => self::PUBLIC_INVALID_RECORD,
+        };
+    }
+
+    /**
+     * The JSON path that may be shown to the owner. Every path segment comes
+     * from schema v1 or a record index, except the name of an unknown field,
+     * which is file content: for unknown_field the path of the object that
+     * holds it is returned instead.
+     */
+    public function publicPath(): string
+    {
+        if ($this->reason !== self::UNKNOWN_FIELD) {
+            return $this->path;
+        }
+
+        // The unknown name may itself hold dots or brackets, so the holder is
+        // matched from the start of the path, never cut from its end.
+        return preg_match(self::FIELD_HOLDER_PATTERN, $this->path, $holder) === 1 ? $holder[1] : '$';
     }
 }
