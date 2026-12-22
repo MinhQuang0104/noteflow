@@ -1,7 +1,7 @@
 ---
 story_id: "6.3"
 title: Khôi phục toàn bộ dataset nguyên tử
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 6.3: Khôi phục toàn bộ dataset nguyên tử
