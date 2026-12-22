@@ -1,0 +1,196 @@
+{
+  "schema_version": 2,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 4,
+  "checkpoint_commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "baseline_commit": "558fc5e9004f2b8cc03a2bddc7b5342a072be358",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/sync.spec.ts src/stores/__tests__/backupImport.spec.ts src/stores/__tests__/noteDrafts.spec.ts src/stores/__tests__/journalDrafts.spec.ts src/stores/__tests__/completionConflicts.spec.ts",
+      "exit_code": 0,
+      "tool": "npm/vitest",
+      "environment": "story-6-4 worktree, HEAD d5944b74, win32 node+vitest-jsdom; 5 files, 219 tests passed"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 558fc5e9004f2b8cc03a2bddc7b5342a072be358 --head 26b10ca75fe74f84b5009fa1e4409085b757d97e --path frontend/src/components/ChallengeArchiveDialog.vue --path frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts --path frontend/src/stores/sync.ts --path frontend/src/views/TodayView.vue --path frontend/src/views/__tests__/today.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path: all five changed paths (sync.ts, TodayView.vue, today.spec.ts, ChallengeArchiveDialog.vue, ChallengeArchiveDialog.spec.ts) are listed in slice A scope.paths."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeArchiveDialog.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeArchiveDialog.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    },
+    {
+      "path": "frontend/src/views/__tests__/today.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "8051f7d20be868e7e85183aa1dc3ab167e0b28d8c94ee927d3b84b8bf45555ab"
+    }
+  ],
+  "scope_digest": "sha256:0bde47296563c85533eac4ef9eef99afaa19018cf3b35bd91a119a78770dead8",
+  "risk_context_digest": "sha256:83a08356adc3ab73147744342d0f86a264320a9f9dcf0b095133eb2f770ce196",
+  "reviewed_commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "076d329c-f9d9-4f8b-99bf-cb6160a45e33",
+    "prompt_digest": "sha256:ff0be59586c5f00df2cf10feee17201d544374590e62c8489d431931392ead71"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves that write_state importing blocks reconcileBeforeWrite and every draft save without marking anything saved, that each poll while importing reads the active operation's status, that a new data epoch resets every owner query (challenges, challenge-journal, notebooks, notes, note search, events, challenge completions) and refetches them before writes are allowed, that late responses and ACKs of the old epoch are dropped, and that after a failed operation writes resume only when the account context reports open",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "backupImport.spec.ts proves one import per confirm with a fresh operation ID, succeeded and failed responses settling the state, a network error, timeout or aborted response making it unknown, no second import and no write while unknown, reconciliation by operation status on reconnect, focus and explicit check until succeeded or failed, an unknown state surviving an account poll that still shows importing, and logout clearing the store",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts and journalDrafts.spec.ts prove a dirty, saving or retrying draft of the old epoch is quarantined after an epoch change with its text kept, its pending command and retries cancelled, never sent again, readable and discardable, and that a draft typed while importing stays dirty and is sent only after the fence opens in the same epoch",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "completionConflicts.spec.ts proves a conflict of the old epoch is dropped after the epoch change and never sent",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,492 @@
+{
+  "schema_version": 1,
+  "story_id": "6.3",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a",
+  "baseline_commit": "e62c1f46a2ebfe4ddbb4cb32257755d2b069753f",
+  "subject_digest": "sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30",
+  "created_from_head": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a",
+  "changed_paths_sha256": "sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05",
+  "commands": [
+    {
+      "command": "check:backup-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)\"}"
+    },
+    {
+      "command": "check:analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)\"}"
+    }
+  ],
+  "canonical": {
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+      "backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php",
+      "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+      "backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php",
+      "backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php",
+      "backend/app/Modules/Backup/Domain/ImportOperation.php",
+      "backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php",
+      "backend/app/Providers/AppServiceProvider.php",
+      "backend/config/backup.php",
+      "backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php",
+      "backend/tests/Feature/BackupImportOperationPersistenceTest.php",
+      "backend/tests/Feature/BackupImportReconciliationTest.php",
+      "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+      "backend/tests/Feature/BackupRestoreFailureTest.php",
+      "backend/tests/Feature/BackupRestoreTest.php",
+      "backend/tests/Feature/BackupRoundTripTest.php"
+    ],
+    "matchedPaths": [],
+    "coveredPaths": [],
+    "unmatchedPaths": [
+      "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+      "backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php",
+      "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+      "backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php",
+      "backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php",
+      "backend/app/Modules/Backup/Domain/ImportOperation.php",
+      "backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php",
+      "backend/app/Providers/AppServiceProvider.php",
+      "backend/config/backup.php",
+      "backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php",
+      "backend/tests/Feature/BackupImportOperationPersistenceTest.php",
+      "backend/tests/Feature/BackupImportReconciliationTest.php",
+      "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+      "backend/tests/Feature/BackupRestoreFailureTest.php",
+      "backend/tests/Feature/BackupRestoreTest.php",
+      "backend/tests/Feature/BackupRoundTripTest.php"
+    ],
+    "applicability": "NOT_APPLICABLE",
+    "status": "INCOMPLETE",
+    "complete": false,
+    "checks": [],
+    "escalationReasons": [
+      "NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 19324,
+      "command_digest": "sha256:d45ec1b2338c279e197d3d0f91ad1e40f12293f3c953a03abe3bef7955ad74f8",
+      "output_digest": "sha256:3021bc18358474cf532192331d57d97634bb06fec2ea28bbea7dc78049d62880",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot passes\u001b[39m\u001b[90m                                             \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot with empty collections other than the default notebook passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma challenge without stored target periods passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma wrong format marker fails with invalid_format\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (2)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with ('1')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (1.0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (null)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing top-level field fails with missing_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra top-level field fails with unknown_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing record field fails with missing_field and the record path\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notebooks', 1, 'row_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notes', 0, 'content_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenges', 1, 'owner_id')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenge_daily_records', 2, 'completion_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('events', 0, 'password')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m ",
+      "subject": {
+        "commit": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f33f843861e96934bf3d63ca107823e0a9897d5ee9acb1996ecc91e520414f7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:03.547Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-648956147360625f341e12ffb7a09e199365a50392b01867",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-648956147360625f341e12ffb7a09e199365a50392b01867.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+        "backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php",
+        "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+        "backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php",
+        "backend/app/Modules/Backup/Domain/ImportOperation.php",
+        "backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php",
+        "backend/app/Providers/AppServiceProvider.php",
+        "backend/config/backup.php",
+        "backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php",
+        "backend/tests/Feature/BackupImportOperationPersistenceTest.php",
+        "backend/tests/Feature/BackupImportReconciliationTest.php",
+        "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+        "backend/tests/Feature/BackupRestoreFailureTest.php",
+        "backend/tests/Feature/BackupRestoreTest.php",
+        "backend/tests/Feature/BackupRoundTripTest.php"
+      ],
+      "changed_paths_sha256": "sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1974,
+      "command_digest": "sha256:b9400d705071ea7430a13f02100c66feb34f1d1c3441b7c6673ca7b6288f874f",
+      "output_digest": "sha256:92106e19d1b5f196ce361072ba27c30f60c13ea4f9b15390cd494848552b982e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  .\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 229 files",
+      "subject": {
+        "commit": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7e8c5fc59021fe35eda5d3d4526f092797b9d143069978612487c80f1eeb40a7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:23.165Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d8a5190fe2067ca5e97338edda9f915b3220f4989e207235",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-d8a5190fe2067ca5e97338edda9f915b3220f4989e207235.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+        "backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php",
+        "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+        "backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php",
+        "backend/app/Modules/Backup/Domain/ImportOperation.php",
+        "backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php",
+        "backend/app/Providers/AppServiceProvider.php",
+        "backend/config/backup.php",
+        "backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php",
+        "backend/tests/Feature/BackupImportOperationPersistenceTest.php",
+        "backend/tests/Feature/BackupImportReconciliationTest.php",
+        "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+        "backend/tests/Feature/BackupRestoreFailureTest.php",
+        "backend/tests/Feature/BackupRestoreTest.php",
+        "backend/tests/Feature/BackupRoundTripTest.php"
+      ],
+      "changed_paths_sha256": "sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2084,
+      "command_digest": "sha256:d31210cf73259f50a004f1c71887130a153bf8a1ea26fee1eaf3782bd24e0810",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c95766cfa546a684200b84f623ba4663e2130443f8277e1dfd9d5414e82db087"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:25.476Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0dcca416330361f677948b659bca2c43a6d4a95282f37980",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-0dcca416330361f677948b659bca2c43a6d4a95282f37980.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+        "backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php",
+        "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+        "backend/app/Modules/Backup/Contracts/RestoreFaultInjector.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/ImportRejectedException.php",
+        "backend/app/Modules/Backup/Domain/ImportOperation.php",
+        "backend/app/Modules/Backup/Infrastructure/NoRestoreFault.php",
+        "backend/app/Providers/AppServiceProvider.php",
+        "backend/config/backup.php",
+        "backend/database/migrations/2026_12_21_010000_create_backup_import_operations_table.php",
+        "backend/tests/Feature/BackupImportOperationPersistenceTest.php",
+        "backend/tests/Feature/BackupImportReconciliationTest.php",
+        "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+        "backend/tests/Feature/BackupRestoreFailureTest.php",
+        "backend/tests/Feature/BackupRestoreTest.php",
+        "backend/tests/Feature/BackupRoundTripTest.php"
+      ],
+      "changed_paths_sha256": "sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 19324,
+      "command_digest": "sha256:d45ec1b2338c279e197d3d0f91ad1e40f12293f3c953a03abe3bef7955ad74f8",
+      "output_digest": "sha256:3021bc18358474cf532192331d57d97634bb06fec2ea28bbea7dc78049d62880",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot passes\u001b[39m\u001b[90m                                             \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot with empty collections other than the default notebook passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma challenge without stored target periods passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma wrong format marker fails with invalid_format\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (2)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with ('1')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (1.0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (null)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing top-level field fails with missing_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra top-level field fails with unknown_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing record field fails with missing_field and the record path\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notebooks', 1, 'row_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notes', 0, 'content_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenges', 1, 'owner_id')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenge_daily_records', 2, 'completion_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('events', 0, 'password')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m ",
+      "subject": {
+        "kind": "commit",
+        "value": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f33f843861e96934bf3d63ca107823e0a9897d5ee9acb1996ecc91e520414f7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:03.547Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-648956147360625f341e12ffb7a09e199365a50392b01867",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-648956147360625f341e12ffb7a09e199365a50392b01867.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1974,
+      "command_digest": "sha256:b9400d705071ea7430a13f02100c66feb34f1d1c3441b7c6673ca7b6288f874f",
+      "output_digest": "sha256:92106e19d1b5f196ce361072ba27c30f60c13ea4f9b15390cd494848552b982e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  .\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 229 files",
+      "subject": {
+        "kind": "commit",
+        "value": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7e8c5fc59021fe35eda5d3d4526f092797b9d143069978612487c80f1eeb40a7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:23.165Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d8a5190fe2067ca5e97338edda9f915b3220f4989e207235",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-d8a5190fe2067ca5e97338edda9f915b3220f4989e207235.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2084,
+      "command_digest": "sha256:d31210cf73259f50a004f1c71887130a153bf8a1ea26fee1eaf3782bd24e0810",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c95766cfa546a684200b84f623ba4663e2130443f8277e1dfd9d5414e82db087"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:32:25.476Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-0dcca416330361f677948b659bca2c43a6d4a95282f37980",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-0dcca416330361f677948b659bca2c43a6d4a95282f37980.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-3",
+      "AC-4",
+      "AC-5",
+      "AC-6"
+    ],
+    "evidence_refs": [
+      "backup-tests",
+      "pint",
+      "analyse"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:b8f58282c63246c6b5156e144c227760c70b9b7b4ed1fcd7ab4c9ad4a06a5667"
+}

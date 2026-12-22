@@ -239,6 +239,14 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   let membershipSequence = 0
   const membershipStamps = new Map<string, number>()
   let currentQueryClient: QueryClient = defaultQueryClient
+  /**
+   * Drafts of an earlier data epoch that still held unsaved work when the epoch
+   * changed (a restore), by localId. Session-only and read-only: their text can
+   * be read and copied, then discarded; nothing of them is ever sent again.
+   */
+  const quarantinedDrafts = ref<Record<string, NoteDraftRecord>>({})
+  /** Drafts held by the write fence, by localId; each is saved once the fence is released in its epoch. */
+  const heldByFence = new Set<string>()
 
   /** Injects the query client whose note list and notebook caches a move or delete updates. */
   function setQueryClient(qc: QueryClient): void {
@@ -741,15 +749,32 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     record.status = record.clientRevision === pending.revision ? 'saved' : 'dirty'
   }
 
+  /**
+   * Holds a draft while the write fence is closed: nothing is sent and the
+   * draft is never reported as saved. A draft with no command stays dirty; a
+   * retry keeps its exact command. It is saved once the fence is released in
+   * the same data epoch.
+   */
+  function holdForFence(record: NoteDraftRecord, reason: string): void {
+    clearTimer(record)
+    heldByFence.add(record.localId)
+    record.error = { kind: 'preflight', message: reason }
+    record.status = record.pendingCommand === null ? 'dirty' : 'blocked'
+  }
+
   async function performSave(record: NoteDraftRecord, ownerIdAtStart: number, authGenerationAtStart: number): Promise<void> {
-    let preflight: { allowed: boolean; reason?: string }
+    let preflight: { allowed: boolean; reason?: string; fenced?: boolean }
     try {
       preflight = await sync.reconcileBeforeWrite()
     } catch {
       preflight = { allowed: false, reason: 'Không thể đồng bộ trạng thái mới nhất trước khi ghi.' }
     }
 
-    if (!isLive(record) || record.requiresReconciliation) return
+    if (!isLive(record) || record.requiresReconciliation || record.status === 'quarantined') return
+    if (!preflight.allowed && preflight.fenced) {
+      holdForFence(record, preflight.reason ?? 'Tài khoản đang tạm khóa ghi. Bản nháp được giữ lại và chưa được lưu.')
+      return
+    }
     if (!preflight.allowed) {
       record.error = { kind: 'preflight', message: preflight.reason ?? 'Chưa thể lưu ghi chú. Hãy thử lại sau.' }
       record.status = 'blocked'
@@ -762,7 +787,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return
     }
 
-    if (account.status !== 'ready' || !account.context || account.context.write_state !== 'open') {
+    if (account.status === 'ready' && account.context && (account.context.write_state !== 'open' || sync.writeFenceHeld)) {
+      holdForFence(record, sync.writeFenceReason ?? 'Tài khoản đang tạm khóa ghi. Bản nháp được giữ lại và chưa được lưu.')
+      return
+    }
+    if (account.status !== 'ready' || !account.context) {
       record.error = { kind: 'preflight', message: 'Tài khoản chưa sẵn sàng để ghi. Bản nháp được giữ lại.' }
       record.status = 'blocked'
       return
@@ -773,6 +802,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       quarantine(record, 'Chu kỳ dữ liệu tài khoản đã đổi. Bản nháp được giữ lại, không tự chuyển sang chu kỳ mới.')
       return
     }
+    heldByFence.delete(record.localId)
 
     let pending = record.pendingCommand
     if (pending) {
@@ -894,6 +924,12 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
     if (!canSave(record)) return Promise.resolve()
 
+    // A known closed fence holds the draft without a preflight; it is saved when the fence is released.
+    if (sync.writeFenceHeld) {
+      holdForFence(record, sync.writeFenceReason ?? 'Tài khoản đang tạm khóa ghi. Bản nháp được giữ lại và chưa được lưu.')
+      return Promise.resolve()
+    }
+
     clearTimer(record)
     const ownerIdAtStart = record.ownerId
     const authGenerationAtStart = auth.generation
@@ -904,8 +940,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       if (inFlight.get(record.localId) === operation) inFlight.delete(record.localId)
       if (!isLive(record)) return
       if (record.status === 'saving') record.status = settledStatus(record)
-      // Edits made while this save was in flight are coalesced into exactly one follow-up save.
-      if (record.status === 'dirty' && !timers.has(record.localId)) void save(record.noteId ?? record.clientId!)
+      // Edits made while this save was in flight are coalesced into exactly one follow-up save;
+      // a draft held by the write fence waits for the fence instead.
+      if (record.status === 'dirty' && !timers.has(record.localId) && !heldByFence.has(record.localId)) {
+        void save(record.noteId ?? record.clientId!)
+      }
     })
     inFlight.set(record.localId, operation)
     return operation
@@ -1359,12 +1398,76 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     return true
   }
 
+  /**
+   * A new data epoch (a restore): every draft of an earlier epoch that still
+   * holds unsaved work, a pending command, a retry, a conflict or a
+   * remote-deleted text leaves the live drafts for the quarantine with its
+   * title and body kept. Its timer and pending command are cancelled, so an
+   * in-flight save, retry or ACK finds the draft gone and changes nothing.
+   * A clean draft of an earlier epoch is dropped; the refetched notes seed
+   * fresh drafts, so the restored content is what the editor shows.
+   */
+  function quarantineEpoch(_previousEpoch: number, nextEpoch: number): void {
+    for (const record of Object.values(drafts.value)) {
+      if (record.dataEpoch === nextEpoch) continue
+      const holdsWork = needsAttention(record) || timers.has(record.localId) || inFlight.has(record.localId) ||
+        moves.has(record.localId) || deletes.has(record.localId)
+      forgetRecord(record)
+      heldByFence.delete(record.localId)
+      if (!holdsWork) continue
+
+      record.pendingCommand = null
+      record.conflictSnapshot = null
+      record.requiresReconciliation = false
+      quarantine(record, 'Dữ liệu tài khoản đã được thay thế bằng bản khôi phục. Bản nháp cũ được giữ lại để đọc và sao chép; nó không bao giờ được gửi lại.')
+      quarantinedDrafts.value[record.localId] = record
+    }
+  }
+
+  /** The current owner's epoch-quarantined drafts, read-only, oldest first. */
+  function quarantinedNotes(): NoteDraftRecord[] {
+    const ownerId = sessionOwnerId()
+    if (ownerId === null) return []
+    return Object.values(quarantinedDrafts.value).filter((record) => record.ownerId === ownerId)
+  }
+
+  /** The current owner's epoch-quarantined draft of a note ID or a brand-new note's client ID. */
+  function getQuarantined(draftId: string): NoteDraftRecord | undefined {
+    return quarantinedNotes().find((record) => record.noteId === draftId || record.clientId === draftId || record.localId === draftId)
+  }
+
+  /** Discards an epoch-quarantined draft after the owner read or copied it. Nothing is sent. */
+  function discardQuarantined(draftId: string): boolean {
+    const record = getQuarantined(draftId)
+    if (!record) return false
+    delete quarantinedDrafts.value[record.localId]
+    return true
+  }
+
+  /** Saves each draft the fence held, once, when the fence is released in the epoch the draft was typed in. */
+  function resumeHeldDrafts(dataEpoch: number): void {
+    const ownerId = sessionOwnerId()
+    for (const record of Object.values(drafts.value)) {
+      if (!heldByFence.has(record.localId)) continue
+      heldByFence.delete(record.localId)
+      if (ownerId === null || record.ownerId !== ownerId || record.dataEpoch !== dataEpoch) continue
+      if (record.status === 'quarantined' || record.requiresReconciliation) continue
+      record.error = null
+      void save(record.noteId ?? record.clientId!)
+    }
+    heldByFence.clear()
+  }
+
+  sync.onDataEpochChange(quarantineEpoch)
+  sync.onWritesResumed(resumeHeldDrafts)
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     inFlight.clear()
     moves.clear()
     deletes.clear()
+    heldByFence.clear()
 
     if (reason === 'session_expired') {
       // No brand-new draft of the expired session may claim a listed note in the next one.
@@ -1378,8 +1481,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return
     }
 
-    // Logout drops every draft, including remote-deleted text and open conflicts.
+    // Logout drops every draft, including remote-deleted text, open conflicts and epoch-quarantined drafts.
     drafts.value = {}
+    quarantinedDrafts.value = {}
     aliases.clear()
     createLinks.clear()
     membershipStamps.clear()
@@ -1389,13 +1493,18 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   function hasUnsavedNotes(): boolean {
     if (!auth.owner) return false
     const ownerId = auth.owner.id
-    return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record))
+    return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record)) ||
+      Object.values(quarantinedDrafts.value).some(record => record.ownerId === ownerId)
   }
 
   auth.registerPrivateStateReset(reset)
 
   return {
     drafts,
+    quarantinedDrafts,
+    quarantinedNotes,
+    getQuarantined,
+    discardQuarantined,
     getDraft,
     hydrate,
     hydrateList,

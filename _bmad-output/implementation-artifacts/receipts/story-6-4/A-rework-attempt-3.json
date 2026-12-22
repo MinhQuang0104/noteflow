@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.4",
+  "slice_id": "A",
+  "attempt_id": 3,
+  "previous_attempt_id": 2,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "40b7a12390861a9a1e858273de003ae6a12a1fa5",
+  "checkpoint_commit": "9c4adb562ee69df5da74d38d87027d6c7ad80f3b",
+  "implementation_receipt_digest": "sha256:31d51c7beb11ac8bda863ab8626c4e6b42baaaf8979ff7f5fbebadcbcdeb5a96",
+  "rework_paths": [
+    "frontend/src/components/EventDeleteDialog.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/NoteSearchOverlay.vue",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts",
+    "frontend/src/stores/__tests__/sync.spec.ts",
+    "frontend/src/stores/sync.ts",
+    "frontend/src/views/NotesView.vue"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "db38a673-8207-4553-8335-dbad1817e243",
+    "prompt_digest": "sha256:78c4b3792909754afd690a998d1230d443814b114af8729f4dff3fc570453d82"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-1, T-1 and the risk invariant require that no product change is sent while write_state is not open or the local restore outcome is unknown. Three challenge actions break this. TodayView.vue handleMarkDone (line 183) calls markChallengeCompletion with no check of write_state, writeFenceHeld or reconcileBeforeWrite, and its Done and Thử lại buttons are always enabled. ChallengeArchiveDialog.vue confirmArchive (line 115) calls archiveChallenge with no fence check, and the archive button (ChallengesView.vue:1170) is always enabled. ChallengeWeekHistory.vue changeCompletion (lines 174-182 and 243-264) checks only account write_state, so it still sends while the local restore outcome is unknown (registerWriteBlocker) or while a new epoch's caches are still loading (epochResetPending). No test proves any of these is held.",
+      "paths": [
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue"
+      ],
+      "missed_reason": "The earlier review listed only the event and notebook paths. It assumed every challenge action already used reconcileBeforeWrite or writeFenceHeld, because ChallengesView create and edit and ChallengeTargetEditor do, and it never followed the other callers of markChallengeCompletion and archiveChallenge."
+    }
+  ],
+  "findings_digest": "sha256:165d40a9146d6cb6b6f3becde48b590e21868e5886101c4fee8bd1d2af770d26"
+}

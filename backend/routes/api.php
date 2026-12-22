@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\AccountContextController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\BackupExportController;
+use App\Http\Controllers\BackupImportController;
 use App\Http\Controllers\ChallengeCompletionController;
+use App\Http\Controllers\ChallengeCompletionRangeController;
 use App\Http\Controllers\ChallengeController;
 use App\Http\Controllers\ChallengeJournalController;
 use App\Http\Controllers\ChallengeProgressController;
@@ -24,6 +27,22 @@ Route::get('/v1/session', [AuthenticatedSessionController::class, 'show'])
 Route::get('/v1/account', AccountContextController::class)
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('account.show');
+
+Route::get('/v1/backup/export', BackupExportController::class)
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.export');
+
+Route::post('/v1/backup/imports/preflight', [BackupImportController::class, 'preflight'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.preflight');
+
+Route::post('/v1/backup/imports', [BackupImportController::class, 'import'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.store');
+
+Route::get('/v1/backup/imports/{operationId}', [BackupImportController::class, 'show'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.show');
 
 Route::get('/v1/challenges', [ChallengeController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
@@ -52,6 +71,10 @@ Route::get('/v1/challenges/{id}/journals/{date}', [ChallengeJournalController::c
 Route::put('/v1/challenges/{id}/journals/{date}', [ChallengeJournalController::class, 'save'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.journals.save');
+
+Route::get('/v1/challenge-completions', [ChallengeCompletionRangeController::class, 'index'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('challenge-completions.index');
 
 Route::put('/v1/challenges/{id}/completions/{date}', [ChallengeCompletionController::class, 'mark'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])

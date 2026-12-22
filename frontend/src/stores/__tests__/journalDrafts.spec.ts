@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -446,9 +447,10 @@ describe('useJournalDraftsStore', () => {
 
     await drafts.save('challenge-a', DATE)
 
-    expect(sync.reconcileBeforeWrite).toHaveBeenCalledOnce()
+    // Story 6.4: the known fence holds the draft without a preflight; it stays dirty and unsaved.
+    expect(sync.reconcileBeforeWrite).not.toHaveBeenCalled()
     expect(save).not.toHaveBeenCalled()
-    expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ status: 'blocked' })
+    expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ status: 'dirty', text: 'private draft', error: { kind: 'preflight' } })
   })
 
   it('refreshes auth after a 401 and never retries or exposes the draft before reconciliation', async () => {
@@ -814,6 +816,123 @@ describe('useJournalDraftsStore', () => {
       journalVersion: 1,
       status: 'quarantined',
       pendingCommand: { resolution: { choice: 'local' } },
+    })
+  })
+
+  describe('Story 6.4: restore epoch quarantine and the write fence', () => {
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 30; i += 1) await Promise.resolve()
+    }
+
+    /** Drives the real sync coordinator to a new data epoch, as a poll after a restore does. */
+    async function changeEpoch(nextEpoch: number): Promise<void> {
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      sync.lastEpoch = account.context!.data_epoch
+      sync.lastRevision = account.context!.account_revision
+      vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({
+        ...account.context!,
+        account_revision: 1,
+        data_epoch: nextEpoch,
+        write_state: 'open',
+      })
+      await sync.reconcile(true)
+      sync.stop()
+      await settle()
+    }
+
+    it('quarantines dirty, saving and retrying journals of the old epoch with their text and never sends them again', async () => {
+      const saving = deferred<challengesApi.JournalMutationResult>()
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal').mockImplementation((challengeId) => {
+        if (challengeId === 'challenge-saving') return saving.promise
+        return Promise.reject(new TypeError('Failed to fetch'))
+      })
+      for (const id of ['challenge-dirty', 'challenge-saving', 'challenge-retry', 'challenge-clean']) {
+        drafts.hydrate(snapshot(id, 'saved', 1))
+      }
+      drafts.setDraftText('challenge-saving', DATE, 'saving text')
+      void drafts.save('challenge-saving', DATE)
+      drafts.setDraftText('challenge-retry', DATE, 'retry text')
+      await drafts.save('challenge-retry', DATE)
+      expect(drafts.getDraft('challenge-retry', DATE)).toMatchObject({ status: 'error', error: { kind: 'network' } })
+      drafts.setDraftText('challenge-dirty', DATE, 'dirty text')
+      await settle()
+      expect(save).toHaveBeenCalledTimes(2)
+
+      await changeEpoch(5)
+
+      for (const id of ['challenge-dirty', 'challenge-saving', 'challenge-retry', 'challenge-clean']) {
+        expect(drafts.getDraft(id, DATE)).toBeUndefined()
+      }
+      expect(drafts.getQuarantined('challenge-clean', DATE)).toBeUndefined()
+      expect(drafts.getQuarantined('challenge-dirty', DATE)).toMatchObject({ status: 'quarantined', text: 'dirty text', pendingCommand: null })
+      expect(drafts.getQuarantined('challenge-saving', DATE)).toMatchObject({ status: 'quarantined', text: 'saving text', pendingCommand: null })
+      expect(drafts.getQuarantined('challenge-retry', DATE)).toMatchObject({ status: 'quarantined', text: 'retry text', pendingCommand: null })
+      expect(drafts.quarantinedJournals()).toHaveLength(3)
+
+      // The late ACK of the old epoch is dropped.
+      saving.resolve(mutation('challenge-saving', 'saving text', 2, 4))
+      await settle()
+      expect(sync.recordMutationAck).not.toHaveBeenCalled()
+
+      // The restored journal seeds a fresh saved draft; the old ones are never sent.
+      drafts.hydrate(snapshot('challenge-dirty', 'restored', 1))
+      expect(drafts.getDraft('challenge-dirty', DATE)).toMatchObject({ status: 'saved', text: 'restored', dataEpoch: 5 })
+      for (const id of ['challenge-saving', 'challenge-retry']) await drafts.save(id, DATE)
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(drafts.hasUnsavedDrafts()).toBe(true)
+
+      expect(drafts.discardQuarantined('challenge-dirty', DATE)).toBe(true)
+      expect(drafts.discardQuarantined('challenge-dirty', DATE)).toBe(false)
+      expect(drafts.discardQuarantined('challenge-saving', DATE)).toBe(true)
+      expect(drafts.discardQuarantined('challenge-retry', DATE)).toBe(true)
+      expect(drafts.quarantinedJournals()).toHaveLength(0)
+      expect(drafts.getDraft('challenge-dirty', DATE)).toMatchObject({ status: 'saved', text: 'restored' })
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+    })
+
+    it('keeps a journal typed while importing dirty and sends it once only after the fence opens in the same epoch', async () => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal').mockImplementation(async (challengeId, _date, request) =>
+        mutation(challengeId, request.journal, 2, 4))
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      account.context = { ...account.context!, write_state: 'locked_for_import' }
+
+      drafts.setDraftText('challenge-a', DATE, 'typed while importing')
+      await drafts.save('challenge-a', DATE)
+      expect(save).not.toHaveBeenCalled()
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ status: 'dirty', text: 'typed while importing' })
+
+      account.context = { ...account.context!, write_state: 'open' }
+      await settle()
+
+      expect(save).toHaveBeenCalledOnce()
+      expect(save.mock.calls[0]?.[2]).toMatchObject({ journal: 'typed while importing', data_epoch: 4 })
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ status: 'saved', text: 'typed while importing' })
+    })
+
+    it('quarantines a journal typed while importing when the fence opens in a new epoch, and never sends it', async () => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      account.context = { ...account.context!, write_state: 'locked_for_import' }
+      drafts.setDraftText('challenge-a', DATE, 'typed while importing')
+      await drafts.save('challenge-a', DATE)
+
+      await changeEpoch(5)
+
+      expect(save).not.toHaveBeenCalled()
+      expect(drafts.getDraft('challenge-a', DATE)).toBeUndefined()
+      expect(drafts.getQuarantined('challenge-a', DATE)).toMatchObject({ status: 'quarantined', text: 'typed while importing' })
+    })
+
+    it('drops epoch-quarantined journals on logout', async () => {
+      vi.spyOn(authApi, 'logout').mockResolvedValue(undefined)
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'private')
+      await changeEpoch(5)
+      expect(drafts.quarantinedJournals()).toHaveLength(1)
+
+      await auth.logOut()
+
+      expect(drafts.quarantinedDrafts).toEqual({})
     })
   })
 })

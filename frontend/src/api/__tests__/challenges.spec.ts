@@ -10,6 +10,8 @@ import {
   getChallengeJournal,
   getChallengeProgressSummary,
   getChallengeWeekDays,
+  getCompletionsInRange,
+  completionRangeQueryKey,
   markChallengeCompletion,
   saveChallengeJournal,
   setPendingTarget,
@@ -1037,4 +1039,89 @@ test('pending target changes expose version conflicts, challenge_archived, state
   const invalid = await set()
   expect(invalid?.status).toBe(422)
   expect(invalid?.validation).toEqual(validation)
+})
+
+const completionRange = {
+  timezone: 'Asia/Ho_Chi_Minh',
+  from: '2026-11-30',
+  to: '2027-01-11',
+  items: [
+    { local_date: '2026-12-01', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000002', challenge_name: 'Bơi' },
+    { local_date: '2026-12-01', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000001', challenge_name: 'Đọc sách' },
+    { local_date: '2026-12-05', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000001', challenge_name: 'Đọc sách' },
+  ],
+}
+
+test('getCompletionsInRange sends from and to and returns the Done items in order', async () => {
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(completionRange), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  }))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await getCompletionsInRange('2026-11-30', '2027-01-11')
+
+  expect(result).toEqual(completionRange)
+  expect(result.items.map(item => item.challenge_name)).toEqual(['Bơi', 'Đọc sách', 'Đọc sách'])
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchSpy.mock.calls[0]!
+  const requested = new URL(String(url), 'http://localhost')
+  expect(requested.pathname).toBe('/api/v1/challenge-completions')
+  expect(Object.fromEntries(requested.searchParams)).toEqual({ from: '2026-11-30', to: '2027-01-11' })
+  expect(init).toEqual(expect.objectContaining({ credentials: 'same-origin' }))
+  expect(init?.method).toBeUndefined()
+})
+
+test('getCompletionsInRange returns an empty span as no items', async () => {
+  const empty = { ...completionRange, items: [] }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(empty), { status: 200 })))
+
+  expect((await getCompletionsInRange('2026-11-30', '2027-01-11')).items).toEqual([])
+})
+
+test('completion range query keys sit under the ["challenges"] prefix that polling and completion acknowledgements refresh', () => {
+  const key = completionRangeQueryKey('2026-11-30', '2027-01-11')
+
+  expect(key).toEqual(['challenges', 'completions', '2026-11-30', '2027-01-11'])
+  expect(key[0]).toBe('challenges')
+  expect(completionRangeQueryKey('2026-12-28', '2027-02-08')).not.toEqual(key)
+})
+
+test('getCompletionsInRange surfaces a field problem on from or to', async () => {
+  const validation = { message: 'Validation failed', errors: { to: ['Mỗi lần xem tối đa 42 ngày.'] } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(validation), { status: 422 })))
+
+  const error = await getCompletionsInRange('2026-11-30', '2027-01-12').then(() => null, (reason: ChallengeApiError) => reason)
+
+  expect(error).toBeInstanceOf(ChallengeApiError)
+  expect(error?.status).toBe(422)
+  expect(error?.validation).toEqual(validation)
+})
+
+test('getCompletionsInRange does not trust a span that does not match the contract', async () => {
+  const item = completionRange.items[0]!
+  for (const payload of [
+    { from: completionRange.from, to: completionRange.to, items: [] },
+    { ...completionRange, items: [{ ...item, is_done: true }] },
+    { ...completionRange, items: [{ ...item, challenge_name: '' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2026-12-01T00:00' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2027-01-11' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2026-11-29' }] },
+    { ...completionRange, items: [completionRange.items[2], item] },
+    { ...completionRange, from: '2026-12-01' },
+    { ...completionRange, items: null },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })))
+    const error = await getCompletionsInRange('2026-11-30', '2027-01-11').then(() => null, (reason: ChallengeApiError) => reason)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+  }
+})
+
+test('getCompletionsInRange exposes an unauthenticated session as an error, never an empty list', async () => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ message: 'Unauthenticated.' }), { status: 401 })))
+
+  const error = await getCompletionsInRange('2026-11-30', '2027-01-11').then(() => null, (reason: ChallengeApiError) => reason)
+
+  expect(error?.status).toBe(401)
+  expect(error?.message).toBe('Unauthenticated.')
 })

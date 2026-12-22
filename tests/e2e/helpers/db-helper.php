@@ -68,6 +68,26 @@ $action = $argv[1] ?? 'reset';
 
 switch ($action) {
     case 'reset':
+        // A restore-failure trigger left armed by an earlier spec must never survive a reset.
+        if ($pdo->query("SELECT to_regclass('public.notes')")->fetchColumn()) {
+            $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        }
+        if ($pdo->query("SELECT to_regclass('public.backup_import_operations')")->fetchColumn()) {
+            // Release the owner's write fence first: an active operation may
+            // not be deleted while it holds it. Then drop every import
+            // operation of the owner, so each spec starts open with none.
+            $pdo->exec("
+                UPDATE account_states
+                SET write_state = 'open', active_import_operation_id = NULL
+                FROM users
+                WHERE account_states.owner_id = users.id AND users.email = 'owner@example.test'
+            ");
+            $pdo->exec("
+                DELETE FROM backup_import_operations
+                USING users
+                WHERE backup_import_operations.owner_id = users.id AND users.email = 'owner@example.test'
+            ");
+        }
         $pdo->exec('DELETE FROM mutation_commands');
         if ($pdo->query("SELECT to_regclass('public.events')")->fetchColumn()) {
             $pdo->exec('DELETE FROM events');
@@ -138,6 +158,38 @@ switch ($action) {
         ");
         $stmt->execute(['state' => $state]);
         echo json_encode(['status' => 'ok', 'write_state' => $state]);
+        break;
+
+    case 'arm-restore-failure':
+        // Every insert into notes now raises, so the restore replacement rolls back and the
+        // operation fails with restore_failed. Arm it only after seeding: seeding inserts notes too.
+        $pdo->exec("
+            CREATE OR REPLACE FUNCTION e2e_fail_restore() RETURNS trigger AS \$\$
+            BEGIN
+                RAISE EXCEPTION 'e2e restore failure';
+            END;
+            \$\$ LANGUAGE plpgsql
+        ");
+        $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        $pdo->exec('CREATE TRIGGER e2e_fail_restore BEFORE INSERT ON notes FOR EACH ROW EXECUTE FUNCTION e2e_fail_restore()');
+        echo json_encode(['status' => 'ok', 'armed' => true]);
+        break;
+
+    case 'disarm-restore-failure':
+        $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        echo json_encode(['status' => 'ok', 'armed' => false]);
+        break;
+
+    case 'list-note-titles':
+        $stmt = $pdo->prepare("
+            SELECT n.title
+            FROM notes n
+            JOIN users u ON u.id = n.owner_id
+            WHERE u.email = 'owner@example.test'
+            ORDER BY n.title
+        ");
+        $stmt->execute();
+        echo json_encode(['status' => 'ok', 'titles' => $stmt->fetchAll(PDO::FETCH_COLUMN)], JSON_THROW_ON_ERROR);
         break;
 
     case 'get-completion-state':
@@ -402,6 +454,62 @@ switch ($action) {
         echo json_encode(['status' => 'ok', 'count' => $stmt->rowCount()], JSON_THROW_ON_ERROR);
         break;
 
+    case 'seed-challenge':
+        // A challenge with its first target period on start_date; archived_on is optional.
+        $name = $argv[2] ?? '';
+        $startDate = $argv[3] ?? '';
+        $targetDays = (int) ($argv[4] ?? 0);
+        $archivedOn = $argv[5] ?? '';
+        $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate);
+        if (trim($name) === '' || $start === false || $start->format('Y-m-d') !== $startDate || $targetDays < 1 || $targetDays > 7) {
+            fwrite(STDERR, "Invalid challenge seed\n");
+            exit(1);
+        }
+        if ($archivedOn !== '') {
+            $archived = DateTimeImmutable::createFromFormat('!Y-m-d', $archivedOn);
+            if ($archived === false || $archived->format('Y-m-d') !== $archivedOn || $archivedOn < $startDate) {
+                fwrite(STDERR, "Invalid archived_on\n");
+                exit(1);
+            }
+        }
+        $data = random_bytes(16);
+        $data[6] = chr(ord($data[6]) & 0x0F | 0x40);
+        $data[8] = chr(ord($data[8]) & 0x3F | 0x80);
+        $challengeId = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("
+            INSERT INTO challenges (id, owner_id, name, start_date, archived_on, row_version, created_at, updated_at)
+            SELECT :id, u.id, :name, :start_date, CAST(NULLIF(:archived_on, '') AS date), 1, NOW(), NOW()
+            FROM users u WHERE u.email = 'owner@example.test'
+        ");
+        $stmt->execute(['id' => $challengeId, 'name' => $name, 'start_date' => $startDate, 'archived_on' => $archivedOn]);
+        $stmt = $pdo->prepare("
+            INSERT INTO challenge_target_periods (owner_id, challenge_id, target_days, effective_from, created_at, updated_at)
+            SELECT u.id, :id, :target_days, :start_date, NOW(), NOW()
+            FROM users u WHERE u.email = 'owner@example.test'
+        ");
+        $stmt->execute(['id' => $challengeId, 'target_days' => $targetDays, 'start_date' => $startDate]);
+        $pdo->commit();
+        echo json_encode(['status' => 'ok', 'id' => $challengeId], JSON_THROW_ON_ERROR);
+        break;
+
+    case 'seed-event':
+        $name = $argv[2] ?? '';
+        $startsAt = $argv[3] ?? '';
+        $endsAt = $argv[4] ?? '';
+        if (trim($name) === '' || strtotime($startsAt) === false || strtotime($endsAt) === false || strtotime($endsAt) <= strtotime($startsAt)) {
+            fwrite(STDERR, "Invalid event seed\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare("
+            INSERT INTO events (id, owner_id, name, description, starts_at, ends_at, row_version, created_at, updated_at)
+            SELECT gen_random_uuid(), u.id, :name, 'Mô tả sự kiện', CAST(:starts_at AS timestamptz), CAST(:ends_at AS timestamptz), 1, NOW(), NOW()
+            FROM users u WHERE u.email = 'owner@example.test'
+        ");
+        $stmt->execute(['name' => $name, 'starts_at' => $startsAt, 'ends_at' => $endsAt]);
+        echo json_encode(['status' => 'ok', 'count' => $stmt->rowCount()], JSON_THROW_ON_ERROR);
+        break;
+
     case 'seed-target-period':
         $challengeId = $argv[2] ?? '';
         $effectiveFrom = $argv[3] ?? '';
@@ -534,9 +642,10 @@ switch ($action) {
             fwrite(STDERR, "Invalid local_date\n");
             exit(1);
         }
+        $journalText = $argv[6] ?? '';
         $stmt = $pdo->prepare("
-            INSERT INTO challenge_daily_records (owner_id, challenge_id, local_date, is_done, completion_version, created_at, updated_at)
-            SELECT u.id, :challenge_id, :local_date, :is_done, :completion_version, NOW(), NOW()
+            INSERT INTO challenge_daily_records (owner_id, challenge_id, local_date, is_done, completion_version, journal, journal_version, created_at, updated_at)
+            SELECT u.id, :challenge_id, :local_date, :is_done, :completion_version, NULLIF(CAST(:journal AS text), ''), CASE WHEN CAST(:journal_flag AS text) = '' THEN 0 ELSE 1 END, NOW(), NOW()
             FROM users u WHERE u.email = 'owner@example.test'
             ON CONFLICT (challenge_id, local_date) DO UPDATE
             SET is_done = :is_done, completion_version = :completion_version, updated_at = NOW()
@@ -546,6 +655,8 @@ switch ($action) {
             'local_date' => $localDate,
             'is_done' => $isDone ? 1 : 0,
             'completion_version' => $completionVersion,
+            'journal' => $journalText,
+            'journal_flag' => $journalText,
         ]);
         echo json_encode(['status' => 'ok', 'challenge_id' => $challengeId, 'local_date' => $localDate, 'is_done' => $isDone], JSON_THROW_ON_ERROR);
         break;

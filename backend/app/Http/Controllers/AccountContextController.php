@@ -30,6 +30,9 @@ final class AccountContextController extends Controller
             'account_revision' => (int) $state->account_revision,
             'data_epoch' => (int) $state->data_epoch,
             'write_state' => (string) $state->write_state,
+            // The restore holding the write fence, so a client can read its
+            // result by ID; null while writes are open.
+            'active_import_operation_id' => $state->active_import_operation_id !== null ? (string) $state->active_import_operation_id : null,
         ]);
     }
 }

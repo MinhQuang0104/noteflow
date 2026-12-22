@@ -1,0 +1,832 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "verification",
+  "attempt_id": 4,
+  "checkpoint_commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "baseline_commit": "558fc5e9004f2b8cc03a2bddc7b5342a072be358",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"id\":\"story-6-4-win11-node-vitest\",\"os\":\"win32\",\"runner\":\"node+vitest-jsdom\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"id\":\"story-6-4-win11-node-vitest\",\"os\":\"win32\",\"runner\":\"node+vitest-jsdom\"}"
+    },
+    {
+      "command": "check:unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"id\":\"story-6-4-win11-node-vitest\",\"os\":\"win32\",\"runner\":\"node+vitest-jsdom\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/ChallengeArchiveDialog.vue",
+      "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+      "frontend/src/stores/sync.ts",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/today.spec.ts"
+    ],
+    "matchedPaths": [
+      "frontend/src/components/ChallengeArchiveDialog.vue",
+      "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+      "frontend/src/stores/sync.ts",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/today.spec.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/components/ChallengeArchiveDialog.vue",
+      "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/today.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "frontend/src/stores/sync.ts"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/sync.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:669ead4c6fcd679db519bfe3a347a20bfa542c058a806c4fae669245941dddca"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:19620769d243504f596809ca71d7334e08da0070347190965a222ebd75590ee7"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:76c040bedfa5aa7168e46b633a0d8459dd4c59a0f598af35950583f12526af66"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:7f69873e7c2aa7764b631f42747a4c28e988cfb89a173f7aa6dfe5d1f946eebc"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "today-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/views/TodayView.vue",
+            "frontend/src/views/__tests__/today.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ae1c9e1115c06f0ed188d361e26736362e35f8c2a1c68687411822969aa42ae9"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:19620769d243504f596809ca71d7334e08da0070347190965a222ebd75590ee7"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:4a08cb68c896e36417fd6f8d43ff91bddb343fc63f56fa0e6d23d3fc827aeea8"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeArchiveDialog.vue",
+            "frontend/src/components/ChallengeWeekHistory.vue",
+            "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+            "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:dd95edf0a3551cd852e069f2590d501814f785841e7bbff31c91c8b23acd1224"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:19620769d243504f596809ca71d7334e08da0070347190965a222ebd75590ee7"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:239c7533d7b70b7d953d1ea409d9110a0806f24283b55e9ee3573f7a30fd08c0"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  8 passed (8)",
+            "evidence_ref": "sha256:55dd10195adc48271e2a139dbc6aca2920dfd7703d65b3a9ccb1c5decc6f823e"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeArchiveDialog.vue",
+          "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/today.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+            "frontend/src/stores/noteDrafts.ts",
+            "frontend/src/stores/sync.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:8919b4c3cea9ea8a6766cee6eed05c767e62d00d59f3a4f86a3f12866d0d3c6f"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:19620769d243504f596809ca71d7334e08da0070347190965a222ebd75590ee7"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:239c7533d7b70b7d953d1ea409d9110a0806f24283b55e9ee3573f7a30fd08c0"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:669ead4c6fcd679db519bfe3a347a20bfa542c058a806c4fae669245941dddca",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:19620769d243504f596809ca71d7334e08da0070347190965a222ebd75590ee7",
+        "recipe_refs": [
+          "journal-frontend",
+          "today-view",
+          "challenge-history-view",
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:76c040bedfa5aa7168e46b633a0d8459dd4c59a0f598af35950583f12526af66",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:7f69873e7c2aa7764b631f42747a4c28e988cfb89a173f7aa6dfe5d1f946eebc",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ae1c9e1115c06f0ed188d361e26736362e35f8c2a1c68687411822969aa42ae9",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:4a08cb68c896e36417fd6f8d43ff91bddb343fc63f56fa0e6d23d3fc827aeea8",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:dd95edf0a3551cd852e069f2590d501814f785841e7bbff31c91c8b23acd1224",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:239c7533d7b70b7d953d1ea409d9110a0806f24283b55e9ee3573f7a30fd08c0",
+        "recipe_refs": [
+          "challenge-history-view",
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  8 passed (8)",
+        "evidence_ref": "sha256:55dd10195adc48271e2a139dbc6aca2920dfd7703d65b3a9ccb1c5decc6f823e",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:8919b4c3cea9ea8a6766cee6eed05c767e62d00d59f3a4f86a3f12866d0d3c6f",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7831,
+      "command_digest": "sha256:87539bbc94f297faf70bca5d49e7e42d77670019c01345d15e75336df5cec74d",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:24:57.849Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-47a354ff4bf35e3ea1d80f7720b24ddcf4af693be880ddea",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-47a354ff4bf35e3ea1d80f7720b24ddcf4af693be880ddea.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/today.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3529,
+      "command_digest": "sha256:8abcb508fbbba97184ebb1e9137311c91a3181169dfe38eff96c7a7a2d5615f1",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:25:05.987Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-22a679ec4a3bc24f7c5bfb3b3ff956751254f41e0db523d5",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-22a679ec4a3bc24f7c5bfb3b3ff956751254f41e0db523d5.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/today.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 28362,
+      "command_digest": "sha256:96c3996d89654f6c8c653c6b9c8e254e6e0238299b99c3d02a29b7a3263da0b9",
+      "output_digest": "sha256:60418a864c444fbb0cbf1954fa1b8900cbb26870ef105d7d3ca4cc1cdfb965e3",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-4/frontend\n\n\n Test Files  43 passed (43)\n      Tests  819 passed (819)\n   Start at  12:25:10\n   Duration  27.37s (environment 75%, tests 13%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 43 times · 54.14s total, 75% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:25:09.809Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-085d1433c3ce95530345ef342b1ea546be2b919c2c454c90",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-085d1433c3ce95530345ef342b1ea546be2b919c2c454c90.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/today.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7831,
+      "command_digest": "sha256:87539bbc94f297faf70bca5d49e7e42d77670019c01345d15e75336df5cec74d",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:24:57.849Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-47a354ff4bf35e3ea1d80f7720b24ddcf4af693be880ddea",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-47a354ff4bf35e3ea1d80f7720b24ddcf4af693be880ddea.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3529,
+      "command_digest": "sha256:8abcb508fbbba97184ebb1e9137311c91a3181169dfe38eff96c7a7a2d5615f1",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:25:05.987Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-22a679ec4a3bc24f7c5bfb3b3ff956751254f41e0db523d5",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-22a679ec4a3bc24f7c5bfb3b3ff956751254f41e0db523d5.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 28362,
+      "command_digest": "sha256:96c3996d89654f6c8c653c6b9c8e254e6e0238299b99c3d02a29b7a3263da0b9",
+      "output_digest": "sha256:60418a864c444fbb0cbf1954fa1b8900cbb26870ef105d7d3ca4cc1cdfb965e3",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-4/frontend\n\n\n Test Files  43 passed (43)\n      Tests  819 passed (819)\n   Start at  12:25:10\n   Duration  27.37s (environment 75%, tests 13%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 43 times · 54.14s total, 75% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "26b10ca75fe74f84b5009fa1e4409085b757d97e"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "id": "story-6-4-win11-node-vitest",
+        "os": "win32",
+        "runner": "node+vitest-jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-4-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T05:25:09.809Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-085d1433c3ce95530345ef342b1ea546be2b919c2c454c90",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-4\\.agent-state\\v4-observations\\events\\hook-check_finished-085d1433c3ce95530345ef342b1ea546be2b919c2c454c90.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:5e6c206a185a541fa7330c8a2704ecf40f9f339421cc147838e292731cb4d5e4"
+}

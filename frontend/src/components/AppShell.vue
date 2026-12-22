@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import type { NoteSearchResult } from '../api/notes'
-import NoteSearchOverlay, { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from './NoteSearchOverlay.vue'
+import RestoreStatusBanner from './RestoreStatusBanner.vue'
+import NoteSearchOverlay,{ SEARCH_OPEN_REQUEST, type SearchOpenRequest } from './NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
@@ -239,16 +240,15 @@ async function logOut(): Promise<void> {
       {{ logoutError }}
     </div>
 
-    <!-- Write State Warning Banner -->
-    <div
-      v-if="auth.status === 'authenticated' && account.context?.write_state && account.context.write_state !== 'open'"
-      role="alert"
-      class="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-xs font-medium text-amber-900 sm:px-6"
-    >
-      Tài khoản đang trong trạng thái tạm khóa ghi ({{ account.context.write_state }}). Các thao tác thêm mới hoặc chỉnh sửa tạm thời bị khóa.
-    </div>
+    <!-- App-wide restore lock: every route, every device, while writes are paused. -->
+    <RestoreStatusBanner />
 
-    <main id="main-content" class="mx-auto w-full min-w-0 max-w-6xl px-4 py-10 sm:px-6" tabindex="-1">
+    <main
+      id="main-content"
+      class="mx-auto w-full min-w-0 max-w-6xl px-4 py-10 sm:px-6"
+      tabindex="-1"
+      :data-write-locked="auth.status === 'authenticated' && sync.writeFenceHeld ? 'true' : 'false'"
+    >
       <RouterView v-if="!isPrivateRoute || auth.status === 'authenticated'" />
       <section
         v-else

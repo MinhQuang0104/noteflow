@@ -29,6 +29,7 @@ export interface components {
       "account_revision": number
       "data_epoch": number
       "write_state": "open" | "locked_for_import"
+      "active_import_operation_id"?: string | null
     }
     "AccountWeek": {
       "start_date": string
@@ -199,6 +200,17 @@ export interface components {
       "has_journal": boolean
       "editable": boolean
       "not_editable_reason": "before_start" | "future" | "after_archive" | null
+    }
+    "CompletionRangeItem": {
+      "local_date": string
+      "challenge_id": string
+      "challenge_name": string
+    }
+    "CompletionRangeResult": {
+      "timezone": string
+      "from": string
+      "to": string
+      "items": Array<components['schemas']["CompletionRangeItem"]>
     }
     "ChallengeWeek": {
       "start_date": string
@@ -450,6 +462,115 @@ export interface components {
       "current_snapshot": components['schemas']["Event"]
     }
     "EventProblemDetails": components['schemas']["StateProblemDetails"] | components['schemas']["EventConflictProblemDetails"]
+    "BackupExportProblemDetails": {
+      "message": string
+      "code": "backup_export_failed"
+    }
+    "BackupPreflightSummary": {
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "done_days": number
+      "journals": number
+      "fingerprint": string
+    }
+    "BackupInvalidProblemDetails": {
+      "message": string
+      "code": "backup_invalid"
+      "reason": "unreadable" | "not_a_backup" | "unsupported_version" | "incomplete" | "hash_mismatch" | "count_mismatch" | "invalid_record"
+      "path": string
+    }
+    "BackupImportOperation": {
+      "operation_id": string
+      "status": "pending" | "succeeded" | "failed"
+      "error_code": "restore_failed" | "restore_constraint_violation" | "restore_interrupted" | null
+      "data_epoch": number
+      "account_revision": number
+      "finished_at": string | null
+    }
+    "BackupImportProblemDetails": {
+      "message": string
+      "code": "import_in_progress" | "stale_data_epoch" | "backup_fingerprint_mismatch" | "idempotency_key_reused" | "import_operation_not_found"
+    }
+    "BackupTooLargeProblemDetails": {
+      "message": string
+      "code": "backup_too_large"
+      "max_bytes": number
+    }
+    "BackupUnsupportedMediaTypeProblemDetails": {
+      "message": string
+      "code": "backup_unsupported_media_type"
+    }
+    "BackupFile": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+    "BackupCounts": {
+      "notebooks": number
+      "notes": number
+      "challenges": number
+      "challenge_target_periods": number
+      "challenge_daily_records": number
+      "events": number
+    }
+    "BackupData": {
+      "notebooks": Array<components['schemas']["BackupNotebook"]>
+      "notes": Array<components['schemas']["BackupNote"]>
+      "challenges": Array<components['schemas']["BackupChallenge"]>
+      "challenge_target_periods": Array<components['schemas']["BackupChallengeTargetPeriod"]>
+      "challenge_daily_records": Array<components['schemas']["BackupChallengeDailyRecord"]>
+      "events": Array<components['schemas']["BackupEvent"]>
+    }
+    "BackupNotebook": {
+      "id": string
+      "name": string
+      "is_default": boolean
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupNote": {
+      "id": string
+      "notebook_id": string
+      "title": string
+      "body": string
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupChallenge": {
+      "id": string
+      "name": string
+      "description": string | null
+      "start_date": string
+      "archived_on": string | null
+      "created_at": string
+      "updated_at": string
+    }
+    "BackupChallengeTargetPeriod": {
+      "challenge_id": string
+      "effective_from": string
+      "target_days": number
+    }
+    "BackupChallengeDailyRecord": {
+      "challenge_id": string
+      "local_date": string
+      "is_done": boolean
+      "journal": string | null
+    }
+    "BackupEvent": {
+      "id": string
+      "name": string
+      "description": string | null
+      "starts_at": string
+      "ends_at": string
+      "created_at": string
+      "updated_at": string
+    }
   }
 }
 
@@ -563,6 +684,199 @@ export interface operations {
       "403": {
         content: {
           "application/json": components['schemas']["ApiError"]
+        }
+      }
+    }
+  }
+  "exportBackup": {
+    path: "/api/v1/backup/export"
+    method: "GET"
+    parameters: Record<string, never>
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupFile"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "500": {
+        content: {
+          "application/problem+json": components['schemas']["BackupExportProblemDetails"]
+        }
+      }
+    }
+  }
+  "preflightBackupImport": {
+    path: "/api/v1/backup/imports/preflight"
+    method: "POST"
+    parameters: Record<string, never>
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupPreflightSummary"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "413": {
+        content: {
+          "application/problem+json": components['schemas']["BackupTooLargeProblemDetails"]
+        }
+      }
+      "415": {
+        content: {
+          "application/problem+json": components['schemas']["BackupUnsupportedMediaTypeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/problem+json": components['schemas']["BackupInvalidProblemDetails"]
+        }
+      }
+    }
+  }
+  "importBackup": {
+    path: "/api/v1/backup/imports"
+    method: "POST"
+    parameters: {
+      "query:operation_id": {
+        name: "operation_id"
+        in: "query"
+        required: true
+        schema: string
+      }
+      "query:data_epoch": {
+        name: "data_epoch"
+        in: "query"
+        required: true
+        schema: number
+      }
+      "query:fingerprint": {
+        name: "fingerprint"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    requestBody: {
+      required: true
+      content: {
+        "application/json": {
+      "format": "noteflow-backup"
+      "schema_version": 1
+      "exported_at": string
+      "timezone": string
+      "counts": components['schemas']["BackupCounts"]
+      "payload_sha256": string
+      "data": components['schemas']["BackupData"]
+    }
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupImportOperation"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "409": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+      "413": {
+        content: {
+          "application/problem+json": components['schemas']["BackupTooLargeProblemDetails"]
+        }
+      }
+      "415": {
+        content: {
+          "application/problem+json": components['schemas']["BackupUnsupportedMediaTypeProblemDetails"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
+          "application/problem+json": components['schemas']["BackupInvalidProblemDetails"] | components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+      "423": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
+        }
+      }
+    }
+  }
+  "getBackupImport": {
+    path: "/api/v1/backup/imports/{operation_id}"
+    method: "GET"
+    parameters: {
+      "path:operation_id": {
+        name: "operation_id"
+        in: "path"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["BackupImportOperation"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "404": {
+        content: {
+          "application/problem+json": components['schemas']["BackupImportProblemDetails"]
         }
       }
     }
@@ -1667,6 +1981,46 @@ export interface operations {
       "423": {
         content: {
           "application/problem+json": components['schemas']["StateProblemDetails"]
+        }
+      }
+    }
+  }
+  "listChallengeCompletionsInRange": {
+    path: "/api/v1/challenge-completions"
+    method: "GET"
+    parameters: {
+      "query:from": {
+        name: "from"
+        in: "query"
+        required: true
+        schema: string
+      }
+      "query:to": {
+        name: "to"
+        in: "query"
+        required: true
+        schema: string
+      }
+    }
+    responses: {
+      "200": {
+        content: {
+          "application/json": components['schemas']["CompletionRangeResult"]
+        }
+      }
+      "401": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "403": {
+        content: {
+          "application/json": components['schemas']["ApiError"]
+        }
+      }
+      "422": {
+        content: {
+          "application/json": components['schemas']["ValidationError"]
         }
       }
     }

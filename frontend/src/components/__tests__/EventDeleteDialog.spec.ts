@@ -56,6 +56,52 @@ beforeEach(() => {
   }
   account.status = 'ready'
   vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+})
+
+test('confirming sends no delete while the account write fence is held and keeps the event', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+  const account = useAccountStore()
+  account.context = { ...account.context!, write_state: 'locked_for_import' }
+  const wrapper = mountDialog()
+
+  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(remove).not.toHaveBeenCalled()
+  expect(wrapper.emitted('deleted')).toBeUndefined()
+  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain('được giữ nguyên')
+  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain('tạm khóa ghi')
+  wrapper.unmount()
+})
+
+test('confirming sends no delete while a local restore outcome is unknown', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  const wrapper = mountDialog()
+
+  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(remove).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain('Chưa rõ kết quả khôi phục.')
+  release()
+  wrapper.unmount()
+})
+
+test('confirming sends no delete when the write check finds the fence closed on the server', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+  const wrapper = mountDialog()
+
+  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(remove).not.toHaveBeenCalled()
+  expect(wrapper.emitted('deleted')).toBeUndefined()
+  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain('Đang khôi phục.')
+  wrapper.unmount()
 })
 
 afterEach(() => {

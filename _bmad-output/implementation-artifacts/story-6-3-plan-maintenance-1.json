@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "story_id": "6.3",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "Slice A child stopped before coding: the Plan used write_state 'importing' and required PostgreSQL to reject it without an active operation, but the stored value and public contract are locked_for_import and 23 out-of-scope backend tests set locked_for_import without an operation. Obligations now use locked_for_import and a one-directional check (an active operation requires locked_for_import). No AC change.",
+  "before_plan_sha256": "391519d5585b7af227c8d197721b7052f117dcad829e10af7311d241d8214794",
+  "after_plan_sha256": "514dd830bee89067c4aca57f6d441efbcab8a6b992eaba02e700c5f14588fc9d",
+  "paths_added": [],
+  "paths_removed": [],
+  "slices_changed": [
+    "A",
+    "B"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-22T02:15:31.682Z"
+}

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "story_id": "6.1",
+  "slice_id": "B",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "01809244dcd730abc6826ecacedea84929a6b2b4",
+  "baseline_commit": "0ffc4a2335bfa6fa400a78db8bc068613ae3431a",
+  "subject_digest": "sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab",
+  "created_from_head": "01809244dcd730abc6826ecacedea84929a6b2b4",
+  "changed_paths_sha256": "sha256:d6c9a6a8708da76727cbea96258ea282408c139aa295fb7fba63005028378706",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker correction attempt 2 (finding L-B-1); Lead rerun, no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker correction attempt 2 (finding L-B-1); Lead rerun, clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/BackupExportPanel.spec.ts src/views/__tests__/account-time.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker correction attempt 2 (finding L-B-1); Lead rerun, 2 files, 10 passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker correction attempt 2 (finding L-B-1); worker run attempt 2 (log .agent-state/v4-auto/workers/task_0228e4346e18/logs/attempt-2/check-6.log): 163 passed, 13 skipped, including challenge-target.spec.ts and backup-export.spec.ts; Lead full-suite rerun is the verify_slice obligation"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_df1997dce3fd",
+      "task_id": "task_0228e4346e18",
+      "dispatch_ids": [
+        "ctx_bf44f24b2693"
+      ]
+    },
+    "attempt": 2,
+    "contract_sha256": "a211aa31283725d993e1d4639a5f409b61aa530213d8a598bed94ce0ca039150",
+    "worker_report_sha256": "298a5c019b66bb688ace428de39105faaa9064117403be93c1b0cb3674d0f038",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "0ffc4a2335bfa6fa400a78db8bc068613ae3431a",
+      "allowed": [
+        "frontend/src/components/BackupExportPanel.vue",
+        "frontend/src/components/__tests__/BackupExportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/backup-export.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [
+        "tests/e2e/challenge-target.spec.ts"
+      ],
+      "changed": [
+        "tests/e2e/challenge-target.spec.ts"
+      ]
+    }
+  }
+}

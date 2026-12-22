@@ -125,6 +125,314 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/backup/export:
+    get:
+      operationId: exportBackup
+      summary: Download the validated backup file of every owner fact
+      description: >-
+        Reads every fact of the owner in one read-only REPEATABLE READ
+        snapshot with one time context, validates the assembled file with the
+        restore validator and returns the whole file as an attachment. When
+        reading, validation or serialisation fails the response is a
+        backup_export_failed problem and carries no part of a snapshot; the
+        export can be retried. The file holds facts only: no credentials,
+        session, token, revision, epoch, write state, ledger, operation or
+        version.
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: The complete backup file (schema version 1)
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+            Content-Disposition:
+              description: Attachment named with the account-local date of the export.
+              schema:
+                type: string
+                pattern: '^attachment; filename="noteflow-backup-\d{4}-\d{2}-\d{2}\.json"$'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupFile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: The export failed; no file was produced and the export can be retried
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupExportProblemDetails'
+  /api/v1/backup/imports/preflight:
+    post:
+      operationId: preflightBackupImport
+      summary: Check a backup file before an import is confirmed
+      description: >-
+        Parses the uploaded backup file and checks it with the same validator
+        that export and restore use, then returns its summary and the
+        fingerprint (SHA-256 of the file bytes as received). Preflight is
+        stateless: it writes nothing, does not change account_revision,
+        data_epoch or write_state, keeps no copy of the file and logs none of
+        its content, so cancelling needs no cleanup. The confirm request of a
+        later import sends the same file again with this fingerprint and the
+        server revalidates it. A file that is not readable, complete and
+        supported is rejected with a reason and, for a bad value or record,
+        its JSON path; a problem never carries a value from the file.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). Any body is accepted for checking; one
+          that is not a valid BackupFile is rejected with 422 backup_invalid.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: The file is a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupPreflightSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: The file is not a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupInvalidProblemDetails'
+  /api/v1/backup/imports:
+    post:
+      operationId: importBackup
+      summary: Replace every owner fact with a confirmed backup file
+      description: >-
+        Restores the file a preflight accepted, replacing every fact of the
+        owner (no merge). The body is the same file bytes, unchanged; the
+        query carries the client operation ID, the data epoch the owner
+        confirmed and the preflight fingerprint. The server first commits a
+        pending operation together with the write fence (write_state
+        locked_for_import), so every product mutation from any device is
+        refused with 423 write_fence_active, then revalidated facts, a new
+        data_epoch and account_revision, the succeeded status and the reopened
+        fence commit in one transaction. A failed restore changes no fact,
+        epoch or revision and is recorded as failed. The response is the
+        operation as committed. The same operation_id with the same
+        fingerprint returns the stored operation without restoring again; a
+        client that lost the response reads it with GET
+        /api/v1/backup/imports/{operation_id} and never infers the outcome
+        from the connection. Nothing from the file is logged.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: query
+          required: true
+          description: Client-generated lowercase UUID naming this restore; resending it replays the operation.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        - name: data_epoch
+          in: query
+          required: true
+          description: The account data epoch the owner confirmed the restore against.
+          schema:
+            type: integer
+            minimum: 1
+        - name: fingerprint
+          in: query
+          required: true
+          description: The preflight fingerprint, SHA-256 of the file bytes in lowercase hex.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). The server revalidates the file and
+          requires its SHA-256 to equal fingerprint.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: >-
+            The operation as committed: succeeded, failed (nothing changed),
+            or, for a resend while the first request still runs, pending
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            stale_data_epoch (the account epoch is no longer the confirmed one)
+            or idempotency_key_reused (the operation_id names a restore of
+            another file); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: >-
+            The query parameters are invalid, the file is not a valid backup
+            (backup_invalid) or is not the file the preflight checked
+            (backup_fingerprint_mismatch); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BackupInvalidProblemDetails'
+                  - $ref: '#/components/schemas/BackupImportProblemDetails'
+        '423':
+          description: Another restore holds the write fence (import_in_progress); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+  /api/v1/backup/imports/{operation_id}:
+    get:
+      operationId: getBackupImport
+      summary: Read the result of a restore by its operation ID
+      description: >-
+        Returns the owner's restore operation. A pending operation whose
+        execution lease has expired is reconciled first: under the account
+        lock, if it is still pending, it is marked failed
+        (restore_interrupted) and the write fence is reopened; time alone
+        never marks it failed while its restore still holds the lock. An
+        unknown ID or another owner's operation is not found.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The operation as currently committed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No restore operation of this owner has this ID
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
   /api/v1/challenges:
     get:
       operationId: getChallenges
@@ -1279,6 +1587,58 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenge-completions:
+    get:
+      operationId: listChallengeCompletionsInRange
+      summary: List the owner's Done records on a span of account-local days
+      description: >-
+        from and to are account-local dates in the account timezone, from
+        inclusive and to exclusive, with to after from and at most 42 days
+        apart; they are the only accepted query parameters, and a bad span is
+        a field problem on from or to. Returns the stored Done records
+        (is_done true) of the owner's active and archived challenges on those
+        days, ordered by local_date, then challenge_name, then challenge_id.
+        local_date is the account-local day of the record, so no client
+        converts it with the device timezone. A record that is not Done, a day
+        without a record and events never appear.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Done records on the requested days, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletionRangeResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/events:
     get:
       operationId: listEventsInRange
@@ -1758,6 +2118,15 @@ components:
           enum:
             - open
             - locked_for_import
+        active_import_operation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The restore operation holding the write fence while write_state is
+            locked_for_import, readable at GET /api/v1/backup/imports/{operation_id};
+            null while writes are open. Clients must accept a context without
+            this field.
     AccountWeek:
       type: object
       additionalProperties: false
@@ -2384,6 +2753,47 @@ components:
             - after_archive
             - null
           description: null exactly when editable is true.
+    CompletionRangeItem:
+      type: object
+      additionalProperties: false
+      description: One challenge Done on one account-local day.
+      required:
+        - local_date
+        - challenge_id
+        - challenge_name
+      properties:
+        local_date:
+          type: string
+          format: date
+        challenge_id:
+          type: string
+          format: uuid
+        challenge_name:
+          type: string
+          minLength: 1
+    CompletionRangeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - timezone
+        - from
+        - to
+        - items
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA account timezone the days use.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletionRangeItem'
     ChallengeWeek:
       type: object
       additionalProperties: false
@@ -3424,3 +3834,458 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/EventConflictProblemDetails'
+    BackupExportProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_export_failed
+    BackupPreflightSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        The summary of a backup file that passed preflight. counts are the
+        records of every collection; done_days and journals count the daily
+        records marked done and the daily records with a journal.
+      required:
+        - schema_version
+        - exported_at
+        - timezone
+        - counts
+        - done_days
+        - journals
+        - fingerprint
+      properties:
+        schema_version:
+          type: integer
+          enum:
+            - 1
+        exported_at:
+          type: string
+          format: date-time
+          description: UTC instant of the export, as written in the file.
+        timezone:
+          type: string
+          minLength: 1
+          description: The account timezone of the export, as written in the file.
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
+        done_days:
+          type: integer
+          minimum: 0
+        journals:
+          type: integer
+          minimum: 0
+        fingerprint:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the file bytes as received, in lowercase hex.
+    BackupInvalidProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - reason
+        - path
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_invalid
+        reason:
+          type: string
+          description: >-
+            unreadable (not one UTF-8 JSON document), not_a_backup (no
+            noteflow-backup format marker), unsupported_version (schema_version
+            other than 1), incomplete (part of the envelope or data section is
+            missing), hash_mismatch (data does not match payload_sha256),
+            count_mismatch (a count does not match its records) or
+            invalid_record (a record or envelope value that schema v1 rejects).
+          enum:
+            - unreadable
+            - not_a_backup
+            - unsupported_version
+            - incomplete
+            - hash_mismatch
+            - count_mismatch
+            - invalid_record
+        path:
+          type: string
+          pattern: '^\$'
+          description: >-
+            JSON path of the offending value or record, for example
+            $.data.notes[2].notebook_id; $ when the whole file is at fault.
+    BackupImportOperation:
+      type: object
+      additionalProperties: false
+      description: >-
+        The durable result of one restore. pending while the restore runs
+        (the write fence is held), succeeded when every fact of the file was
+        installed in one commit, failed when nothing was changed (error_code
+        says why; restore_interrupted when the executor stopped and its lease
+        expired). data_epoch and account_revision are the account's current
+        values when the response was produced; after a succeeded restore the
+        epoch is the restored one, so every command, draft and acknowledgement
+        of the previous epoch is stale.
+      required:
+        - operation_id
+        - status
+        - error_code
+        - data_epoch
+        - account_revision
+        - finished_at
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - succeeded
+            - failed
+        error_code:
+          type: string
+          nullable: true
+          enum:
+            - restore_failed
+            - restore_constraint_violation
+            - restore_interrupted
+            - null
+        data_epoch:
+          type: integer
+          minimum: 1
+        account_revision:
+          type: integer
+          minimum: 0
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: UTC instant the operation succeeded or failed; null while pending.
+    BackupImportProblemDetails:
+      type: object
+      additionalProperties: false
+      description: >-
+        A restore refused before any change (import_in_progress,
+        stale_data_epoch, idempotency_key_reused, backup_fingerprint_mismatch)
+        or an operation ID that names no operation of this owner
+        (import_operation_not_found).
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - import_in_progress
+            - stale_data_epoch
+            - backup_fingerprint_mismatch
+            - idempotency_key_reused
+            - import_operation_not_found
+    BackupTooLargeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - max_bytes
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_too_large
+        max_bytes:
+          type: integer
+          minimum: 1
+    BackupUnsupportedMediaTypeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_unsupported_media_type
+    BackupFile:
+      type: object
+      additionalProperties: false
+      description: >-
+        Backup schema version 1 (contracts/backup/backup-v1.schema.json).
+        payload_sha256 is the SHA-256 of the canonical JSON of data (keys
+        sorted at every depth, no insignificant whitespace, UTF-8).
+      required:
+        - format
+        - schema_version
+        - exported_at
+        - timezone
+        - counts
+        - payload_sha256
+        - data
+      properties:
+        format:
+          type: string
+          enum:
+            - noteflow-backup
+        schema_version:
+          type: integer
+          enum:
+            - 1
+        exported_at:
+          type: string
+          format: date-time
+          description: UTC instant of the time context of the export.
+        timezone:
+          type: string
+          minLength: 1
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
+        payload_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        data:
+          $ref: '#/components/schemas/BackupData'
+    BackupCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - notebooks
+        - notes
+        - challenges
+        - challenge_target_periods
+        - challenge_daily_records
+        - events
+      properties:
+        notebooks:
+          type: integer
+          minimum: 0
+        notes:
+          type: integer
+          minimum: 0
+        challenges:
+          type: integer
+          minimum: 0
+        challenge_target_periods:
+          type: integer
+          minimum: 0
+        challenge_daily_records:
+          type: integer
+          minimum: 0
+        events:
+          type: integer
+          minimum: 0
+    BackupData:
+      type: object
+      additionalProperties: false
+      required:
+        - notebooks
+        - notes
+        - challenges
+        - challenge_target_periods
+        - challenge_daily_records
+        - events
+      properties:
+        notebooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupNotebook'
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupNote'
+        challenges:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallenge'
+        challenge_target_periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallengeTargetPeriod'
+        challenge_daily_records:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallengeDailyRecord'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupEvent'
+    BackupNotebook:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - is_default
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        is_default:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupNote:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - notebook_id
+        - title
+        - body
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        body:
+          type: string
+          maxLength: 100000
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupChallenge:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - start_date
+        - archived_on
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        start_date:
+          type: string
+          format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupChallengeTargetPeriod:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge_id
+        - effective_from
+        - target_days
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        effective_from:
+          type: string
+          format: date
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+    BackupChallengeDailyRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge_id
+        - local_date
+        - is_done
+        - journal
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        local_date:
+          type: string
+          format: date
+        is_done:
+          type: boolean
+        journal:
+          type: string
+          nullable: true
+    BackupEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

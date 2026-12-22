@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
+import * as challengesApi from '../../api/challenges'
 import * as eventsApi from '../../api/events'
 import TodayEvents from '../../components/TodayEvents.vue'
 import { useAccountStore } from '../../stores/account'
@@ -38,6 +39,13 @@ function range(events: eventsApi.EventRangeItem[], from = '2026-09-19'): eventsA
   return { timezone: 'Asia/Ho_Chi_Minh', from, to: from, events }
 }
 
+/** The Done records the mocked completions endpoint serves; a test edits it and invalidates ["challenges"]. */
+let doneRecords: challengesApi.CompletionRangeItem[] = []
+
+function done(date: string, id: string, name: string): challengesApi.CompletionRangeItem {
+  return { local_date: date, challenge_id: id, challenge_name: name }
+}
+
 let currentRouter: Router
 
 async function mountCalendar(path = '/calendar') {
@@ -59,6 +67,14 @@ beforeEach(() => {
   setActivePinia(createPinia())
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.restoreAllMocks()
+  doneRecords = []
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+  vi.spyOn(challengesApi, 'getCompletionsInRange').mockImplementation(async (from, to) => ({
+    timezone: 'Asia/Ho_Chi_Minh',
+    from,
+    to,
+    items: doneRecords.filter((entry) => entry.local_date >= from && entry.local_date < to),
+  }))
 
   const auth = useAuthStore()
   auth.owner = { id: 1, name: 'NoteFlow Owner', email: 'owner@example.test' }
@@ -360,5 +376,87 @@ test('a viewport change keeps the day panel and an open event form mounted with 
   for (const id of ['calendar-prev-month', 'calendar-next-month', 'calendar-today', 'calendar-prev-day', 'calendar-next-day', 'calendar-create-event', 'calendar-month-grid']) {
     expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true)
   }
+  wrapper.unmount()
+})
+
+const doneNames = (wrapper: Awaited<ReturnType<typeof mountCalendar>>) =>
+  wrapper.findAll('[data-testid="calendar-done-name"]').map((node) => node.text())
+
+test('the day panel lists every Done challenge of the selected day with its badge and full name', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = [
+    done('2026-09-19', 'c1', 'Chạy bộ buổi sáng'),
+    done('2026-09-19', 'c2', 'Đọc sách'),
+    done('2026-09-19', 'c3', 'Thiền'),
+    done('2026-09-19', 'c4', 'Viết nhật ký'),
+    done('2026-09-20', 'c1', 'Chạy bộ buổi sáng'),
+  ]
+  const wrapper = await mountCalendar()
+
+  const section = wrapper.get('[data-testid="calendar-done-section"]')
+  expect(section.get('h3').text()).toBe('Challenge đã Done')
+  // The panel lists all four, even though the cell shows at most three badges.
+  expect(doneNames(wrapper)).toEqual(['Chạy bộ buổi sáng', 'Đọc sách', 'Thiền', 'Viết nhật ký'])
+  const items = section.findAll('[data-testid="calendar-done-item"]')
+  expect(items.map((node) => node.get('[data-testid="challenge-done-badge"]').text())).toEqual(['C', 'Đ', 'T', 'V'])
+  expect(section.find('[data-testid="calendar-done-empty"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('the day panel says when no challenge is Done', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = [done('2026-09-20', 'c1', 'Đọc sách')]
+  const wrapper = await mountCalendar()
+
+  expect(wrapper.get('[data-testid="calendar-done-empty"]').text()).toContain('Không có challenge nào Done')
+  expect(wrapper.find('[data-testid="calendar-done-list"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('selecting a cell with +N by click, Enter or touch shows the full Done list', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = ['a', 'b', 'c', 'd', 'e'].map((id) => done('2026-09-22', id, 'Challenge ' + id))
+  const wrapper = await mountCalendar()
+  const cell = () => wrapper.get('[data-testid="calendar-day-2026-09-22"]')
+  expect(cell().get('[data-testid="calendar-day-done-more"]').text()).toBe('+2')
+
+  for (const open of [
+    () => cell().trigger('click'),
+    () => cell().trigger('keydown', { key: 'Enter' }),
+    () => cell().trigger('pointerdown', { pointerType: 'touch' }).then(() => cell().trigger('click')),
+  ]) {
+    await wrapper.get('[data-testid="calendar-day-2026-09-19"]').trigger('click')
+    await flushPromises()
+    expect(doneNames(wrapper)).toEqual([])
+    await open()
+    await flushPromises()
+    expect(dateText(wrapper)).toBe('2026-09-22')
+    expect(doneNames(wrapper)).toEqual(['Challenge a', 'Challenge b', 'Challenge c', 'Challenge d', 'Challenge e'])
+  }
+  wrapper.unmount()
+})
+
+test('a ["challenges"] invalidation updates the badges, +N and the list', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách')]
+  const wrapper = await mountCalendar()
+  const cellDone = () => wrapper.get('[data-testid="calendar-day-2026-09-19"]')
+  expect(cellDone().findAll('[data-testid="challenge-done-badge"]')).toHaveLength(1)
+  expect(doneNames(wrapper)).toEqual(['Đọc sách'])
+
+  // A completion acknowledgement (or a revision change) invalidates the ["challenges"] prefix.
+  doneRecords = ['a', 'b', 'c', 'd', 'e'].map((id) => done('2026-09-19', id, 'Challenge ' + id))
+  await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(cellDone().findAll('[data-testid="challenge-done-badge"]')).toHaveLength(3)
+  expect(cellDone().get('[data-testid="calendar-day-done-more"]').text()).toBe('+2')
+  expect(doneNames(wrapper)).toHaveLength(5)
+
+  // Undo: every record is gone, so the badges and +N go and the panel says nothing is Done.
+  doneRecords = []
+  await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(cellDone().find('[data-testid="calendar-day-done"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="calendar-done-empty"]').exists()).toBe(true)
   wrapper.unmount()
 })

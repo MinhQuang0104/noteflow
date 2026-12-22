@@ -1,7 +1,7 @@
 ---
 story_id: "5.3"
 title: Hiển thị challenge Done trên lịch
-status: ready-for-dev
+status: done
 ---
 
 # Story 5.3: Hiển thị challenge Done trên lịch
@@ -65,3 +65,59 @@ As a chủ tài khoản, I want thấy challenge đã Done ở đúng ngày, So 
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-15--phptypescript-api-contract-ownership-adopted
 - ux: docs/ux/ux-spec.md#pf-08-quản-lý-lịch-cá-nhân
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-5-3/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-3/A-verification.json (sha256:dcd514fe5df7800755225dec43d49a174b33672d8f9b4bbb82594e0d38f18a06); _bmad-output/implementation-artifacts/receipts/story-5-3/B-verification.json (sha256:85bbe86d2433ae46f234b0dffdaf9d0471b1c4699521892df2ac38703c461597)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-3/B-verification.json (sha256:85bbe86d2433ae46f234b0dffdaf9d0471b1c4699521892df2ac38703c461597)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-3/A-verification.json (sha256:dcd514fe5df7800755225dec43d49a174b33672d8f9b4bbb82594e0d38f18a06); _bmad-output/implementation-artifacts/receipts/story-5-3/B-verification.json (sha256:85bbe86d2433ae46f234b0dffdaf9d0471b1c4699521892df2ac38703c461597)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-5-3/A-verification.json (sha256:dcd514fe5df7800755225dec43d49a174b33672d8f9b4bbb82594e0d38f18a06); _bmad-output/implementation-artifacts/receipts/story-5-3/B-verification.json (sha256:85bbe86d2433ae46f234b0dffdaf9d0471b1c4699521892df2ac38703c461597)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** completion Done/backfill **When** xem ngày **Then** hiển thị icon và tên qua hover/focus/touch.
+- Evidenced behavior: **Given** số icon vượt capacity responsive **When** render cell **Then** hiển thị đúng +N và mở full accessible list.
+- Evidenced behavior: **Given** undo/history correction **When** lưu **Then** icon/+N cập nhật đúng.
+- Evidenced behavior: **Given** event kết thúc hoặc challenge chưa Done **When** xem lịch **Then** không tự tạo Done/icon.
+
+### File List
+
+- backend/app/Http/Controllers/ChallengeCompletionRangeController.php
+- backend/app/Modules/Challenges/Application/UseCases/GetCompletionsInRangeQuery.php
+- backend/routes/api.php
+- backend/tests/Contract/CompletionRangeContractTest.php
+- backend/tests/Feature/CompletionRangeApiTest.php
+- backend/tests/Feature/CompletionRangeQueryTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/ChallengeDoneBadge.vue
+- frontend/src/components/__tests__/CalendarMonthGrid.spec.ts
+- frontend/src/components/__tests__/ChallengeDoneBadge.spec.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- tests/e2e/calendar-done.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

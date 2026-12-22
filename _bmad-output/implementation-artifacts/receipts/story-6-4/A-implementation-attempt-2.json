@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "9c4adb562ee69df5da74d38d87027d6c7ad80f3b",
+  "baseline_commit": "40b7a12390861a9a1e858273de003ae6a12a1fa5",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "9c4adb562ee69df5da74d38d87027d6c7ad80f3b",
+  "changed_paths_sha256": "sha256:98f4bb0013dd8b714077082fdeb354fe807d154f307ed65030b4eafc9cfa2935",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.4 worktree, Windows 11, Node + vitest 5.0.1 (jsdom), frontend; 43 files, 806 tests passed, including the attempt-2 tests for F-1 (EventFormDialog.spec.ts and EventDeleteDialog.spec.ts held-write tests; sync.spec.ts Notes view notebook create/rename/delete held under each fence) and F-2 (sync.spec.ts OWNER_QUERY_ROOTS equals the roots of the app-registered keys and the epoch reset test uses those keys; NoteSearchOverlay.spec.ts epoch-change tests driven through the real sync reconcile)"
+    }
+  ]
+}
