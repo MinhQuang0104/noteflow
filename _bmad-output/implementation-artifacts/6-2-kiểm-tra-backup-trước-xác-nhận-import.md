@@ -1,7 +1,7 @@
 ---
 story_id: "6.2"
 title: Kiểm tra backup trước xác nhận import
-status: in-progress
+status: review
 ---
 
 # Story 6.2: Kiểm tra backup trước xác nhận import
@@ -59,3 +59,65 @@ As a chủ tài khoản, I want xem backup hợp lệ và hậu quả trước i
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-15--phptypescript-api-contract-ownership-adopted
 - ux: docs/ux/ux-spec.md#pf-10-xuất-và-nhập-bản-sao-lưu
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-6-2/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-2/A-verification-attempt-2.json (sha256:424502304c7d28940d824b4902102de0f38c3f8c415dbc731159d64544c81361); _bmad-output/implementation-artifacts/receipts/story-6-2/B-verification.json (sha256:a4bdb03e210059d792572eaebb5ebaaa3a5c94c11e13cb72a983627c96113bc4)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-2/A-verification-attempt-2.json (sha256:424502304c7d28940d824b4902102de0f38c3f8c415dbc731159d64544c81361); _bmad-output/implementation-artifacts/receipts/story-6-2/B-verification.json (sha256:a4bdb03e210059d792572eaebb5ebaaa3a5c94c11e13cb72a983627c96113bc4)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-2/B-verification.json (sha256:a4bdb03e210059d792572eaebb5ebaaa3a5c94c11e13cb72a983627c96113bc4)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-6-2/B-verification.json (sha256:a4bdb03e210059d792572eaebb5ebaaa3a5c94c11e13cb72a983627c96113bc4)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** file đọc được, đầy đủ, hash/schema v1 hợp lệ **When** preflight **Then** hiển thị metadata/tóm tắt và cảnh báo replace-all; chưa đổi live data.
+- Evidenced behavior: **Given** corrupt/incomplete/unsupported file **When** preflight **Then** từ chối với lý do rõ và live data không đổi.
+- Evidenced behavior: **Given** preflight hợp lệ **When** owner cancel trước confirm **Then** live data không đổi và không bắt đầu restore.
+- Evidenced behavior: **Given** import UI **When** dùng keyboard/screen reader/mobile **Then** action an toàn được ưu tiên, labels/focus/scroll hoạt động.
+
+### File List
+
+- backend/app/Http/Controllers/BackupImportController.php
+- backend/app/Modules/Backup/Application/PreflightBackupQuery.php
+- backend/app/Modules/Backup/Domain/BackupValidator.php
+- backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php
+- backend/config/backup.php
+- backend/routes/api.php
+- backend/tests/Contract/BackupPreflightContractTest.php
+- backend/tests/Feature/BackupPreflightApiTest.php
+- backend/tests/Feature/BackupPreflightTest.php
+- backend/tests/Unit/BackupValidatorTest.php
+- contracts/openapi.yaml
+- deploy/nginx/noteflow.conf
+- frontend/src/api/__tests__/backup.spec.ts
+- frontend/src/api/backup.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/BackupImportDialog.vue
+- frontend/src/components/BackupImportPanel.vue
+- frontend/src/components/__tests__/BackupImportDialog.spec.ts
+- frontend/src/components/__tests__/BackupImportPanel.spec.ts
+- frontend/src/views/AccountSettingsView.vue
+- frontend/src/views/__tests__/account-time.spec.ts
+- tests/e2e/account-time.spec.ts
+- tests/e2e/backup-preflight.spec.ts
+- tests/e2e/fixtures/backup-invalid.json
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

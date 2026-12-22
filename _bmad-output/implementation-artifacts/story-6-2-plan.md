@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:d0d50315e19239cc16fa08b7e0337b735285ed3c5b1be3398e9b0e9fa4451086
 sprint_key: 6-2-kiểm-tra-backup-trước-xác-nhận-import
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -144,8 +144,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-6-2/finalization.json
+  receipt_digest: sha256:056eb92eacb39bef93ec2f0b6c50d9d6aa1aadb329c1a05719e0520333cc85a7
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:aa3d82273848dbe1ca2f6ebe41d3ec917733a8902dd33bab2e524441f088d09c
+  implementation_commit_set_digest: sha256:381cbcd3cda8f05cf6be22eb25d029f32a9e98cf755e26728dc1757302279095
+  final_scoped_tree_digest: sha256:57cd6e2375da2ba66339d02db9024d1dbb711a251ff4f1706c8e9b1aea3c15bf
+  prepared_from_head: 8a7e976366accdfe207f4c2e4f5f237dbe6f31f0
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 
