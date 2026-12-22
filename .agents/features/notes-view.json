@@ -31,8 +31,8 @@
     "frontend/src/components/AppShell.vue": "2a4ffd2aef97d0b7fd315855f6dde0ab3607da1d",
     "frontend/src/components/__tests__/AppShell.spec.ts": "b5d77b308cee28c5f83db12563f41889511c7518",
     "tests/e2e/note-autosave.spec.ts": "cabd9dfa981eff02a6c96135796d480abdf445f3",
-    "frontend/src/components/NoteSearchOverlay.vue": "73ddcc14c7e479a0bb43b5fc5735df1b691d357d",
-    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "bba554fbf0c223cd1942f962783f79d3b9b54c74",
+    "frontend/src/components/NoteSearchOverlay.vue": "e540e95e190ee6994a96aa7b7632b9d407746248",
+    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "cf9aa64b2527975cee8f4badd206d18125e7efde",
     "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7"
   }
 }
