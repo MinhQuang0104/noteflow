@@ -25,7 +25,7 @@ risk:
   flags: [security, public_contract]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2]
     depends_on: []
     executor: lead
@@ -43,14 +43,26 @@ slices:
       - BackupPreflightApiTest and BackupPreflightContractTest cover guest 401, a body over 5 MB as 413 backup_too_large, a wrong content type, the 422 backup_invalid reason codes and JSON path, no file content in the log or error message beyond the JSON path, and every success and problem response against the OpenAPI schemas
       - backup.spec.ts proves the preflight client rejects a file over 5 MB before upload, sends the bytes unchanged, parses the summary and fingerprint, and surfaces backup_invalid and backup_too_large with their reason
       - deploy/nginx/noteflow.conf sets a request body limit of at least 6 MB for /api/v1/backup/imports and keeps the default elsewhere (inspected in the diff)
-    baseline_commit: fb91d8a9b4c3bc2c66f0d6b10e87085ecf545d7a
-    checkpoint_commit: ecdd431cbea1f0f47f4aa7dbfc49fa285a3d6301
-    subject_digest: sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba
-    changed_paths_sha256: sha256:3fe20e9b4212991edf9038c26f51a93269af4049983c2ed5e1e97316b681371e
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-6-2/A-implementation.json
-        digest: sha256:effe1f155c1b4f0f2ce61bf944dd4aa4db47b7fcc5c25db9746ab2906eaca82a
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: fb91d8a9b4c3bc2c66f0d6b10e87085ecf545d7a
+        checkpoint_commit: ecdd431cbea1f0f47f4aa7dbfc49fa285a3d6301
+        subject_digest: sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba
+        changed_paths_sha256: sha256:3fe20e9b4212991edf9038c26f51a93269af4049983c2ed5e1e97316b681371e
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-6-2/A-implementation.json
+            digest: sha256:effe1f155c1b4f0f2ce61bf944dd4aa4db47b7fcc5c25db9746ab2906eaca82a
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-2/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-2/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-2/A-review-attempt-2.json
   - id: B
     status: pending
     task_refs: [T-3]
@@ -71,7 +83,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
