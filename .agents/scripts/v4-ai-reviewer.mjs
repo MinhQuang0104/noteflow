@@ -110,7 +110,8 @@ export function parseVerdict(resultText, pending, priorFindings = [], ownerDecis
   return reasons.length ? { ok: false, reasons } : { ok: true, verdict, reasons: [] }
 }
 
-const FIXED_EVIDENCE = { location: /[\w./-]+\.\w+/, test: /test/i }
+// A spec file (for example NoteSearchOverlay.spec.ts) names a test as well as the word "test" does (Story 6.4 A, R1-F-2).
+const FIXED_EVIDENCE = { location: /[\w./-]+\.\w+/, test: /test|\.spec\.\w+/i }
 
 /** Every earlier finding needs exactly one valid status; STILL_PRESENT ones come back as carried VALID findings. */
 function checkPriorFindings(verdict, priorFindings) {

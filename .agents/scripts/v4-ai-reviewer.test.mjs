@@ -356,9 +356,13 @@ test('a verdict that omits a status for an earlier finding is invalid', () => {
   assert.deepEqual(parseVerdict(priorVerdict(null), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
   assert.deepEqual(parseVerdict(priorVerdict([]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
   assert.deepEqual(parseVerdict(priorVerdict([{ id: 'R9-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_MISSING'])
-  for (const bad of [{ status: 'MAYBE', evidence: 'x' }, { status: 'NOT_APPLICABLE', evidence: '' }, { status: 'FIXED', evidence: 'looks fine' }]) {
+  for (const bad of [{ status: 'MAYBE', evidence: 'x' }, { status: 'NOT_APPLICABLE', evidence: '' }, { status: 'FIXED', evidence: 'looks fine' },
+    { status: 'FIXED', evidence: 'src/feature.txt:12 keeps it now' }]) {
     assert.deepEqual(parseVerdict(priorVerdict([{ id: 'R1-F-1', ...bad }]), priorPending, PRIORS).reasons, ['VERDICT_PRIOR_FINDINGS_INVALID'], JSON.stringify(bad))
   }
+  // A spec file with its test name is test evidence without the word itself (Story 6.4 A, R1-F-2).
+  const specEvidence = "src/feature.txt:12 keeps it; proven by src/__tests__/feature.spec.ts 'keeps the draft on retry'"
+  assert.equal(parseVerdict(priorVerdict([{ id: 'R1-F-1', status: 'FIXED', evidence: specEvidence }]), priorPending, PRIORS).ok, true)
   assert.equal(parseVerdict(priorVerdict([{ id: 'R1-F-1', status: 'FIXED', evidence: FIXED_EVIDENCE }]), priorPending, PRIORS).ok, true)
   // Without earlier findings the field stays optional.
   assert.equal(parseVerdict(priorVerdict(null), priorPending, []).ok, true)
