@@ -31,5 +31,6 @@ test('different device timezones render the same account date, week and read-onl
   await page.getByRole('link', { name: 'Cài đặt' }).click()
 
   await expect(page.getByText('Asia/Ho_Chi_Minh')).toBeVisible()
-  await expect(page.locator('main input, main select')).toHaveCount(0)
+  // The only input is the backup import file chooser; the timezone has no editable control.
+  await expect(page.locator('main input:not([type="file"]), main select')).toHaveCount(0)
 })
