@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountContextController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BackupExportController;
+use App\Http\Controllers\BackupImportController;
 use App\Http\Controllers\ChallengeCompletionController;
 use App\Http\Controllers\ChallengeCompletionRangeController;
 use App\Http\Controllers\ChallengeController;
@@ -30,6 +31,10 @@ Route::get('/v1/account', AccountContextController::class)
 Route::get('/v1/backup/export', BackupExportController::class)
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('backup.export');
+
+Route::post('/v1/backup/imports/preflight', [BackupImportController::class, 'preflight'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.preflight');
 
 Route::get('/v1/challenges', [ChallengeController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])

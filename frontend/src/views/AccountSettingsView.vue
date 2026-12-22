@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BackupExportPanel from '../components/BackupExportPanel.vue'
+import BackupImportPanel from '../components/BackupImportPanel.vue'
 import { useAccountStore } from '../stores/account'
 
 const account = useAccountStore()
@@ -22,5 +23,6 @@ const account = useAccountStore()
       </dl>
     </section>
     <BackupExportPanel />
+    <BackupImportPanel />
   </div>
 </template>

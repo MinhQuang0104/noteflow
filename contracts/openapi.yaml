@@ -175,6 +175,81 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/BackupExportProblemDetails'
+  /api/v1/backup/imports/preflight:
+    post:
+      operationId: preflightBackupImport
+      summary: Check a backup file before an import is confirmed
+      description: >-
+        Parses the uploaded backup file and checks it with the same validator
+        that export and restore use, then returns its summary and the
+        fingerprint (SHA-256 of the file bytes as received). Preflight is
+        stateless: it writes nothing, does not change account_revision,
+        data_epoch or write_state, keeps no copy of the file and logs none of
+        its content, so cancelling needs no cleanup. The confirm request of a
+        later import sends the same file again with this fingerprint and the
+        server revalidates it. A file that is not readable, complete and
+        supported is rejected with a reason and, for a bad value or record,
+        its JSON path; a problem never carries a value from the file.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). Any body is accepted for checking; one
+          that is not a valid BackupFile is rejected with 422 backup_invalid.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: The file is a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupPreflightSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: The file is not a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupInvalidProblemDetails'
   /api/v1/challenges:
     get:
       operationId: getChallenges
@@ -3580,6 +3655,114 @@ components:
           type: string
           enum:
             - backup_export_failed
+    BackupPreflightSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        The summary of a backup file that passed preflight. counts are the
+        records of every collection; done_days and journals count the daily
+        records marked done and the daily records with a journal.
+      required:
+        - schema_version
+        - exported_at
+        - timezone
+        - counts
+        - done_days
+        - journals
+        - fingerprint
+      properties:
+        schema_version:
+          type: integer
+          enum:
+            - 1
+        exported_at:
+          type: string
+          format: date-time
+          description: UTC instant of the export, as written in the file.
+        timezone:
+          type: string
+          minLength: 1
+          description: The account timezone of the export, as written in the file.
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
+        done_days:
+          type: integer
+          minimum: 0
+        journals:
+          type: integer
+          minimum: 0
+        fingerprint:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the file bytes as received, in lowercase hex.
+    BackupInvalidProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - reason
+        - path
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_invalid
+        reason:
+          type: string
+          description: >-
+            unreadable (not one UTF-8 JSON document), not_a_backup (no
+            noteflow-backup format marker), unsupported_version (schema_version
+            other than 1), incomplete (part of the envelope or data section is
+            missing), hash_mismatch (data does not match payload_sha256),
+            count_mismatch (a count does not match its records) or
+            invalid_record (a record or envelope value that schema v1 rejects).
+          enum:
+            - unreadable
+            - not_a_backup
+            - unsupported_version
+            - incomplete
+            - hash_mismatch
+            - count_mismatch
+            - invalid_record
+        path:
+          type: string
+          pattern: '^\$'
+          description: >-
+            JSON path of the offending value or record, for example
+            $.data.notes[2].notebook_id; $ when the whole file is at fault.
+    BackupTooLargeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - max_bytes
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_too_large
+        max_bytes:
+          type: integer
+          minimum: 1
+    BackupUnsupportedMediaTypeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_unsupported_media_type
     BackupFile:
       type: object
       additionalProperties: false
