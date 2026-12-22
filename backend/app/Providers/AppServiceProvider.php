@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Modules\Backup\Contracts\RestoreFaultInjector;
+use App\Modules\Backup\Infrastructure\NoRestoreFault;
 use App\Modules\Identity\Contracts\Clock;
 use App\Modules\Identity\Infrastructure\SystemClock;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -17,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Clock::class, SystemClock::class);
+        $this->app->singleton(RestoreFaultInjector::class, NoRestoreFault::class);
     }
 
     /**
