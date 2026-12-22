@@ -1,7 +1,7 @@
 ---
 story_id: "6.4"
 title: Khóa ghi và phục hồi sau kết quả import chưa rõ
-status: review
+status: done
 ---
 
 # Story 6.4: Khóa ghi và phục hồi sau kết quả import chưa rõ
@@ -144,4 +144,5 @@ As a chủ tài khoản, I want mọi thiết bị dừng ghi và xác minh kế
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
