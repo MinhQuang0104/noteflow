@@ -38,11 +38,8 @@ def frontmatter(relative_path: str) -> dict[str, str]:
 
 class AgentArchitectureTests(unittest.TestCase):
     def test_v4_is_the_only_automatic_approved_story_router(self):
-        story = frontmatter(".agents/skills/story-development/SKILL.md")
         legacy_build = frontmatter(".agents/skills/bmad-build/SKILL.md")
 
-        self.assertEqual(story.get("name"), "story-development")
-        self.assertRegex(story.get("description", ""), r"(?i)deprecated.*v4-story-runner")
         self.assertRegex(legacy_build.get("description", ""), r"(?i)only when.*explicit")
         self.assertRegex(legacy_build.get("description", ""), r"(?i)approved.*v4-story-runner")
 
@@ -65,14 +62,13 @@ class AgentArchitectureTests(unittest.TestCase):
         self.assertNotIn("Codex implements directly", active_policy)
         self.assertNotIn("Codex performs the implementation", active_policy)
         self.assertNotRegex(active_policy, r"(?i)mandatory (external )?reviewer")
-        self.assertIn("No external model review is required", read(".agents/skills/story-development/SKILL.md"))
 
     def test_both_leads_share_canonical_bootstrap(self):
         # V4 Lite: CLAUDE.md is a thin entry point that defers to AGENTS.md and
         # the router; historical non-IDLE runs still stop for the owner.
         claude = read("CLAUDE.md")
         self.assertIn("`AGENTS.md`", claude)
-        self.assertIn("`task-router.md`", claude)
+        self.assertIn("`.agents/routing/task-router.md`", claude)
         self.assertTrue((REPO / ".agents/routing/task-router.md").is_file())
         self.assertIn("A historical V3 run with a non-`IDLE` pointer stops for the owner.", read("AGENTS.md"))
         policy = read(".agents/policies/orchestration-v3.md")
@@ -238,7 +234,6 @@ class AgentArchitectureTests(unittest.TestCase):
 
     def test_phase_2a_uses_project_local_orca_orchestration(self):
         policy = read(".agents/policies/orchestration-v3.md")
-        router = read(".agents/skills/story-development/SKILL.md")
         self.assertIn("orca skills get orchestration", policy)
         self.assertIn("Orca supervised orchestration", policy)
         self.assertIn("compat-terminal", policy)
@@ -251,7 +246,6 @@ class AgentArchitectureTests(unittest.TestCase):
         self.assertIn("never depend on UI focus", policy)
         self.assertRegex(policy, r"(?is)raw\s+terminal control.{0,120}diagnostic/recovery-only")
         self.assertRegex(policy, r"(?s)project-local\s+`orca-cli` and `orchestration`")
-        self.assertNotIn("Phase 1 enables no Orca dispatch", router)
         self.assertTrue((REPO / ".agents/skills/orca-cli/SKILL.md").is_file())
         self.assertTrue((REPO / ".agents/skills/orchestration/SKILL.md").is_file())
         self.assertEqual(read(".claude/skills/orca-cli/SKILL.md"),
@@ -280,17 +274,14 @@ class AgentArchitectureTests(unittest.TestCase):
 
     def test_policy_defines_story_as_plan_risk_escalation_and_done_gate(self):
         policy = read("AGENTS.md")
-        router = read(".agents/skills/story-development/SKILL.md")
-        combined = f"{policy}\n{router}"
 
-        self.assertIn("delta plan", combined)
         self.assertIn("LOW", policy)
         self.assertIn("MEDIUM", policy)
         self.assertIn("HIGH", policy)
         self.assertIn("Deterministic Done Gate", policy)
         self.assertIn("every AC evidenced", policy)
-        self.assertIn("SPEC_AMBIGUITY", combined)
-        self.assertRegex(combined, r"(?i)three.*same.*failure|same.*failure.*three")
+        self.assertIn("SPEC_AMBIGUITY", policy)
+        self.assertRegex(policy, r"after about three repeats, stop and escalate")
 
     def test_review_prompts_do_not_force_findings(self):
         review_configs = (
@@ -324,7 +315,6 @@ class LazyPolicyLoadingTests(unittest.TestCase):
 
     def setUp(self):
         self.policy = read(".agents/policies/orchestration-v3.md")
-        self.router = read(".agents/skills/story-development/SKILL.md")
 
     def section(self, heading):
         marker = "## " + heading + "\n"
@@ -348,8 +338,7 @@ class LazyPolicyLoadingTests(unittest.TestCase):
         entry = self.section("Orca context loading (A2)")
         self.assertRegex(entry, r"(?s)Always read.*compact.*`orca skills get orchestration`")
         self.assertIn("Healthy actions require no full guide", entry)
-        for text in (self.policy, self.router):
-            self.assertNotRegex(text, r"(?is)(?:full guide|--full).{0,60}before (?:ANY|every)")
+        self.assertNotRegex(self.policy, r"(?is)(?:full guide|--full).{0,60}before (?:ANY|every)")
 
     def test_specialized_actions_require_capabilities_before_action(self):
         gates = self.table("Orca action reference gates")
@@ -425,10 +414,9 @@ class LazyPolicyLoadingTests(unittest.TestCase):
         self.assertIn("no mutation", fallback["full-insufficient"][1])
 
     def test_router_uses_canonical_gates_and_live_discovery(self):
-        for phrase in ("compact guide", "classify the current action", "named references",
-                       "Orca action reference gates", "full guide", "unavailable",
-                       "Never guess runtime commands from memory"):
-            self.assertIn(phrase, self.router)
+        for phrase in ("compact guide", "Classify the current action",
+                       "Orca action reference gates", "full guide", "unavailable"):
+            self.assertIn(phrase, self.policy)
         discovery = self.section("Orca capability discovery")
         for phrase in ("--references", "--reference", "current discovery",
                        "not version pins"):
@@ -611,7 +599,7 @@ class WorkerReportTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Draft7Validator(self.schema).validate("DONE\nlegacy terminal history")
         self.assertIn("worker-report.schema.json", read(".agents/templates/worker-contract.md"))
-        self.assertIn("structured report", read(".agents/skills/story-development/SKILL.md"))
+        self.assertIn("structured report", policy)
 
 
 if __name__ == "__main__":
