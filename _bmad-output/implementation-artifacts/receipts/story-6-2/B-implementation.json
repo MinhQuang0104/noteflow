@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "story_id": "6.2",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "baseline_commit": "2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.2 worktree, Windows 11, Node frontend toolchain (vue-tsc, oxlint+eslint, vitest 5.0.1); Lead rerun after the Claude worker's worker_done; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.2 worktree, Windows 11, Node frontend toolchain (vue-tsc, oxlint+eslint, vitest 5.0.1); Lead rerun after the Claude worker's worker_done; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/BackupImportPanel.spec.ts src/components/__tests__/BackupImportDialog.spec.ts src/views/__tests__/account-time.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.2 worktree, Windows 11, Node frontend toolchain (vue-tsc, oxlint+eslint, vitest 5.0.1); Lead rerun after the Claude worker's worker_done; 3 files, 21 tests passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_0b4edfffb331",
+      "task_id": "task_eebf938d269f",
+      "dispatch_ids": [
+        "ctx_f5fcce413d40"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "8ad85c43fd7f18ea753e0deb484804637de0ca3ab088514671bd52868342e8fb",
+    "worker_report_sha256": "bb82d689a3d491e179237ed827f15291ea3404a1241f00c1fb8ffe6bcaa19a0b",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa",
+      "allowed": [
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/fixtures/backup-invalid.json",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [
+        "tests/e2e/account-time.spec.ts"
+      ],
+      "changed": [
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/account-time.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/fixtures/backup-invalid.json"
+      ]
+    }
+  }
+}

@@ -95,7 +95,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-3]
     depends_on: [A]
     executor: claude
@@ -111,10 +111,18 @@ slices:
       - BackupImportPanel.spec.ts proves a labelled .json chooser, one preflight per chosen file with a "Đang kiểm tra tệp…" status, an invalid file showing its reason with no continue action, a file over 5 MB rejected before upload, choosing another file replacing the previous result, and a valid file opening the inspect dialog
       - BackupImportDialog.spec.ts proves the export time in the account timezone, the timezone, the counts of notebooks, notes, challenges, Done days, journals and events, the replace-all and no-merge warning, "Hủy" focused on open, Hủy, Escape and closing sending no request, focus trapped and returned to the chooser, a scrollable body on a 360 px viewport, and labels for every value
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-preflight.spec.ts (export a backup, choose it and see its summary and warning, cancel and confirm the data and revision are unchanged; choose backup-invalid.json and an edited export and see their reasons with no continue action; keyboard-only path on a laptop and the dialog on a narrow viewport)
+    baseline_commit: 2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa
+    checkpoint_commit: a3eef486b35b46686f498d4bccdeb2ce1f8da18d
+    subject_digest: sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba
+    changed_paths_sha256: sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-6-2/B-implementation.json
+        digest: sha256:e2a10cf035571c21dc44f8af47723a6e9dac92200216d40fdb41f5ef1e851456
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
