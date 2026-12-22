@@ -1,7 +1,7 @@
 ---
 story_id: "5.3"
 title: Hiển thị challenge Done trên lịch
-status: review
+status: done
 ---
 
 # Story 5.3: Hiển thị challenge Done trên lịch
@@ -119,4 +119,5 @@ As a chủ tài khoản, I want thấy challenge đã Done ở đúng ngày, So 
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
