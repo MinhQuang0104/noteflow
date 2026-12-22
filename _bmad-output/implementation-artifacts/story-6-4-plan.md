@@ -114,7 +114,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: checkpointed
+    status: pending
     task_refs: [T-3, T-4]
     depends_on: [A]
     executor: claude
@@ -132,18 +132,30 @@ slices:
       - QuarantinedDraftNotice.spec.ts, notes.spec.ts and journal.spec.ts prove a quarantined note or journal draft is shown read-only with "Sao chép nội dung" copying its text and "Bỏ bản nháp" removing it, the restored saved content stays in the editor, and nothing is sent
       - notes.spec.ts also proves that after a restore an open note or notebook the restored data no longer has returns to the notebook list with a notice, and the selection is kept when it still exists
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts (two contexts: B types an unsaved note, A exports, changes data and restores the backup, B sees the lock banner and cannot save, both then show the backup's data, B's old draft is quarantined, copied and discarded; A's import response is aborted after the server handled it and A shows the unknown state, then "Kiểm tra kết quả" shows succeeded; with the db helper's restore-failure trigger armed, a restore fails, the data is kept and "Thử lại" succeeds after the trigger is removed) and the existing backup-export and backup-preflight specs
-    baseline_commit: 888d1337eeadd3b7a119441b7d87546b46fe8a03
-    checkpoint_commit: 7b2495b257a9669b0cd1e8f315f2280f2a8fc409
-    subject_digest: sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169
-    changed_paths_sha256: sha256:2c88b66e73ffd60971de9c60dbe85cdb888598870481d785e34d37c7314edbdc
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-6-4/B-implementation.json
-        digest: sha256:04bcec9f754bcf2bfd283aaae79c4efdd04c4ddfc6c19b6db16c6c8ffcfa9462
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 888d1337eeadd3b7a119441b7d87546b46fe8a03
+        checkpoint_commit: 7b2495b257a9669b0cd1e8f315f2280f2a8fc409
+        subject_digest: sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169
+        changed_paths_sha256: sha256:2c88b66e73ffd60971de9c60dbe85cdb888598870481d785e34d37c7314edbdc
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-6-4/B-implementation.json
+            digest: sha256:04bcec9f754bcf2bfd283aaae79c4efdd04c4ddfc6c19b6db16c6c8ffcfa9462
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/B-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/B-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-6-4/B-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: B
 ---
 
