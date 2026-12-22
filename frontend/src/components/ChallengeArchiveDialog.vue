@@ -8,7 +8,7 @@ import {
 } from '../api/challenges'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   open: boolean
@@ -123,15 +123,22 @@ async function confirmArchive(): Promise<void> {
     errorMessage.value = `Challenge chưa được lưu trữ. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
     return
   }
+  // The archive was confirmed in this epoch: an epoch change during the preflight refuses it instead of stamping it with the new epoch.
+  const confirmedEpoch = account.context?.data_epoch
   const writeCheck = await sync.reconcileBeforeWrite()
   if (!writeCheck.allowed) {
     isSubmitting.value = false
     errorMessage.value = `Challenge chưa được lưu trữ. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
     return
   }
+  if (account.context?.data_epoch !== confirmedEpoch) {
+    isSubmitting.value = false
+    errorMessage.value = `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}`
+    return
+  }
 
   try {
-    const dataEpoch = account.context?.data_epoch ?? 1
+    const dataEpoch = confirmedEpoch ?? 1
     const commandId = generateCommandId()
     const result = await archiveChallenge(props.challengeId, {
       command_id: commandId,

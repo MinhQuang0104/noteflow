@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeArchiveDialog from '../ChallengeArchiveDialog.vue'
 
 const challengeId = 'c1000000-0000-4000-8000-000000000001'
@@ -288,6 +288,26 @@ test('a preflight that refuses the write holds the archive', async () => {
   expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
   expect(archiveSpy).not.toHaveBeenCalled()
   expect(wrapper.get('#archive-dialog-error').text()).toBe('Challenge chưa được lưu trữ. Đang khôi phục.')
+})
+
+test('an epoch change detected by the preflight refuses the archive confirmed in the old epoch', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+  // The preflight finds a new epoch, resets and refetches every owner query, and then allows writes.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+    return { allowed: true }
+  })
+
+  const wrapper = mountAttached()
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.emitted('success')).toBeUndefined()
+  expect(wrapper.get('#archive-dialog-error').text()).toBe(`Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}`)
+  expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeUndefined()
 })
 
 test('shows error message and keeps dialog open when archive fails', async () => {

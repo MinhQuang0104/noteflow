@@ -15,7 +15,7 @@ import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const account = useAccountStore()
 const auth = useAuthStore()
@@ -56,6 +56,8 @@ export interface RowActionState {
   status: 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
   error?: string | null
   commandId?: string
+  /** The data epoch the command was created in; a command is reused only within that epoch. */
+  dataEpoch?: number
 }
 
 const actionStates = ref<Record<string, RowActionState>>({})
@@ -190,8 +192,13 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     return
   }
 
+  // The click belongs to this data epoch; a preflight that crosses an epoch change refuses it.
+  const clickEpoch = account.context?.data_epoch
   // A conflicted command was never applied; the next attempt is a new command on the new base.
-  const commandId = currentState.status !== 'conflict' && currentState.commandId
+  // A command of another data epoch is never replayed: the restore replaced the data it was based on.
+  const commandId = currentState.status !== 'conflict'
+    && currentState.commandId
+    && currentState.dataEpoch === clickEpoch
     ? currentState.commandId
     : generateCommandId()
   const targetDate = targetDateFor(challenge)
@@ -201,6 +208,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       status: 'failed',
       error: 'Không xác định được ngày tài khoản.',
       commandId,
+      dataEpoch: clickEpoch,
     }
     return
   }
@@ -211,6 +219,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       status: 'failed',
       error: `Chưa ghi nhận Done. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
       commandId,
+      dataEpoch: clickEpoch,
     }
     return
   }
@@ -218,6 +227,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
   actionStates.value[challenge.id] = {
     status: 'saving',
     commandId,
+    dataEpoch: clickEpoch,
   }
 
   const writeCheck = await sync.reconcileBeforeWrite()
@@ -226,10 +236,21 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       status: 'failed',
       error: `Chưa ghi nhận Done. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`,
       commandId,
+      dataEpoch: clickEpoch,
     }
     return
   }
-  const epoch = account.context?.data_epoch ?? 1
+  // The preflight may have detected a new epoch and refetched everything: the click and its base belong to the old one.
+  if (account.context?.data_epoch !== clickEpoch) {
+    actionStates.value[challenge.id] = {
+      status: 'failed',
+      error: `Chưa ghi nhận Done. ${EPOCH_CHANGED_MESSAGE}`,
+      commandId,
+      dataEpoch: clickEpoch,
+    }
+    return
+  }
+  const epoch = clickEpoch ?? 1
 
   try {
     const result = await markChallengeCompletion(challenge.id, targetDate, {
@@ -267,6 +288,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     actionStates.value[challenge.id] = {
       status: 'saved',
       commandId,
+      dataEpoch: clickEpoch,
     }
   } catch (err: unknown) {
     const snapshot = completionConflictSnapshot(err, challenge.id, targetDate)
@@ -287,6 +309,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
         status: 'conflict',
         error: 'Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.',
         commandId,
+        dataEpoch: clickEpoch,
       }
       void refetchChallenges()
       return
@@ -296,6 +319,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       status: 'failed',
       error: message,
       commandId,
+      dataEpoch: clickEpoch,
     }
   }
 }

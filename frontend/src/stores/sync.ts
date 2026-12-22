@@ -47,6 +47,8 @@ export const OWNER_QUERY_ROOTS = [
 
 export const WRITE_FENCE_MESSAGE = 'Tài khoản đang khôi phục dữ liệu nên tạm khóa ghi. Nội dung đang nhập được giữ lại và chưa được lưu.'
 const EPOCH_RESET_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế. Đang tải lại dữ liệu mới trước khi cho phép ghi.'
+/** A write started in an older data epoch is refused: it was based on data that a restore has replaced. */
+export const EPOCH_CHANGED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên thao tác này không được gửi. Hãy kiểm tra dữ liệu mới rồi thử lại.'
 
 const BASE_POLL_INTERVAL_MS = 5000
 const MAX_BACKOFF_DELAY_MS = 30000

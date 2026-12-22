@@ -12,7 +12,7 @@ import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 import TodayView from '../TodayView.vue'
 
@@ -365,6 +365,53 @@ test('a preflight that refuses the write holds Done', async () => {
   expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
   expect(markDoneSpy).not.toHaveBeenCalled()
   expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Chưa ghi nhận Done. Đang khôi phục.')
+})
+
+test('an epoch change detected by the preflight refuses the Done clicked in the old epoch', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  // The preflight finds a new epoch, resets and refetches every owner query, and then allows writes.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+    return { allowed: true }
+  })
+
+  const wrapper = await mountToday()
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(markDoneSpy).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(`Chưa ghi nhận Done. ${EPOCH_CHANGED_MESSAGE}`)
+})
+
+test('Thử lại after an epoch change sends a new command in the new epoch, never the old-epoch command', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new Error('Network failure'))
+
+  const wrapper = await mountToday()
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).toHaveBeenCalledTimes(1)
+  const oldCommandId = markDoneSpy.mock.calls[0]![2].command_id
+  expect(markDoneSpy.mock.calls[0]![2].data_epoch).toBe(1)
+
+  // Within the same epoch the unknown outcome is retried with the same command.
+  await wrapper.get('[data-testid="challenge-retry-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).toHaveBeenCalledTimes(2)
+  expect(markDoneSpy.mock.calls[1]![2].command_id).toBe(oldCommandId)
+
+  // A restore replaced the data: the next retry is a new command stamped with the new epoch.
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  await flushPromises()
+  await wrapper.get('[data-testid="challenge-retry-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).toHaveBeenCalledTimes(3)
+  const retried = markDoneSpy.mock.calls[2]![2]
+  expect(retried.command_id).not.toBe(oldCommandId)
+  expect(retried.data_epoch).toBe(2)
 })
 
 test('saved appears only after server acknowledgement', async () => {
