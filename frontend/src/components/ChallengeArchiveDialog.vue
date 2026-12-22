@@ -8,7 +8,7 @@ import {
 } from '../api/challenges'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   open: boolean
@@ -116,6 +116,19 @@ async function confirmArchive(): Promise<void> {
   if (isSubmitting.value) return
   isSubmitting.value = true
   errorMessage.value = null
+
+  // The write fence (write_state not open, an unknown restore outcome or an epoch reset) holds the archive: nothing is sent.
+  if (sync.writeFenceHeld) {
+    isSubmitting.value = false
+    errorMessage.value = `Challenge chưa được lưu trữ. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
+  const writeCheck = await sync.reconcileBeforeWrite()
+  if (!writeCheck.allowed) {
+    isSubmitting.value = false
+    errorMessage.value = `Challenge chưa được lưu trữ. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
 
   try {
     const dataEpoch = account.context?.data_epoch ?? 1

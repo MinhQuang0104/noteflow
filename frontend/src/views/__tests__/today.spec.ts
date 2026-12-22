@@ -313,6 +313,60 @@ test('one tap sends a single Done command for account-today without journal', as
   expect(payload).not.toHaveProperty('journal_version')
 })
 
+test('a write_state other than open holds Done and Thử lại: nothing is sent and nothing is shown as saved', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  useAccountStore().context!.write_state = 'locked_for_import'
+
+  const wrapper = await mountToday()
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  expect(markDoneSpy).not.toHaveBeenCalled()
+  expect(useSyncStore().reconcileBeforeWrite).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Chưa ghi nhận Done.')
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+
+  await wrapper.get('[data-testid="challenge-retry-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).not.toHaveBeenCalled()
+})
+
+test('an unknown local restore outcome or an epoch reset still loading holds Done', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  const sync = useSyncStore()
+  const release = sync.registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+
+  const wrapper = await mountToday()
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Chưa rõ kết quả khôi phục.')
+
+  release()
+  sync.epochResetPending = true
+  await wrapper.get('[data-testid="challenge-retry-button"]').trigger('click')
+  await flushPromises()
+  expect(markDoneSpy).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+})
+
+test('a preflight that refuses the write holds Done', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const markDoneSpy = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValue({ allowed: false, reason: 'Đang khôi phục.', fenced: true })
+
+  const wrapper = await mountToday()
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+
+  expect(useSyncStore().reconcileBeforeWrite).toHaveBeenCalledTimes(1)
+  expect(markDoneSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Chưa ghi nhận Done. Đang khôi phục.')
+})
+
 test('saved appears only after server acknowledgement', async () => {
   const item = listItem(challenge)
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [item] })

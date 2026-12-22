@@ -15,7 +15,7 @@ import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
-import { useSyncStore } from '../stores/sync'
+import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const account = useAccountStore()
 const auth = useAuthStore()
@@ -194,7 +194,6 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
   const commandId = currentState.status !== 'conflict' && currentState.commandId
     ? currentState.commandId
     : generateCommandId()
-  const epoch = account.context?.data_epoch ?? 1
   const targetDate = targetDateFor(challenge)
 
   if (!targetDate) {
@@ -206,10 +205,31 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     return
   }
 
+  // The write fence (write_state not open, an unknown restore outcome or an epoch reset) holds the change: nothing is sent.
+  if (sync.writeFenceHeld) {
+    actionStates.value[challenge.id] = {
+      status: 'failed',
+      error: `Chưa ghi nhận Done. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
+      commandId,
+    }
+    return
+  }
+
   actionStates.value[challenge.id] = {
     status: 'saving',
     commandId,
   }
+
+  const writeCheck = await sync.reconcileBeforeWrite()
+  if (!writeCheck.allowed) {
+    actionStates.value[challenge.id] = {
+      status: 'failed',
+      error: `Chưa ghi nhận Done. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`,
+      commandId,
+    }
+    return
+  }
+  const epoch = account.context?.data_epoch ?? 1
 
   try {
     const result = await markChallengeCompletion(challenge.id, targetDate, {
