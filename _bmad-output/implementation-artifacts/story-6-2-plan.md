@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:d0d50315e19239cc16fa08b7e0337b735285ed3c5b1be3398e9b0e9fa4451086
 sprint_key: 6-2-kiểm-tra-backup-trước-xác-nhận-import
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -152,10 +152,24 @@ finalization:
   implementation_commit_set_digest: sha256:381cbcd3cda8f05cf6be22eb25d029f32a9e98cf755e26728dc1757302279095
   final_scoped_tree_digest: sha256:57cd6e2375da2ba66339d02db9024d1dbb711a251ff4f1706c8e9b1aea3c15bf
   prepared_from_head: 8a7e976366accdfe207f4c2e4f5f237dbe6f31f0
-human_approval: null
-next_action:
-  kind: complete_story
-  target: story
+human_approval:
+  schema_version: 1
+  story_id: "6.2"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-22T14:41:35.251Z"
+  story_normative_digest: "sha256:2cd8b2a655f02d26b17f9c0a9a415236bb4078dad662c5e84f765830f3be17cb"
+  finalization_receipt_digest: "sha256:056eb92eacb39bef93ec2f0b6c50d9d6aa1aadb329c1a05719e0520333cc85a7"
+  done_gate_summary_digest: "sha256:a67cdd1c2098a1ecd32b1192c1d03e1ca3f18e2250d2279b2db3a13d0dd5ec71"
+  scope_paths_digest: "sha256:aa3d82273848dbe1ca2f6ebe41d3ec917733a8902dd33bab2e524441f088d09c"
+  implementation_commit_set_digest: "sha256:381cbcd3cda8f05cf6be22eb25d029f32a9e98cf755e26728dc1757302279095"
+  final_scope_digest: "sha256:57cd6e2375da2ba66339d02db9024d1dbb711a251ff4f1706c8e9b1aea3c15bf"
+  final_scoped_tree_digest: "sha256:57cd6e2375da2ba66339d02db9024d1dbb711a251ff4f1706c8e9b1aea3c15bf"
+  approved_review_head: "f3b923210fcbbccecf1d8ff962d451355fb5cce8"
+  approved_commit: "f3b923210fcbbccecf1d8ff962d451355fb5cce8"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 6.2 execution plan
