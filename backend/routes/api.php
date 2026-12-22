@@ -36,6 +36,14 @@ Route::post('/v1/backup/imports/preflight', [BackupImportController::class, 'pre
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('backup.imports.preflight');
 
+Route::post('/v1/backup/imports', [BackupImportController::class, 'import'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.store');
+
+Route::get('/v1/backup/imports/{operationId}', [BackupImportController::class, 'show'])
+    ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
+    ->name('backup.imports.show');
+
 Route::get('/v1/challenges', [ChallengeController::class, 'index'])
     ->middleware(['private.no-store', 'auth:sanctum', 'owner'])
     ->name('challenges.index');

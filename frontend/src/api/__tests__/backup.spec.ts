@@ -3,8 +3,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   BACKUP_IMPORT_MAX_BYTES,
   BackupExportError,
+  BackupImportError,
   BackupPreflightError,
   exportBackup,
+  getBackupImport,
+  importBackup,
   preflightBackup,
 } from '../backup'
 
@@ -350,5 +353,211 @@ describe('preflightBackup', () => {
     const error = await expectPreflightRejection(new Blob([fileText]), 'invalid_response')
 
     expect(error.status).toBe(200)
+  })
+})
+
+const operationId = '6f1d2c3b-4a59-4687-9876-0123456789ab'
+const fingerprint = 'c'.repeat(64)
+
+function importOperation(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    operation_id: operationId,
+    status: 'succeeded',
+    error_code: null,
+    data_epoch: 4,
+    account_revision: 8,
+    finished_at: '2026-12-21T17:30:00Z',
+    ...overrides,
+  }
+}
+
+async function expectImportRejection(promise: Promise<unknown>, reason: string): Promise<BackupImportError> {
+  const error = await promise.then(
+    () => {
+      throw new Error('Expected the request to reject without an operation.')
+    },
+    (rejection: unknown) => rejection,
+  )
+  expect(error).toBeInstanceOf(BackupImportError)
+  expect((error as BackupImportError).reason).toBe(reason)
+  return error as BackupImportError
+}
+
+describe('importBackup', () => {
+  const fileText = JSON.stringify(backupFile(), null, 2) + '\n'
+
+  test('sends operation_id, data_epoch, fingerprint and the file unchanged and returns the operation', async () => {
+    document.cookie = 'XSRF-TOKEN=token%3Dvalue'
+    const file = new File([fileText], 'noteflow-backup-2026-12-22.json', { type: 'application/json' })
+    const fetchSpy = stubFetch(jsonResponse(importOperation(), 200))
+
+    const operation = await importBackup({ operationId, dataEpoch: 3, fingerprint, file })
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchSpy.mock.calls[0]!
+    const sent = new URL(String(url), 'https://noteflow.test')
+    expect(sent.pathname).toBe('/api/v1/backup/imports')
+    expect([...sent.searchParams.keys()].sort()).toEqual(['data_epoch', 'fingerprint', 'operation_id'])
+    expect(sent.searchParams.get('operation_id')).toBe(operationId)
+    expect(sent.searchParams.get('data_epoch')).toBe('3')
+    expect(sent.searchParams.get('fingerprint')).toBe(fingerprint)
+    expect(init?.method).toBe('POST')
+    expect(init?.credentials).toBe('same-origin')
+    expect(init?.headers).toEqual({
+      Accept: 'application/json, application/problem+json',
+      'Content-Type': 'application/json',
+      'X-XSRF-TOKEN': 'token=value',
+    })
+    // The body is the confirmed file itself, so the server sees the bytes the fingerprint names.
+    expect(init?.body).toBe(file)
+    expect(await (init!.body as Blob).text()).toBe(fileText)
+
+    expect(operation).toEqual(importOperation())
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+  })
+
+  test('returns a failed operation as a result, not as an error', async () => {
+    stubFetch(jsonResponse(importOperation({ status: 'failed', error_code: 'restore_failed', data_epoch: 3, account_revision: 7 }), 200))
+
+    const operation = await importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) })
+
+    expect(operation.status).toBe('failed')
+    expect(operation.error_code).toBe('restore_failed')
+  })
+
+  test('rejects a file over 5 MB before upload', async () => {
+    const fetchSpy = stubFetch(jsonResponse(importOperation(), 200))
+    const file = new Blob([new Uint8Array(BACKUP_IMPORT_MAX_BYTES + 1)], { type: 'application/json' })
+
+    const error = await expectImportRejection(importBackup({ operationId, dataEpoch: 3, fingerprint, file }), 'backup_too_large')
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(error.outcomeUnknown).toBe(false)
+  })
+
+  test('reports a network failure as an unknown outcome to read by operation ID, never as failed', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))
+
+    const error = await expectImportRejection(
+      importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }),
+      'unknown_outcome',
+    )
+
+    expect(error.outcomeUnknown).toBe(true)
+    expect(error.operationId).toBe(operationId)
+    expect(error.status).toBeNull()
+  })
+
+  test.each([
+    ['a gateway error', new Response('<html>502</html>', { status: 502 })],
+    ['a server error', jsonResponse({ message: 'Server Error' }, 500)],
+    ['an unparsable success body', new Response('<html>ok</html>', { status: 200 })],
+    ['a success body outside the contract', jsonResponse(importOperation({ status: 'running' }), 200)],
+  ])('reports %s as an unknown outcome', async (_label, response) => {
+    stubFetch(response)
+
+    const error = await expectImportRejection(
+      importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }),
+      'unknown_outcome',
+    )
+
+    expect(error.outcomeUnknown).toBe(true)
+    expect(error.operationId).toBe(operationId)
+  })
+
+  test.each([
+    [409, 'stale_data_epoch'],
+    [409, 'idempotency_key_reused'],
+    [422, 'backup_fingerprint_mismatch'],
+    [423, 'import_in_progress'],
+  ])('maps a %i %s problem to its reason with the server message; nothing changed', async (status, code) => {
+    stubFetch(jsonResponse({ code, message: `Thông báo ${code}` }, status, 'application/problem+json'))
+
+    const error = await expectImportRejection(importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }), code)
+
+    expect(error.status).toBe(status)
+    expect(error.message).toBe(`Thông báo ${code}`)
+    expect(error.outcomeUnknown).toBe(false)
+  })
+
+  test('surfaces backup_invalid with the server reason and JSON path', async () => {
+    stubFetch(jsonResponse({ code: 'backup_invalid', reason: 'hash_mismatch', path: '$', message: 'Đã bị sửa' }, 422, 'application/problem+json'))
+
+    const error = await expectImportRejection(
+      importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }),
+      'backup_invalid',
+    )
+
+    expect(error.invalidReason).toBe('hash_mismatch')
+    expect(error.path).toBe('$')
+    expect(error.outcomeUnknown).toBe(false)
+  })
+
+  test.each([
+    [401, 'unauthenticated'],
+    [403, 'forbidden'],
+    [413, 'backup_too_large'],
+    [415, 'unsupported_media_type'],
+    [419, 'csrf_expired'],
+    [422, 'invalid_request'],
+  ])('maps status %i to %s', async (status, reason) => {
+    stubFetch(jsonResponse({ message: 'x', errors: {} }, status))
+
+    const error = await expectImportRejection(importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }), reason)
+
+    expect(error.status).toBe(status)
+    expect(error.outcomeUnknown).toBe(false)
+  })
+})
+
+describe('getBackupImport', () => {
+  test('reads an operation by its ID from the private same-origin API', async () => {
+    const fetchSpy = stubFetch(jsonResponse(importOperation({ status: 'pending', finished_at: null }), 200))
+
+    const operation = await getBackupImport(operationId)
+
+    expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/backup/imports/${operationId}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json, application/problem+json' },
+    })
+    expect(operation.status).toBe('pending')
+    expect(operation.finished_at).toBeNull()
+  })
+
+  test('returns an interrupted operation as failed with its error code', async () => {
+    stubFetch(jsonResponse(importOperation({ status: 'failed', error_code: 'restore_interrupted' }), 200))
+
+    await expect(getBackupImport(operationId)).resolves.toMatchObject({ status: 'failed', error_code: 'restore_interrupted' })
+  })
+
+  test('encodes the operation ID in the path', async () => {
+    const fetchSpy = stubFetch(jsonResponse({ code: 'import_operation_not_found', message: 'Không tìm thấy' }, 404, 'application/problem+json'))
+
+    const error = await expectImportRejection(getBackupImport('a/b?c'), 'not_found')
+
+    expect(fetchSpy.mock.calls[0]![0]).toBe('/api/v1/backup/imports/a%2Fb%3Fc')
+    expect(error.status).toBe(404)
+  })
+
+  test('reports a network failure or a server error as a still unknown outcome', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))
+    const network = await expectImportRejection(getBackupImport(operationId), 'unknown_outcome')
+    expect(network.outcomeUnknown).toBe(true)
+
+    stubFetch(jsonResponse({ message: 'x' }, 503))
+    const server = await expectImportRejection(getBackupImport(operationId), 'unknown_outcome')
+    expect(server.outcomeUnknown).toBe(true)
+    expect(server.operationId).toBe(operationId)
+  })
+
+  test.each([
+    [401, 'unauthenticated'],
+    [403, 'forbidden'],
+  ])('maps status %i to %s', async (status, reason) => {
+    stubFetch(jsonResponse({ message: 'x' }, status))
+
+    const error = await expectImportRejection(getBackupImport(operationId), reason)
+
+    expect(error.outcomeUnknown).toBe(false)
   })
 })
