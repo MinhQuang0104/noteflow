@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import * as backupApi from '../../api/backup'
 import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
 import BackupImportPanel from '../BackupImportPanel.vue'
 
 const summary: backupApi.BackupPreflightSummary = {
@@ -181,6 +182,43 @@ test('a slow answer for an older file does not replace the newer result', async 
 
   expect(wrapper.find('[data-testid="backup-import-dialog"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="backup-import-error"]').text()).toContain('moi.json')
+})
+
+test('the replace action appears only for a valid file, and an invalid one offers none', async () => {
+  vi.spyOn(backupApi, 'preflightBackup')
+    .mockRejectedValueOnce(new backupApi.BackupPreflightError('Tệp này không phải bản sao lưu NoteFlow.', 'backup_invalid', 422, 'not_a_backup', ''))
+    .mockResolvedValueOnce(summary)
+  const wrapper = mountPanel()
+
+  await choose(wrapper, backupFile('sai.json'))
+  await flushPromises()
+  expect(wrapper.find('[data-testid="backup-import-confirm"]').exists()).toBe(false)
+
+  await choose(wrapper, backupFile('dung.json'))
+  await flushPromises()
+  expect(wrapper.get('[data-testid="backup-import-confirm"]').text()).toBe('Thay thế toàn bộ dữ liệu')
+  expect(document.activeElement).toBe(wrapper.get('[data-testid="backup-import-cancel"]').element)
+})
+
+test('confirming sends the chosen file once and shows the running restore with no cancel', async () => {
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  vi.spyOn(backupApi, 'preflightBackup').mockResolvedValue(summary)
+  const importSpy = vi.spyOn(backupApi, 'importBackup').mockReturnValue(new Promise(() => {}))
+  const wrapper = mountPanel()
+  const file = backupFile()
+
+  await choose(wrapper, file)
+  await flushPromises()
+  await wrapper.get('[data-testid="backup-import-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(importSpy).toHaveBeenCalledTimes(1)
+  expect(importSpy.mock.calls[0]![0].file).toBe(file)
+  expect(wrapper.get('[data-testid="backup-import-status"]').text()).toContain('Đang khôi phục dữ liệu…')
+  expect(wrapper.find('[data-testid="backup-import-cancel"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="backup-import-confirm"]').exists()).toBe(false)
 })
 
 test('cancelling the dialog closes it, sends nothing more and returns focus to the chooser', async () => {

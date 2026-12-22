@@ -3,8 +3,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import * as backupApi from '../../api/backup'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useBackupImportStore } from '../../stores/backupImport'
 import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
 import { useSyncStore } from '../../stores/sync'
@@ -156,6 +158,39 @@ describe('AppShell unsaved drafts', () => {
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(logOut).not.toHaveBeenCalled()
     noteDrafts.reset()
+  })
+
+  it.each(['/notes', '/today'])('shows the app-wide restore lock on %s while the account is locked, and removes it once open and settled', async (path) => {
+    await mountShell(path)
+    expect(wrapper!.find('[data-testid="restore-status-banner"]').exists()).toBe(false)
+    expect(wrapper!.get('#main-content').attributes('data-write-locked')).toBe('false')
+
+    account.context = { ...account.context!, write_state: 'locked_for_import' }
+    await flushPromises()
+
+    const lock = wrapper!.get('[data-testid="restore-status-banner"]')
+    expect(lock.attributes('role')).toBe('status')
+    expect(lock.attributes('aria-live')).toBe('assertive')
+    expect(wrapper!.get('#main-content').attributes('data-write-locked')).toBe('true')
+    expect(sync.writeFenceHeld).toBe(true)
+
+    account.context = { ...account.context!, write_state: 'open' }
+    await flushPromises()
+    expect(wrapper!.find('[data-testid="restore-status-banner"]').exists()).toBe(false)
+    expect(wrapper!.get('#main-content').attributes('data-write-locked')).toBe('false')
+  })
+
+  it('keeps the lock while the account is open but the restore outcome is unknown', async () => {
+    await mountShell('/today')
+    const restore = useBackupImportStore()
+    vi.spyOn(backupApi, 'importBackup').mockRejectedValue(new backupApi.BackupImportError('mất kết nối', 'unknown_outcome', null, 'op'))
+
+    await restore.confirm({ file: new Blob(['{}']), fingerprint: 'a'.repeat(64) })
+    await flushPromises()
+
+    expect(wrapper!.get('[data-testid="restore-status-banner"]').attributes('data-kind')).toBe('unknown')
+    expect(wrapper!.get('#main-content').attributes('data-write-locked')).toBe('true')
+    expect(wrapper!.get('[data-testid="restore-status-check"]').text()).toBe('Kiểm tra kết quả')
   })
 
   it('neither warns nor asks when all drafts are saved', async () => {

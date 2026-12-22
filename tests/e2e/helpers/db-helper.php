@@ -68,6 +68,10 @@ $action = $argv[1] ?? 'reset';
 
 switch ($action) {
     case 'reset':
+        // A restore-failure trigger left armed by an earlier spec must never survive a reset.
+        if ($pdo->query("SELECT to_regclass('public.notes')")->fetchColumn()) {
+            $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        }
         if ($pdo->query("SELECT to_regclass('public.backup_import_operations')")->fetchColumn()) {
             // Release the owner's write fence first: an active operation may
             // not be deleted while it holds it. Then drop every import
@@ -154,6 +158,38 @@ switch ($action) {
         ");
         $stmt->execute(['state' => $state]);
         echo json_encode(['status' => 'ok', 'write_state' => $state]);
+        break;
+
+    case 'arm-restore-failure':
+        // Every insert into notes now raises, so the restore replacement rolls back and the
+        // operation fails with restore_failed. Arm it only after seeding: seeding inserts notes too.
+        $pdo->exec("
+            CREATE OR REPLACE FUNCTION e2e_fail_restore() RETURNS trigger AS \$\$
+            BEGIN
+                RAISE EXCEPTION 'e2e restore failure';
+            END;
+            \$\$ LANGUAGE plpgsql
+        ");
+        $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        $pdo->exec('CREATE TRIGGER e2e_fail_restore BEFORE INSERT ON notes FOR EACH ROW EXECUTE FUNCTION e2e_fail_restore()');
+        echo json_encode(['status' => 'ok', 'armed' => true]);
+        break;
+
+    case 'disarm-restore-failure':
+        $pdo->exec('DROP TRIGGER IF EXISTS e2e_fail_restore ON notes');
+        echo json_encode(['status' => 'ok', 'armed' => false]);
+        break;
+
+    case 'list-note-titles':
+        $stmt = $pdo->prepare("
+            SELECT n.title
+            FROM notes n
+            JOIN users u ON u.id = n.owner_id
+            WHERE u.email = 'owner@example.test'
+            ORDER BY n.title
+        ");
+        $stmt->execute();
+        echo json_encode(['status' => 'ok', 'titles' => $stmt->fetchAll(PDO::FETCH_COLUMN)], JSON_THROW_ON_ERROR);
         break;
 
     case 'get-completion-state':

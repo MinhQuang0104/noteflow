@@ -18,6 +18,7 @@ import NoteConflictDialog from '../components/NoteConflictDialog.vue'
 import NoteDeleteDialog from '../components/NoteDeleteDialog.vue'
 import NoteEditor from '../components/NoteEditor.vue'
 import NoteMoveDialog from '../components/NoteMoveDialog.vue'
+import QuarantinedDraftNotice from '../components/QuarantinedDraftNotice.vue'
 import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
@@ -600,6 +601,42 @@ async function handleDiscardRemoteDeleted() {
 // Leaving the route or the workspace never waits for a save.
 onBeforeUnmount(flushOpen)
 
+// Epoch-quarantined drafts of a restore: read-only, copied or discarded, never sent.
+const quarantinedNotes = computed<NoteDraftRecord[]>(() => drafts.quarantinedNotes())
+
+function quarantinedLabel(record: NoteDraftRecord): string {
+  return record.title.trim() || record.body.trim().split(/\r?\n/)[0] || 'Ghi chú chưa đặt tên'
+}
+
+// After a restore the open notebook or note may be gone: the view returns to what still exists, with a notice.
+let selectionBeforeRestore: { notebookId: string | null; noteKey: string | null } | null = null
+const restoreNotice = ref<string | null>(null)
+
+const stopEpochListener = sync.onDataEpochChange(() => {
+  selectionBeforeRestore ??= { notebookId: selectedId.value, noteKey: noteKey.value }
+})
+onBeforeUnmount(stopEpochListener)
+
+watch(
+  [() => sync.epochResetPending, isLoading, isNotesFetching, orderedNotebooks, notesData],
+  () => {
+    const before = selectionBeforeRestore
+    if (!before || sync.epochResetPending || isLoading.value || isNotesFetching.value) return
+    selectionBeforeRestore = null
+    if (before.notebookId !== null && selectedId.value !== before.notebookId) {
+      restoreNotice.value = 'Cuốn vở bạn đang mở không còn trong dữ liệu đã khôi phục. Màn hình đã quay lại danh sách cuốn vở.'
+      noteKey.value = null
+      pane.value = 'notebooks'
+      writeLocation('replace')
+    } else if (before.noteKey !== null && noteKey.value !== before.noteKey) {
+      restoreNotice.value = 'Ghi chú bạn đang mở không còn trong dữ liệu đã khôi phục. Màn hình đã quay lại danh sách ghi chú.'
+      if (isNarrow.value) pane.value = 'list'
+      writeLocation('replace')
+    }
+  },
+  { flush: 'post' },
+)
+
 // Scroll of the note list, kept while a narrow viewport shows the editor.
 const noteListRef = ref<HTMLElement | null>(null)
 let listScroll: { notebookId: string | null; list: number; page: number } | null = null
@@ -971,6 +1008,33 @@ async function retryLoad() {
       </p>
     </div>
 
+    <div
+      v-if="restoreNotice"
+      role="status"
+      data-testid="restore-navigation-notice"
+      class="flex items-center justify-between gap-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <p>{{ restoreNotice }}</p>
+      <button
+        type="button"
+        data-testid="restore-navigation-notice-dismiss"
+        class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
+        @click="restoreNotice = null"
+      >
+        Đóng
+      </button>
+    </div>
+
+    <QuarantinedDraftNotice
+      v-for="record in quarantinedNotes"
+      :key="record.localId"
+      kind="note"
+      :label="quarantinedLabel(record)"
+      :title="record.title"
+      :text="record.body"
+      @discard="drafts.discardQuarantined(record.localId)"
+    />
+
     <div class="flex flex-col gap-6 lg:flex-row">
       <!-- Notebook column of the Notes workspace -->
       <aside
@@ -985,6 +1049,7 @@ async function retryLoad() {
             <button
               v-if="!showCreateForm"
               type="button"
+              :disabled="sync.writeFenceHeld"
               data-testid="create-notebook-button"
               class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
               @click="openCreateForm"
@@ -1110,6 +1175,7 @@ async function retryLoad() {
                     <button
                       type="button"
                       :data-testid="'rename-notebook-button-' + notebook.id"
+                      :disabled="sync.writeFenceHeld"
                       class="rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500"
                       @click="startRename(notebook)"
                     >
@@ -1118,6 +1184,7 @@ async function retryLoad() {
                     <button
                       type="button"
                       :data-testid="'delete-notebook-button-' + notebook.id"
+                      :disabled="sync.writeFenceHeld"
                       class="rounded px-1.5 py-0.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-rose-500"
                       @click="handleDeleteClick(notebook)"
                     >
@@ -1222,7 +1289,8 @@ async function retryLoad() {
               ref="createNoteButtonRef"
               type="button"
               data-testid="create-note-button"
-              class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 shrink-0"
+              :disabled="sync.writeFenceHeld"
+              class="inline-flex disabled:opacity-50 items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 shrink-0"
               @click="handleCreateNote"
             >
               + Ghi chú mới
@@ -1366,7 +1434,8 @@ async function retryLoad() {
               ref="emptyCreateRef"
               type="button"
               data-testid="empty-create-note-button"
-              class="mt-3 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+              :disabled="sync.writeFenceHeld"
+              class="mt-3 disabled:opacity-50 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
               @click="handleCreateNote"
             >
               + Ghi chú mới

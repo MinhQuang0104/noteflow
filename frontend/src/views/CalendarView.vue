@@ -10,10 +10,12 @@ import ChallengeDoneBadge from '../components/ChallengeDoneBadge.vue'
 import EventDeleteDialog from '../components/EventDeleteDialog.vue'
 import EventFormDialog from '../components/EventFormDialog.vue'
 import { useAccountStore } from '../stores/account'
+import { useSyncStore } from '../stores/sync'
 
 defineProps<{ title?: string }>()
 
 const account = useAccountStore()
+const sync = useSyncStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -209,7 +211,7 @@ async function onDeleted(): Promise<void> {
         ref="createButton"
         type="button"
         data-testid="calendar-create-event"
-        :disabled="selectedDate === null"
+        :disabled="selectedDate === null || sync.writeFenceHeld"
         class="inline-flex items-center rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50"
         @click="openCreate"
       >

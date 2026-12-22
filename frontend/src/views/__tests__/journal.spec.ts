@@ -213,6 +213,49 @@ test('loads existing journal text and saves it with the typed journal version on
   expect(wrapper.get('#journal-save-status').text()).toContain('Đã lưu nhật ký')
 })
 
+test('a restore shows the old unsaved journal read-only with copy and discard, keeps the restored text and sends nothing', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const saved = { ...emptyJournal, journal: 'Nhật ký đã lưu', journal_version: 3 }
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: saved })
+  const saveSpy = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  const wrapper = await mountJournalEditor()
+  const sync = useSyncStore()
+  await sync.reconcile(true)
+
+  await wrapper.get('#journal-editor').setValue('Bản nháp chưa lưu của thiết bị cũ')
+  expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+
+  // Another device restored a backup: new data epoch with its own journal.
+  const restored = { ...saved, journal: 'Nhật ký của bản sao lưu', journal_version: 1 }
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: restored })
+  vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...useAccountStore().context!, account_revision: 2, data_epoch: 2 })
+  await sync.reconcile(true)
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="quarantined-draft-text"]').text()).toBe('Bản nháp chưa lưu của thiết bị cũ')
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('Nhật ký của bản sao lưu')
+
+  await wrapper.get('[data-testid="quarantined-draft-copy"]').trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenCalledWith('Bản nháp chưa lưu của thiết bị cũ')
+
+  await wrapper.get('[data-testid="quarantined-draft-discard"]').trigger('click')
+  expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(useJournalDraftsStore().getQuarantined(challenge.id, '2026-09-19')).toBeUndefined()
+  expect(saveSpy).not.toHaveBeenCalled()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('the journal save is disabled while the restore lock holds writes', async () => {
+  const wrapper = await mountJournalEditor()
+
+  useAccountStore().context = { ...useAccountStore().context!, write_state: 'locked_for_import' }
+  await flushPromises()
+
+  expect(wrapper.get('#journal-save-btn').attributes('disabled')).toBeDefined()
+})
+
 test('rejects whitespace-only journal text without sending a mutation', async () => {
   const saveSpy = vi.spyOn(challengesApi, 'saveChallengeJournal')
   const wrapper = await mountChallengeDetail()

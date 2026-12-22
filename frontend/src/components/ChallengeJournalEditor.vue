@@ -10,6 +10,8 @@ import ContentConflictDialog from './ContentConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
+import { useSyncStore } from '../stores/sync'
+import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 
 const props = defineProps<{
   challengeId: string
@@ -19,6 +21,7 @@ const props = defineProps<{
 const account = useAccountStore()
 const auth = useAuthStore()
 const journalDrafts = useJournalDraftsStore()
+const sync = useSyncStore()
 const queryClient = useQueryClient()
 
 const journalQueryKey = computed(() => ['challenge-journal', props.challengeId, props.localDate] as const)
@@ -61,8 +64,13 @@ const isConflictDialogOpen = ref(false)
 const journalEditor = ref<HTMLTextAreaElement | null>(null)
 const isMutationBlocked = computed(() => {
   if (account.status !== 'ready' || !account.context) return true
-  return account.context.write_state !== 'open'
+  return account.context.write_state !== 'open' || sync.writeFenceHeld
 })
+/** The old-epoch draft of this day a restore replaced: read-only, copied or discarded, never sent. */
+const quarantined = computed(() => journalDrafts.getQuarantined(props.challengeId, props.localDate))
+function discardQuarantined(): void {
+  journalDrafts.discardQuarantined(props.challengeId, props.localDate)
+}
 const validationError = computed(
   () => localValidationError.value ?? (record.value?.error?.kind === 'validation' ? record.value.error.message : null),
 )
@@ -233,6 +241,15 @@ async function saveJournal(): Promise<void> {
       </div>
       <span class="text-xs text-slate-500">Độc lập với Done và tiến độ</span>
     </div>
+
+    <QuarantinedDraftNotice
+      v-if="quarantined"
+      class="mt-4"
+      kind="journal"
+      :label="`ngày ${localDate}`"
+      :text="quarantined.text"
+      @discard="discardQuarantined"
+    />
 
     <p v-if="auth.status !== 'authenticated'" class="mt-4 text-sm text-rose-800" role="alert">
       Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.

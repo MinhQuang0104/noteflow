@@ -70,7 +70,7 @@ const editBaseVersion = ref<number>(1)
 const isMutationBlocked = computed(() => {
   if (account.status !== 'ready' || !account.context) return true
   if (account.context.write_state !== 'open') return true
-  return false
+  return sync.writeFenceHeld
 })
 
 const mutationBlockedReason = computed(() => {
@@ -80,6 +80,7 @@ const mutationBlockedReason = computed(() => {
   if (account.context.write_state !== 'open') {
     return `Tài khoản đang trong trạng thái tạm khóa ghi (${account.context.write_state}). Vui lòng chờ hoàn tất.`
   }
+  if (sync.writeFenceHeld) return sync.writeFenceReason
   return null
 })
 

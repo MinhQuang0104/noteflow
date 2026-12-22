@@ -93,7 +93,8 @@ test.describe('Story 6.2 — Kiểm tra backup trước khi nhập', () => {
     await expect(dialog.getByTestId('backup-import-count-events')).toHaveText('1')
     await expect(dialog.getByTestId('backup-import-warning')).toContainText('thay toàn bộ dữ liệu hiện tại')
     await expect(dialog.getByTestId('backup-import-warning')).toContainText('không gộp')
-    await expect(dialog.getByRole('button')).toHaveCount(1)
+    await expect(dialog.getByRole('button')).toHaveCount(2)
+    await expect(dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Hủy' })).toBeFocused()
 
     expect(dataState()).toEqual(before)
@@ -162,8 +163,14 @@ test.describe('Story 6.2 — Kiểm tra backup trước khi nhập', () => {
     const cancel = dialog.getByRole('button', { name: 'Hủy' })
     await expect(cancel).toBeFocused()
 
+    // Focus cycles between the two buttons and never leaves the dialog.
+    const replace = dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' })
+    await page.keyboard.press('Tab')
+    await expect(replace).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(cancel).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(replace).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(cancel).toBeFocused()
 
