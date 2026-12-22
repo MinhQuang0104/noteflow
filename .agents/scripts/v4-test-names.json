@@ -173,6 +173,7 @@
   "a chain entry with invalid budgets stops",
   "a chain merge conflict aborts the merge and parks the Story as CHAIN_MERGE_CONFLICT; the next Story still runs",
   "a chain-covered Story continues without an owner autopilot authorization and takes budgets from its chain entry",
+  "a changed file covered only by derived recipe coverage is accounted for (Story 5.3 A)",
   "a changed test file the verifier left soft is accounted for only by the recomputed soft predicate (Story 5.1 B)",
   "a checkout without scope-policy.json falls back to a strict policy: nothing is soft",
   "a child that ends at the usage limit is waited out until the stated reset, then rerun with a fresh child",
