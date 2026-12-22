@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.4",
+  "slice_id": "A",
+  "attempt_id": 4,
+  "previous_attempt_id": 3,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "ca1b9d59acb7211176935cb66011cacec10eeb19",
+  "checkpoint_commit": "41b24c6bd838a84b50d32d63f5589a4aa8864562",
+  "implementation_receipt_digest": "sha256:d2666475f7100ca6e303ad69a60dd28f942cf51ad078ff8c0dc9b2cd7364c563",
+  "rework_paths": [
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/today.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "60df7f8c-504c-470e-90ba-e7b0aaea2b19",
+    "prompt_digest": "sha256:b64d644be2275d0a2aa1b1b48eb2fc1c96bc5981ed1287d74a792bf91becfa51"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-3 and the invariant 'after a data epoch change no old-epoch retry, ACK or draft reaches the server' are not upheld for the Today Done and archive writers. reconcileBeforeWrite (sync.ts:582) runs reconcile(true), which can detect a new epoch, reset and refetch every owner query, clear epochResetPending and return allowed. TodayView.handleMarkDone reads the epoch only after that check (TodayView.vue:232), so it sends the new data_epoch with base_completion_version from the challenge object captured at click time in the old epoch. It also reuses currentState.commandId from a failed old-epoch attempt (line 194), because actionStates is cleared only on private-state reset (line 68), never on an epoch change, so 'Thử lại' replays an old-epoch command into the new epoch. ChallengeArchiveDialog.confirmArchive (line 134) likewise sends an archive confirmed in the old epoch, stamped with the new epoch. ChallengeWeekHistory already guards both cases (line 261 reuses a command only within the same epoch; line 270 refuses when the epoch changed during the preflight); TodayView and ChallengeArchiveDialog need the same: capture the epoch before reconcileBeforeWrite, refuse if it changed, and drop or regenerate the command ID of an old-epoch failed state. No test covers an epoch change during the preflight or a retry after an epoch change for these two writers.",
+      "paths": [
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/views/__tests__/today.spec.ts",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:1eb1538d0400549caef432bf3688f27fd42c3a98935a586dcb21ec43606005a5"
+}
