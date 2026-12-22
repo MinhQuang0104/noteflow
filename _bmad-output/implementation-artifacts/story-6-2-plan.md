@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:d0d50315e19239cc16fa08b7e0337b735285ed3c5b1be3398e9b0e9fa4451086
 sprint_key: 6-2-kiểm-tra-backup-trước-xác-nhận-import
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -169,9 +169,7 @@ human_approval:
   approved_commit: "f3b923210fcbbccecf1d8ff962d451355fb5cce8"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 6.2 execution plan
