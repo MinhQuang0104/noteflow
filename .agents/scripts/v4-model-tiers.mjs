@@ -2,8 +2,8 @@
 // Dependency-free so any script can import it. Judgement steps (implement, rework, AI review) run Opus; mechanical
 // steps (verify, finalize) and the Claude worker run Sonnet. `claude -p --restricted` ignores user settings, so the
 // effort is always passed explicitly with --effort.
-export const OPUS_MODEL = 'claude-opus-5-5'
-export const SONNET_MODEL = 'claude-sonnet-5-5'
+export const OPUS_MODEL = 'claude-opus-5-6'
+export const SONNET_MODEL = 'claude-sonnet-5-6'
 export const EFFORT_LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max'])
 
 const tier = (model, effort = 'medium') => Object.freeze({ model, effort })

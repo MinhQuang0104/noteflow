@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SONNET_MODEL } from './v4-model-tiers.mjs'
 import { AI_REVIEW_EFFORT, AI_REVIEW_MODEL, buildReviewPrompt, parseVerdict, runAiReview } from './v4-ai-reviewer.mjs'
 import { buildLeadPayload, attachPreview } from './lead-payload.mjs'
 import { validateReceipt } from './check-artifact-contract.mjs'
@@ -466,8 +467,8 @@ test('the launcher names the unchanged files, flags an unexplained new finding a
 
 // Claude Code can switch models by itself: only a run of exactly the requested model may be approved.
 for (const [name, modelUsage, ranText] of [
-  ['another model ran', { 'claude-sonnet-5-5': { canonicalModel: 'claude-sonnet-5-5' } }, /ran claude-sonnet-5-5/],
-  ['two models ran', { [AI_REVIEW_MODEL]: { canonicalModel: AI_REVIEW_MODEL }, 'claude-sonnet-5-5': {} }, /ran claude-opus-5-5, claude-sonnet-5-5/],
+  ['another model ran', { [SONNET_MODEL]: { canonicalModel: SONNET_MODEL } }, new RegExp(`ran ${SONNET_MODEL}`)],
+  ['two models ran', { [AI_REVIEW_MODEL]: { canonicalModel: AI_REVIEW_MODEL }, [SONNET_MODEL]: {} }, new RegExp(`ran ${AI_REVIEW_MODEL}, ${SONNET_MODEL}`)],
   ['modelUsage is empty', {}, /modelUsage missing/],
   ['modelUsage is missing', null, /modelUsage missing/]
 ]) {
@@ -495,7 +496,7 @@ test('the reviewer names the canonical model when the modelUsage key is an alias
   const g = pendingReview({ authorization: () => ({}) })
   try {
     const changes = verdictLine(g.result.pending, { judgment: 'CHANGES_REQUIRED', findings: [{ id: 'F-1', class: 'VALID', summary: 's', paths: ['src/feature.txt'] }] })
-    const result = runAiReview(options(g), fakeDeps(g, { text: changes, modelUsage: { 'claude-sonnet-5-5': {} } }))
+    const result = runAiReview(options(g), fakeDeps(g, { text: changes, modelUsage: { [SONNET_MODEL]: {} } }))
     assert.equal(result.status, 'MODEL_MISMATCH', JSON.stringify(result))
   } finally { g.cleanup() }
 })

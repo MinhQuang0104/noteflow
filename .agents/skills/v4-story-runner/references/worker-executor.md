@@ -1,6 +1,6 @@
 # Worker executor reference
 
-Load only when the validated current slice declares a worker executor: `executor: claude` (a Claude Code worker, `claude-sonnet-5-5` at effort `medium`, the default for new Plans since 2026-12-12). Existing Plans may still declare `executor: agy`: that value is read and validated, but the Antigravity launch guidance is retired (`docs/agent-architecture/archive/agy-transport.md`), so a Lead delivers such a slice the way step 4 describes for `claude`, or asks the owner to switch the executor. Reason codes keep their `AGY_` prefix for either executor, because old receipts carry them.
+Load only when the validated current slice declares a worker executor: `executor: claude` (a Claude Code worker, `claude-sonnet-5-6` at effort `medium`, the default for new Plans since 2026-12-12). Existing Plans may still declare `executor: agy`: that value is read and validated, but the Antigravity launch guidance is retired (`docs/agent-architecture/archive/agy-transport.md`), so a Lead delivers such a slice the way step 4 describes for `claude`, or asks the owner to switch the executor. Reason codes keep their `AGY_` prefix for either executor, because old receipts carry them.
 
 ## Bounded delivery
 

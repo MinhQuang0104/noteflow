@@ -33,7 +33,7 @@ Roles:
 |---|---|---|
 | Owner | the human | Product intent (BMAD), autopilot authorization, Human Gate, `complete_story`, takeover, conflicts |
 | Lead | Codex or Claude, mixable per Story, switchable mid-Story | Routing, context compile, scope gate, checkpoints, verification, review, integration command |
-| Worker | Claude Code worker (`claude-sonnet-5-5`, effort medium) via Orca terminal, since 2026-12-12; Antigravity (AGY) kept for existing `executor: agy` Plans | Implementing one `executor: claude` (or `agy`) slice inside its contract; never commits, never accepts |
+| Worker | Claude Code worker (`claude-sonnet-5-6`, effort medium) via Orca terminal, since 2026-12-12; Antigravity (AGY) kept for existing `executor: agy` Plans | Implementing one `executor: claude` (or `agy`) slice inside its contract; never commits, never accepts |
 | Orca | desktop orchestrator | Worktrees, terminals, task/dispatch messaging to the worker |
 | Overnight driver | `v4-overnight.mjs run --chain` plus one headless `claude -p` child per action | Replaces the owner typing "continue" between autopilot steps; heartbeat, night tripwire, morning report; never runs owner operations, never integrates, never pushes |
 
@@ -93,8 +93,8 @@ Human Gate moves to the morning (`complete_story`, `record-complete`), and
 `revoke` are the owner's undo and kill switch.
 
 Model tiers: the one table of model and effort per step is `MODEL_TIERS` in
-`.agents/scripts/v4-model-tiers.mjs` (implement, rework and AI review on Opus 5.5; verify, finalize and
-the Claude worker on Sonnet 5.5; every effort `medium`). Child sessions and the AI reviewer pass both
+`.agents/scripts/v4-model-tiers.mjs` (implement, rework and AI review on Opus 5.6; verify, finalize and
+the Claude worker on Sonnet 5.6; every effort `medium`). Child sessions and the AI reviewer pass both
 `--model` and `--effort` explicitly, because `claude -p --restricted` ignores user settings; the Claude
 worker's launch command takes them from the same table. `ctx.childModels` overrides the model of a
 known kind. Claude Code can switch models by itself, so the reports record the effort and the models
@@ -354,6 +354,7 @@ Boundaries:
 | 2026-12-19 | Loosening P6c (design only, no code change): shrink the finalization/recovery stack (4,713 LOC in 11 files) to about 2,850 by deriving state from git and the committed Plan instead of replaying journals; six steps, hard lines unchanged | `v4-loosen-p6c-design.md` |
 | 2026-12-19 | Child brief reads control-plane docs from the kernel checkout when `kernel` is given; new `RULE_SOFT_SCOPE` (soft globs and flagged risks from the kernel policy; flagged slice: soft admission off); `render` CLI command | chain brief fix |
 | 2026-12-19 | Loosening P6b: queue mode of `v4-overnight.mjs` removed (owner Q2); `v4-finalization-contract.mjs` merged into `finalization-contract.mjs`, `v4-child-view.mjs` into `v4-child-stream.mjs` (`node v4-child-stream.mjs view <file>`), `v4-model-tiers.mjs` into `v4-child-brief.mjs` (split out again as the model and effort table, 2026-12-22); `agy-executor.md` is now `worker-executor.md`, `agy-transport.md` archived, `AgyScopeGateError`/`inspectAgyScope` renamed to worker names (emitted `AGY_SCOPE_*` reasons kept for old receipts); `executor: agy` Plans are still read | `v4-loosen-design.md` §P6 |
+| 2026-12-22 | D2 amended: children, the AI reviewer and the Claude worker move from Opus/Sonnet 5.5 to Opus 5.6 (`claude-opus-5-6`) and Sonnet 5.6 (`claude-sonnet-5-6`), effort `medium`; prices unchanged; one table in `v4-model-tiers.mjs`; the implement step is measured on the next real Story and a step returns to 5.5 if it misses defects, needs more rework or costs over 25% more | `v4-auto-design.md` D2 amendment (2026-12-22) |
 
 ## 7. Current state and known gaps
 
