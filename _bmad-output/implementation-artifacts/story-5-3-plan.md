@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:6702ae64c648f8caceba6beb62e89723c2aa0c90de1ab4fb17c1b584e82378b8
 sprint_key: 5-3-hiển-thị-challenge-done-trên-lịch
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -149,9 +149,7 @@ human_approval:
   approved_commit: "11a77252a937d91c6985a9e0275ca4a1f3373a2d"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 5.3 execution plan
