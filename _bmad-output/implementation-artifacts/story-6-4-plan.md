@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [concurrency, idempotency]
     scope:
-      paths: [frontend/src/stores/sync.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts]
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/EventDeleteDialog.vue, frontend/src/components/__tests__/EventDeleteDialog.spec.ts, frontend/src/components/NoteSearchOverlay.vue, frontend/src/components/__tests__/NoteSearchOverlay.spec.ts, frontend/src/api/notes.ts, frontend/src/api/__tests__/notes.spec.ts, frontend/src/views/NotesView.vue]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -125,3 +125,15 @@ e2e helper after Story 6.3; it adds no endpoint or contract change.
 
 No feature map is added: the slices are verified by the obligations above, and
 any changed path outside a recipe is disclosed at finalization as before.
+
+Lead Plan maintenance 1 (night chain, 2026-12-22, slice A rework attempt 2):
+the AI review of slice A found two VALID gaps that live outside the stores.
+F-1: event create, update and delete (EventFormDialog.vue, EventDeleteDialog.vue)
+and notebook create, rename and delete (NotesView.vue) send without the write
+check while the fence is held or the outcome is unknown. F-2: note search
+results live in NoteSearchOverlay.vue through createLatestNoteSearch
+(api/notes.ts), so the ['note-search'] root in sync.ts never clears them after
+an epoch change. Slice A's concurrency flag disables soft admission, so these
+files and their specs are added to slice A's scope. NotesView.vue is shared
+with slice B: slice A only adds the write check to the notebook actions, slice
+B keeps its UI work there. No acceptance criterion changes.
