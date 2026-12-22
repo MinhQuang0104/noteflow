@@ -25,7 +25,7 @@ risk:
   flags: [security, migration, destructive, concurrency, idempotency, public_contract]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -43,6 +43,14 @@ slices:
       - BackupRestoreConcurrencyTest proves a product write that holds the account lock finishes before the fence is set, a write that arrives while the fence is set is refused with write_fence_active and changes nothing, a second restore while one is pending is refused, and two starts with the same operation ID leave one operation
       - BackupImportReconciliationTest proves a pending operation with a live lease stays pending, an expired one is marked failed (restore_interrupted) and the fence reopened only after the account lock is taken and the operation re-read as pending, reconciliation waits while a replacement holds the lock and then sees succeeded, and a late replacement whose operation was reconciled stops without writing
       - BackupRoundTripTest exports a seeded dataset (notebooks, notes, active and archived challenges with target changes, Done, undone and journal-only records, events crossing midnight, a non-default timezone), restores it over a different dataset, exports again and proves the data section and payload_sha256 are identical, and that challenge progress, current, longest and archived streaks, the week history, the event day range and note search return the same results as before
+    baseline_commit: e62c1f46a2ebfe4ddbb4cb32257755d2b069753f
+    checkpoint_commit: 3fc73b875f4d0488c926616be5e5c94fc75f7e8a
+    subject_digest: sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30
+    changed_paths_sha256: sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-6-3/A-implementation.json
+        digest: sha256:c145c2ccd7c4dfa471dae10a75b2491007c6695d12b4cc492cecc9ba1eb09e86
   - id: B
     status: pending
     task_refs: [T-4]
@@ -67,7 +75,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
