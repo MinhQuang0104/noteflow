@@ -83,5 +83,5 @@ development_status:
   6-1-xuất-backup-đầy-đủ-và-nhất-quán: review
   6-2-kiểm-tra-backup-trước-xác-nhận-import: review
   6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: review
-  6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: ready-for-dev
+  6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: in-progress
   epic-6-retrospective: optional

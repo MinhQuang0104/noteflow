@@ -1,7 +1,7 @@
 ---
 story_id: "6.4"
 title: Khóa ghi và phục hồi sau kết quả import chưa rõ
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 6.4: Khóa ghi và phục hồi sau kết quả import chưa rõ
