@@ -9,7 +9,7 @@
     "frontend/src/api/__tests__/challenges.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/api/schema.generated.ts": "50f0f8dcc9a50abc254d6704c8a9cb4892fce058",
+    "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8",
     "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
     "frontend/src/api/__tests__/challenges.spec.ts": "f1d30d9040dd1f120e89b918d6aa2c28ab876592"
   }

@@ -26,7 +26,7 @@
     "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
     "frontend/src/stores/sync.ts": "f6c69076e71b496d59ba91aa0f1ce91b10766e0b",
-    "contracts/openapi.yaml": "aefe6f55d473c7f9bdf0047d801e535c80bb7b04",
-    "frontend/src/api/schema.generated.ts": "50f0f8dcc9a50abc254d6704c8a9cb4892fce058"
+    "contracts/openapi.yaml": "bb2bf0d5fb1a5861ae5d7eba9454451f0837f768",
+    "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8"
   }
 }

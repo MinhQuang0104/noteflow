@@ -11,6 +11,6 @@
   "anchor_blobs": {
     "frontend/src/router/index.ts": "b94bee6ca125040ec8352c91d8b67ccf71b9939f",
     "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
-    "tests/e2e/helpers/db-helper.php": "4ecfd818ecd3e55bebf55eaeddeaaa54a4b2f709"
+    "tests/e2e/helpers/db-helper.php": "fef4ed364d367955b31b50a99bf993185c26d82a"
   }
 }
