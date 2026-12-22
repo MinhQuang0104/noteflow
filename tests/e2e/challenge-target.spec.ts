@@ -99,6 +99,7 @@ test.describe('Story 3.5 — Lên lịch thay đổi target (real backend)', () 
     await page.locator('#archive-dialog-confirm').click()
     await expect(page.locator('[data-testid="challenge-archived-label"]')).toBeVisible()
     await expect(page.locator('#challenge-target-editor')).toHaveCount(0)
+    await page.waitForLoadState('networkidle')
 
     const progressPromise = page.waitForResponse(
       (res) => res.url().endsWith('/progress') && res.request().method() === 'GET' && res.status() === 200,
