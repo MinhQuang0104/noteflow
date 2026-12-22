@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { frontmatter } from './check-story-plan.mjs'
 import { loadBranching } from './branching.mjs'
 import { CHAIN_AUTHORIZATION_PATH, CHAIN_REVOCATIONS_PATH } from './v4-chain-authorization.mjs'
+import { MODEL_TIERS } from './v4-model-tiers.mjs'
 import { captureBaseline, baselineViolations, humanEvidence } from './v4-overnight.mjs'
 import { DEFAULT_STORIES, NOW, PLAN, cont, gate, implement, leaveWip, ok, planText, review, sh, timeStop, world, writeHandoff } from './v4-overnight-chain.fixture.mjs'
 import { reviewPrepPrompt, addCost, costsByKind, detectUsageLimit, renderChainReport, runChain, usageWaitMs } from './v4-overnight-chain.mjs'
@@ -139,9 +140,16 @@ test('chain run records the reviewer cost next to the child cost in the report',
   assert.ok(stats.sessions.some(item => item.kind === 'reviewer' && item.step === 'ai-review/A'))
   // Model tiers: implement on Opus, verify prep on Sonnet, the reviewer session records its own model.
   const modelOf = (command, call) => call.args[call.args.indexOf('--model') + 1]
-  assert.deepEqual(w.calls.filter(call => call.command === 'claude').map(call => modelOf('claude', call)), ['claude-opus-5-5', 'claude-sonnet-5-5'])
-  assert.deepEqual(stats.sessions.map(item => [item.step, item.model]), [['implement_slice', 'claude-opus-5-5'], ['verify_slice/A', 'claude-sonnet-5-5'], ['ai-review/A', 'claude-opus-5-5']])
-  assert.equal(w.reviewerCalls[0].args[w.reviewerCalls[0].args.indexOf('--model') + 1], 'claude-opus-5-5')
+  const T = MODEL_TIERS
+  const flag = (call, name) => call.args[call.args.indexOf(name) + 1]
+  assert.deepEqual(w.calls.filter(call => call.command === 'claude').map(call => modelOf('claude', call)), [T.implement_slice.model, T.verify_slice.model])
+  assert.deepEqual(w.calls.filter(call => call.command === 'claude').map(call => flag(call, '--effort')), [T.implement_slice.effort, T.verify_slice.effort])
+  assert.deepEqual(stats.sessions.map(item => [item.step, item.model, item.effort]), [['implement_slice', T.implement_slice.model, T.implement_slice.effort], ['verify_slice/A', T.verify_slice.model, T.verify_slice.effort], ['ai-review/A', T.ai_review.model, T.ai_review.effort]])
+  // The actual models that ran come from modelUsage of the child JSON; the reviewer's from its own result (null when unreported).
+  assert.deepEqual(stats.sessions.slice(0, 2).map(item => item.models), [[T.implement_slice.model], [T.verify_slice.model]])
+  assert.equal(stats.sessions.some(item => item.model_mismatch), false)
+  assert.equal(flag(w.reviewerCalls[0], '--model'), T.ai_review.model)
+  assert.equal(flag(w.reviewerCalls[0], '--effort'), T.ai_review.effort)
 })
 
 test('driver tools run the driver copy, every kernel command the canonical chain kernel by absolute path, both with cwd = the Story worktree', t => {
@@ -170,6 +178,21 @@ test('driver tools run the driver copy, every kernel command the canonical chain
   }
   for (const call of kernel) assert.equal(path.isAbsolute(call.args[0]), true)
   assert.ok(kernel.some(call => call.cwd && path.resolve(call.cwd) === worktree && path.basename(call.args[0]) === 'story-registry.mjs'))
+})
+
+test('AI review: a MODEL_MISMATCH parks the Story for the owner at once, without a retry, a rework or a recorded review', t => {
+  const w = world(t, { stories: [DEFAULT_STORIES[0]] })
+  w.statuses('9.1', review())
+  w.script.children.push({ effect: writeHandoff('9.1', 'A') })
+  w.script.reviewers.push({ status: 'MODEL_MISMATCH', reasons: ['requested claude-opus-5-5, ran claude-sonnet-5-5'], requested_model: 'claude-opus-5-5', models: ['claude-sonnet-5-5'], cost_usd: 0.4 }, { status: 'RECORDED', reasons: [], verdict: 'APPROVE' })
+  w.run()
+  assert.equal(w.story('9.1').outcome, 'PARKED')
+  assert.deepEqual(w.story('9.1').stop.reasons, ['AI_REVIEW_MODEL_MISMATCH', 'requested claude-opus-5-5, ran claude-sonnet-5-5'])
+  assert.equal(w.reviewerCalls.length, 1)
+  assert.equal(w.runner.length, 0)
+  const session = w.story('9.1').stats.sessions.find(item => item.kind === 'reviewer')
+  assert.deepEqual([session.model_mismatch, session.models], [true, ['claude-sonnet-5-5']])
+  assert.match(readFileSync(path.join(w.dir, 'report.md'), 'utf8'), /## Model mismatch[\s\S]*ai-review\/A: requested .*ran claude-sonnet-5-5/)
 })
 
 test('AI review: an invalid verdict is retried once and then parks the Story; a needs-human finding parks at once', t => {

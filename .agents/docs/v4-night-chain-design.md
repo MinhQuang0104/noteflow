@@ -154,6 +154,14 @@ that lists the Story:
   memory of the implementation session. Input: the verify handoff (pending
   review, checkpoint, exact diff, Plan obligations, check logs). Output: a
   structured verdict (`APPROVE`, `CHANGES_REQUIRED` with classified findings).
+  The model and effort come from the table in `v4-model-tiers.mjs`; the launcher
+  passes both explicitly (`--model`, `--effort`). Claude Code can switch models
+  by itself, so after a parsed result the launcher compares the models in
+  `modelUsage` (`canonicalModel`, else the key) with the requested one. If
+  `modelUsage` is missing or empty, or any other model ran, it stops with
+  `MODEL_MISMATCH` (requested and actual models in the reason): nothing is
+  recorded, no verdict is returned, no rework starts, and the driver parks the
+  Story for the owner as `AI_REVIEW_MODEL_MISMATCH` without a retry.
   Its prompt is adversarial: for every acceptance criterion it must name a test
   that asserts the outcome, not only that a check ran (the 4.1 run 6 and
   F-42B-3 misses).

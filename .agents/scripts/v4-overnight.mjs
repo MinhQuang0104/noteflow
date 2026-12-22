@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules, modelFor } from './v4-child-brief.mjs'
+import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules } from './v4-child-brief.mjs'
+import { effortFor, modelFor, modelsThatRan } from './v4-model-tiers.mjs'
 import { runStreamed, showChild } from './v4-child-stream.mjs'
 
 import { frontmatter } from './check-story-plan.mjs'
@@ -287,9 +288,10 @@ export function generateChildSettings(template, kernel) {
 // `kind` (or a `kind/slice` label) picks the model from the shared tier table.
 export function launchChild(ctx, runDir, story, prompt, index, kind, label = kind) {
   const model = modelFor(kind, ctx.childModels)
+  const effort = effortFor(kind)
   const settingsFile = path.join(runDir, 'settings.json')
   writeJson(settingsFile, generateChildSettings(readJson(path.join(ctx.root, SETTINGS)), kernelDir(ctx)))
-  const args = ['-p', '--model', model, '--restricted', '--tools', CHILD_TOOLS, '--settings', settingsFile,
+  const args = ['-p', '--model', model, '--effort', effort, '--restricted', '--tools', CHILD_TOOLS, '--settings', settingsFile,
     '--strict-mcp-config', '--permission-prompts', 'none', '--output-format', 'json']
   if (story.checks?.length) args.push('--allowedTools', ...story.checks.map(check => `Bash(${check})`))
   const options = { cwd: story.worktree, input: prompt, timeoutMs: ctx.childTimeoutMs }
@@ -302,7 +304,9 @@ export function launchChild(ctx, runDir, story, prompt, index, kind, label = kin
   writeFileSync(path.join(runDir, `child-${index}-${story.id}.json`), result.stdout || result.stderr || '')
   let parsed = null
   try { parsed = JSON.parse(result.stdout) } catch {}
-  const summary = { model, exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
+  // Recorded, not enforced: a child that ran on another model is only reported.
+  const models = modelsThatRan(parsed)
+  const summary = { model, effort, models, ...(models && models.some(item => item !== model) ? { model_mismatch: true } : {}), exit: result.status, error: result.error, ...childResult(parsed?.result ?? result.stdout),
     // Claude's own end reason ('completed' on a normal finish, e.g. 'api_error' on a usage limit).
     terminal_reason: parsed?.terminal_reason ?? (parsed ? null : result.error ?? 'NO_JSON_OUTPUT'),
     denials: (parsed?.permission_denials ?? []).map(item => item.tool_input?.command ?? item.tool_input?.file_path ?? item.tool_name) }
@@ -344,7 +348,7 @@ export function renderRunSummary(report) {
       : stop.ownerAction ?? (stop.kind === 'HUMAN_STOP' ? 'resume Story after the human stop' : null)
     if (todo) lines.push(`  owner: ${String(todo).slice(0, 220)}`)
     const sessions = story.stats?.sessions ?? []
-    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step}${item.model ? ` [${item.model}]` : ''} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
+    if (sessions.length) lines.push(`  cost: ${sessions.slice(0, 12).map(item => `${item.kind}/${item.step}${item.model ? ` [${item.model}${item.effort ? `, ${item.effort}` : ''}${item.model_mismatch ? `; MODEL MISMATCH, ran ${(item.models ?? ['unknown']).join('+')}` : ''}]` : ''} ${usd(item.usd)}`).join(', ')}${sessions.length > 12 ? `, +${sessions.length - 12} more` : ''}`)
     total += Number(story.stats?.costUsd) || 0
     if (sessions.some(item => item.usd !== null && item.usd !== undefined) || Number(story.stats?.costUsd) > 0) recorded = true
     if (story.stats?.costs?.worker?.status === 'UNKNOWN') unknownWorker.push(`${story.id} (${story.stats.costs.worker.slices} slice(s))`)

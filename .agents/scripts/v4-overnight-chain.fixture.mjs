@@ -90,7 +90,8 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
       child.effect?.(w, options.cwd)
       if (child.raw !== undefined) return child.raw
       return ok(JSON.stringify({ result: `work\nOVERNIGHT_RESULT ${child.status ?? 'DONE'} ${child.reason ?? 'ok'}`, permission_denials: [], terminal_reason: child.terminal_reason ?? 'completed',
-        total_cost_usd: child.cost ?? 0.5, session_id: 's' }))
+        total_cost_usd: child.cost ?? 0.5, session_id: 's',
+        ...(child.modelUsage === null ? {} : { modelUsage: child.modelUsage ?? { [args[args.indexOf('--model') + 1]]: { canonicalModel: args[args.indexOf('--model') + 1] } } }) }))
     }
     if (command === process.execPath) {
       const [scriptPath, ...rest] = args
