@@ -44,7 +44,7 @@ directory, rechecks freshness, writes only the Story/Plan/sprint lifecycle
 projection, verifies the exact staged set, and commits it. Success returns
 `STARTED`, leaves every slice pending, and persists
 `next_action: implement_slice:<current>`. It must stop there; it does not
-implement the successor, create evidence, alter V3 runtime state, or grant
+implement the successor, create evidence, alter other runtime state, or grant
 completion approval.
 
 If a write, stage, hook, or commit fails, preserve files, index, HEAD, journal,

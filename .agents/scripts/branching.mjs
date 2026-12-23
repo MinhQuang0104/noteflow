@@ -21,7 +21,7 @@ export function validateBranching(config) {
   const fail = () => { throw new Error('BRANCHING_INVALID') }
   if (!config || typeof config !== 'object' || Array.isArray(config) || config.schema !== 'branching-v1') fail()
   const keys = ['schema', 'integrationBranch', 'candidateBranch', 'releaseBranch', 'storyPrefix', 'legacyStoryPrefixes', 'workPrefixes', 'hotfixPrefix']
-  // Night chain: `chainBranch` and `promotePrefix` are optional so older configs stay valid, but come as a pair.
+  // Optional: a long-lived stacking branch and the prefix of its PR branches. They come as a pair.
   const optional = ['chainBranch', 'promotePrefix']
   if (Object.keys(config).some(key => !keys.includes(key) && !optional.includes(key)) || keys.some(key => config[key] === undefined)) fail()
   const { integrationBranch, candidateBranch, releaseBranch, storyPrefix, legacyStoryPrefixes, workPrefixes, hotfixPrefix } = config
@@ -73,8 +73,8 @@ export function branchKind(config, name) {
   return { kind: 'unknown' }
 }
 
-// develop <- Story/work branches and the main back-merge; main <- develop promotion and the
-// prod back-merge after a hotfix; prod <- main release and hotfix branches.
+// develop <- story/feature and work branches and the main back-merge; main <- develop promotion
+// and the prod back-merge after a hotfix; prod <- main release and hotfix branches.
 const INTO = {
   integration: [new Set(['story', 'legacy-story', 'work', 'candidate', 'promote']), 'HEAD_NOT_ALLOWED_INTO_INTEGRATION'],
   candidate: [new Set(['integration', 'release']), 'HEAD_NOT_ALLOWED_INTO_CANDIDATE'],

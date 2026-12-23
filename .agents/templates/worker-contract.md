@@ -19,7 +19,7 @@
   dry-run by the Lead at the dispatch base, with its observed exit code>
 - Escalation conditions: <ambiguity, scope conflict, missing dependency, repeated failure>
 - Report protocol: `.agents/schemas/worker-report.schema.json`, schemaVersion 1;
-  follow V3 policy's structured worker evidence producer/ingestion boundary.
+  follow the structured worker evidence producer/ingestion boundary.
 - Report locations: <assigned verified worktree path> ->
   <canonical run directory>/workers/<task-id>/report-attempt-<N>.json
 - Artifact root mapping: <worker artifact directory> -> <canonical run directory>;

@@ -17,7 +17,7 @@ Plan's lifecycle onto sprint status: it alone may edit the Story Plan and sprint
 status, stage those two paths, and commit them in one commit. It refuses
 `review → done` and never writes or changes `human_approval`.
 It must preserve all normative Story content, receipts, product files, and the
-V3 pointer. A successful invocation persists one explicit next action and
+runtime pointer. A successful invocation persists one explicit next action and
 stops. It never infers Human approval, enables `review_slice`, or performs the
 successor action.
 
@@ -26,7 +26,7 @@ journal and request separately authorized recovery. Do not reset, clean, stash,
 delete locks, or silently take over another transaction.
 
 The Runner and this direct helper share one lifecycle transaction boundary:
-admission checks the IDLE canonical V3 pointer, Story-owned checkout, expected
+admission checks the IDLE canonical runtime pointer, Story-owned checkout, expected
 HEAD, and scope before writes; the helper then uses the common Git directory's
 Story/action lock and appends the journal before changing the projections. A
 foreign lock is reported as `BLOCKED` (CLI exit code `3`) and remains intact.

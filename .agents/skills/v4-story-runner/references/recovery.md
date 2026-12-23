@@ -22,7 +22,7 @@ action, not a background reconciler and not a continuation inferred from chat.
 Auto-retire applies only when the journal is `RECOVERY_REQUIRED` with `SUCCESSOR_PROJECTION_MISMATCH`, has no metadata
 commit, no metadata hashes, no staged paths, no implementation paths, an empty initial inventory, a `resume_phase` of
 `LOCK_ACQUIRED`/`METADATA_PREPARED` or none, HEAD equals its expected head and checkpoint, the metadata files equal the
-checkpoint blobs, the worktree and index are clean, and the V3 pointer is IDLE. Any written effect or dirty path, a foreign
+checkpoint blobs, the worktree and index are clean, and the runtime pointer is IDLE. Any written effect or dirty path, a foreign
 lock, or any other journal keeps the old behaviour (blocked, or resume with recovery authorization). An interrupted
 archive step is finished by the next attempt. A retired transaction ID is terminal.
 

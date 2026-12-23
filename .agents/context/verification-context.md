@@ -14,4 +14,4 @@ Only enabled registry entries are auto-loadable; duplicate/invalid/missing mappi
 
 For escalated changes run `prepare-change-evidence.mjs --comparison <working-tree-vs-HEAD|explicit-pair> --path <path>` with repeated paths; explicit pairs require `--base`/`--head`. Budgets: ≤4 paths, ≤6 hunks/path, ≤240 diff lines/unit. `SPLIT_REQUIRED`, `UNSUPPORTED`, `INVALID_INPUT`, and `ERROR` need disposition. Review producer evidence and actual delta with complete mechanically validated coverage; do not reconstruct a manual patch or whole state.
 
-Root `AGENTS.md` governs completion. Load V3 policy only for an affected V3 gate or lifecycle boundary.
+Root `AGENTS.md` governs completion. Load L2 policy only for an affected gate or lifecycle boundary.

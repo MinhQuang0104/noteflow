@@ -2,6 +2,11 @@
   "schema": "heavy-tests-v1",
   "cpuShare": 0.5,
   "queueTimeoutMinutes": 60,
+  "entryCommands": [
+    "\\blocal\\.ps1[\"']?\\s+(test|e2e)(?![\\w-])",
+    "\\bnpm(\\.cmd)?\\s+(run\\s+)?test:v4\\b",
+    "\\bnpm(\\.cmd)?\\s.*--prefix\\s+\\S*tests\\/e2e\\s.*\\btest\\b"
+  ],
   "profiles": {
     "v4": {
       "cwd": ".",

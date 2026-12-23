@@ -1,6 +1,6 @@
 # V4 Story artifact contract (schema v2)
 
-This contract is implemented by [`check-artifact-contract.mjs`](../scripts/check-artifact-contract.mjs) and its [fixtures](../scripts/fixtures/artifact-contract). Read-only helpers accept schema-v1 Plans and separated schema-v2 Plans. Schema v1 remains supported during migration, while schema v2 carries the V4 Lite finalization/Human-Gate state. A Plan uses one schema only.
+This contract is implemented by [`check-artifact-contract.mjs`](../scripts/check-artifact-contract.mjs). Read-only helpers accept schema-v1 Plans and separated schema-v2 Plans. Schema v1 remains supported during migration, while schema v2 carries the finalization/Human-Gate state. A Plan uses one schema only.
 
 ## Authority
 
@@ -35,7 +35,7 @@ The Story owns Tasks/Subtasks; the Plan only maps them to implementation slices.
 
 A slice may declare `executor: lead`, `executor: claude` or `executor: agy`; omission means `lead`. A worker slice (`claude` or `agy`) must declare a non-empty normalized `scope.paths` allowlist containing no authority paths (`AGENTS.md`, `CLAUDE.md`, `.agents/`, `.agent-state/`, `.orca-contract/`, or `_bmad-output/implementation-artifacts/`) and a non-empty `verification_obligations` list. In schema v2, `scope` on any slice is only `{paths: [...]}`; another shape is `MIXED_SCHEMA_PLAN`, and a lead slice's entries must be non-empty and normalized (`SLICE_SCOPE_INVALID`) but are not subject to the AGY authority-path or verification checks. A file entry is an authority path only when it is, or lies inside, one of those paths.
 
-When planning `scope.paths`, search the existing tests for assertions on what the slice changes (a table's exact column list, a response shape, a UI selector or text) and add each such test to the slice that changes it. An unscoped test that must change stops the slice at implementation (Story 4.2 run 1: `NotebookPersistenceTest` asserted the exact `notes` columns).
+When planning `scope.paths`, search the existing tests for assertions on what the slice changes (a table's exact column list, a response shape, a UI selector or text) and add each such test to the slice that changes it. An unscoped test that must change stops the slice at implementation.
 
 ## Receipt binding and implementation checkpoint durability
 
@@ -138,7 +138,7 @@ The Lead records the actual planning decision and maps all Story dependencies; a
 
 `start-story.mjs check <id> --expected-head <sha>` is read-only. `apply` additionally requires its `--fingerprint <sha256:digest>`. It accepts matching backlog/ready-for-dev Story/Plan/sprint projections with execution ready-for-dev, fresh pending slices and no execution/completion evidence; no blockers/questions; committed artifacts, complete inventory and canonical IDLE. Exact unrelated untracked files may be passed with repeated `--exclude-unrelated`; tracked changes and lifecycle artifact exclusions fail closed.
 
-An exclusive `v4-start-story.lock` in the Git common directory serializes start transactions. It is a transaction identity, never V3 ownership/runtime state. Successful apply commits only Story, Plan and sprint, sets all lifecycle projections and execution to in-progress, and persists `implement_slice:<current>`. It may activate the parent Epic in that same sprint file. It returns `STARTED` without executing the successor. Multi-file writes are recoverable, not filesystem-atomic as a set: interrupted writes/staging/commit retain the lock and partial state and return `RECOVERY_REQUIRED`; no automatic rollback or lock deletion occurs after mutation failure. A leftover lock blocks a new start pending explicit recovery. Existing reconciliation and Human Gate contracts are unchanged.
+An exclusive `v4-start-story.lock` in the Git common directory serializes start transactions. It is a transaction identity, never worker ownership or runtime state. Successful apply commits only Story, Plan and sprint, sets all lifecycle projections and execution to in-progress, and persists `implement_slice:<current>`. It may activate the parent Epic in that same sprint file. It returns `STARTED` without executing the successor. Multi-file writes are recoverable, not filesystem-atomic as a set: interrupted writes/staging/commit retain the lock and partial state and return `RECOVERY_REQUIRED`; no automatic rollback or lock deletion occurs after mutation failure. A leftover lock blocks a new start pending explicit recovery. Existing reconciliation and Human Gate contracts are unchanged.
 
 ## Finalization readiness (V4 Lite)
 

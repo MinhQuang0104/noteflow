@@ -24,7 +24,7 @@ lifecycle projection, and sprint Story entry. The transaction ends at
 `next_action: complete_story`, and returns `HUMAN_GATE_REQUIRED`.
 
 The Runner and this direct helper use the same lifecycle transaction contract:
-before any write, admit only an IDLE canonical V3 pointer, the Story-owned
+before any write, admit only an IDLE canonical runtime pointer, the Story-owned
 checkout, the expected HEAD, and a clean scope. They acquire the shared
 common-Git-directory Story/action lock and append an on-disk lifecycle journal
 before mutating files. A foreign lock returns `BLOCKED` and is never removed.
