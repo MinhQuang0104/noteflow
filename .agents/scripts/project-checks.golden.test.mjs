@@ -14,7 +14,8 @@ import { inferredResources } from './story-scope.mjs'
 // Golden output captured before the product commands moved to .agents/config/project-checks.json.
 // Re-capture only on a deliberate change: PROJECT_CHECKS_GOLDEN_WRITE=1 node --test <this file>.
 const GOLDEN = new URL('./fixtures/project-checks-golden.json', import.meta.url)
-const KERNEL = '/kit/.agents/scripts'
+// Absolute on every platform (a drive path on Windows), so one replacement makes the output portable.
+const KERNEL = path.resolve('/kit/.agents/scripts').replace(/\\/g, '/')
 // A rule export may be a constant or a zero-argument function (the lazy form).
 const rule = (constant, lazy) => brief[constant] ?? brief[lazy]()
 

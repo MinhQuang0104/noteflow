@@ -57,7 +57,7 @@
       "Reply with at most 10 short summary lines, then the OVERNIGHT_RESULT line as the very last line. No long reports, no restating diffs, logs, JSON or receipt contents; the driver reads the files itself."
     ],
     "kernelFlagged": [
-      "Kernel scripts run from outside this worktree: write every kernel command as node /kit/.agents/scripts/<script>.mjs. Wherever a document shows node .agents/scripts/<script>.mjs, use that absolute path instead; the relative form is denied.",
+      "Kernel scripts run from outside this worktree: write every kernel command as node <kernel-root>/.agents/scripts/<script>.mjs. Wherever a document shows node .agents/scripts/<script>.mjs, use that absolute path instead; the relative form is denied.",
       "Never run owner operations, never integrate, push, commit by hand, or edit control-plane or BMAD files. If the action reaches a human or blocked stop, report it and stop.",
       "Permissions are a fixed allowlist with no prompts. Run exactly one command per Bash call: no ;, &&, || or pipes, and no echo $? (the exit code is reported to you). Use Read, Glob and Grep instead of cat, ls, find or head. Never redirect output with > or >>. The runner prints large JSON: for verify (and any runner command whose result you must keep) pass --result-out .agent-state/v4-scratch/<name>.json, which writes the full result there and prints only a compact summary. Never Read a whole result, receipt or report JSON or a tool-results file: use Grep, or Read with offset and limit, and read large source files in parts.",
       "Stay inside this worktree. Do not read the canonical checkout: the driver already checked its .agent-state pointer, and this worktree has none.",
