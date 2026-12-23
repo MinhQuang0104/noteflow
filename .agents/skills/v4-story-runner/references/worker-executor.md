@@ -13,7 +13,7 @@ Load only when the validated current slice declares a worker executor: `executor
    Keep its `contract_sha256` and `report_path`; the report path is under gitignored `.agent-state/v4-auto/` and never enters the scope. For `executor: claude` the result also carries `launch`: the per-attempt permission settings it wrote under the same gitignored worker directory and the exact `command` that starts the worker. The contract lists only the slice's tasks, ACs, scope, risk and verification obligations, and the builder also writes `.orca-contract/checks.json` (the indexed runnable checks) beside it; `move-worker-contract.mjs` archives both.
 4. Deliver through the loop operations in `references/claude-worker-transport.md`: create the terminal, wait for `tui-idle`, context-only dispatch with `--return-preamble`, then send one line instructing the worker to read the contract and wait with `orca orchestration check --wait --types worker_done,escalation,question`.
 5. After `worker_done`, run the mechanical gate with the contract digest:
-   `node .agents/scripts/check-worker-scope.mjs check --worktree <worktree> --base <sha> --allow <entry> --contract-sha256 <contract-sha256> --forbid-commits`, adding `--risk-flag <flag>` for every risk flag of the slice. Soft scope: an added or modified test file outside the slice scope that matches `.agents/config/scope-policy.json` (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`) is listed in `admitted` and does not fail the gate; a delete, a hard path (migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth, hot paths) or any path of a slice flagged auth, security, migration, destructive or concurrency still fails. Show the `admitted` paths to the reviewer.
+   `node .agents/scripts/check-worker-scope.mjs check --worktree <worktree> --base <sha> --allow <entry> --contract-sha256 <contract-sha256> --forbid-commits`, adding `--risk-flag <flag>` for every risk flag of the slice. Soft scope: an added or modified test file outside the slice scope that matches a `soft` glob of `.agents/config/scope-policy.json` is listed in `admitted` and does not fail the gate; a delete, a hard path (migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth, hot paths) or any path of a slice flagged auth, security, migration, destructive or concurrency still fails. Show the `admitted` paths to the reviewer.
 6. Require `PASS`, then move the delivery-only contract out of the worktree scope before Runner prepare, keeping it as attempt evidence at `<worktree>/.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md` (works in any shell; refuses to overwrite existing evidence):
    `node .agents/scripts/move-worker-contract.mjs move <absolute worktree> <task-id> <n>`.
 7. Rerun every declared verification command yourself in the worker worktree and retain fresh command, directory, and exit-code evidence.
@@ -25,24 +25,16 @@ Load only when the validated current slice declares a worker executor: `executor
 
 ## Shared database resources
 
-The Plan may declare top-level `resources: [backend-test-db, e2e-db]`, using
-only names in `.agents/config/hot-paths.json`. Claim reserves that list plus
-resources inferred from all slice checks: raw backend test runners (Artisan,
-PHPUnit, Pest, or other backend test commands) add `backend-test-db`;
-`scripts/local.ps1 test` does not, because it uses a per-checkout test project.
-E2E checks (Playwright or `scripts/local.ps1 e2e`) add `e2e-db` automatically.
+The Plan may declare a top-level `resources` list, using only names in
+`.agents/config/hot-paths.json`. Claim reserves that list plus resources
+inferred from all slice checks by the `resourceRules` of
+`.agents/config/project-checks.json`; which commands take which lock in this
+project is in `.agents/context/project-environment.md`.
 The contract builder includes the current slice's resources and refuses to
 build unless the Story holds them without another active holder. The
 pre-dispatch `check-slice` repeats the resource check. `RESOURCE_CONFLICT` or
 `RESOURCE_UNDECLARED` stops dispatch; an owner scope-overlap override cannot
 bypass a resource lock. Reservations last until registry release.
-
-Story 1-7 gave each checkout its own Compose test project. A concurrency smoke
-(2026-11-08: two linked worktrees ran `scripts/local.ps1 test` at the same time
-in separate projects, 102/102 passing in each) retired the inferred
-`backend-test-db` lock for that wrapper. `e2e-db` stays inferred because
-concurrent E2E is unproven. Raw runners keep the lock, and a Plan may still
-declare either resource explicitly.
 
 ## Heavy test queue
 

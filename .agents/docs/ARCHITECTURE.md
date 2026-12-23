@@ -10,8 +10,8 @@ Story action should. Root `AGENTS.md`, `.agents/routing/task-router.md` and
 the Runner contracts stay authoritative; if this file disagrees with them, they
 win and this file is stale.
 
-**Last verified:** 2026-12-13 against branch `arch/night-chain` (`npm run test:v4`
-inventory: 1136 test names).
+**Last verified:** 2026-12-23 against branch `arch/kit-decouple` (focused `node --test`
+runs only; inventory: 1271 test names).
 
 **Maintenance rule.** Any V4 Lite migration-lane change that adds, removes or
 re-scopes a component, gate, state store or decision updates this file in the
@@ -161,6 +161,8 @@ renders one brief read-only.
 | `.agents/skills/v4-story-runner/references/worker-executor.md`, `claude-worker-transport.md` | Orca terminal delivery, liveness, block routing, ≤3 corrections |
 | `check-worker-scope.mjs --forbid-commits` | Mechanical scope gate after `worker_done`; an unallowed test-file add or modify that `scope-policy.mjs` classifies SOFT goes to `admitted` instead of a violation (a delete still fails) |
 | `scope-policy.mjs` + `.agents/config/scope-policy.json` | Soft scope (loosening P3): `classifyPath` → IN_SCOPE / SOFT / HARD. Soft globs are test files (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`); hard are migrations, `contracts/`, `.agents/`, `.claude/`, `deploy/`, auth paths, every `hot-paths.json` entry and the authority paths, and a hard rule beats a soft glob. A slice flagged auth, security, migration, destructive or concurrency admits nothing. Used by the scope gate, `v4-action-kernel.mjs` (`scope_gate.admitted`, owned-path check, recheck), `check-story-finalization.mjs` (`UNRELATED_WORKTREE_DRIFT`) and `check-verification.mjs` (`UNMAPPED_CHANGED_PATH`) |
+| `project-checks.mjs` | Loader (strict, `PROJECT_CHECKS_INVALID`) for the product commands the kernel needs, read from the kernel's own checkout when a value is needed; the kernel holds none of them. Used by `v4-child-brief.mjs` (check, heavy-suite and obligation rules), `v4-worker-executors.mjs` (extra worker deny rules), `v4-overnight.mjs` (`npm ci` directories), `v4-action-kernel.mjs` (the project's default verification recipe files), `story-scope.mjs` (inferred test resources) and `check-story-finalization.mjs` (known worktree noise) |
+| `.agents/config/project-checks.json` | Schema `project-checks-v1`: `childRules`, `dependencyDirs`, `recipePaths`, `workerDeny`, `resourceRules` (names from `hot-paths.json`), `knownNoise`. The project's pitfalls and payload examples are in `.agents/context/project-environment.md`, which the child brief reproduces |
 | `move-worker-contract.mjs` | K7 helper: after the scope gate passes, moves the delivered `.orca-contract/contract.md` to `.agent-state/v4-auto/workers/<task-id>/contract-attempt-<n>.md`; refuses to overwrite attempt evidence. Replaces the inline `node -e` move (`worker-executor.md` step 6) so overnight children need no `node -e` |
 | `.agents/schemas/worker-*.schema.json` | Worker report/state shapes |
 

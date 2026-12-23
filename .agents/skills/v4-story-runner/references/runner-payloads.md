@@ -85,7 +85,7 @@ the current slice block, `current_slice` and `next_action`.
 ```json
 { "story_id": "2.2", "slice_id": "B", "action": "implement_slice", "expected_head": "<HEAD>",
   "owned_paths": ["<exactly the dirty paths, tracked and untracked, sorted>"],
-  "commands": [{ "command": "npm run type-check", "exit_code": 0, "tool": "vue-tsc", "environment": "<checkout, OS, runtime, result>" }],
+  "commands": [{ "command": "<command>", "exit_code": 0, "tool": "<tool>", "environment": "<checkout, OS, runtime, result>" }],
   "semantic_coverage": { "decision": "COVERED", "task_refs": ["T-3"], "acceptance_criteria": ["AC-1"], "evidence_refs": ["<command strings>"] },
   "selected_tasks": ["T-3"], "selected_acceptance_criteria": ["AC-1"],
   "red_green": { "red": "<failing run before the change>", "green": "<passing run after>" },
@@ -106,7 +106,7 @@ the current slice block, `current_slice` and `next_action`.
 
 ```json
 { "story_id": "2.2", "slice_id": "B", "action": "verify_slice", "expected_head": "<HEAD>",
-  "check_specs": [{ "id": "type-check", "argv": ["cmd.exe", "/d", "/s", "/c", "npm", "--prefix", "frontend", "run", "type-check"],
+  "check_specs": [{ "id": "type-check", "argv": ["cmd.exe", "/d", "/s", "/c", "npm", "run", "type-check"],
     "classification": "static", "required": true,
     "source": { "kind": "focused-manifest", "path": "<Plan path>" },
     "timeout_ms": 120000, "environment_identity": { "checkout": "…", "os": "…" },
@@ -114,9 +114,10 @@ the current slice block, `current_slice` and `next_action`.
   "semantic_coverage": { "decision": "COVERED", "task_refs": ["T-3"], "acceptance_criteria": ["AC-1"], "evidence_refs": ["type-check"] } }
 ```
 
-- `timeout_ms` may not exceed 120000. A longer check, such as the full E2E
-  suite at about 3 minutes, is run by the Lead after the checkpoint and recorded
-  as a review `commands` entry, never as a check spec.
+- `timeout_ms` may not exceed 120000. A longer check, such as a full end-to-end
+  suite, is run by the Lead after the checkpoint and recorded as a review
+  `commands` entry, never as a check spec. This project's commands and examples
+  are in `.agents/context/project-environment.md`.
 - `REVIEW_REQUIRED` is an in-step outcome. MEDIUM/HIGH always stop there.
 - **Obligation ledger.** `pending.verification_obligations` repeats the slice's
   Plan `verification_obligations`. A LOW NO_REVIEW verify sends
@@ -184,9 +185,8 @@ It is valid only on `NEEDS_HUMAN_DECISION` under the `human` reviewer
 key with `OWNER_DECISION_FORBIDDEN`). The policy then lets that rework proceed
 (`REWORK`, reason `OWNER_DECISIONS_APPLIED`) when VALID findings remain, and a
 `SPEC_AMBIGUITY` finding with the owner's `resolution` counts as resolved. The
-decision is committed in `<slice>-rework-attempt-<n>.json`. Example for Story
-4.5 slice A:
-`{"findingsBy":"owner","findings":[{"id":"R1-F-1","class":"VALID",...},{"id":"R1-F-2","class":"NEEDS_HUMAN_DECISION","summary":"...","paths":["frontend/src/stores/noteDrafts.ts"],"owner_decision":{"decision":"keep the rule for Story 4.5","rationale":"move versus delete is planned as a later Story"}},{"id":"R1-F-3","class":"SPEC_AMBIGUITY","summary":"...","paths":["..."],"resolution":{"decision":"...","rationale":"..."}}]}`
+decision is committed in `<slice>-rework-attempt-<n>.json` (an example input is in
+`.agents/context/project-environment.md`).
 
 Review-prep child (chain driver, `AI_REVIEW_REQUIRED`): the child does only the
 verify half. It leaves the exact verify payload and the unchanged verify result at
@@ -208,18 +208,12 @@ successful result is advisory only.
 
 - `npm`, `npx` and `claude` are `.cmd` shims. Call them through
   `cmd.exe /d /s /c …` in argv. `orca.exe` runs directly.
-- In Git Bash, set `MSYS_NO_PATHCONV=1` before
-  `docker exec -w /workspace/backend …`, or the path is rewritten.
-- `scripts/local.ps1 test` and `e2e`, Playwright and `npm run test:v4` wait for
-  their turn in the machine-wide heavy test queue; run them in the background,
-  then end the turn until the completion notice. Polling the log or re-arming a
-  watch re-reads the whole session context on every call.
-  A focused Playwright run is `npm --prefix tests/e2e test -- <args>`.
-- `scripts/local.ps1 test` takes no filter. For a focused backend run, use
-  `docker exec -w /workspace/backend <worktree backend-test container> php artisan test --filter=<Name>`.
-- A fresh Story worktree needs `npm ci` in `frontend/` (and `tests/e2e/` for
-  E2E). The first `local.ps1 test` also builds and starts the per-worktree test
-  runtime, so warm it before a 120 s check.
+- Full suites wait for their turn in the machine-wide heavy test queue; run
+  them in the background, then end the turn until the completion notice.
+  Polling the log or re-arming a watch re-reads the whole session context on
+  every call.
 - Kernel scripts run from the canonical integration-branch checkout by absolute path
   (`node <kernel>/<script>.mjs`, the spelling the child brief and `lead-payload.mjs` print), with cwd = the
   Story worktree. The Story's own copy of `.agents/scripts` never executes.
+- The project's own pitfalls (test commands, containers, fresh worktree setup)
+  are in `.agents/context/project-environment.md`.

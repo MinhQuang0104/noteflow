@@ -5,6 +5,7 @@
 // scope gate, Lead verification and review. Reason codes keep their `AGY_`
 // prefix for compatibility with recorded evidence.
 
+import { loadProjectChecks } from './project-checks.mjs'
 import { MODEL_TIERS } from './v4-model-tiers.mjs'
 
 export const WORKER_EXECUTORS = Object.freeze(['agy', 'claude'])
@@ -33,12 +34,15 @@ export function workerDisplayName(executor) {
 // Permission settings for one Claude worker attempt. The session runs with
 // `--permission-mode dontAsk`, so anything not allowed here is denied instead
 // of prompting: a denial is an `escalation`, never a keystroke from the Lead.
-// Deny rules win over every allow, including user settings.
+// Deny rules win over every allow, including user settings. The project's own
+// rules (`workerDeny` in project-checks.json) sit between the two kernel lists.
 const CLAUDE_WORKER_DENY = Object.freeze([
   'Bash(git commit*)', 'Bash(git push*)', 'Bash(git reset*)', 'Bash(git checkout*)', 'Bash(git switch*)',
   'Bash(git stash*)', 'Bash(git clean*)', 'Bash(git rebase*)', 'Bash(git merge*)', 'Bash(git restore*)',
   'Bash(git rm*)', 'Bash(git mv*)', 'Bash(git tag*)', 'Bash(git branch*)', 'Bash(git worktree*)', 'Bash(git config*)',
-  'Bash(gh *)', 'Bash(rm -rf*)', 'Bash(npm install*)', 'Bash(composer require*)', 'Bash(composer install*)',
+  'Bash(gh *)', 'Bash(rm -rf*)', 'Bash(npm install*)',
+])
+const CLAUDE_WORKER_DENY_AFTER_PROJECT = Object.freeze([
   'Bash(orca terminal *)', 'Bash(orca worktree *)', 'Bash(orca agent *)',
   'Bash(node .agents/scripts/v4-story-runner.mjs*)', 'Bash(node .agents/scripts/story-registry.mjs*)',
   'Bash(node .agents/scripts/integrate-story.mjs*)', 'Bash(node .agents/scripts/release.mjs*)',
@@ -51,9 +55,9 @@ const CLAUDE_WORKER_DENY = Object.freeze([
 ])
 
 // A Plan check is written as prose around a command: "npm run lint in
-// frontend", "powershell.exe -File scripts/local.ps1 e2e from the Story
-// worktree after the slice checkpoint - full e2e suite passes ...", or a
-// behaviour statement such as "notes.spec.ts proves ...". Only the command is
+// <dir>", "npm test from the Story worktree after the slice checkpoint - the
+// full suite passes ...", or a behaviour statement such as "a.spec.ts proves
+// ...". Only the command is
 // a permission: allowing the prose verbatim matched nothing the worker could
 // run (Story 3.3 slice B pilot, 2026-12-12). Returns { command, cwd } or null.
 const CHECK_COMMAND_HEAD = /^(npm|npx|node|pwsh|powershell\.exe|Invoke-Pester)\s/
@@ -95,7 +99,7 @@ export function claudeWorkerSettings(checks) {
         'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(git show*)',
         ...commands.flatMap(checkPermissions),
       ])],
-      deny: [...CLAUDE_WORKER_DENY],
+      deny: [...CLAUDE_WORKER_DENY, ...loadProjectChecks().workerDeny, ...CLAUDE_WORKER_DENY_AFTER_PROJECT],
     },
   }
 }

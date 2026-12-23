@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { compileActionContext } from './compile-v4-context.mjs'
+import { loadScopePolicy } from './scope-policy.mjs'
 import { sliceResources, resourceConflicts } from './story-scope.mjs'
 import { readRegistryRecord, activeRegistryRecords } from './story-registry.mjs'
 import { checkCommand, claudeWorkerCommand, claudeWorkerSettings, CLAUDE_WORKER, isWorkerExecutor, workerRuntimeLabel } from './v4-worker-executors.mjs'
@@ -261,7 +262,7 @@ function renderContract(template, projection, options) {
     ['<IDs and precise section references; bounded excerpts only>', requirementLines(projection)],
     ['<minimal paths/sections>', contextLines(source)],
     ['<approved decision references and invariants>', referenceLines(projection)],
-    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope. Test files matching the soft globs (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`) outside your scope are admitted and recorded; everything else outside scope fails the gate.'],
+    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope. Test files matching the soft globs (' + loadScopePolicy().soft.map(glob => `\`${glob}\``).join(', ') + ') outside your scope are admitted and recorded; everything else outside scope fails the gate.'],
     ['<worktree; repo-relative exact files or `dir/` entries, one per\n  line, passed verbatim as `--allow` to `.agents/scripts/check-worker-scope.mjs`>', scope.join('\n')],
     ['<full commit SHA the scope gate compares against>', options.expectedHead],
     ['<yes|no>', 'no'],
