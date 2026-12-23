@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { CHILD_SAFETY_RULES, RULE_SOFT_SCOPE, childSafetyRules, renderChildBrief } from './v4-child-brief.mjs'
+import { childStaticRules, ruleSoftScope, childSafetyRules, renderChildBrief } from './v4-child-brief.mjs'
 
 // The child brief reads control-plane docs from the kernel checkout and states the soft-scope rule (V4 loosening P3).
 
@@ -88,12 +88,12 @@ test('without a kernel the docs and rules are as before and the default soft rul
     assert.ok(brief.includes('WORKTREE-AGENTS'))
     assert.ok(brief.includes('is not present in this worktree'))
     assert.ok(brief.includes('follow references/worker-executor.md and references/claude-worker-transport.md'))
-    assert.ok(brief.includes(RULE_SOFT_SCOPE))
-    assert.ok(CHILD_SAFETY_RULES.includes(RULE_SOFT_SCOPE))
-    assert.deepEqual(CHILD_SAFETY_RULES.filter(rule => childSafetyRules(story).includes(rule)), [...CHILD_SAFETY_RULES])
-    const order = CHILD_SAFETY_RULES.map(rule => childSafetyRules(story).indexOf(rule))
+    assert.ok(brief.includes(ruleSoftScope()))
+    assert.ok(childStaticRules().includes(ruleSoftScope()))
+    assert.deepEqual(childStaticRules().filter(rule => childSafetyRules(story).includes(rule)), [...childStaticRules()])
+    const order = childStaticRules().map(rule => childSafetyRules(story).indexOf(rule))
     assert.deepEqual(order, [...order].sort((a, b) => a - b))
     const rules = childSafetyRules(story)
-    assert.ok(rules.indexOf(RULE_SOFT_SCOPE) === rules.findIndex(rule => rule.startsWith('A slice whose current_attempt')) + 1, 'soft rule follows the correction rule')
+    assert.ok(rules.indexOf(ruleSoftScope()) === rules.findIndex(rule => rule.startsWith('A slice whose current_attempt')) + 1, 'soft rule follows the correction rule')
   } finally { rmSync(f.dir, { recursive: true, force: true }) }
 })

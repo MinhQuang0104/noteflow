@@ -1,0 +1,26 @@
+{
+  "schema": "project-checks-v1",
+  "childRules": {
+    "checks": "Checks, spelled exactly: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test (or e2e); focused backend runs as MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend <container> php artisan test --filter=<Name>, and the same prefix with vendor/bin/pint --test or composer analyse, where <container> is the noteflow-test-*-backend-test-1 name from docker ps; frontend and e2e scripts as npm --prefix frontend run <script> and npm --prefix tests/e2e run <script>.",
+    "heavySuites": ["scripts/local.ps1 test or e2e", "npm --prefix tests/e2e run test"],
+    "obligationExample": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+    "softTestExample": "tests/e2e/<name>.spec.ts"
+  },
+  "dependencyDirs": ["frontend", "tests/e2e"],
+  "recipePaths": [
+    ".agents/verification/challenge-list.json",
+    ".agents/verification/journal-frontend.json",
+    ".agents/verification/today-view.json",
+    ".agents/features/challenge-list.json",
+    ".agents/features/journal-frontend.json",
+    ".agents/features/today-view.json"
+  ],
+  "workerDeny": ["Bash(composer require*)", "Bash(composer install*)"],
+  "resourceRules": [
+    { "resource": "backend-test-db", "command": "\\bartisan\\s+test\\b|\\bphpunit\\b|\\bpest\\b" },
+    { "resource": "backend-test-db", "cwd": "(^|/)backend(/|$)", "command": "\\btest(?:s)?\\b", "unless": "\\blocal\\.ps1[\"']?\\s+test\\b" },
+    { "resource": "backend-test-db", "command": "^(?=[\\s\\S]*\\bbackend/)(?=[\\s\\S]*\\btest(?:s)?\\b)", "unless": "\\blocal\\.ps1[\"']?\\s+test\\b" },
+    { "resource": "e2e-db", "command": "\\be2e\\b|\\bplaywright\\s+test\\b" }
+  ],
+  "knownNoise": ["_bmad/scripts/tests/__pycache__/test_agent_architecture.cpython-314.pyc"]
+}

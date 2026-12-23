@@ -1,0 +1,87 @@
+{
+  "recipes": {
+    "paths": [
+      ".agents/features/challenge-list.json",
+      ".agents/features/journal-frontend.json",
+      ".agents/features/today-view.json",
+      ".agents/skills/v4-story-runner/actions/verify-slice.md",
+      ".agents/skills/v4-story-runner/references/implementation-techniques.md",
+      ".agents/verification/challenge-list.json",
+      ".agents/verification/journal-frontend.json",
+      ".agents/verification/registry.json",
+      ".agents/verification/today-view.json"
+    ],
+    "files": {
+      ".agents/features/challenge-list.json": "sha256:b91ef3a70740372f7490dd71d3ce4a80db25de17d01659d35660124dfd380795",
+      ".agents/features/journal-frontend.json": "sha256:81753b338c75a63c0accc99858cb9db1f6a22f07040ef401865383a0017bb42e",
+      ".agents/features/today-view.json": "sha256:3994305a2bf2e4701ab3aee5da1f6d613acd16424a4a785c420aab32401a4e24",
+      ".agents/skills/v4-story-runner/actions/verify-slice.md": "sha256:ecedc0c46922896c907951de7ba63f425cb29a01f4844e138656a6ce4ce1213f",
+      ".agents/skills/v4-story-runner/references/implementation-techniques.md": "sha256:55036bd9ce7f63d698149912753392a02c983afc192eb601dfb589f5dc3a8a55",
+      ".agents/verification/challenge-list.json": "sha256:d72574d2ed5915302ae72e4eb561838e93284c3b30c7e5e36eece0b972f3ebc0",
+      ".agents/verification/journal-frontend.json": "sha256:263bfcee90799f2509caa32e286bc3878e7c468c283b4c68640193a3b5aba94d",
+      ".agents/verification/registry.json": "sha256:2883d00b2becf495cd5d108dfc2b8b47076b6eb726e47b1c2418a491a54f2df8",
+      ".agents/verification/today-view.json": "sha256:7aae7b09aff96d382dd86ee09fd445005abd2be3ce4354e293f271de28dc971c"
+    },
+    "digest": "sha256:7204ebf15298fc3be94ba59a57e4e2d76e1aaf3d0937b2f13c9027932f9e68a3"
+  },
+  "dependencies": [
+    {
+      "result": null,
+      "calls": [
+        [
+          "npm",
+          "ci",
+          "frontend",
+          600000
+        ],
+        [
+          "npm",
+          "ci",
+          "tests/e2e",
+          600000
+        ]
+      ]
+    },
+    {
+      "result": "NPM_CI_FAILED:frontend",
+      "calls": [
+        [
+          "npm",
+          "ci",
+          "frontend",
+          600000
+        ]
+      ]
+    },
+    {
+      "result": "NPM_CI_FAILED:tests/e2e",
+      "calls": [
+        [
+          "npm",
+          "ci",
+          "frontend",
+          600000
+        ],
+        [
+          "npm",
+          "ci",
+          "tests/e2e",
+          600000
+        ]
+      ]
+    },
+    {
+      "result": null,
+      "calls": []
+    },
+    {
+      "result": null,
+      "calls": []
+    }
+  ],
+  "soft": [
+    "Soft scope: a path outside the slice's scope.paths that matches a soft glob (**/*.spec.ts, **/__tests__/**, tests/**, backend/tests/**) is admitted and recorded by the scope gate, not a violation, unless the slice's own risk.flags include a flagged risk (SECURITY_AUTH, MIGRATION_DESTRUCTIVE, CONCURRENCY_STATE) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before.",
+    "Soft scope: a path outside the slice's scope.paths that matches a soft glob (**/*.spec.ts, **/__tests__/**, tests/**, backend/tests/**) is admitted and recorded by the scope gate, not a violation, unless the slice's own risk.flags include a flagged risk (SECURITY_AUTH, MIGRATION_DESTRUCTIVE, CONCURRENCY_STATE) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. This slice carries a flagged risk: soft admission is off for this slice, so every path outside scope.paths is a violation. A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before.",
+    "Soft scope: a path outside the slice's scope.paths that matches a soft glob ((none)) is admitted and recorded by the scope gate, not a violation, unless the slice's own risk.flags include a flagged risk (SECURITY_AUTH, MIGRATION_DESTRUCTIVE, CONCURRENCY_STATE) or a hard rule (migrations, contracts, .agents/, auth paths) also matches. A finding or change that needs such a test file (for example tests/e2e/<name>.spec.ts) is inside this action: implement it, or dispatch it to the worker, whose contract says the same; never stop for a Plan scope update. Only a non-soft path outside scope needs Plan maintenance, and for that case stop with BLOCKED as before."
+  ]
+}

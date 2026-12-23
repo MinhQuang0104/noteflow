@@ -6,6 +6,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SHORT_REPLY_RULE, briefPointer, buildChildBrief, childSafetyRules } from './v4-child-brief.mjs'
+import { loadProjectChecks } from './project-checks.mjs'
 import { effortFor, modelFor, modelsThatRan } from './v4-model-tiers.mjs'
 import { runStreamed, showChild } from './v4-child-stream.mjs'
 
@@ -131,7 +132,7 @@ export function createStoryWorktree(ctx, storyId, baseBranch) {
 
 // npm ci in the directories a Plan's slices touch; returns the failure reason or null.
 export function installDependencies(ctx, worktree, plan) {
-  for (const dir of ['frontend', 'tests/e2e']) {
+  for (const dir of loadProjectChecks().dependencyDirs) {
     const touches = (plan.slices ?? []).some(slice => (slice?.scope?.paths ?? []).some(item => item.startsWith(`${dir}/`)))
     if (touches && existsSync(path.join(worktree, dir, 'package-lock.json'))) {
       const install = ctx.exec(ctx.npm[0], [...ctx.npm.slice(1), 'ci'], { cwd: path.join(worktree, dir), timeoutMs: 600000 })

@@ -16,6 +16,7 @@ import { REVIEW_RECEIPT_SCHEMA_VERSION } from './finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
 import { storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
+import { loadProjectChecks } from './project-checks.mjs'
 import { classifyPath, SOFT, softClassifier } from './scope-policy.mjs'
 import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
@@ -55,16 +56,12 @@ const DEFAULT_RECIPE_PATHS = [
   '.agents/skills/v4-story-runner/actions/implement-slice.md',
   '.agents/skills/v4-story-runner/references/implementation-techniques.md'
 ]
-const DEFAULT_VERIFICATION_RECIPE_PATHS = [
+// The project's own feature recipes and maps follow the kernel's entries; read only when a request names no recipe paths.
+const defaultVerificationRecipePaths = () => [
   '.agents/skills/v4-story-runner/actions/verify-slice.md',
   '.agents/skills/v4-story-runner/references/implementation-techniques.md',
   '.agents/verification/registry.json',
-  '.agents/verification/challenge-list.json',
-  '.agents/verification/journal-frontend.json',
-  '.agents/verification/today-view.json',
-  '.agents/features/challenge-list.json',
-  '.agents/features/journal-frontend.json',
-  '.agents/features/today-view.json'
+  ...loadProjectChecks().recipePaths
 ]
 const FORBIDDEN_REQUEST_KEYS = new Set([
   'approve_exact_scope', 'approval', 'start_fingerprint', 'startFingerprint',
@@ -1314,7 +1311,7 @@ function buildVerificationPreview(root, request) {
   const storyPath = plan.story?.path
   if (!safeRelative(storyPath)) throw new Error('STORY_PATH_INVALID')
   const policyPaths = normalizePaths(root, request.policy_paths ?? DEFAULT_POLICY_PATHS, 'POLICY_PATHS')
-  const recipePaths = normalizePaths(root, request.recipe_paths ?? DEFAULT_VERIFICATION_RECIPE_PATHS, 'RECIPE_PATHS')
+  const recipePaths = normalizePaths(root, request.recipe_paths ?? defaultVerificationRecipePaths(), 'RECIPE_PATHS')
   const policy = digestFiles(root, policyPaths)
   const recipes = digestFiles(root, recipePaths)
   const selectedRisk = selectRisk(plan, request)

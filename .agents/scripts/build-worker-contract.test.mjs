@@ -131,6 +131,8 @@ test('builder emits a deterministic AGY contract from projected context', () => 
     assert.match(bytes, /sha256=SHA256_HEX_OF_THAT_REPORT_FILE/)
     assert.doesNotMatch(bytes, /V3 policy\./)
     assert.match(bytes, /soft globs[^]*outside your scope are admitted and recorded/)
+    // The list comes from scope-policy.json; the sentence is the one the contract carried when it was written in the kernel.
+    assert.ok(bytes.includes('Test files matching the soft globs (`**/*.spec.ts`, `**/__tests__/**`, `tests/**`, `backend/tests/**`) outside your scope are admitted and recorded;'))
     assert.match(bytes, /everything else outside scope fails the gate/)
 
     const second = run(fixture, buildArgs(fixture, preamble, out, expectedHead))

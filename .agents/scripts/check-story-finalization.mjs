@@ -4,6 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
+import { loadProjectChecks } from './project-checks.mjs'
 import { softClassifier, testPathClassifier } from './scope-policy.mjs'
 import { git, gitOutput, planRelative, readLifecycle, safePath, stableDigest } from './story-git.mjs'
 import {
@@ -34,7 +35,6 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/
 const FINALIZATION_ACTION = 'finalize_story'
 const LIFECYCLES = new Set(['backlog', 'ready-for-dev', 'in-progress', 'review', 'done'])
 const SPRINT_STATUS = '_bmad-output/implementation-artifacts/sprint-status.yaml'
-const KNOWN_NOISE = new Set(['_bmad/scripts/tests/__pycache__/test_agent_architecture.cpython-314.pyc'])
 const RECEIPT_KINDS = ['implementation', 'verification', 'review']
 
 function canonicalPaths(paths) {
@@ -291,7 +291,7 @@ function scopeExcluded(relative, storyId, storyPath) {
     normalized === '_bmad-output/implementation-artifacts/sprint-status.yaml' ||
     normalized.startsWith(receiptPrefix(storyId)) || normalized.startsWith('.agents/') ||
     normalized.startsWith('.agent-state/') || normalized === 'finalization.json' ||
-    KNOWN_NOISE.has(normalized)
+    loadProjectChecks().knownNoise.includes(normalized)
 }
 
 function blobAt(root, commit, relative) {
@@ -393,9 +393,10 @@ function inspectWorkingTree(root, result, scopePaths, metadataPaths = [], riskFl
   const untracked = gitPaths(root, ['ls-files', '--others', '--exclude-standard', '--'], 'GIT_UNTRACKED_PATHS_FAILED')
   const dirty = canonicalPaths([...staged, ...unstaged, ...untracked])
   const scope = new Set(scopePaths)
-  const allowedMetadata = new Set([KNOWN_NOISE.values().next().value,
+  const noise = loadProjectChecks().knownNoise
+  const allowedMetadata = new Set([...noise,
     '_bmad-output/implementation-artifacts/sprint-status.yaml', ...metadataPaths])
-  const excluded = dirty.filter(item => KNOWN_NOISE.has(item))
+  const excluded = dirty.filter(item => noise.includes(item))
   result.scope.excluded_worktree_paths = excluded
   const relevant = dirty.filter(item => scope.has(item))
   if (relevant.length) issue(result, 'WORKING_SCOPE_DRIFT', 'stale')
