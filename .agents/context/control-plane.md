@@ -8,6 +8,8 @@ A kernel change reaches a Story only through the integration branch (`node <kern
 
 A control-plane change may drive a Story once the focused tests for the files it touches pass locally; the full `npm run test:v4` runs in CI (`gh workflow run ci.yml --ref <branch>`) and must be green before the owner merges. A change to receipt/Plan validation, the registry, or the verification gate also needs one local full `npm run test:v4` on the exact commit (one green run on the identical tree is enough). No full Windows rerun is required.
 
+Files listed in `.agents/kit.lock.json` are managed by agent-kit: change them there and bring them in with `update`. CI runs `kit-check` and fails on drift; for an urgent local fix, record the file and the reason under `overrides` in the lock, then take the fix back to agent-kit.
+
 Open V3 policy only for affected boundaries; load recovery/failover when observed or authorized.
 
 ## Scope policy
