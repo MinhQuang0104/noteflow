@@ -377,7 +377,10 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(git push origin docs/*)",
       "Bash(git push origin chore/*)",
       "Bash(git push origin arch/*)",
-      "Bash(git push origin fix/*)"
+      "Bash(git push origin fix/*)",
+      "PowerShell(node .agents/scripts/*)",
+      "PowerShell(node */.agents/scripts/*)",
+      "PowerShell(orca terminal *)"
     ],
     "deny": [
       "Bash(gh pr merge*)",
@@ -406,7 +409,29 @@ Claude Code `.claude/settings.json` (`permissions.allow`):
       "Bash(node *v4-ai-reviewer.mjs*)",
       "PowerShell(node *v4-ai-reviewer.mjs*)",
       "Bash(node *story-registry.mjs allow-same-session*)",
-      "PowerShell(node *story-registry.mjs allow-same-session*)"
+      "PowerShell(node *story-registry.mjs allow-same-session*)",
+      "PowerShell(gh pr merge*)",
+      "Bash(git push)",
+      "PowerShell(git push)",
+      "Bash(git push origin)",
+      "PowerShell(git push origin)",
+      "PowerShell(git push * develop*)",
+      "PowerShell(git push * main*)",
+      "PowerShell(git push * prod*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "Bash(git push *:**)",
+      "PowerShell(git push *:**)",
+      "PowerShell(git push *+*)",
+      "PowerShell(git push *--all*)",
+      "PowerShell(git push *--mirror*)",
+      "PowerShell(git push *--delete*)",
+      "Bash(git push -d *)",
+      "PowerShell(git push -d *)",
+      "PowerShell(git push * -d *)",
+      "PowerShell(git push *--tags*)"
     ]
   }
 }

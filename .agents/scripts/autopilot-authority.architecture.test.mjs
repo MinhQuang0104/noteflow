@@ -94,7 +94,29 @@ test('committed Claude settings equal the documented autopilot allowlist', () =>
     'PowerShell(node *v4-ai-reviewer.mjs*)',
     // PB-3 (2026-12-12): the phase-boundary waiver is an owner operation.
     'Bash(node *story-registry.mjs allow-same-session*)',
-    'PowerShell(node *story-registry.mjs allow-same-session*)'
+    'PowerShell(node *story-registry.mjs allow-same-session*)',
+    'PowerShell(gh pr merge*)',
+    'Bash(git push)',
+    'PowerShell(git push)',
+    'Bash(git push origin)',
+    'PowerShell(git push origin)',
+    'PowerShell(git push * develop*)',
+    'PowerShell(git push * main*)',
+    'PowerShell(git push * prod*)',
+    'PowerShell(git push --force*)',
+    'PowerShell(git push -f*)',
+    'PowerShell(git push * --force*)',
+    'PowerShell(git push * -f*)',
+    'Bash(git push *:**)',
+    'PowerShell(git push *:**)',
+    'PowerShell(git push *+*)',
+    'PowerShell(git push *--all*)',
+    'PowerShell(git push *--mirror*)',
+    'PowerShell(git push *--delete*)',
+    'Bash(git push -d *)',
+    'PowerShell(git push -d *)',
+    'PowerShell(git push * -d *)',
+    'PowerShell(git push *--tags*)'
   ]
   assert.deepEqual(settings.permissions.deny, expectedDeny)
 })
