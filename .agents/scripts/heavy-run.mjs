@@ -26,11 +26,27 @@ export function loadConfig(root = ROOT) {
   if (config.schema !== 'heavy-tests-v1' || !(config.cpuShare > 0 && config.cpuShare <= 1) ||
       !(config.queueTimeoutMinutes > 0) || !profiles.length || profiles.some(profile => typeof profile?.cwd !== 'string' ||
         !Array.isArray(profile.argv) || !profile.argv.length || profile.argv.some(arg => typeof arg !== 'string' || !arg) ||
-        (profile.container !== undefined && !validContainer(profile.container)))) {
+        (profile.container !== undefined && !validContainer(profile.container))) ||
+      !validUnmanaged(config.unmanaged) || !validPatterns(config.entryCommands)) {
     throw new Error('HEAVY_CONFIG_INVALID')
   }
   return config
 }
+
+function validPattern(value) {
+  if (typeof value !== 'string' || !value) return false
+  try { new RegExp(value); return true } catch { return false }
+}
+const validPatterns = list => list === undefined || (Array.isArray(list) && list.every(validPattern))
+const validUnmanaged = list => list === undefined ||
+  (Array.isArray(list) && list.every(item => validPattern(item?.name) && validPattern(item?.command)))
+
+// The project's own patterns. A project without the config file adds none; a broken one is an error.
+function projectConfig(root = ROOT) {
+  return existsSync(path.join(root, '.agents/config/heavy-tests.json')) ? loadConfig(root) : {}
+}
+
+const compileUnmanaged = list => (list ?? []).map(item => [new RegExp(item.name, 'i'), new RegExp(item.command)])
 
 // Hosted CI runs one suite per machine, so it needs neither the queue nor the cap.
 export function bypassed(env = process.env) {
@@ -95,27 +111,32 @@ async function liveTickets(where, ownId = null) {
   return live
 }
 
-// Suites started without this queue (older worktrees) or left behind by a killed wrapper.
+// Suites started without this queue (older worktrees) or left behind by a killed wrapper. These
+// built-in patterns stay in every project: the queue is shared, so the suites of other projects on
+// this machine must be recognised too. A project's `unmanaged` config only adds patterns.
 const UNMANAGED = [
   [/^node(\.exe)?$/i, /\s--test\s.*\*\.test\.mjs/],
   [/^node(\.exe)?$/i, /playwright[\\/](?:test[\\/])?cli\.js"?\s+test(\s|$)/],
   [/^docker(-compose)?(\.exe)?$/i, /\bartisan\s+test\b(?!.*--filter)/],
 ]
 
-export function unmanagedSuites(processes) {
+export function unmanagedSuites(processes, extra = projectConfig().unmanaged) {
+  const patterns = [...UNMANAGED, ...compileUnmanaged(extra)]
   return processes.filter(item => item && typeof item.CommandLine === 'string' && !/heavy-run\.mjs|npm-cli\.js/.test(item.CommandLine) &&
-    UNMANAGED.some(([name, command]) => name.test(item.Name ?? '') && command.test(item.CommandLine)))
+    patterns.some(([name, command]) => name.test(item.Name ?? '') && command.test(item.CommandLine)))
     .map(item => ({ pid: item.ProcessId, command: item.CommandLine.slice(0, 160) }))
 }
 
 // null when the process list is unavailable; the lock still holds, only this extra check is lost.
-export function scanUnmanaged() {
+export function scanUnmanaged(extra = projectConfig().unmanaged) {
   if (process.platform !== 'win32') return []
+  // A configured name is a regex that WQL cannot express, so it needs the whole process list.
+  const filter = extra?.length ? '' : ` -Filter "Name='node.exe' OR Name LIKE 'docker%'"`
   const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    "Get-CimInstance Win32_Process -Filter \"Name='node.exe' OR Name LIKE 'docker%'\" | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
+    `Get-CimInstance Win32_Process${filter} | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress`],
   { encoding: 'utf8', windowsHide: true, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 })
   if (result.error || result.status !== 0) return null
-  try { return unmanagedSuites([JSON.parse(result.stdout.trim() || '[]')].flat()) } catch { return null }
+  try { return unmanagedSuites([JSON.parse(result.stdout.trim() || '[]')].flat(), extra) } catch { return null }
 }
 
 export function affinityMask(threads, share) {
@@ -227,8 +248,8 @@ export function cancel(id, where = locations()) {
 export function entersQueue(argv, env = process.env) {
   if (bypassed(env) || !Array.isArray(argv)) return false
   const command = argv.join(' ').replaceAll('\\', '/')
-  return /\blocal\.ps1["']?\s+(test|e2e)(?![\w-])/.test(command) || /\bnpm(\.cmd)?\s+(run\s+)?test:v4\b/.test(command) ||
-    /\bnpm(\.cmd)?\s.*--prefix\s+\S*tests\/e2e\s.*\btest\b/.test(command)
+  return /\bheavy-run\.mjs["']?\s+run\s+\S/.test(command) ||
+    (projectConfig().entryCommands ?? []).some(pattern => new RegExp(pattern).test(command))
 }
 
 // How a synchronous caller runs such a command: the run limit moves into the queue, which starts

@@ -66,6 +66,6 @@ the `ERROR` code and never become success:
 
 ## Lazy context and stop
 
-Default context is Story section, Plan, sprint entry, Git identity, current slice, and selected action. Do not eager-load repo, PRD, V3 policy, BMAD output, or skill library; load action-required skills only when needed.
+Default context is Story section, Plan, sprint entry, Git identity, current slice, and selected action. Do not eager-load repo, PRD, L2 policy, BMAD output, or skill library; load action-required skills only when needed.
 
 Stop for the owner on unresolved authority, destructive/irreversible work without authorization, unclear lifecycle, external credentials, exceeded V4 capability, incomplete inventory, or repeated repair failure.

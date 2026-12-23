@@ -1,6 +1,6 @@
 # V4 Runner payload recipes
 
-Compact, field-tested recipes (Story 2.2, 2026-11-08) for building Runner
+Compact, field-tested recipes for building Runner
 payload files. They are not an authority source. The action contracts, the
 validated Plan and the kernel stay authoritative, and a kernel refusal always
 wins over this page. Load this page only when you are about to build a Runner
@@ -62,8 +62,7 @@ the current slice block, `current_slice` and `next_action`.
 
   Set `next_action` to `verify_slice` for the same slice. Never write
   `complete_story`, `finalize_story`, `human_approval` or `finalization`.
-- **review record.** Follow `verificationTemplate` in
-  `.agents/scripts/v4-verification-fixture.mjs`:
+- **review record.** Write these fields:
   - `current_slice: {{CURRENT_SLICE}}` and slice `status: {{TARGET_STATUS}}`;
   - `receipt_refs.verification` and `receipt_refs.review`, each with
     `{{…_RECEIPT_PATH}}` / `{{…_RECEIPT_DIGEST}}`;
@@ -83,7 +82,7 @@ the current slice block, `current_slice` and `next_action`.
 ## implement_slice payload
 
 ```json
-{ "story_id": "2.2", "slice_id": "B", "action": "implement_slice", "expected_head": "<HEAD>",
+{ "story_id": "1.1", "slice_id": "B", "action": "implement_slice", "expected_head": "<HEAD>",
   "owned_paths": ["<exactly the dirty paths, tracked and untracked, sorted>"],
   "commands": [{ "command": "<command>", "exit_code": 0, "tool": "<tool>", "environment": "<checkout, OS, runtime, result>" }],
   "semantic_coverage": { "decision": "COVERED", "task_refs": ["T-3"], "acceptance_criteria": ["AC-1"], "evidence_refs": ["<command strings>"] },
@@ -105,7 +104,7 @@ the current slice block, `current_slice` and `next_action`.
 ## verify_slice payload
 
 ```json
-{ "story_id": "2.2", "slice_id": "B", "action": "verify_slice", "expected_head": "<HEAD>",
+{ "story_id": "1.1", "slice_id": "B", "action": "verify_slice", "expected_head": "<HEAD>",
   "check_specs": [{ "id": "type-check", "argv": ["cmd.exe", "/d", "/s", "/c", "npm", "run", "type-check"],
     "classification": "static", "required": true,
     "source": { "kind": "focused-manifest", "path": "<Plan path>" },

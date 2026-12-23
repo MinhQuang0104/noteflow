@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "V3.1 worker report v1 (evidence, not state authority)",
+  "title": "Worker report v1 (evidence, not state authority)",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "kind", "status", "runId", "taskId", "attempt", "contractIdentity", "scope", "checks"],

@@ -123,6 +123,15 @@ renders one brief read-only.
 | `.agents/skills/v4-story-runner/actions/*.md` | One contract per action (`start`, `reconcile-lifecycle`, `implement`, `verify`, `finalize`, `complete`) |
 | `.agents/skills/v4-story-runner/references/*.md` | Lazy: `autopilot`, `worker-executor` (worker executors; `executor: agy` Plans are still read), `claude-worker-transport` (the Antigravity transport is archived in `docs/agent-architecture/archive/agy-transport.md`), `recovery`, `implementation-techniques`, `runner-payloads` (payload recipes for `implement_slice` / `verify_slice`, also named by the overnight child prompt; not authority) |
 
+### Files managed by agent-kit
+
+The shared agent files (kernel scripts, runner skill, heavy queue, GitFlow scripts) are installed from the
+separate `agent-kit` repository. `.agents/kit.lock.json` lists each managed file with its hash, and the
+`overrides` this repository keeps with a reason. `node .agents/kit/kit-check.mjs` reports drift (exit 3).
+Project commands stay here: `.agents/config/project-checks.json`, `project.json` and `heavy-tests.json`
+(`entryCommands` names the commands that enter the heavy queue by themselves). A fix to a managed file
+goes to agent-kit too, then comes back with its `update` command; until then `kit-check` shows the drift.
+
 ### Execution kernel (`.agents/scripts/`)
 
 | Script | Role |
