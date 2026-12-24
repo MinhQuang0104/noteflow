@@ -22,15 +22,15 @@
   "anchor_blobs": {
     "frontend/src/views/NotesView.vue": "070e614ac77948c37a3f7b0aac117c03d4315b92",
     "frontend/src/router/index.ts": "b94bee6ca125040ec8352c91d8b67ccf71b9939f",
-    "frontend/src/views/__tests__/notes.spec.ts": "d11842c01f650bda4ecbd46720f78badb3c268e5",
+    "frontend/src/views/__tests__/notes.spec.ts": "8eed313faa27a873c9a79cc33fae115f9c638e9e",
     "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
     "tests/e2e/notebooks.spec.ts": "80b465deb641ce317a9c27453c4103c84f790225",
     "tests/e2e/helpers/db-helper.php": "f5071c321d1c622f4f6eb0fd8c82ea96bc312bbf",
-    "frontend/src/components/NoteEditor.vue": "754a55e90e6b58169406b7028c6abc8116f6f45d",
+    "frontend/src/components/NoteEditor.vue": "6007077041b81cbde5d1effe234030a4a8351a07",
     "tests/e2e/quick-note.spec.ts": "909602c13a5a6e8289965ea8763a916d4cae838e",
     "frontend/src/components/AppShell.vue": "4e5e4b591c02e4abd58d6528d88fe6d2dba48adc",
     "frontend/src/components/__tests__/AppShell.spec.ts": "74b0caf68a23b4c95d7fa2270b9006cf2f33c067",
-    "tests/e2e/note-autosave.spec.ts": "cabd9dfa981eff02a6c96135796d480abdf445f3",
+    "tests/e2e/note-autosave.spec.ts": "d743d152f2d3244ae3361b5ec52b1d3b224f079d",
     "frontend/src/components/NoteSearchOverlay.vue": "e540e95e190ee6994a96aa7b7632b9d407746248",
     "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "cf9aa64b2527975cee8f4badd206d18125e7efde",
     "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7"

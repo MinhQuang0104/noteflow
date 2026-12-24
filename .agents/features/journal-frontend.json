@@ -18,10 +18,10 @@
     "frontend/src/api/schema.generated.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/ChallengeJournalEditor.vue": "48c2819d9f7b24ff8e41fbe748716f40e007e70a",
+    "frontend/src/components/ChallengeJournalEditor.vue": "4b623f44c9eda5c75c1b21cd9d02720016b795fc",
     "frontend/src/views/ChallengesView.vue": "a77285c6edc77ffb95fe065f001e6f351014374d",
     "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
-    "frontend/src/views/__tests__/journal.spec.ts": "429879e875be20bd5e590044b96d096f863de68e",
+    "frontend/src/views/__tests__/journal.spec.ts": "9637bbe33bbbf20293f0b2fa39e497ecf58c10fd",
     "frontend/src/api/__tests__/challenges.spec.ts": "f1d30d9040dd1f120e89b918d6aa2c28ab876592",
     "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
