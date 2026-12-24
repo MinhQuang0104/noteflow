@@ -1,7 +1,7 @@
 ---
 story_id: "7.6"
 title: Lưu lại bản nháp bị từ chối
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.6: Lưu lại bản nháp bị từ chối
