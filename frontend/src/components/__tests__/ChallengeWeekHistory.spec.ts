@@ -1093,6 +1093,56 @@ test('the not-applied text and an error disappear once the saved state is the in
   expect(w.find('#history-error-status').exists()).toBe(false)
 })
 
+test.each([
+  'after the failure',
+  'before the failure',
+  'before the failure, with the undo',
+  'while another week is shown',
+] as const)('a failed Done that a read shows as saved %s stays settled after another device undoes it', async (order) => {
+  let fail!: () => void
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockReturnValueOnce(new Promise((_resolve, reject) => {
+      fail = () => reject(new TypeError('Failed to fetch'))
+    }))
+    .mockImplementation(async (_id, date, req) => stored(ack(date, req.is_done, req.base_completion_version + 1)))
+  serverWeek.week.has_previous = true
+  vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(async (_id, start) =>
+    start === '2026-09-14' ? structuredClone(serverWeek) : weekStarting(start, false, true))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+  const read = async (saved: Partial<WeekDay>) => {
+    serverWeek.days[3] = day('2026-09-17', saved)
+    await queryClient.refetchQueries({ queryKey: ['challenges'] })
+    await flushPromises()
+  }
+  const failNow = async () => {
+    fail()
+    await flushPromises()
+  }
+
+  // The Done was applied as version 1 but its answer is lost; then another device undoes it as version 2.
+  const readsFirst = order.startsWith('before')
+  if (!readsFirst) await failNow()
+  expect(w.find('#history-error-status').exists()).toBe(!readsFirst)
+  if (order === 'while another week is shown') await press(w, '#week-history-previous')
+  await read({ is_done: true, completion_version: 1 })
+  if (order === 'before the failure') await failNow()
+  await read({ completion_version: 2 })
+  if (order === 'before the failure, with the undo') await failNow()
+  if (order === 'while another week is shown') await press(w, '#week-history-next')
+
+  expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+  expect(w.find('#history-retry-btn').exists()).toBe(false)
+
+  await press(w, '#history-action-btn')
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]![2]).toMatchObject({ is_done: true, base_completion_version: 2 })
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+})
+
 test('a refetch while another week is shown keeps each week under its own key and the next-week button working', async () => {
   vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(async (_id, start) =>
     weekStarting(start, start === '2026-09-14', start === '2026-09-07'))
