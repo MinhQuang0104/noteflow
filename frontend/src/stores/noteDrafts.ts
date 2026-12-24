@@ -975,6 +975,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     if (auth.generation !== authGenerationAtStart && record.authGeneration === auth.generation) return
     // A list that arrived during the preflight opened a conflict: the owner chooses first.
     if (record.status === 'conflict') return
+    // Or it already held the draft's text and settled it: a refused preflight has nothing left to hold back.
+    if (!isDirtyRecord(record) && record.pendingCommand === null) {
+      record.status = settledStatus(record)
+      return
+    }
     if (!preflight.allowed && preflight.fenced) {
       holdForFence(record, preflight.reason ?? 'Tài khoản đang tạm khóa ghi. Bản nháp được giữ lại và chưa được lưu.')
       return

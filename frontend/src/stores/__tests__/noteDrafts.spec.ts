@@ -2680,9 +2680,13 @@ describe('useNoteDraftsStore', () => {
       expect(update).not.toHaveBeenCalled()
     })
 
-    it('settles without a request when the newer listed note already holds the draft text', async () => {
+    it.each([
+      ['allowed', { allowed: true }],
+      ['refused', { allowed: false, reason: 'offline' }],
+      ['fenced', { allowed: false, reason: 'Đang khôi phục', fenced: true }],
+    ])('settles without a request when the newer listed note already holds the draft text (preflight %s)', async (_case, answer) => {
       const update = vi.spyOn(notesApi, 'updateNote')
-      const preflight = deferred<{ allowed: boolean }>()
+      const preflight = deferred<{ allowed: boolean; reason?: string; fenced?: boolean }>()
       drafts.hydrate(base)
       drafts.editDraft('note-a', { body: 'mine' })
 
@@ -2690,10 +2694,11 @@ describe('useNoteDraftsStore', () => {
       vi.mocked(sync.reconcileBeforeWrite).mockReturnValue(preflight.promise)
       await logInAgain()
       drafts.hydrateList([note('note-a', 'A', 'mine', 6)])
-      preflight.resolve({ allowed: true })
+      preflight.resolve(answer)
       await quietly()
 
-      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'mine', acknowledgedVersion: 6 })
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'mine', acknowledgedVersion: 6, error: null })
+      expect(drafts.hasUnsavedNotes()).toBe(false)
       expect(update).not.toHaveBeenCalled()
     })
 
