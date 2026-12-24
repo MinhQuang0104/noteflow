@@ -22,7 +22,7 @@
   "anchor_blobs": {
     "frontend/src/views/NotesView.vue": "070e614ac77948c37a3f7b0aac117c03d4315b92",
     "frontend/src/router/index.ts": "b94bee6ca125040ec8352c91d8b67ccf71b9939f",
-    "frontend/src/views/__tests__/notes.spec.ts": "8eed313faa27a873c9a79cc33fae115f9c638e9e",
+    "frontend/src/views/__tests__/notes.spec.ts": "551d37a6bf86af615c5de452bac1b3d8f0eac5b6",
     "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
     "tests/e2e/notebooks.spec.ts": "80b465deb641ce317a9c27453c4103c84f790225",
     "tests/e2e/helpers/db-helper.php": "f5071c321d1c622f4f6eb0fd8c82ea96bc312bbf",
