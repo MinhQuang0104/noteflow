@@ -90,7 +90,7 @@ development_status:
   7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ: done
   7-2-giữ-chữ-đang-gõ-và-hiện-đúng-trạng-thái-chưa-lưu: done
   7-3-giữ-gốc-phiên-bản-khi-chuyển-vở: done
-  7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa: in-progress
+  7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa: review
   7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại: ready-for-dev
   7-6-lưu-lại-bản-nháp-bị-từ-chối: ready-for-dev
   7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng: ready-for-dev
