@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -45,10 +45,18 @@ slices:
       - noteDrafts.spec.ts proves a delete after a save with a lost answer repeats that save once and then sends one delete with the version it returned, a second lost answer sends no delete, and a real remote change still refuses the delete
       - noteDrafts.spec.ts and sync.spec.ts prove with the real sync store that an answer which arrives while the session is loading is accepted for the same owner and generation, refused for another generation, and that the next edit is saved
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the page is hidden before the autosave runs and shown again, and the text is stored after exactly one save request without another key press) and the existing note-move-delete.spec.ts, backup-restore.spec.ts and cross-device-sync.spec.ts
+    baseline_commit: d88db87449f76bb4f3b6bf20824a05aa9fdf89d5
+    checkpoint_commit: b1e8e2a7b8b3620530d0171c0fe5e38d22431e52
+    subject_digest: sha256:b23e1ce2afcb38a45064fe7431a56e90486f3cbcd813d5d6ba826a762a42e5c1
+    changed_paths_sha256: sha256:5c01b5bbe622d33a9886c37f11da335f6778a95c273fb963d115a12bcc3b83e9
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-6/A-implementation.json
+        digest: sha256:609d73a7c43baf7e454375d3e53f2dc581db1e2e45739fa98f8cf4359868020c
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
