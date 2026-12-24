@@ -1,7 +1,7 @@
 ---
 story_id: "7.1"
 title: Ghi Done đúng ngày và không lặp lệnh cũ
-status: review
+status: done
 ---
 
 # Story 7.1: Ghi Done đúng ngày và không lặp lệnh cũ
@@ -125,4 +125,5 @@ As a chủ tài khoản, I want Done được ghi đúng ngày đang hiển th�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
