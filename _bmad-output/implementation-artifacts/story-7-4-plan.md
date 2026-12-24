@@ -25,7 +25,7 @@ risk:
   flags: [concurrency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -45,10 +45,18 @@ slices:
       - notes.spec.ts proves a remote-deleted draft that is neither listed nor open has a row and an announcement button, both open its notice with the text, also when its notebook is gone, and discarding it removes both
       - notes.spec.ts proves the rename form sends the row_version it was opened with after the notebook list was refreshed
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts (device A moves a note while device B types in it, B keeps typing in the same editor and both parts of the text are stored in the target notebook; device A deletes a note whose edit on B is not saved, B shows the notice after its save and the note count stays unchanged) and the existing note-move-delete.spec.ts and note-autosave.spec.ts
+    baseline_commit: 4220cc7e4b23d1663de858f00ba9a93de46cff7e
+    checkpoint_commit: 5a737db11877d8043515763615a613f9ae361fc3
+    subject_digest: sha256:3de0ba01652ee3ff6fd87b8f6e7d4836aef6514a498b94723a6e0968bad29ac7
+    changed_paths_sha256: sha256:7dd424a0bf8080694550f839a4dc78695edae4f702c5072317aea0897d0079ae
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-4/A-implementation.json
+        digest: sha256:6f7af6237d047a679b4a570ea3373334c8cfc7815a64a89749109eddee6c925c
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
