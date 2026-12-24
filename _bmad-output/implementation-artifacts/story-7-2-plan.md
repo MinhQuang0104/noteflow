@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5]
     depends_on: []
     executor: claude
@@ -44,10 +44,18 @@ slices:
       - notes.spec.ts proves "Chưa lưu" is shown from the first edit until the save starts, "Đang lưu…" and "Đã lưu" still follow, a dirty draft held by the write fence shows its reason, and a new blank note shows no status
       - journal.spec.ts proves "Chưa lưu thay đổi." for a first journal typed and not saved, for a saved journal edited again, and after leaving the day and returning, that it does not use the success colour, and that an acknowledgement for one challenge leaves the label of another alone
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (a word composed with Input.imeSetComposition and never committed is stored in full on the server before "Đã lưu" appears) and backup-restore.spec.ts (the note typed under the restore lock shows "Chưa lưu")
+    baseline_commit: 78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710
+    checkpoint_commit: 230d3c5425e6637aaf9d013f75769be436f19c39
+    subject_digest: sha256:3938d5f62bb037e0ba6cccbad655c3b38a762307593d10a5a20fb2970535da25
+    changed_paths_sha256: sha256:0b8a1807614a8886586d31ffa44229760279ab8e929005caa07f3b851762f3bd
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-2/A-implementation.json
+        digest: sha256:01d6855671c3d13ba3079566006bd035708023203f5f8a7dc338f2c62c12b620
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 

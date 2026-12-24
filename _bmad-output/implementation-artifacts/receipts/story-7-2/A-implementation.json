@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "story_id": "7.2",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "230d3c5425e6637aaf9d013f75769be436f19c39",
+  "baseline_commit": "78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710",
+  "subject_digest": "sha256:3938d5f62bb037e0ba6cccbad655c3b38a762307593d10a5a20fb2970535da25",
+  "created_from_head": "230d3c5425e6637aaf9d013f75769be436f19c39",
+  "changed_paths_sha256": "sha256:0b8a1807614a8886586d31ffa44229760279ab8e929005caa07f3b851762f3bd",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Lead rerun in the Story worktree, Windows 11, Node; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Lead rerun in the Story worktree, Windows 11, Node; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Lead rerun in the Story worktree, Windows 11, Node; 45 files, 895 tests passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_1f68d2e87ec2",
+      "task_id": "task_d14821f2a712",
+      "dispatch_ids": [
+        "ctx_59f88158b890"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "380bb617d1c8cf0dff0859d0b633e1e0d8d7ce209d168bedf1ae5e70cd7ba5cd",
+    "worker_report_sha256": "b17ddc9b332435925c02b9c7ea7cc05b96b21d932622a799ce51491c5c39a38c",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710",
+      "allowed": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/backup-restore.spec.ts",
+        "tests/e2e/note-autosave.spec.ts"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/backup-restore.spec.ts",
+        "tests/e2e/note-autosave.spec.ts"
+      ]
+    }
+  }
+}
