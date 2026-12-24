@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:b762b413afd3bf0d355e9f6f06b0e5bd5fff5022c4ec76057ed45577ec178111
 sprint_key: 7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -99,8 +99,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-1/finalization.json
+  receipt_digest: sha256:157e2dad940040a516b795aae2ebf0e495b457b9b546e8d2a738c7c8ee9877a1
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:2484d6348dcc530160f13cdb61b036afe733fa588ce757732aa845c633f4877b
+  implementation_commit_set_digest: sha256:9e54fca200b0ce9fa9167d9cb59362f310183994ac345f269dd059fc8cb0e1df
+  final_scoped_tree_digest: sha256:e5df786f252cba8cdcc287e2ad72e94266ded3c17f032970f33451174ece7beb
+  prepared_from_head: 55f48940a23091a6d8500904cb5fab59ec6b18ae
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 
