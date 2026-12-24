@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -46,18 +46,30 @@ slices:
       - journal.spec.ts, TodayEvents.spec.ts, calendar.spec.ts and CalendarMonthGrid.spec.ts prove a refetch of an inactive journal or event key requests the date in that key
       - today.spec.ts, ChallengeWeekHistory.spec.ts and notes.spec.ts prove a success answer of an old data epoch that arrives after the epoch changed leaves the challenge lists, the notebook list and the selection as the new epoch shows them, with no saved label and nothing left saving, and a late conflict of the old epoch records no conflict
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts (Today opened with the account and challenge reads answered as yesterday, then released, shows the new day without a reload and Done is stored for the real account day; Done, undone on the other device, then Done again is saved) and calendar-done.spec.ts (the Done list of a day is still right after another device changed data while the next day was shown)
-    baseline_commit: fdba14a439b8f9eac9f4720c867a873be8404d41
-    checkpoint_commit: 9bc80871223584e43faf05126c2ced525b9e50dd
-    subject_digest: sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4
-    changed_paths_sha256: sha256:885c4c13853cf9f2cd964f79f65a41166332ac82478b69e67b8008198cd604d3
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation.json
-        digest: sha256:c99fd44e11013799572a06a2aaddab2d128d2444f7a2e07f8e3b5b67f45446de
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: fdba14a439b8f9eac9f4720c867a873be8404d41
+        checkpoint_commit: 9bc80871223584e43faf05126c2ced525b9e50dd
+        subject_digest: sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4
+        changed_paths_sha256: sha256:885c4c13853cf9f2cd964f79f65a41166332ac82478b69e67b8008198cd604d3
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation.json
+            digest: sha256:c99fd44e11013799572a06a2aaddab2d128d2444f7a2e07f8e3b5b67f45446de
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
