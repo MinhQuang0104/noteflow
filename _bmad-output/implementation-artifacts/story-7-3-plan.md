@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:8d5c90afb63165d338c31236c8743e645e743fe1b809f99a3a367b4ae9ec22b1
 sprint_key: 7-3-giữ-gốc-phiên-bản-khi-chuyển-vở
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -102,9 +102,7 @@ human_approval:
   approved_commit: "e0520011d5c94b1b2e8a76fa502fd6037c3514cf"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 7.3 execution plan
