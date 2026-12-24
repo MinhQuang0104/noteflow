@@ -44,6 +44,8 @@ const emit = defineEmits<{
   (e: 'conflict-request'): void
   /** The owner confirmed discarding the remote-deleted draft; the view removes the note. */
   (e: 'discard-request'): void
+  /** The owner saves the note in the default notebook, because its own was deleted; the view knows which one that is. */
+  (e: 'save-to-default-request'): void
 }>()
 
 const drafts = useNoteDraftsStore()
@@ -86,6 +88,16 @@ const saveError = computed(() => {
   if (isConflict.value || isRemoteDeleted.value) return null
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
 })
+
+/** The save can be sent again as it is: it was held back, or its outcome is unknown. */
+const canRetry = computed(() => {
+  const record = draft.value
+  if (!record || saveError.value === null) return false
+  return record.status === 'blocked' || (record.status === 'error' && record.error?.kind === 'network')
+})
+
+/** The server refused to create the note because its notebook was deleted. */
+const isNotebookGone = computed(() => saveError.value !== null && draft.value?.error?.kind === 'notebook_gone')
 
 /** Text the server has not acknowledged; a conflict, quarantine or remote delete has its own notice. */
 const isUnsaved = computed(() => {
@@ -353,9 +365,27 @@ onMounted(() => {
       v-if="saveError"
       role="alert"
       data-testid="note-save-error"
-      class="rounded-md bg-rose-50 p-2 text-xs text-rose-700"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-rose-50 p-2 text-xs text-rose-700"
     >
-      {{ saveError }}
+      <p>{{ saveError }}</p>
+      <button
+        v-if="canRetry"
+        type="button"
+        data-testid="note-save-retry"
+        class="rounded-md border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-700"
+        @click="drafts.flush(draftId)"
+      >
+        Thử lại
+      </button>
+      <button
+        v-else-if="isNotebookGone"
+        type="button"
+        data-testid="note-save-to-default"
+        class="rounded-md border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-700"
+        @click="emit('save-to-default-request')"
+      >
+        Lưu vào vở mặc định
+      </button>
     </div>
 
     <p

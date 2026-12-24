@@ -822,6 +822,49 @@ describe('useSyncStore', () => {
     sync.stop()
   })
 
+  it('Story 7.6: accepts a mutation ACK during a session check only for the owner and generation of its request', async () => {
+    const sync = prepareAuthenticatedSync()
+    const auth = useAuthStore()
+    auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+    auth.status = 'loading'
+
+    expect(await sync.recordMutationAck(4, 1, 2)).toBe(false)
+    expect(await sync.recordMutationAck(4, 1)).toBe(false)
+    expect(sync.lastRevision).toBe(1)
+
+    expect(await sync.recordMutationAck(4, 1, 1)).toBe(true)
+    expect(sync.lastRevision).toBe(4)
+    expect(useAccountStore().context?.account_revision).toBe(4)
+
+    auth.owner = null
+    expect(await sync.recordMutationAck(5, 1, 1)).toBe(false)
+    auth.status = 'guest'
+    expect(await sync.recordMutationAck(5, 1, 1)).toBe(false)
+    expect(sync.lastRevision).toBe(4)
+  })
+
+  it('Story 7.6: reports each successful reconcile that finds writes open, with the order of its request', async () => {
+    const sync = prepareAuthenticatedSync()
+    const seen: Array<[number, number]> = []
+    const stopListening = sync.onReconciledOpen((epoch, sequence) => seen.push([epoch, sequence]))
+    const before = sync.reconcileSequence()
+    await sync.reconcile()
+    expect(seen).toEqual([[1, before + 1]])
+
+    vi.mocked(accountApi.getAccountContext).mockResolvedValueOnce({ ...useAccountStore().context!, write_state: 'locked_for_import' })
+    await sync.reconcile()
+    vi.mocked(accountApi.getAccountContext).mockRejectedValueOnce(new Error('offline'))
+    await sync.reconcile()
+    expect(seen).toHaveLength(1)
+
+    await sync.reconcile()
+    expect(seen).toHaveLength(2)
+    stopListening()
+    await sync.reconcile()
+    expect(seen).toHaveLength(2)
+    sync.stop()
+  })
+
   it('fences auth generation changes during async query refetch (S14-F02)', async () => {
     const auth = useAuthStore()
     const sync = useSyncStore()

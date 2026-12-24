@@ -724,6 +724,12 @@ async function handleDiscardRemoteDeleted() {
   target?.focus()
 }
 
+/** The owner chose the default notebook for a new note whose own notebook was deleted. */
+function handleSaveToDefault() {
+  const target = orderedNotebooks.value.find((nb) => nb.is_default)
+  if (noteKey.value && target) drafts.saveToNotebook(noteKey.value, target.id)
+}
+
 // Leaving the route or the workspace never waits for a save.
 onBeforeUnmount(flushOpen)
 
@@ -1047,6 +1053,8 @@ onBeforeUnmount(() => {
   }
 })
 
+const UNSAVED_NEW_NOTES_MESSAGE = 'Cuốn vở này có ghi chú mới chưa lưu trên thiết bị này nên chưa thể xóa. Hãy lưu ghi chú đó rồi thử lại.'
+
 function handleDeleteClick(notebook: Notebook) {
   delete actionErrors.value[notebook.id]
 
@@ -1056,6 +1064,10 @@ function handleDeleteClick(notebook: Notebook) {
   }
   if (notebook.note_count > 0) {
     actionErrors.value[notebook.id] = 'Không thể xóa cuốn vở còn chứa ghi chú.'
+    return
+  }
+  if (drafts.hasUnsavedNewNotes(notebook.id)) {
+    actionErrors.value[notebook.id] = UNSAVED_NEW_NOTES_MESSAGE
     return
   }
 
@@ -1081,7 +1093,8 @@ async function handleConfirmDelete() {
   try {
     isDeleting.value = true
     droppedResultNotice.value = null
-    const held = await notebookWriteHeld()
+    const held = await notebookWriteHeld() ??
+      (drafts.hasUnsavedNewNotes(target.id) ? UNSAVED_NEW_NOTES_MESSAGE : null)
     if (held) {
       actionErrors.value[target.id] = held
       isConfirmDialogOpen.value = false
@@ -1610,6 +1623,7 @@ async function retryLoad() {
             @delete-request="openNoteDialog('delete')"
             @conflict-request="openConflictDialog"
             @discard-request="handleDiscardRemoteDeleted"
+            @save-to-default-request="handleSaveToDefault"
           />
           <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
             <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
