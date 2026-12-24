@@ -25,7 +25,7 @@ risk:
   flags: [concurrency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -44,10 +44,18 @@ slices:
       - noteDrafts.spec.ts proves a save the server ran before the move but acknowledged after it leaves the draft saved in the target notebook, and one more edit sends the content_version of that save and is accepted without a conflict
       - noteDrafts.spec.ts proves a 409 that arrives after the move answer opens a conflict in the target notebook, choosing the local version sends exactly one content save at the snapshot content_version, choosing the saved version sends none, and a snapshot changed again on the server opens a new conflict
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts (device B has an unsaved edit its write check refused, device A saves the same note, B moves the note and saves, B gets the conflict choice in the target notebook and the text of A is still stored until B chooses) and the existing note-move-delete.spec.ts
+    baseline_commit: 4712abe27f49c9b45873806777806a69d81d0711
+    checkpoint_commit: e0093720141a840235ed2a69f869746cc42d092b
+    subject_digest: sha256:e5cf181d8a2c1a8c9e56b05706daef29cec45f84c8efcab4265ca6e94b1fc8a4
+    changed_paths_sha256: sha256:ea61f377afb0741a415c2cb1a19daf8c64a3eed229395440f031806742800108
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-3/A-implementation.json
+        digest: sha256:431187a4b5a7575b08c6b92cb8174ccc03766d0f4065c4ac1275b5bc07e790a5
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
