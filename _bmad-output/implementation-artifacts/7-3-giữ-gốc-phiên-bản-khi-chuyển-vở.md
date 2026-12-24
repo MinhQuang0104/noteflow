@@ -1,7 +1,7 @@
 ---
 story_id: "7.3"
 title: Giữ gốc phiên bản khi chuyển vở
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.3: Giữ gốc phiên bản khi chuyển vở
@@ -62,3 +62,45 @@ As a chủ tài khoản, I want chuyển vở không làm mất bản sửa từ
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-7--per-note-in-session-draft-state-machine-proposed
 - ux: docs/ux/ux-spec.md#pf-09-tiếp-tục-trên-thiết-bị-khác-và-xử-lý-xung-đột
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-3/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-3/A-verification.json (sha256:c3a4fdbe6c5a17c0e2aa64c671cc4d60cc0e28b7e0acb0aa75e73e8dc5b3fa86)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-3/A-verification.json (sha256:c3a4fdbe6c5a17c0e2aa64c671cc4d60cc0e28b7e0acb0aa75e73e8dc5b3fa86)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-3/A-verification.json (sha256:c3a4fdbe6c5a17c0e2aa64c671cc4d60cc0e28b7e0acb0aa75e73e8dc5b3fa86)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-3/A-verification.json (sha256:c3a4fdbe6c5a17c0e2aa64c671cc4d60cc0e28b7e0acb0aa75e73e8dc5b3fa86)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** thiết bị này còn thay đổi chưa lưu và thiết bị khác đã sửa cùng ghi chú **When** chuyển ghi chú sang vở khác rồi lưu **Then** client gửi gốc phiên bản cũ, hiện lựa chọn xung đột và giữ bản sửa từ thiết bị khác.
+- Evidenced behavior: **Given** bản nháp không có thay đổi và thiết bị khác đã sửa ghi chú **When** chuyển ghi chú sang vở khác **Then** editor hiện nội dung mới nhất từ server và lần sửa tiếp theo dựa trên nội dung đó.
+- Evidenced behavior: **Given** server đã nhận lần lưu của thiết bị này trước khi chuyển vở nhưng phản hồi chuyển vở đến trước **When** người dùng sửa tiếp và lưu **Then** lần lưu được chấp nhận, không có xung đột giả.
+- Evidenced behavior: **Given** lần lưu bị từ chối vì xung đột nhưng phản hồi chuyển vở đến trước **When** người dùng chọn một trong hai bản **Then** lựa chọn được áp dụng đúng một lần và ghi chú ở lại vở mới.
+
+### File List
+
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/note-conflict.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

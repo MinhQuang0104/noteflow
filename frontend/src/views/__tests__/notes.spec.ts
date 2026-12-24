@@ -1730,6 +1730,27 @@ test('a successful move keeps the editor open with its draft and switches the li
   view.wrapper.unmount()
 })
 
+test('a move of a note without unsaved text shows the newer text of another device from the answer', async () => {
+  const moved: Note = {
+    ...noteA, body: 'Bản mới từ thiết bị khác', notebook_id: regularNotebook.id,
+    row_version: 3, content_version: noteA.content_version + 1, membership_version: 2,
+  }
+  vi.spyOn(notesApi, 'moveNote').mockResolvedValue({ note: moved, account_revision: 2, data_epoch: 1 })
+  const view = await setupManage()
+  // The target list never answers, so only the move answer can bring the text.
+  vi.spyOn(notesApi, 'getNotebookNotes').mockReturnValue(new Promise(() => {}))
+
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(view.body().value).toBe('Bản mới từ thiết bị khác')
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+
+  view.wrapper.unmount()
+})
+
 test('a failed or stale move keeps the note in its notebook with its draft and shows no success', async () => {
   const moveSpy = vi.spyOn(notesApi, 'moveNote').mockRejectedValue(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
   const view = await setupManage()
