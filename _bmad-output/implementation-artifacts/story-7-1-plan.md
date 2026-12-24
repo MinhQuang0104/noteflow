@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:b762b413afd3bf0d355e9f6f06b0e5bd5fff5022c4ec76057ed45577ec178111
 sprint_key: 7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -46,10 +46,70 @@ slices:
       - journal.spec.ts, TodayEvents.spec.ts, calendar.spec.ts and CalendarMonthGrid.spec.ts prove a refetch of an inactive journal or event key requests the date in that key
       - today.spec.ts, ChallengeWeekHistory.spec.ts and notes.spec.ts prove a success answer of an old data epoch that arrives after the epoch changed leaves the challenge lists, the notebook list and the selection as the new epoch shows them, with no saved label and nothing left saving, and a late conflict of the old epoch records no conflict
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts (Today opened with the account and challenge reads answered as yesterday, then released, shows the new day without a reload and Done is stored for the real account day; Done, undone on the other device, then Done again is saved) and calendar-done.spec.ts (the Done list of a day is still right after another device changed data while the next day was shown)
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: fdba14a439b8f9eac9f4720c867a873be8404d41
+        checkpoint_commit: 9bc80871223584e43faf05126c2ced525b9e50dd
+        subject_digest: sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4
+        changed_paths_sha256: sha256:885c4c13853cf9f2cd964f79f65a41166332ac82478b69e67b8008198cd604d3
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation.json
+            digest: sha256:c99fd44e11013799572a06a2aaddab2d128d2444f7a2e07f8e3b5b67f45446de
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-review-attempt-2.json
+    baseline_commit: cf5e8b11f366e867f26ac9ebfbf122ac452cbb88
+    checkpoint_commit: e39ddf10f3df92bff968e9d2171d86784eaf6096
+    subject_digest: sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4
+    changed_paths_sha256: sha256:89e062a7cb6712e3cea9f5c335a51d168f1dcc3b5e0ecf0ab6514e8fa500e78a
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-implementation-attempt-2.json
+        digest: sha256:acab51026c66c71c500577a50ea0167af59f71eb105658a197a7c3a78e56c8da
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json
+        digest: sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-1/A-review-attempt-2.json
+        digest: sha256:6dd5105ce0db2baa634ff572516168aa1608986c2146aebf25e25ae640ca3410
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: e39ddf10f3df92bff968e9d2171d86784eaf6096
+      risk_context_digest: sha256:83a08356adc3ab73147744342d0f86a264320a9f9dcf0b095133eb2f770ce196
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-1/finalization.json
+  receipt_digest: sha256:157e2dad940040a516b795aae2ebf0e495b457b9b546e8d2a738c7c8ee9877a1
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:2484d6348dcc530160f13cdb61b036afe733fa588ce757732aa845c633f4877b
+  implementation_commit_set_digest: sha256:9e54fca200b0ce9fa9167d9cb59362f310183994ac345f269dd059fc8cb0e1df
+  final_scoped_tree_digest: sha256:e5df786f252cba8cdcc287e2ad72e94266ded3c17f032970f33451174ece7beb
+  prepared_from_head: 55f48940a23091a6d8500904cb5fab59ec6b18ae
+human_approval: null
 next_action:
-  kind: start_story
+  kind: complete_story
   target: story
 ---
 

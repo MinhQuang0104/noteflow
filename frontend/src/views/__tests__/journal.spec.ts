@@ -177,6 +177,19 @@ test('selecting a history day opens the journal editor for that day and keeps ea
   expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('draft for today')
 })
 
+test('a refetch of a journal day that is no longer shown asks for that day', async () => {
+  const load = vi.mocked(challengesApi.getChallengeJournal)
+  const wrapper = await mountJournalEditor()
+  await wrapper.setProps({ localDate: '2026-09-18' })
+  await flushPromises()
+  load.mockClear()
+
+  await queryClient.refetchQueries({ queryKey: ['challenge-journal', challenge.id, '2026-09-19'] })
+  expect(load.mock.calls).toEqual([[challenge.id, '2026-09-19']])
+  expect(queryClient.getQueryData<challengesApi.JournalReadResult>(['challenge-journal', challenge.id, '2026-09-19'])?.journal.local_date)
+    .toBe('2026-09-19')
+})
+
 test('loads existing journal text and saves it with the typed journal version only', async () => {
   const existingJournal = {
     ...emptyJournal,

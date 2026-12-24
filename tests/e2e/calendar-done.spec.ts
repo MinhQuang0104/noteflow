@@ -188,6 +188,44 @@ test.describe('Story 5.3 — Challenge Done trên lịch', () => {
     })
   })
 
+  test('Story 7.1 AC-4: the Done list of a day is still right after another device changed data while the next day was shown', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const { today } = await login(page)
+    const first = await createChallenge(page, 'Chạy bộ')
+    const second = await createChallenge(page, 'Đọc sách')
+    runDbHelper(['seed-daily-record', first, today, 'true', '1'])
+    await openCalendar(page, today)
+    await expect(page.getByTestId('calendar-done-name')).toHaveText(['Chạy bộ'])
+    await page.getByTestId('calendar-next-day').click()
+    await expect(page.getByTestId('calendar-selected-date')).toHaveText(shiftDate(today, 1))
+    await expect(page.getByTestId('calendar-done-empty')).toBeVisible()
+
+    // The poll that brings the other device's change reloads today's cached list while tomorrow is shown.
+    const reloaded = page.waitForResponse(async (res) => {
+      if (!res.url().includes(`/challenge-completions?from=${today}&to=${shiftDate(today, 1)}`)) return false
+      const body = (await res.json()) as { items: { challenge_id: string }[] }
+      return body.items.some((entry) => entry.challenge_id === second)
+    })
+    const otherContext = await browser.newContext({ baseURL })
+    try {
+      const other = await otherContext.newPage()
+      await login(other)
+      const row = other.getByTestId(`today-challenge-${second}`)
+      await row.getByTestId('challenge-done-button').click()
+      await expect(row.getByTestId('challenge-saved-status')).toBeVisible()
+    } finally {
+      await otherContext.close()
+    }
+
+    await reloaded
+    await page.getByTestId('calendar-prev-day').click()
+    await expect(page.getByTestId('calendar-selected-date')).toHaveText(today)
+    await expect(page.getByTestId('calendar-done-name')).toHaveText(['Chạy bộ', 'Đọc sách'])
+  })
+
   test('AC-4: an ended event and an undone challenge show no badge', async ({ page }) => {
     const { today } = await login(page)
     const id = await createChallenge(page, 'Thiền')

@@ -176,6 +176,17 @@ test('does not request events before the account date is known', async () => {
   expect(wrapper.find('[data-testid="today-events-empty"]').exists()).toBe(false)
 })
 
+test('a refetch of an earlier day still held in the cache asks for that day', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  await mountEvents()
+  useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+  await flushPromises()
+  load.mockClear()
+
+  await queryClient.refetchQueries({ queryKey: ['events', 'day', '2026-09-19'] })
+  expect(load.mock.calls).toEqual([['2026-09-19', '2026-09-20']])
+})
+
 test('an account revision change refetches the day', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
   await mountEvents()

@@ -9,13 +9,14 @@ import {
   generateCommandId,
   type ChallengeListItem,
   type ChallengeListResult,
+  type CompletionMutationResult,
 } from '../api/challenges'
 import CompletionConflictDialog from '../components/CompletionConflictDialog.vue'
 import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
-import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const account = useAccountStore()
 const auth = useAuthStore()
@@ -38,29 +39,84 @@ const {
   queryFn: getChallenges,
 })
 
-watch(
-  challengesData,
-  (data) => {
-    if (data) completionConflicts.observeChallengeList(data)
-  },
-  { immediate: true },
-)
-
 const challenges = computed<ChallengeListItem[]>(() => challengesData.value?.challenges ?? [])
 
 async function retryChallengesLoad(): Promise<void> {
   await refetchChallenges()
 }
 
+const NEW_DAY_MESSAGE = 'Đã sang ngày mới nên Done chưa được ghi. Hãy kiểm tra danh sách rồi bấm lại.'
+
 export interface RowActionState {
-  status: 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
+  /** 'new-day': the click crossed the account day change, so nothing was sent. */
+  status: 'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'new-day'
   error?: string | null
   commandId?: string
-  /** The data epoch the command was created in; a command is reused only within that epoch. */
+  /** One command ID belongs to one payload: it is reused only while epoch, day and base version are all equal. */
   dataEpoch?: number
+  localDate?: string
+  baseVersion?: number
 }
 
 const actionStates = ref<Record<string, RowActionState>>({})
+
+/** A failure is not kept beside a row that the server already reports as Done. */
+function clearSettledFailure(challenge: ChallengeListItem): void {
+  if (!challenge.today.is_done) return
+  const state = actionStates.value[challenge.id]
+  if (!state) return
+  // An unconfirmed Done of an earlier day says nothing about this row's day, so it stays.
+  const settled = state.status === 'new-day' ||
+    (state.status === 'failed' && (!state.localDate || state.localDate === challenge.today.local_date))
+  if (settled) delete actionStates.value[challenge.id]
+}
+
+watch(
+  challengesData,
+  (data) => {
+    if (!data) return
+    completionConflicts.observeChallengeList(data)
+    for (const challenge of data.challenges) clearSettledFailure(challenge)
+  },
+  { immediate: true },
+)
+
+/** The row as the query cache holds it now; a clicked row may be older than a refetch that ran meanwhile. */
+function cachedRow(challengeId: string): ChallengeListItem | undefined {
+  return queryClient.getQueryData<ChallengeListResult>(['challenges'])?.challenges.find((c) => c.id === challengeId)
+}
+
+function setFailed(challengeId: string, state: Omit<RowActionState, 'status'>): void {
+  actionStates.value[challengeId] = { ...state, status: 'failed' }
+  const row = cachedRow(challengeId)
+  if (row) clearSettledFailure(row)
+}
+
+/** Shows an acknowledged completion in the list; a row that moved to another day or week keeps its own state. */
+function writeCompletion(result: CompletionMutationResult): void {
+  const { completion, week_progress: weekProgress } = result
+  queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+    if (!old) return old
+    return {
+      ...old,
+      challenges: old.challenges.map((c) =>
+        c.id === completion.challenge_id
+          ? {
+              ...c,
+              week_progress: c.week_progress.start_date === weekProgress.start_date ? weekProgress : c.week_progress,
+              today: c.today.local_date === completion.local_date
+                ? {
+                    local_date: completion.local_date,
+                    is_done: completion.is_done,
+                    completion_version: completion.completion_version,
+                  }
+                : c.today,
+            }
+          : c,
+      ),
+    }
+  })
+}
 
 function closeConflictDialog() {
   conflictDialogState.value.open = false
@@ -83,6 +139,22 @@ function hasConflict(challenge: ChallengeListItem): boolean {
   const date = targetDateFor(challenge)
   if (!date) return false
   return completionConflicts.hasConflict(challenge.id, date)
+}
+
+/** The earlier day whose Done was not confirmed before the row moved to a new day, if any. */
+function unconfirmedDay(challenge: ChallengeListItem): string | null {
+  const { status, localDate } = getRowState(challenge.id)
+  if (!localDate || localDate === targetDateFor(challenge)) return null
+  if (status === 'failed') return localDate
+  return status === 'conflict' && completionConflicts.hasConflict(challenge.id, localDate) ? localDate : null
+}
+
+/** A message shown beside the normal Done button: there is nothing to retry for the day of this row. */
+function dayChangeNotice(challenge: ChallengeListItem): string | null {
+  const state = getRowState(challenge.id)
+  if (state.status === 'new-day') return state.error ?? NEW_DAY_MESSAGE
+  const day = unconfirmedDay(challenge)
+  return day ? `Chưa xác nhận được Done của ngày ${day}. Mở chi tiết challenge để kiểm tra.` : null
 }
 
 const conflictDialogState = ref<{
@@ -132,28 +204,10 @@ async function handleResolveConflict(chosenIsDone: boolean) {
   const outcome = await completionConflicts.resolve(challenge.id, date, chosenIsDone)
 
   if (outcome.status === 'applied') {
-    const result = outcome.result
-    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
-      if (!old) return old
-      return {
-        ...old,
-        challenges: old.challenges.map((c) =>
-          c.id === result.completion.challenge_id
-            ? {
-                ...c,
-                week_progress: result.week_progress,
-                today: {
-                  local_date: result.completion.local_date,
-                  is_done: result.completion.is_done,
-                  completion_version: result.completion.completion_version,
-                },
-              }
-            : c,
-        ),
-      }
-    })
+    writeCompletion(outcome.result)
     actionStates.value[challenge.id] = {
       status: 'saved',
+      localDate: date,
     }
     closeConflictDialog()
     await refetchChallenges()
@@ -194,59 +248,69 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
   // The click belongs to this data epoch; a preflight that crosses an epoch change refuses it.
   const clickEpoch = account.context?.data_epoch
-  // A conflicted command was never applied; the next attempt is a new command on the new base.
-  // A command of another data epoch is never replayed: the restore replaced the data it was based on.
-  const commandId = currentState.status !== 'conflict'
-    && currentState.commandId
-    && currentState.dataEpoch === clickEpoch
-    ? currentState.commandId
-    : generateCommandId()
+  const authGeneration = auth.generation
   const targetDate = targetDateFor(challenge)
+  const baseVersion = challenge.today.completion_version
 
   if (!targetDate) {
-    actionStates.value[challenge.id] = {
-      status: 'failed',
-      error: 'Không xác định được ngày tài khoản.',
-      commandId,
-      dataEpoch: clickEpoch,
-    }
+    setFailed(challenge.id, { error: 'Không xác định được ngày tài khoản.' })
     return
+  }
+
+  // Only a retry of the identical command reuses its ID: same epoch, same day and same base version.
+  const isRetry = currentState.status === 'failed'
+    && Boolean(currentState.commandId)
+    && currentState.dataEpoch === clickEpoch
+    && currentState.localDate === targetDate
+    && currentState.baseVersion === baseVersion
+  const command = {
+    commandId: isRetry && currentState.commandId ? currentState.commandId : generateCommandId(),
+    dataEpoch: clickEpoch,
+    localDate: targetDate,
+    baseVersion,
+  }
+
+  /** The answer belongs to replaced data or to another session: it changes nothing but this row's own state. */
+  const dropAnswer = () => {
+    if (auth.status === 'authenticated' && auth.generation === authGeneration) {
+      setFailed(challenge.id, { error: EPOCH_RESULT_DROPPED_MESSAGE, localDate: targetDate })
+    } else if (getRowState(challenge.id).commandId === command.commandId) {
+      delete actionStates.value[challenge.id]
+    }
   }
 
   // The write fence (write_state not open, an unknown restore outcome or an epoch reset) holds the change: nothing is sent.
   if (sync.writeFenceHeld) {
-    actionStates.value[challenge.id] = {
-      status: 'failed',
-      error: `Chưa ghi nhận Done. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
-      commandId,
-      dataEpoch: clickEpoch,
-    }
+    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}` })
     return
   }
 
-  actionStates.value[challenge.id] = {
-    status: 'saving',
-    commandId,
-    dataEpoch: clickEpoch,
-  }
+  actionStates.value[challenge.id] = { ...command, status: 'saving' }
 
   const writeCheck = await sync.reconcileBeforeWrite()
+  if (auth.status !== 'authenticated' || auth.generation !== authGeneration) {
+    dropAnswer()
+    return
+  }
   if (!writeCheck.allowed) {
-    actionStates.value[challenge.id] = {
-      status: 'failed',
-      error: `Chưa ghi nhận Done. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`,
-      commandId,
-      dataEpoch: clickEpoch,
-    }
+    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}` })
     return
   }
   // The preflight may have detected a new epoch and refetched everything: the click and its base belong to the old one.
   if (account.context?.data_epoch !== clickEpoch) {
-    actionStates.value[challenge.id] = {
-      status: 'failed',
-      error: `Chưa ghi nhận Done. ${EPOCH_CHANGED_MESSAGE}`,
-      commandId,
-      dataEpoch: clickEpoch,
+    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${EPOCH_CHANGED_MESSAGE}` })
+    return
+  }
+  // The preflight may also have moved the account to a new day: a Done of the clicked day is no longer "today".
+  const rowDate = cachedRow(challenge.id)?.today.local_date ?? targetDate
+  if (account.context?.account_date !== targetDate || rowDate !== targetDate) {
+    if (isRetry) {
+      // The earlier attempt may have been applied: keep it as the unconfirmed Done of its own day.
+      setFailed(challenge.id, { ...command, error: NEW_DAY_MESSAGE })
+    } else {
+      actionStates.value[challenge.id] = { status: 'new-day', error: NEW_DAY_MESSAGE }
+      const row = cachedRow(challenge.id)
+      if (row) clearSettledFailure(row)
     }
     return
   }
@@ -254,43 +318,27 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
   try {
     const result = await markChallengeCompletion(challenge.id, targetDate, {
-      command_id: commandId,
+      command_id: command.commandId,
       data_epoch: epoch,
       is_done: true,
-      base_completion_version: challenge.today.completion_version,
+      base_completion_version: baseVersion,
     })
+
+    // The coordinator decides first whether this answer still counts; a refused one never reaches the cache.
+    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+      dropAnswer()
+      return
+    }
 
     // Server-authoritative update: update Vue Query cache with exact server projection
-    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
-      if (!old) return old
-      return {
-        ...old,
-        challenges: old.challenges.map((c) =>
-          c.id === result.completion.challenge_id
-            ? {
-                ...c,
-                week_progress: result.week_progress,
-                today: {
-                  local_date: result.completion.local_date,
-                  is_done: result.completion.is_done,
-                  completion_version: result.completion.completion_version,
-                },
-              }
-            : c,
-        ),
-      }
-    })
-
-    if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
-    }
-
-    actionStates.value[challenge.id] = {
-      status: 'saved',
-      commandId,
-      dataEpoch: clickEpoch,
-    }
+    writeCompletion(result)
+    actionStates.value[challenge.id] = { ...command, status: 'saved' }
   } catch (err: unknown) {
+    // A late refusal of replaced data or of another session is no conflict of the data shown now.
+    if (auth.status !== 'authenticated' || auth.generation !== authGeneration || account.context?.data_epoch !== clickEpoch) {
+      dropAnswer()
+      return
+    }
     const snapshot = completionConflictSnapshot(err, challenge.id, targetDate)
     if (snapshot) {
       completionConflicts.recordConflict(challenge.id, targetDate, true, snapshot)
@@ -306,21 +354,14 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
         }
       })
       actionStates.value[challenge.id] = {
+        ...command,
         status: 'conflict',
         error: 'Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.',
-        commandId,
-        dataEpoch: clickEpoch,
       }
       void refetchChallenges()
       return
     }
-    const message = err instanceof Error ? err.message : 'Lưu thất bại.'
-    actionStates.value[challenge.id] = {
-      status: 'failed',
-      error: message,
-      commandId,
-      dataEpoch: clickEpoch,
-    }
+    setFailed(challenge.id, { ...command, error: err instanceof Error ? err.message : 'Lưu thất bại.' })
   }
 }
 </script>
@@ -413,11 +454,21 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
             <!-- Saved status notification -->
             <span
-              v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved' && !hasConflict(challenge)"
+              v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved' && getRowState(challenge.id).localDate === targetDateFor(challenge) && !hasConflict(challenge)"
               data-testid="challenge-saved-status"
               class="text-xs font-medium text-emerald-600"
             >
               Đã lưu
+            </span>
+
+            <!-- The day changed: this row is about the new day, so there is no retry here -->
+            <span
+              v-if="dayChangeNotice(challenge)"
+              data-testid="challenge-error-status"
+              class="text-xs text-rose-700"
+              role="alert"
+            >
+              {{ dayChangeNotice(challenge) }}
             </span>
 
             <!-- Conflict warning and "Chọn trạng thái" action -->
@@ -459,7 +510,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
             </template>
 
             <!-- Failed state with retry -->
-            <template v-else-if="getRowState(challenge.id).status === 'failed'">
+            <template v-else-if="getRowState(challenge.id).status === 'failed' && !unconfirmedDay(challenge)">
               <span
                 data-testid="challenge-error-status"
                 class="text-xs text-rose-700"

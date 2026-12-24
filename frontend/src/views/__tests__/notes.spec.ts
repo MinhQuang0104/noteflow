@@ -14,7 +14,7 @@ import type { Note } from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 
 let queryClient: QueryClient
@@ -493,6 +493,87 @@ test('a confirmed delete moves selection and focus to the notebook above', async
   const defaultButton = wrapper.get(`[data-testid="notebook-item-${defaultNotebook.id}"]`)
   expect(document.activeElement).toBe(defaultButton.element)
 
+  wrapper.unmount()
+})
+
+test.each([
+  ['create', true], ['rename', true], ['delete', true],
+  ['create', false], ['rename', false], ['delete', false],
+] as const)('a late notebook %s acknowledgement is dropped (same session: %s)', async (action, sameSession) => {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  const changed: Notebook = { ...regularNotebook, name: 'Tên của chu kỳ cũ', row_version: 2 }
+  let settle!: () => void
+  const create = vi.spyOn(notebooksApi, 'createNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'create') settle = () => resolve({ notebook: { ...changed, id: 'nb-old-epoch' }, account_revision: 9, data_epoch: 1 })
+  }))
+  const rename = vi.spyOn(notebooksApi, 'renameNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'rename') settle = () => resolve({ notebook: changed, account_revision: 9, data_epoch: 1 })
+  }))
+  const remove = vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'delete') settle = () => resolve({ deleted_notebook_id: regularNotebook.id, account_revision: 9, data_epoch: 1 })
+  }))
+  const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+  const id = regularNotebook.id
+  await wrapper.get(`[data-testid="notebook-item-${id}"]`).trigger('click')
+
+  if (action === 'create') {
+    await wrapper.get('[data-testid="create-notebook-button"]').trigger('click')
+    await wrapper.get('[data-testid="create-notebook-name-input"]').setValue(changed.name)
+  } else if (action === 'rename') {
+    await wrapper.get(`[data-testid="rename-notebook-button-${id}"]`).trigger('click')
+    await wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue(changed.name)
+  }
+  const send = async () => {
+    if (action === 'create') await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    else if (action === 'rename') await wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    else {
+      await wrapper.get(`[data-testid="delete-notebook-button-${id}"]`).trigger('click')
+      await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+    }
+    await flushPromises()
+  }
+  await send()
+
+  // A restore, or another session, replaced the data while the answer was on its way.
+  if (sameSession) useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  else useAuthStore().generation = 2
+  const restored = { notebooks: [defaultNotebook, { ...regularNotebook, name: 'Bản khôi phục', row_version: 5 }] }
+  queryClient.setQueryData(['notebooks'], restored)
+  await flushPromises()
+  settle()
+  await flushPromises()
+
+  expect(queryClient.getQueryData(['notebooks'])).toEqual(restored)
+  expect(wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Bản khôi phục')
+  expect(wrapper.text().includes(EPOCH_RESULT_DROPPED_MESSAGE)).toBe(sameSession)
+
+  // Nothing is left saving: the same action can be sent again.
+  await send()
+  expect({ create, rename, delete: remove }[action]).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+test('a dropped delete is reported even when the restored data no longer has the notebook', async () => {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  let settle!: () => void
+  vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise((resolve) => {
+    settle = () => resolve({ deleted_notebook_id: regularNotebook.id, account_revision: 9, data_epoch: 1 })
+  }))
+  const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+  await wrapper.get(`[data-testid="delete-notebook-button-${regularNotebook.id}"]`).trigger('click')
+  await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+  await flushPromises()
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  queryClient.setQueryData(['notebooks'], { notebooks: [defaultNotebook] })
+  settle()
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="dropped-result-notice"]').text()).toContain(EPOCH_RESULT_DROPPED_MESSAGE)
+  await wrapper.get('[data-testid="dropped-result-notice-dismiss"]').trigger('click')
+  expect(wrapper.find('[data-testid="dropped-result-notice"]').exists()).toBe(false)
   wrapper.unmount()
 })
 
