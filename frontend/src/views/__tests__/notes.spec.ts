@@ -677,9 +677,9 @@ test('the first typing pause with content sends exactly one create and later pau
   const bodyInput = wrapper.get('[data-testid="note-body-input"]')
   await bodyInput.setValue('Nội dung ghi chú đầu tiên')
 
-  // Before typing pause, no create sent yet, and "Đã lưu" is NOT shown
+  // Before typing pause, no create sent yet, and the text is labelled unsaved
   expect(createSpy).toHaveBeenCalledTimes(0)
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   // Nothing is sent before the 800 ms pause
   vi.advanceTimersByTime(799)
@@ -726,8 +726,8 @@ test('the first typing pause with content sends exactly one create and later pau
 
   // Later typing pause: update body
   await bodyInput.setValue('Nội dung ghi chú đã được chỉnh sửa')
-  // Immediate typing clears "Đã lưu"
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  // Immediate typing replaces "Đã lưu" with "Chưa lưu"
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   vi.advanceTimersByTime(800)
   await flushPromises()
@@ -798,8 +798,8 @@ test('a failed save keeps the text and shows an error', async () => {
   const errorEl = wrapper.get('[data-testid="note-save-error"]')
   expect(errorEl.text()).toContain('Chưa xác định được kết quả lưu.')
 
-  // "Đã lưu" is not shown
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  // The failed text is still unsaved, never "Đã lưu"
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   // Text is preserved exactly
   expect(titleInput.element.value).toBe('Tiêu đề cần giữ')
@@ -2217,6 +2217,109 @@ test('writes are disabled under the restore lock', async () => {
 
   expect(view.find('create-note-button').attributes('disabled')).toBeDefined()
   expect(view.find('create-notebook-button').attributes('disabled')).toBeDefined()
+
+  view.wrapper.unmount()
+})
+
+// Story 7.2: text being composed with an IME reaches the draft, and unsaved text is labelled.
+
+/** Puts text into a field as an IME does while the word is still being composed: no compositionend. */
+async function compose(wrapper: Awaited<ReturnType<typeof mountWorkspace>>['wrapper'], testId: string, text: string) {
+  const field = wrapper.get<HTMLInputElement | HTMLTextAreaElement>(`[data-testid="${testId}"]`)
+  await field.trigger('compositionstart')
+  field.element.value = text
+  await field.trigger('input')
+  return field
+}
+
+test('text composed without compositionend reaches the draft, is saved in full and compositionend sends nothing more', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockResolvedValue({
+    note: { ...noteA, title: 'Tiêu đề đang ghép', body: 'Nội dung đang ghép', row_version: 2, content_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const view = await mountWorkspace()
+  vi.useFakeTimers()
+
+  const title = await compose(view.wrapper, 'note-title-input', 'Tiêu đề đang ghép')
+  const body = await compose(view.wrapper, 'note-body-input', 'Nội dung đang ghép')
+  const draft = () => useNoteDraftsStore().getDraft(noteA.id)
+
+  expect(draft()?.title).toBe('Tiêu đề đang ghép')
+  expect(draft()?.body).toBe('Nội dung đang ghép')
+  expect(view.wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
+
+  vi.advanceTimersByTime(800)
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+  expect(updateSpy).toHaveBeenCalledWith(noteA.id, expect.objectContaining({
+    title: 'Tiêu đề đang ghép',
+    body: 'Nội dung đang ghép',
+  }))
+
+  await title.trigger('compositionend')
+  await body.trigger('compositionend')
+  vi.advanceTimersByTime(800)
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.wrapper.get('[data-testid="note-save-status"]').text()).toBe('Đã lưu')
+
+  view.wrapper.unmount()
+})
+
+test('a newer saved version arriving while a word is composed on a clean draft ends in a conflict choice, not an overwrite', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict(savedSnapshot))
+  const view = await mountWorkspace()
+
+  const body = await compose(view.wrapper, 'note-body-input', LOCAL_BODY)
+  useNoteDraftsStore().hydrate(savedSnapshot)
+  await flushPromises()
+  expect(body.element.value).toBe(LOCAL_BODY)
+
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+
+  expect(updateSpy).toHaveBeenCalledWith(noteA.id, expect.objectContaining({
+    base_version: noteA.content_version,
+    body: LOCAL_BODY,
+  }))
+  expect(body.element.value).toBe(LOCAL_BODY)
+  await view.click('note-conflict-open')
+  expect(view.wrapper.get('[data-testid="note-conflict-saved-body"]').text()).toBe(savedSnapshot.body)
+  // A conflict keeps what it showed before: no save status.
+  expect(view.wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test('a dirty draft held by the write fence shows "Chưa lưu" with its reason, and a new blank note shows no status', async () => {
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+
+  await view.click('create-note-button')
+  expect(view.body().value).toBe('')
+  expect(find('note-save-status').exists()).toBe(false)
+  expect(find('note-unsaved-reason').exists()).toBe(false)
+  await view.click(`note-item-${noteA.id}`)
+
+  useAccountStore().context = { ...useAccountStore().context!, write_state: 'locked_for_import' }
+  await flushPromises()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Đang bị khóa ghi')
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+
+  const reason = useNoteDraftsStore().getDraft(noteA.id)?.error?.message
+  expect(reason).toBeTruthy()
+  expect(find('note-save-status').text()).toBe('Chưa lưu')
+  expect(find('note-save-status').attributes('role')).toBeUndefined()
+  expect(find('note-save-status').attributes('aria-live')).toBeUndefined()
+  expect(find('note-unsaved-reason').text()).toBe(reason)
+  expect(updateSpy).not.toHaveBeenCalled()
 
   view.wrapper.unmount()
 })

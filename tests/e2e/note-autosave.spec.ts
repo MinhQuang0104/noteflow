@@ -95,6 +95,34 @@ test.describe('Story 4.3 — Tự lưu và chuyển note không gián đoạn', 
     await expect(body).toHaveValue('Nội dung A đã sửa')
   })
 
+  test('Story 7.2: a word composed with an IME and never committed is saved in full before "Đã lưu"', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The three-column layout is checked on laptop')
+    await loginAsOwner(page)
+    await page.goto('/notes')
+
+    const body = page.getByTestId('note-body-input')
+    const status = page.getByTestId('note-save-status')
+    await expect(body).toHaveValue('Nội dung A')
+    await expect(status).toHaveText('Đã lưu')
+
+    const saves = await holdNoteSaves(page)
+    await body.focus()
+    await body.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(field.value.length, field.value.length))
+    const devtools = await page.context().newCDPSession(page)
+    const word = ' tiếng'
+    await devtools.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length })
+    await expect(body).toHaveValue(`Nội dung A${word}`)
+
+    // The save is on the wire and held: nothing is reported saved.
+    await expect.poll(() => saves.sent.length).toBe(1)
+    await expect(status).toHaveText('Đang lưu…')
+
+    saves.release()
+    await expect(status).toHaveText('Đã lưu')
+    const stored = JSON.parse(runTestPhp(['db-helper.php', 'get-note', noteA.id], 'helpers', testEnv)) as { body: string }
+    expect(stored.body).toBe(`Nội dung A${word}`)
+  })
+
   test('AC-4: narrow-viewport drill-down with back and forward keeps the draft', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The one-pane layout is checked on the phone viewport')
     await loginAsOwner(page)

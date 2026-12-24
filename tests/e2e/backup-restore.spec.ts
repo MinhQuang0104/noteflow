@@ -104,7 +104,7 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
       await pageB.getByTestId('note-body-input').fill('Nháp của B chưa lưu')
       await pageB.waitForTimeout(1800)
       expect(seed<{ body: string }>('get-note', original.id).body).toBe('Nội dung gốc')
-      await expect(pageB.getByTestId('note-save-status')).toHaveCount(0)
+      await expect(pageB.getByTestId('note-save-status')).toHaveText('Chưa lưu')
       await expect(pageB.getByTestId('create-note-button')).toBeDisabled()
 
       // B stays offline while the fence is lifted and A restores, so nothing of its draft can be sent meanwhile.
