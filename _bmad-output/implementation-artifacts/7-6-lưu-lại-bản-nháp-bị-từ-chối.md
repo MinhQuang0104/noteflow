@@ -1,7 +1,7 @@
 ---
 story_id: "7.6"
 title: Lưu lại bản nháp bị từ chối
-status: in-progress
+status: review
 ---
 
 # Story 7.6: Lưu lại bản nháp bị từ chối
@@ -67,3 +67,56 @@ As a chủ tài khoản, I want lần lưu bị từ chối được gửi lại
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-8--revision-polling-and-refetch-adopted
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-6/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-6/A-verification.json (sha256:43acba3415592336a93f8be9709a1d498fe5bda06382d64bdaee340c40b070b5)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-6/A-verification.json (sha256:43acba3415592336a93f8be9709a1d498fe5bda06382d64bdaee340c40b070b5)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-6/A-verification.json (sha256:43acba3415592336a93f8be9709a1d498fe5bda06382d64bdaee340c40b070b5)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-6/A-verification.json (sha256:43acba3415592336a93f8be9709a1d498fe5bda06382d64bdaee340c40b070b5)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-6/A-verification.json (sha256:43acba3415592336a93f8be9709a1d498fe5bda06382d64bdaee340c40b070b5)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** lần lưu bị từ chối vì ứng dụng đang ẩn hoặc vì một lần đồng bộ hỏng **When** ứng dụng đồng bộ lại được **Then** thay đổi được gửi đúng một lần mà người dùng không phải gõ thêm.
+- Evidenced behavior: **Given** ghi chú đang hiện lỗi lưu có thể thử lại **When** người dùng bấm Thử lại **Then** client gửi lại đúng yêu cầu chưa rõ kết quả, hoặc lưu nội dung mới nhất nếu chưa có yêu cầu nào.
+- Evidenced behavior: **Given** ghi chú mới thuộc một cuốn vở đã bị xóa **When** server từ chối tạo **Then** client báo bằng tiếng Việt, không tự gửi lại, và cho lưu vào vở mặc định khi người dùng bấm nút.
+- Evidenced behavior: **Given** lần lưu bị khóa ghi từ chối rồi việc khôi phục thất bại nhanh **When** client đọc thấy tài khoản đã mở ghi trong cùng chu kỳ dữ liệu **Then** yêu cầu cũ được gửi lại đúng một lần.
+- Evidenced behavior: **Given** một lần lưu mất phản hồi, hoặc phản hồi về trong lúc phiên đang được kiểm tra **When** người dùng xóa hoặc sửa tiếp ghi chú **Then** client dùng phiên bản server đã xác nhận, không báo sai là đã thay đổi ở nơi khác và không khóa g
+
+### File List
+
+- frontend/src/components/AppShell.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/stores/sync.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/note-autosave.spec.ts
+- tests/e2e/note-move-delete.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
