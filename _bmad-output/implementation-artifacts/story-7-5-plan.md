@@ -25,7 +25,7 @@ risk:
   flags: [security, concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -44,18 +44,30 @@ slices:
       - noteDrafts.spec.ts proves another owner sees no draft and no copy, a changed data epoch gives a read-only copy, and neither sends a request, also when the login finishes before the account context is ready
       - QuarantinedDraftNotice.spec.ts and notes.spec.ts prove the session text is shown for these copies and the restore text is unchanged for restore copies and journals
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the session ends on the server while an existing note and a new note hold unsaved text, the same owner signs in again without a reload, the existing note is stored with the text and the new note is shown as a copy and is not stored) and the existing backup-restore.spec.ts
-    baseline_commit: 793a1baf1b581e336176e3640b356a91c1d750f0
-    checkpoint_commit: df26327d7b4cbd78166bf68baf632e7f92e7ec5b
-    subject_digest: sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7
-    changed_paths_sha256: sha256:1c446351f8e9e779c1644d21917faf1cd91e7b763c910be66be6b7043ed91eab
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation.json
-        digest: sha256:a300196bb56626a75892ea21c87ed04527158e47dbde55d202faaaf21857b454
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 793a1baf1b581e336176e3640b356a91c1d750f0
+        checkpoint_commit: df26327d7b4cbd78166bf68baf632e7f92e7ec5b
+        subject_digest: sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7
+        changed_paths_sha256: sha256:1c446351f8e9e779c1644d21917faf1cd91e7b763c910be66be6b7043ed91eab
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation.json
+            digest: sha256:a300196bb56626a75892ea21c87ed04527158e47dbde55d202faaaf21857b454
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
