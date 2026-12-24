@@ -1,0 +1,196 @@
+{
+  "schema_version": 2,
+  "story_id": "7.1",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "e39ddf10f3df92bff968e9d2171d86784eaf6096",
+  "baseline_commit": "cf5e8b11f366e867f26ac9ebfbf122ac452cbb88",
+  "subject_digest": "sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4",
+  "created_from_head": "e39ddf10f3df92bff968e9d2171d86784eaf6096",
+  "changed_paths_sha256": "sha256:89e062a7cb6712e3cea9f5c335a51d168f1dcc3b5e0ecf0ab6514e8fa500e78a",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-1 at 87438918 (after the attempt 2 slice checkpoint e39ddf10), Windows 11, compose test profile: 184 passed, 14 skipped; full suite including done-conflict.spec.ts and calendar-done.spec.ts"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base cf5e8b11f366e867f26ac9ebfbf122ac452cbb88 --head e39ddf10f3df92bff968e9d2171d86784eaf6096 --path frontend/src/components/ChallengeWeekHistory.vue --path frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-1, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The bounded change (ChallengeWeekHistory.vue and its spec) fixes R1-F-1: failed changes are deleted when any cached week read shows the intended state, including reads that arrive before the failure or while another week is shown. The four-case regression test asserts the outcome through the later undo. The Lead reports type-check, lint and unit as PASS and the full e2e run at 87438918 as exit 0 (184 passed, 14 skipped). HEAD differs from checkpoint e39ddf10 only in the plan and the implementation receipt. I did not run any tests; these results are reported evidence. No blocking defect was found."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "c8420b5a3a786034c601ba307bb912598b6183178b976626e15bd75fa79eeeab"
+    }
+  ],
+  "scope_digest": "sha256:26a0bbb51fc4021c113f53c9a7654f3d5a533bd7c45fe78141ac757b10fa34da",
+  "risk_context_digest": "sha256:83a08356adc3ab73147744342d0f86a264320a9f9dcf0b095133eb2f770ce196",
+  "reviewed_commit": "e39ddf10f3df92bff968e9d2171d86784eaf6096",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "f5e0ca10-9f7a-4f27-bc79-561f11d47306",
+    "prompt_digest": "sha256:d786b7ec61a38b6c945c3bbac5bd0cd87385e628bc70d9062a296fa42922ee92"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "If a Done with a lost answer and its undo by another device both happen between two polls, the client never reads the Done. The week-history retry then resends the old command ID and old base version although the displayed version has advanced (ChallengeWeekHistory.vue:302-304). If the command had been applied, MarkCompletionUseCase.php:70-72 matches it as a replay, and the following refetch shows the day as not Done. T-3 and the week-history obligation require the ID and base version to be kept, while T-2 gives Today a new ID when the base version changes.",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue"
+      ],
+      "resolution": {
+        "decision": "Keep T-3 as written: in the week history, a retry of a command whose outcome was never observed resends the identical command, even if the displayed base version has advanced. Today keeps the stricter T-2 rule.",
+        "rationale": "AC-3 allows the old ID when retrying exactly the command whose outcome is unknown, and this retry has an unchanged payload. If the command was never applied, the stale base version gives a visible conflict instead of silently overwriting the other device's change. If it was applied, the replay writes nothing twice and the refetch shows the real saved state, after which the saved label is hidden. No acceptance criterion changes."
+      }
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves a poll with the same revision and a new account_date refetches the challenges queries, an unchanged date does not, and a failed refetch after a day change is retried on the next poll and refuses writes until it succeeds",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves the rows move to the new day and Done writes the new day, a day change found during the preflight sends no completion request and shows the new-day message, the next click sends the new day with a new command ID, and a failed Done of the old day names that day without a retry button",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves Done after a saved Done that another device undid sends a new command ID with the new base version, a retry after a network failure with the same epoch, date and base version resends the identical command, a changed base version gets a new ID, and a failed Done whose row is refetched as Done shows neither the error nor the retry button",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekHistory.spec.ts proves a saved Done followed by an undo refused by the write fence is retried with a new command ID, a retry after an unknown outcome keeps its ID and base version, and the not-applied text disappears when the store closes the conflict",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "calendar.spec.ts, CalendarMonthGrid.spec.ts and ChallengeWeekHistory.spec.ts prove with a real QueryClient that after viewing one day, month or week, moving to another and refetching all challenges queries, returning shows the data of the first one and the next-week button still works",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "journal.spec.ts, TodayEvents.spec.ts, calendar.spec.ts and CalendarMonthGrid.spec.ts prove a refetch of an inactive journal or event key requests the date in that key",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts, ChallengeWeekHistory.spec.ts and notes.spec.ts prove a success answer of an old data epoch that arrives after the epoch changed leaves the challenge lists, the notebook list and the selection as the new epoch shows them, with no saved label and nothing left saving, and a late conflict of the old epoch records no conflict",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts (Today opened with the account and challenge reads answered as yesterday, then released, shows the new day without a reload and Done is stored for the real account day; Done, undone on the other device, then Done again is saved) and calendar-done.spec.ts (the Done list of a day is still right after another device changed data while the next day was shown)",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
