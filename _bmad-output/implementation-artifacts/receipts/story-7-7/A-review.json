@@ -1,0 +1,287 @@
+{
+  "schema_version": 2,
+  "story_id": "7.7",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "1f405f44c80c205a8a54cab0b6cd121abcb9de04",
+  "baseline_commit": "c96f3858ed1a92e6553cf2438637fcd93098bfaa",
+  "subject_digest": "sha256:9b2383633af1861710941ad39a0f4b25e994c0e36dc02a65e937ed855fcf972e",
+  "created_from_head": "1f405f44c80c205a8a54cab0b6cd121abcb9de04",
+  "changed_paths_sha256": "sha256:ae08a914829d6d15d1ef3abfadd0a8adbbe46e62b6bb7f7e998c679b48e06d21",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-7 after checkpoint 1f405f44 (HEAD 9bdeb2fa), Windows 11; 190 passed, 20 skipped, including cross-device-sync, backup-restore and account-time specs (cross-device-sync skipped on the phone project, passed on laptop)"
+    },
+    {
+      "command": "git diff c96f3858ed1a92e6553cf2438637fcd93098bfaa HEAD -- frontend/src/stores/__tests__/sync.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree story-7-7; shows the Story 7.7 AC-1 to AC-4 tests added and navigator.onLine set to false in the existing dropped-connection preflight test; the older-poll acknowledgement test is not changed"
+    },
+    {
+      "command": "git diff c96f3858ed1a92e6553cf2438637fcd93098bfaa HEAD -- frontend/src/api/__tests__/account.spec.ts frontend/src/components/__tests__/AppShell.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree story-7-7; shows the 15 second account read abort tests and the AC-5 AppShell test with the real auth and sync stores"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base c96f3858ed1a92e6553cf2438637fcd93098bfaa --head 1f405f44c80c205a8a54cab0b6cd121abcb9de04 --path frontend/src/api/__tests__/account.spec.ts --path frontend/src/api/account.ts --path frontend/src/components/AppShell.vue --path frontend/src/components/__tests__/AppShell.spec.ts --path frontend/src/stores/__tests__/sync.spec.ts --path frontend/src/stores/sync.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-7, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. All six paths in c96f3858..1f405f44 (account.ts, account.spec.ts, AppShell.vue, AppShell.spec.ts, sync.ts, sync.spec.ts) are listed in the slice scope and map to T-1 to T-6. The commit after the checkpoint changes only the Story plan and the implementation receipt."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/api/__tests__/account.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/api/__tests__/account.spec.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/api/account.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/sync.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/sync.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/sync.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 18,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "03e1bc2c3bd42a96075dd3e17faec964ed3d82f4bd2fb1f2732707a2f007193f"
+    }
+  ],
+  "scope_digest": "sha256:34a303801f9eb952e35edab863aeed406a32ba13eb4bc5eda24e24cbbc7298cb",
+  "risk_context_digest": "sha256:6f706f0f29862f095c4c24aa6292a37193eec68eae045dff79571eb9649622a4",
+  "reviewed_commit": "1f405f44c80c205a8a54cab0b6cd121abcb9de04",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "e322f611-9432-4b61-86a6-d35cf3d72a67",
+    "prompt_digest": "sha256:904ed181726c63c1186e3f324841dabfafc9c05a3820337f9668ed5876d63700"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves a coordinator stopped while hidden or offline reads the state of the browser when it starts again and reaches synced, and that one visibilitychange causes one reconcile",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves the first reconcile refetches when the revision is newer than the loaded context, tells the epoch listeners exactly once and resets the owner queries when the data epoch is newer, and refetches nothing when both are unchanged",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves a preflight whose refetch is overtaken by an acknowledgement is allowed after one more reconcile, is refused when that one fails, and that the existing test of an older poll against a newer acknowledgement failure passes unchanged",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts and account.spec.ts prove an account read without an answer ends after 15 seconds with a sync error, releases a waiting preflight with a refusal, and that the next read succeeds without overlapping",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts proves with the real auth and sync stores that a 401 poll during a logout which then fails is followed by further polls that end in the signed-out state",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves the existing case of a connection that drops during a preflight is still refused, with navigator.onLine set to false in the test like in a browser",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the existing cross-device-sync.spec.ts, backup-restore.spec.ts and account-time.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

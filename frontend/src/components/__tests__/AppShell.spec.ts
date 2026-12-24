@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import * as accountApi from '../../api/account'
+import * as authApi from '../../api/auth'
 import * as backupApi from '../../api/backup'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
@@ -288,5 +290,78 @@ describe('AppShell unsaved drafts', () => {
     await flushPromises()
     expect(preflight).toHaveBeenCalledTimes(1)
     noteDrafts.reset()
+  })
+})
+
+describe('Story 7.7: a logout that fails, with the real auth and sync stores', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('AC-5: polls again after a 401 during the logout stopped the coordinator, and finds the ended session', async () => {
+    const context: accountApi.AccountContext = {
+      timezone: 'Asia/Ho_Chi_Minh',
+      account_date: '2026-11-28',
+      week: { start_date: '2026-11-23', end_date: '2026-11-29' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open',
+    }
+    const auth = useAuthStore()
+    auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+    auth.status = 'authenticated'
+    auth.generation = 1
+    const account = useAccountStore()
+    account.context = context
+    account.status = 'ready'
+    const sync = useSyncStore()
+
+    const read = vi.spyOn(accountApi, 'getAccountContext').mockResolvedValueOnce(context)
+      .mockRejectedValue(new accountApi.AccountContextError('unauthenticated', 401))
+    const getSession = vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+    let loseAnswer!: (error: Error) => void
+    vi.spyOn(authApi, 'logout').mockReturnValue(new Promise((_resolve, reject) => { loseAnswer = reject }))
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/today', component: page },
+        { path: '/sign-in', component: page, meta: { public: true } },
+      ],
+    })
+    await router.push('/today')
+    const wrapper = mount(AppShell, { global: { plugins: [router] } })
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sync.syncStatus).toBe('synced')
+
+      await wrapper.findAll('button').find((button) => button.text() === 'Đăng xuất')!.trigger('click')
+      await vi.advanceTimersByTimeAsync(5000)
+      // The logout is still pending, so the 401 stops the coordinator without a session check.
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(getSession).not.toHaveBeenCalled()
+      expect(sync.syncStatus).toBe('idle')
+      expect(auth.status).toBe('authenticated')
+
+      loseAnswer(new Error('response lost'))
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(getSession).toHaveBeenCalledTimes(1)
+      expect(auth.status).toBe('guest')
+      expect(account.context).toBeNull()
+      expect(wrapper.find('#session-expired-gate').exists()).toBe(true)
+    } finally {
+      wrapper.unmount()
+      sync.stop()
+    }
   })
 })

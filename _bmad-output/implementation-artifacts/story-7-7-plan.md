@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:c2108287b37d5ec14bfcae865b4af11fee64b2b3bfb59408ffbd8970cd1f4f67
 sprint_key: 7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: [concurrency]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -45,10 +45,50 @@ slices:
       - AppShell.spec.ts proves with the real auth and sync stores that a 401 poll during a logout which then fails is followed by further polls that end in the signed-out state
       - sync.spec.ts proves the existing case of a connection that drops during a preflight is still refused, with navigator.onLine set to false in the test like in a browser
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the existing cross-device-sync.spec.ts, backup-restore.spec.ts and account-time.spec.ts
+    baseline_commit: c96f3858ed1a92e6553cf2438637fcd93098bfaa
+    checkpoint_commit: 1f405f44c80c205a8a54cab0b6cd121abcb9de04
+    subject_digest: sha256:9b2383633af1861710941ad39a0f4b25e994c0e36dc02a65e937ed855fcf972e
+    changed_paths_sha256: sha256:ae08a914829d6d15d1ef3abfadd0a8adbbe46e62b6bb7f7e998c679b48e06d21
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-7/A-implementation.json
+        digest: sha256:f4e3a3a0ab5782c7086e1252a6126691f3682a0f0d0be7b531e6713565fbc833
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json
+        digest: sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-7/A-review.json
+        digest: sha256:04c42f77e50df3d377e60ddc3c8a78979768ae5cbda0b116596fcaaa82eb07a3
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 6 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 1f405f44c80c205a8a54cab0b6cd121abcb9de04
+      risk_context_digest: sha256:6f706f0f29862f095c4c24aa6292a37193eec68eae045dff79571eb9649622a4
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-7/finalization.json
+  receipt_digest: sha256:2cc32855c1a9c93835b8dafef0ca084d0fbf249e46c4b6b4085be2f6f278a0bc
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:030e30bf8d75e335383e4a597624f981b358ab8edd7f0a9bdbd21750c2af7f38
+  implementation_commit_set_digest: sha256:758c888e5783a7ff7ea774b929923a742720338c535dc707299b40076dde0b8b
+  final_scoped_tree_digest: sha256:de8b8c9ff25fcd1226a9e5e21c8b1310281d4e366645f108be59f8d89007c26d
+  prepared_from_head: bb758d4bcda0beb7c66fc76e353a2d1250311304
+human_approval: null
 next_action:
-  kind: start_story
+  kind: complete_story
   target: story
 ---
 

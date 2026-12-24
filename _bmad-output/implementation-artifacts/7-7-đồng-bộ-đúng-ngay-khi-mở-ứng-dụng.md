@@ -1,7 +1,7 @@
 ---
 story_id: "7.7"
 title: Đồng bộ đúng ngay khi mở ứng dụng
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.7: Đồng bộ đúng ngay khi mở ứng dụng
@@ -65,3 +65,51 @@ As a chủ tài khoản, I want ứng dụng đồng bộ đúng ngay từ lần
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-14--client-navigation-and-private-cache-lifecycle-proposed
 - ux: docs/ux/ux-spec.md#pf-09-tiếp-tục-trên-thiết-bị-khác-và-xử-lý-xung-đột
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-7/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json (sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json (sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json (sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json (sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-7/A-verification.json (sha256:16c6e06ceb7728e3c26407da4f0d70a13c36465c8fa3ba1649538d97dd0e6ebb)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** trạng thái ẩn hoặc mất mạng đổi khi bộ đồng bộ đang dừng **When** bộ đồng bộ khởi động lại **Then** client dùng trạng thái hiện tại của trình duyệt và đồng bộ ngay nếu đang hiện và có mạng.
+- Evidenced behavior: **Given** dữ liệu đổi ở thiết bị khác giữa lúc tải ngữ cảnh tài khoản và lần đối chiếu đầu tiên **When** lần đối chiếu đầu tiên chạy **Then** client tải lại dữ liệu bị ảnh hưởng, và xử lý chu kỳ dữ liệu mới đúng một lần.
+- Evidenced behavior: **Given** một thao tác khác được xác nhận trong lúc kiểm tra trước khi ghi đang tải lại dữ liệu **When** kiểm tra kết thúc **Then** client đối chiếu lại một lần rồi cho ghi, không từ chối nhầm.
+- Evidenced behavior: **Given** yêu cầu đọc tài khoản bị treo **When** quá 15 giây **Then** client báo lỗi đồng bộ, cho thử lại và không giữ mọi lần lưu chờ mãi.
+- Evidenced behavior: **Given** đăng xuất thất bại vì mất phản hồi **When** người dùng vẫn ở trong ứng dụng **Then** client tiếp tục đồng bộ và phát hiện phiên đã kết thúc.
+
+### File List
+
+- frontend/src/api/__tests__/account.spec.ts
+- frontend/src/api/account.ts
+- frontend/src/components/AppShell.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/sync.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
