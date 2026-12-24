@@ -1,7 +1,7 @@
 ---
 story_id: "7.1"
 title: Ghi Done đúng ngày và không lặp lệnh cũ
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.1: Ghi Done đúng ngày và không lặp lệnh cũ
