@@ -1,7 +1,7 @@
 ---
 story_id: "7.7"
 title: Đồng bộ đúng ngay khi mở ứng dụng
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.7: Đồng bộ đúng ngay khi mở ứng dụng
