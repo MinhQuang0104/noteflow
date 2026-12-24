@@ -136,6 +136,29 @@ test('previous, next and "Hôm nay" change the selected day', async () => {
   wrapper.unmount()
 })
 
+test('a refetch while another day is shown keeps the events and the Done list of each day under its own key', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const loadDone = vi.mocked(challengesApi.getCompletionsInRange)
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách')]
+  const wrapper = await mountCalendar()
+  expect(wrapper.get('[data-testid="calendar-done-name"]').text()).toBe('Đọc sách')
+  await wrapper.get('[data-testid="calendar-next-day"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="calendar-done-empty"]').exists()).toBe(true)
+
+  load.mockClear()
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await queryClient.refetchQueries({ queryKey: ['events', 'day', '2026-09-19'] })
+  expect.soft(load.mock.calls).toEqual([['2026-09-19', '2026-09-20']])
+
+  // Read from the cache alone: no reload may repair it on the way back.
+  loadDone.mockReturnValue(new Promise(() => {}))
+  await wrapper.get('[data-testid="calendar-prev-day"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[data-testid="calendar-done-name"]').text()).toBe('Đọc sách')
+  wrapper.unmount()
+})
+
 test('moving across a month end uses calendar dates', async () => {
   useAccountStore().context!.account_date = '2026-09-30'
   vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))

@@ -12,7 +12,7 @@ import * as notesApi from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
-import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 import TodayView from '../TodayView.vue'
 
@@ -922,6 +922,311 @@ test('an already-done day shows Done without a second request', async () => {
   await flushPromises()
 
   expect(markDoneSpy).not.toHaveBeenCalled()
+})
+
+const NEW_DAY_MESSAGE = 'Đã sang ngày mới nên Done chưa được ghi. Hãy kiểm tra danh sách rồi bấm lại.'
+
+function dayRow(localDate: string, completionVersion = 0, isDone = false): challengesApi.ChallengeListResult {
+  return {
+    challenges: [listItem(challenge, {
+      today: { local_date: localDate, is_done: isDone, completion_version: completionVersion },
+    })],
+  }
+}
+
+function doneAck(localDate: string, completionVersion: number, dataEpoch = 1): challengesApi.CompletionMutationResult {
+  return {
+    completion: { challenge_id: challenge.id, local_date: localDate, is_done: true, completion_version: completionVersion },
+    week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 1, target_days: 5 },
+    account_revision: 2,
+    data_epoch: dataEpoch,
+  }
+}
+
+/** Runs the real coordinator on this test's query client instead of the stubbed preflight. */
+function useRealSync() {
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+  vi.mocked(sync.reconcileBeforeWrite).mockRestore()
+  return sync
+}
+
+function serveAccountDate(accountDate: string) {
+  vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_date: accountDate })
+}
+
+async function clickDone(wrapper: Awaited<ReturnType<typeof mountToday>>) {
+  await wrapper.get('[data-testid="challenge-done-button"]').trigger('click')
+  await flushPromises()
+}
+
+async function clickRetry(wrapper: Awaited<ReturnType<typeof mountToday>>) {
+  await wrapper.get('[data-testid="challenge-retry-button"]').trigger('click')
+  await flushPromises()
+}
+
+function deferredDone() {
+  let resolve!: (value: challengesApi.CompletionMutationResult) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<challengesApi.CompletionMutationResult>((onResolve, onReject) => {
+    resolve = onResolve
+    reject = onReject
+  })
+  return { promise, resolve, reject }
+}
+
+test('a poll that finds a new account day at the same revision moves the rows, and Done writes the new day', async () => {
+  const load = vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19', 1, true))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValue(doneAck('2026-09-20', 1))
+  const sync = useRealSync()
+  const wrapper = await mountToday()
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+
+  serveAccountDate('2026-09-20')
+  load.mockResolvedValue(dayRow('2026-09-20'))
+  expect(await sync.reconcile()).toBe(true)
+  await flushPromises()
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+
+  await clickDone(wrapper)
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(mark.mock.calls[0]![1]).toBe('2026-09-20')
+  sync.stop()
+})
+
+test('a day change found by the preflight sends nothing and says so; the next click sends the new day with a new command', async () => {
+  const load = vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValue(doneAck('2026-09-20', 1))
+  const newId = vi.spyOn(challengesApi, 'generateCommandId')
+  const sync = useRealSync()
+  const wrapper = await mountToday()
+
+  serveAccountDate('2026-09-20')
+  load.mockResolvedValue(dayRow('2026-09-20'))
+  await clickDone(wrapper)
+
+  expect(mark).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(NEW_DAY_MESSAGE)
+  expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(false)
+  const abandonedId = newId.mock.results[0]!.value as string
+
+  load.mockResolvedValue(dayRow('2026-09-20', 1, true))
+  await clickDone(wrapper)
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(mark.mock.calls[0]![1]).toBe('2026-09-20')
+  expect(mark.mock.calls[0]![2].command_id).not.toBe(abandonedId)
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-saved-status"]').text()).toBe('Đã lưu')
+  sync.stop()
+})
+
+test.each([
+  ['the account day moved but the row did not', '2026-09-20', '2026-09-19'],
+  ['the row moved but the account day did not', '2026-09-19', '2026-09-20'],
+])('Done is not sent when %s', async (_label, accountDate, rowDate) => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, account_date: accountDate }
+    queryClient.setQueryData(['challenges'], dayRow(rowDate))
+    return { allowed: true }
+  })
+  const wrapper = await mountToday()
+
+  await clickDone(wrapper)
+  expect(mark).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(NEW_DAY_MESSAGE)
+})
+
+test('after the day change a failed Done of the old day names that day beside the normal Done button, without a retry', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new Error('Network failure'))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(true)
+
+  useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-20'))
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text())
+    .toBe('Chưa xác nhận được Done của ngày 2026-09-19. Mở chi tiết challenge để kiểm tra.')
+  expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+
+  mark.mockResolvedValue(doneAck('2026-09-20', 1))
+  await clickDone(wrapper)
+  expect(mark.mock.calls[1]![1]).toBe('2026-09-20')
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+})
+
+test('a retry that crosses the day change sends nothing and still names the unconfirmed old day', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new Error('Network failure'))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+    queryClient.setQueryData(['challenges'], dayRow('2026-09-20'))
+    return { allowed: true }
+  })
+  await clickRetry(wrapper)
+
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Done của ngày 2026-09-19')
+  expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(false)
+})
+
+test('a conflict of the old day that arrives after the rows moved names that day and leaves the new row alone', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const request = deferredDone()
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(request.promise)
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue(dayRow('2026-09-20'))
+  useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-20'))
+  request.reject(new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+    message: 'Conflict',
+    code: 'version_conflict',
+    resource_id: challenge.id,
+    current_version: 2,
+    current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+  }))
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Done của ngày 2026-09-19')
+  expect(wrapper.find('[data-testid="challenge-conflict-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+})
+
+test('an old-day answer that arrives after the rows moved never overwrites the new day', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const request = deferredDone()
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(request.promise)
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-20'))
+  request.resolve(doneAck('2026-09-19', 1))
+  await flushPromises()
+
+  expect(queryClient.getQueryData<challengesApi.ChallengeListResult>(['challenges'])?.challenges[0]?.today)
+    .toEqual({ local_date: '2026-09-20', is_done: false, completion_version: 0 })
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+})
+
+test('Done again after another device undid a saved Done is a new command on the new base version', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockResolvedValueOnce(doneAck('2026-09-19', 1))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(true)
+
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-19', 2))
+  await flushPromises()
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 3))
+  await clickDone(wrapper)
+
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+  expect(mark.mock.calls[1]![2].base_completion_version).toBe(2)
+})
+
+test('a retry resends the identical command, and a changed base version makes it a new one', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new Error('Network failure'))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  await clickRetry(wrapper)
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-19', 2))
+  await flushPromises()
+  await clickRetry(wrapper)
+  expect(mark).toHaveBeenCalledTimes(3)
+  expect(mark.mock.calls[2]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+  expect(mark.mock.calls[2]![2].base_completion_version).toBe(2)
+})
+
+test.each(['after', 'before'] as const)('a failed Done shows no error or retry when its row is read as Done %s the failure', async (order) => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const request = deferredDone()
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(request.promise)
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  const readAsDone = async () => {
+    queryClient.setQueryData(['challenges'], dayRow('2026-09-19', 1, true))
+    await flushPromises()
+  }
+  if (order === 'before') await readAsDone()
+  request.reject(new Error('Network failure'))
+  await flushPromises()
+  if (order === 'after') await readAsDone()
+
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Đã xong')
+
+  // The error does not come back when another device undoes the day later.
+  queryClient.setQueryData(['challenges'], dayRow('2026-09-19', 2))
+  await flushPromises()
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+})
+
+test.each(['success', 'conflict'] as const)('a late %s of an old data epoch changes no list, no label and records no conflict', async (outcome) => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const request = deferredDone()
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(request.promise)
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  // A restore replaced the data while the answer was on its way.
+  const restored = dayRow('2026-09-19', 7)
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  queryClient.setQueryData(['challenges'], restored)
+  await flushPromises()
+  if (outcome === 'success') request.resolve(doneAck('2026-09-19', 1))
+  else {
+    request.reject(new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 9,
+      current_snapshot: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 9 },
+    }))
+  }
+  await flushPromises()
+
+  expect(queryClient.getQueryData(['challenges'])).toEqual(restored)
+  expect(useCompletionConflictsStore().hasConflict(challenge.id, '2026-09-19')).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-conflict-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-saving-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(EPOCH_RESULT_DROPPED_MESSAGE)
+})
+
+test('an answer that arrives in another session changes nothing and shows no message', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const request = deferredDone()
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(request.promise)
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+
+  useAuthStore().generation = 2
+  request.resolve(doneAck('2026-09-19', 1))
+  await flushPromises()
+
+  expect(queryClient.getQueryData(['challenges'])).toEqual(dayRow('2026-09-19'))
+  expect(wrapper.find('[data-testid="challenge-saving-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
 })
 
 test('the "Ghi chú mới" header entry opens the Notes workspace with a new editor in the default notebook', async () => {

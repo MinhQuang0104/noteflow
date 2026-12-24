@@ -17,7 +17,7 @@ import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   challengeId: string
@@ -94,7 +94,8 @@ const {
   refetch,
 } = useQuery({
   queryKey: computed(() => weekQueryKey(props.challengeId, weekStart.value)),
-  queryFn: () => getChallengeWeekDays(props.challengeId, weekStart.value),
+  // The key, not the week shown: a cached week can be reloaded after another one is shown.
+  queryFn: ({ queryKey: [, challengeId, , start] }) => getChallengeWeekDays(challengeId, start),
   enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId && weekStart.value)),
   retry: false,
 })
@@ -246,14 +247,18 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
 
   const context = account.context
   if (mutationBlockedReason.value || !context) {
-    actionStates.value[key] = {
-      status: 'failed',
-      isDone,
-      baseVersion: day.completion_version,
-      dataEpoch: context?.data_epoch ?? 0,
-      commandId: current?.commandId ?? generateCommandId(),
-      message: mutationBlockedReason.value ?? 'Chưa thể ghi nhận.',
-    }
+    const message = mutationBlockedReason.value ?? 'Chưa thể ghi nhận.'
+    // Nothing was sent. A refused retry stays the same command; any other change never takes over an earlier ID.
+    actionStates.value[key] = retry?.status === 'failed'
+      ? { ...retry, message }
+      : {
+          status: 'failed',
+          isDone,
+          baseVersion: day.completion_version,
+          dataEpoch: context?.data_epoch ?? 0,
+          commandId: generateCommandId(),
+          message,
+        }
     return
   }
 
@@ -264,9 +269,29 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
   const authGeneration = auth.generation
   actionStates.value[key] = { status: 'saving', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
 
+  const isSameSession = () => auth.status === 'authenticated' && auth.generation === authGeneration
+  /** The answer belongs to replaced data or to another session: it changes nothing but this day's own state. */
+  const dropAnswer = () => {
+    if (isSameSession()) {
+      actionStates.value[key] = {
+        status: 'failed',
+        isDone,
+        baseVersion,
+        dataEpoch: context.data_epoch,
+        commandId,
+        message: EPOCH_RESULT_DROPPED_MESSAGE,
+      }
+    } else if (actionStates.value[key]?.commandId === commandId) {
+      delete actionStates.value[key]
+    }
+  }
+
   // Reconcile first: a fence that closed, a restore that became unknown or an epoch change since the last poll holds the write.
   const writeCheck = await sync.reconcileBeforeWrite()
-  if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+  if (!isSameSession()) {
+    dropAnswer()
+    return
+  }
   if (!writeCheck.allowed || account.context?.data_epoch !== context.data_epoch) {
     actionStates.value[key] = {
       status: 'failed',
@@ -286,7 +311,11 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
       is_done: isDone,
       base_completion_version: baseVersion,
     })
-    if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+    // The coordinator decides first whether this answer still counts; a refused one never reaches a cache.
+    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+      dropAnswer()
+      return
+    }
 
     writeWeekDay(challengeId, start, result.completion)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
@@ -310,11 +339,14 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
         ),
       }
     })
-    await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
     actionStates.value[key] = { status: 'saved', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
     void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
   } catch (error: unknown) {
-    if (auth.status !== 'authenticated' || auth.generation !== authGeneration) return
+    // A late refusal of replaced data or of another session is no conflict of the data shown now.
+    if (!isSameSession() || account.context?.data_epoch !== context.data_epoch) {
+      dropAnswer()
+      return
+    }
     const snapshot = completionConflictSnapshot(error, challengeId, date)
     if (snapshot) {
       // Never show the unapplied change: show the latest saved state the server returned.
@@ -620,10 +652,11 @@ async function retryLoad(): Promise<void> {
         >
           {{ selectedState.isDone ? 'Đã lưu Done cho ngày này.' : 'Đã bỏ Done. Nhật ký của ngày này vẫn được giữ.' }}
         </p>
-        <p v-if="hasSelectedConflict || selectedState?.status === 'conflict'" id="history-conflict-status" role="status" class="text-xs text-amber-800">
+        <p v-if="hasSelectedConflict" id="history-conflict-status" role="status" class="text-xs text-amber-800">
           {{ conflictMessage }}
         </p>
-        <div v-if="selectedState?.status === 'failed' && !hasSelectedConflict" class="flex flex-wrap items-center gap-2">
+        <!-- A failed change that the saved state already shows is settled: neither its error nor a retry is kept. -->
+        <div v-if="selectedState?.status === 'failed' && selectedState.isDone !== selectedDay.is_done && !hasSelectedConflict" class="flex flex-wrap items-center gap-2">
           <p id="history-error-status" role="alert" class="text-xs text-rose-700">{{ selectedState.message }}</p>
           <button
             v-if="selectedDay.editable"

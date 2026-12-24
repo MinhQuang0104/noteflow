@@ -8,7 +8,7 @@ import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
 
 const challengeId = 'c1111111-2026-4444-9999-000000000001'
@@ -1009,6 +1009,133 @@ test('warm-up week is labelled "Tuần khởi động" with its done days still 
   expect(w.get('#week-history-status').text()).toBe('Đang diễn ra')
   expect(w.get('[data-testid="history-day-2026-09-16"]').text()).toContain('✓')
   expect(w.get('[data-testid="history-day-2026-09-18"]').text()).toContain('✓')
+})
+
+async function press(w: VueWrapper, selector: string) {
+  await w.get(selector).trigger('click')
+  await flushPromises()
+}
+
+function dayConflict(local_date: string, completion_version: number, is_done = false) {
+  return new challengesApi.ChallengeApiError('conflict', 409, {
+    message: 'conflict',
+    code: 'version_conflict',
+    resource_id: challengeId,
+    current_version: completion_version,
+    current_snapshot: { challenge_id: challengeId, local_date, is_done, completion_version },
+  })
+}
+
+test('an undo refused by the write fence after a saved Done is retried with a new command ID', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion')
+    .mockImplementation(async (_id, date, req) => stored(ack(date, req.is_done, req.base_completion_version + 1)))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+  expect(w.find('#history-save-status').exists()).toBe(true)
+
+  await press(w, '#history-action-btn')
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  await press(w, '#history-undo-confirm')
+  expect(mark).toHaveBeenCalledTimes(1)
+  expect(w.get('#history-error-status').text()).toContain('Chưa rõ kết quả khôi phục.')
+
+  release()
+  await press(w, '#history-retry-btn')
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]![2]).toMatchObject({ is_done: false, base_completion_version: 1 })
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+})
+
+test('a retry of an unknown outcome keeps its ID and base version, also when the fence refused one retry between', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new TypeError('Failed to fetch'))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+
+  // The list moved on meanwhile; the unknown command is still the one to settle.
+  serverWeek.days[3] = day('2026-09-17', { completion_version: 2 })
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  await flushPromises()
+  await press(w, '#history-retry-btn')
+  expect(mark).toHaveBeenCalledTimes(1)
+
+  release()
+  await press(w, '#history-retry-btn')
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+})
+
+test('the not-applied text and an error disappear once the saved state is the intended one', async () => {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(dayConflict('2026-09-17', 2))
+  const w = await mountHistory()
+  serverWeek.days[3] = day('2026-09-17', { completion_version: 2 })
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+  expect(w.find('#history-conflict-status').exists()).toBe(true)
+
+  // Another device marks the day Done: the store closes the conflict.
+  serverWeek.days[3] = day('2026-09-17', { is_done: true, completion_version: 3 })
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(useCompletionConflictsStore().hasConflict(challengeId, '2026-09-17')).toBe(false)
+  expect(w.find('#history-conflict-status').exists()).toBe(false)
+
+  mark.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await select(w, '2026-09-19')
+  await press(w, '#history-action-btn')
+  expect(w.find('#history-error-status').exists()).toBe(true)
+  serverWeek.days[5] = day('2026-09-19', { is_done: true, completion_version: 1 })
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+})
+
+test('a refetch while another week is shown keeps each week under its own key and the next-week button working', async () => {
+  vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(async (_id, start) =>
+    weekStarting(start, start === '2026-09-14', start === '2026-09-07'))
+  const w = await mountHistory()
+  await press(w, '#week-history-previous')
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+
+  // Read from the cache alone: no reload may repair it on the way back.
+  vi.mocked(challengesApi.getChallengeWeekDays).mockReturnValue(new Promise(() => {}))
+  await press(w, '#week-history-next')
+  expect(w.get('#week-history-range').text()).toBe('2026-09-14 – 2026-09-20')
+  await press(w, '#week-history-previous')
+  expect(w.get('#week-history-range').text()).toBe('2026-09-07 – 2026-09-13')
+  expect(w.get('#week-history-next').attributes('disabled')).toBeUndefined()
+})
+
+test.each(['success', 'conflict'] as const)('a late %s of an old data epoch changes no list, no label and records no conflict', async (outcome) => {
+  let settle!: () => void
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockReturnValue(new Promise((resolve, reject) => {
+    settle = () => outcome === 'success' ? resolve(ack('2026-09-17', true, 1)) : reject(dayConflict('2026-09-17', 9))
+  }))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  const weekKey = ['challenges', challengeId, 'week-days', '2026-09-14']
+  const restoredList = { challenges: [] }
+  queryClient.setQueryData(['challenges'], restoredList)
+  const restoredWeek = queryClient.getQueryData(weekKey)
+  const writes = vi.spyOn(queryClient, 'setQueryData')
+  settle()
+  await flushPromises()
+
+  expect(writes).not.toHaveBeenCalled()
+  expect(queryClient.getQueryData(['challenges'])).toEqual(restoredList)
+  expect(queryClient.getQueryData(weekKey)).toEqual(restoredWeek)
+  expect(useCompletionConflictsStore().hasConflict(challengeId, '2026-09-17')).toBe(false)
+  expect(w.find('#history-conflict-status').exists()).toBe(false)
+  expect(w.find('#history-save-status').exists()).toBe(false)
+  expect(w.get('#history-action-btn').attributes('aria-busy')).toBe('false')
+  expect(w.get('#history-error-status').text()).toBe(EPOCH_RESULT_DROPPED_MESSAGE)
 })
 
 test('non-warm-up week does not show the warm-up label', async () => {

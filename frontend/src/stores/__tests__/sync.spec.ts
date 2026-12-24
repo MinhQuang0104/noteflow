@@ -1514,6 +1514,91 @@ describe('useSyncStore', () => {
     sync.stop()
   })
 
+  describe('Story 7.1: the account day changes while the revision stays the same', () => {
+    const newDay = {
+      timezone: 'Asia/Ho_Chi_Minh' as const,
+      account_date: '2026-09-20',
+      week: { start_date: '2026-09-15', end_date: '2026-09-21' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open' as const,
+    }
+
+    function observeChallenges(queryFn: () => Promise<unknown>) {
+      const observer = new QueryObserver(queryClient, {
+        queryKey: ['challenges'],
+        initialData: { day: '2026-09-19' },
+        staleTime: Infinity,
+        queryFn,
+        retry: false,
+      })
+      return observer.subscribe(() => {})
+    }
+
+    it('refetches the challenges queries once for the new day and not while the date is unchanged', async () => {
+      const sync = prepareAuthenticatedSync()
+      const load = vi.fn<() => Promise<unknown>>(async () => ({ day: useAccountStore().context?.account_date }))
+      const unsubscribe = observeChallenges(load)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(load).not.toHaveBeenCalled()
+
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(newDay)
+      expect(await sync.reconcile()).toBe(true)
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(queryClient.getQueryData(['challenges'])).toEqual({ day: '2026-09-20' })
+      expect(sync.pendingConvergence).toBe(false)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(load).toHaveBeenCalledTimes(1)
+
+      unsubscribe()
+      sync.stop()
+    })
+
+    it('retries a failed refetch after the day change on the next poll and refuses writes until it succeeds', async () => {
+      const sync = prepareAuthenticatedSync()
+      const load = vi.fn<() => Promise<unknown>>().mockRejectedValue(new Error('offline'))
+      const unsubscribe = observeChallenges(load)
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(newDay)
+
+      expect(await sync.reconcile()).toBe(false)
+      expect(useAccountStore().context?.account_date).toBe('2026-09-20')
+      expect(sync.pendingConvergence).toBe(true)
+      expect(sync.syncStatus).toBe('error')
+
+      expect((await sync.reconcileBeforeWrite()).allowed).toBe(false)
+      expect(load).toHaveBeenCalledTimes(2)
+
+      load.mockResolvedValue({ day: '2026-09-20' })
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      expect(load).toHaveBeenCalledTimes(3)
+      expect(sync.pendingConvergence).toBe(false)
+
+      unsubscribe()
+      sync.stop()
+    })
+
+    it('an older ACK convergence that ends after the day change never clears the refetch owed to the new day', async () => {
+      const sync = prepareAuthenticatedSync()
+      const olderAck = createDeferredInvalidation()
+      vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(olderAck.promise)
+      vi.spyOn(queryClient, 'refetchQueries').mockRejectedValue(new Error('offline'))
+      expect(await sync.recordMutationAck(1, 1, 1)).toBe(true)
+      await flushPendingConvergence()
+
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue(newDay)
+      expect(await sync.reconcile()).toBe(false)
+      expect(sync.pendingConvergence).toBe(true)
+
+      olderAck.resolve()
+      await flushPendingConvergence()
+      expect(sync.pendingConvergence).toBe(true)
+      expect(sync.syncStatus).toBe('error')
+      sync.stop()
+    })
+  })
+
   describe('Story 6.4: write fence, active restore operation and epoch reset', () => {
     const baseContext = {
       timezone: 'Asia/Ho_Chi_Minh' as const,

@@ -23,7 +23,7 @@ import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteS
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 type Pane = 'notebooks' | 'list' | 'editor'
 
@@ -717,6 +717,14 @@ async function notebookWriteHeld(): Promise<string | null> {
   return check.allowed ? null : (check.reason ?? WRITE_FENCE_MESSAGE)
 }
 
+/** Shown above the list, because the restored data may no longer have the notebook the change was about. */
+const droppedResultNotice = ref<string | null>(null)
+
+/** The message for an acknowledgement the coordinator refused; null when it belongs to another session. */
+function droppedResultMessage(authGeneration: number): string | null {
+  return auth.status === 'authenticated' && auth.generation === authGeneration ? EPOCH_RESULT_DROPPED_MESSAGE : null
+}
+
 async function handleCreateSubmit() {
   if (isCreateSubmitting.value) return
   const trimmed = createName.value.trim()
@@ -737,12 +745,16 @@ async function handleCreateSubmit() {
       createError.value = held
       return
     }
+    const authGeneration = auth.generation
     const result = await createNotebook({
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,
       name: trimmed,
     })
-    await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+      createError.value = droppedResultMessage(authGeneration)
+      return
+    }
 
     queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
       if (!old) return { notebooks: [result.notebook] }
@@ -809,6 +821,7 @@ async function handleRenameSubmit(notebook: Notebook) {
     return
   }
   renameError.value = null
+  droppedResultNotice.value = null
   isRenameSubmitting.value = true
 
   try {
@@ -817,13 +830,17 @@ async function handleRenameSubmit(notebook: Notebook) {
       renameError.value = held
       return
     }
+    const authGeneration = auth.generation
     const result = await renameNotebook(notebook.id, {
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,
       base_version: notebook.row_version,
       name: trimmed,
     })
-    await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+      droppedResultNotice.value = droppedResultMessage(authGeneration)
+      return
+    }
 
     queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
       if (!old) return old
@@ -934,6 +951,7 @@ async function handleConfirmDelete() {
 
   try {
     isDeleting.value = true
+    droppedResultNotice.value = null
     const held = await notebookWriteHeld()
     if (held) {
       actionErrors.value[target.id] = held
@@ -941,12 +959,18 @@ async function handleConfirmDelete() {
       notebookToDelete.value = null
       return
     }
+    const authGeneration = auth.generation
     const result = await deleteNotebook(target.id, {
       command_id: generateCommandId(),
       data_epoch: account.context?.data_epoch ?? 1,
       base_version: target.row_version,
     })
-    await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+      droppedResultNotice.value = droppedResultMessage(authGeneration)
+      isConfirmDialogOpen.value = false
+      notebookToDelete.value = null
+      return
+    }
 
     flushOpen()
     queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
@@ -1020,6 +1044,23 @@ async function retryLoad() {
         data-testid="restore-navigation-notice-dismiss"
         class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
         @click="restoreNotice = null"
+      >
+        Đóng
+      </button>
+    </div>
+
+    <div
+      v-if="droppedResultNotice"
+      role="alert"
+      data-testid="dropped-result-notice"
+      class="flex items-center justify-between gap-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <p>{{ droppedResultNotice }}</p>
+      <button
+        type="button"
+        data-testid="dropped-result-notice-dismiss"
+        class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
+        @click="droppedResultNotice = null"
       >
         Đóng
       </button>

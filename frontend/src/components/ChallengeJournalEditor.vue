@@ -34,7 +34,8 @@ const {
   refetch,
 } = useQuery({
   queryKey: journalQueryKey,
-  queryFn: () => getChallengeJournal(props.challengeId, props.localDate),
+  // The key, not the day shown: a cached journal can be reloaded after another day is opened.
+  queryFn: ({ queryKey: [, challengeId, localDate] }) => getChallengeJournal(challengeId, localDate),
   enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId && props.localDate)),
   retry: false,
 })

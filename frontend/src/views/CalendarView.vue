@@ -97,8 +97,9 @@ const {
   refetch,
 } = useQuery({
   queryKey: computed(() => ['events', 'day', selectedDate.value]),
-  queryFn: () => {
-    const day = selectedDate.value as string
+  // The key, not the current selection: a cached day can be reloaded after another one is selected.
+  queryFn: ({ queryKey }) => {
+    const day = queryKey[2] as string
     return getEventsInRange(day, shiftDate(day, 1))
   },
   enabled: computed(() => selectedDate.value !== null),
@@ -122,10 +123,7 @@ const {
   refetch: refetchDone,
 } = useQuery({
   queryKey: computed(() => completionRangeQueryKey(selectedDate.value as string, shiftDate(selectedDate.value as string, 1))),
-  queryFn: () => {
-    const day = selectedDate.value as string
-    return getCompletionsInRange(day, shiftDate(day, 1))
-  },
+  queryFn: ({ queryKey: [, , from, to] }) => getCompletionsInRange(from, to),
   enabled: computed(() => selectedDate.value !== null),
 })
 

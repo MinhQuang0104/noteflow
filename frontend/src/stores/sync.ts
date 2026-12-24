@@ -49,6 +49,8 @@ export const WRITE_FENCE_MESSAGE = 'Tài khoản đang khôi phục dữ liệu 
 const EPOCH_RESET_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế. Đang tải lại dữ liệu mới trước khi cho phép ghi.'
 /** A write started in an older data epoch is refused: it was based on data that a restore has replaced. */
 export const EPOCH_CHANGED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên thao tác này không được gửi. Hãy kiểm tra dữ liệu mới rồi thử lại.'
+/** A write was sent, but its answer belongs to a data epoch that a restore has replaced meanwhile. */
+export const EPOCH_RESULT_DROPPED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên kết quả của thao tác này không còn áp dụng. Hãy kiểm tra dữ liệu mới rồi thử lại.'
 
 const BASE_POLL_INTERVAL_MS = 5000
 const MAX_BACKOFF_DELAY_MS = 30000
@@ -270,7 +272,10 @@ export const useSyncStore = defineStore('sync', () => {
       const prevEpoch = lastEpoch.value
       const epochChanged = prevEpoch !== null && nextContext.data_epoch !== prevEpoch
       const revisionAdvanced = prevRevision !== null && nextContext.account_revision > prevRevision
-      const needsConvergence = epochChanged || revisionAdvanced || pendingConvergence.value || epochResetPending.value
+      // At midnight the account day changes without a new revision, but every challenge row is about "today".
+      // Compared before the context is replaced below.
+      const dateChanged = account.context !== null && account.context.account_date !== nextContext.account_date
+      const needsConvergence = epochChanged || revisionAdvanced || dateChanged || pendingConvergence.value || epochResetPending.value
 
       // Monotonic revision check: if same epoch, do NOT regress revision on late responses
       if (prevEpoch === null || nextContext.data_epoch === prevEpoch) {
@@ -303,6 +308,9 @@ export const useSyncStore = defineStore('sync', () => {
         epochResetPending.value = true
         ackConvergenceGeneration++
         notifyEpochChange(prevEpoch, nextContext.data_epoch)
+      } else if (dateChanged) {
+        // An ACK convergence that began on the old day must not settle the refetch owed to the new one.
+        ackConvergenceGeneration++
       }
 
       // Observable query convergence (S14-F03, S14-F04)
