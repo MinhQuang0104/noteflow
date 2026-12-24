@@ -1,0 +1,82 @@
+---
+schema_version: 2
+story_id: "7.1"
+story:
+  path: _bmad-output/implementation-artifacts/7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ.md
+  normative_digest: sha256:e68d4e0763370f87c2a98c8da6349f0460d2134113b07a94c89d577475e080db
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:b762b413afd3bf0d355e9f6f06b0e5bd5fff5022c4ec76057ed45577ec178111
+sprint_key: 7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:e68d4e0763370f87c2a98c8da6349f0460d2134113b07a94c89d577475e080db
+  approved_at: 2026-12-24
+readiness:
+  status: READY
+  story_normative_digest: sha256:e68d4e0763370f87c2a98c8da6349f0460d2134113b07a94c89d577475e080db
+  dependency_sprint_keys: [6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, idempotency]
+    scope:
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/__tests__/account-time.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/views/__tests__/journal.spec.ts, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/done-conflict.spec.ts, tests/e2e/challenge-history.spec.ts, tests/e2e/calendar-done.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - sync.spec.ts proves a poll with the same revision and a new account_date refetches the challenges queries, an unchanged date does not, and a failed refetch after a day change is retried on the next poll and refuses writes until it succeeds
+      - today.spec.ts proves the rows move to the new day and Done writes the new day, a day change found during the preflight sends no completion request and shows the new-day message, the next click sends the new day with a new command ID, and a failed Done of the old day names that day without a retry button
+      - today.spec.ts proves Done after a saved Done that another device undid sends a new command ID with the new base version, a retry after a network failure with the same epoch, date and base version resends the identical command, a changed base version gets a new ID, and a failed Done whose row is refetched as Done shows neither the error nor the retry button
+      - ChallengeWeekHistory.spec.ts proves a saved Done followed by an undo refused by the write fence is retried with a new command ID, a retry after an unknown outcome keeps its ID and base version, and the not-applied text disappears when the store closes the conflict
+      - calendar.spec.ts, CalendarMonthGrid.spec.ts and ChallengeWeekHistory.spec.ts prove with a real QueryClient that after viewing one day, month or week, moving to another and refetching all challenges queries, returning shows the data of the first one and the next-week button still works
+      - journal.spec.ts, TodayEvents.spec.ts, calendar.spec.ts and CalendarMonthGrid.spec.ts prove a refetch of an inactive journal or event key requests the date in that key
+      - today.spec.ts, ChallengeWeekHistory.spec.ts and notes.spec.ts prove a success answer of an old data epoch that arrives after the epoch changed leaves the challenge lists, the notebook list and the selection as the new epoch shows them, with no saved label and nothing left saving, and a late conflict of the old epoch records no conflict
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including done-conflict.spec.ts (Today opened with the account and challenge reads answered as yesterday, then released, shows the new day without a reload and Done is stored for the real account day; Done, undone on the other device, then Done again is saved) and calendar-done.spec.ts (the Done list of a day is still right after another device changed data while the next day was shown)
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.1 execution plan
+
+One Lead slice fixes seven audit findings that belong together: the PR-01 fix adds a
+refetch of the challenges queries at midnight, and that refetch is exactly what
+triggers CA-01, so they cannot ship apart.
+
+Why one slice and not a store slice plus a UI slice: ChallengeJournalEditor.vue is
+covered by the journal-frontend map, which anchors sync.ts. With sync.ts changed in
+an earlier slice of the same Story, the later slice's verification would stop with
+UNEXPLAINED_DRIFT (known kernel gap, seen in Story 6.4 slice B). The changes are
+small, so one slice is also cheaper.
+
+The concurrency and idempotency flags turn soft test scope off, so every spec that
+may need an edit is listed. A trial of the fixes on a scratch copy of cd36f481
+passed the unit suite with no existing test of this Story changed.
+
+Lead decisions for the owner to confirm with planning approval:
+1. After midnight a failed Done of the old day is shown with that date and a pointer
+   to the challenge detail, without "Thử lại". A retry there would mark the new day.
+2. The week history does not jump to the new day by itself, so a journal being typed
+   stays on its day.
+3. The two new messages in T-1 and T-5.
+4. A late conflict answer of an old data epoch is dropped as well. The audit only
+   named late success answers (Y5-01).
+
+Not fixed here, on purpose: the event watchers (AR-01) that hide CA-02 stay until
+package P7, where both change together.

@@ -1,0 +1,76 @@
+---
+schema_version: 2
+story_id: "7.3"
+story:
+  path: _bmad-output/implementation-artifacts/7-3-giữ-gốc-phiên-bản-khi-chuyển-vở.md
+  normative_digest: sha256:1e8c61d7be9b62c3b2d64a49d9e420d0022af3c5e466efbf2a0b58e493e8aa72
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:8d5c90afb63165d338c31236c8743e645e743fe1b809f99a3a367b4ae9ec22b1
+sprint_key: 7-3-giữ-gốc-phiên-bản-khi-chuyển-vở
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:1e8c61d7be9b62c3b2d64a49d9e420d0022af3c5e466efbf2a0b58e493e8aa72
+  approved_at: 2026-12-24
+readiness:
+  status: READY
+  story_normative_digest: sha256:1e8c61d7be9b62c3b2d64a49d9e420d0022af3c5e466efbf2a0b58e493e8aa72
+  dependency_sprint_keys: [6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-conflict.spec.ts, tests/e2e/note-move-delete.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - noteDrafts.spec.ts proves a blocked draft moved with an answer that carries a newer content_version and another body keeps its text, sends its next save with the old content_version, ends in a conflict on the 409, and choosing the saved version shows the remote text in the target notebook
+      - noteDrafts.spec.ts proves the same old base is kept for a draft with a running autosave timer and for a draft with a save in flight
+      - noteDrafts.spec.ts proves a clean draft moved with a newer content_version shows the title and body of the answer as saved, and its next edit sends that content_version
+      - noteDrafts.spec.ts proves a save the server ran before the move but acknowledged after it leaves the draft saved in the target notebook, and one more edit sends the content_version of that save and is accepted without a conflict
+      - noteDrafts.spec.ts proves a 409 that arrives after the move answer opens a conflict in the target notebook, choosing the local version sends exactly one content save at the snapshot content_version, choosing the saved version sends none, and a snapshot changed again on the server opens a new conflict
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts (device B has an unsaved edit its write check refused, device A saves the same note, B moves the note and saves, B gets the conflict choice in the target notebook and the text of A is still stored until B chooses) and the existing note-move-delete.spec.ts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.3 execution plan
+
+One Lead slice changes three places in the note draft store. T-1 and T-2 are the two
+parts of the audit fix for NT-03; T-1 alone would create false conflicts.
+
+T-3 differs from the audit text on purpose. The audit proposed to use the acknowledged
+note as the conflict snapshot. A trial on a scratch copy of cd36f481 showed that this
+fails together with T-1: the acknowledged note now keeps the old content base, so both
+choices are still refused as stale. Combining the content of the refused snapshot with
+the notebook and row version of the move passed all five trial cases, and no existing
+test had to change.
+
+If the note was edited remotely again after that snapshot, the local choice is sent on
+the older content_version, the server refuses it and a new conflict opens. Nothing is
+overwritten.
+
+The concurrency flag turns soft test scope off, so notes.spec.ts and both e2e specs are
+listed although only noteDrafts.spec.ts and note-conflict.spec.ts are expected to change.
+
+Lead decision for the owner to confirm with planning approval: a clean draft takes the
+remote text at the moment of the move, as a normal list refresh already does today.
+
+Package P7 (Notes convergence) must not start before Stories 7.2 and 7.3 are done.
