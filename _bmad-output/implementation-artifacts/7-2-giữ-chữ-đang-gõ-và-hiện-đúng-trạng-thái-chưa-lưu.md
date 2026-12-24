@@ -1,7 +1,7 @@
 ---
 story_id: "7.2"
 title: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.2: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
