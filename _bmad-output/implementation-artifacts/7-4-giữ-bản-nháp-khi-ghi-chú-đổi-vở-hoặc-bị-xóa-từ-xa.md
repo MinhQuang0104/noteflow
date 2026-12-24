@@ -1,7 +1,7 @@
 ---
 story_id: "7.4"
 title: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.4: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
@@ -67,3 +67,50 @@ As a chủ tài khoản, I want bản nháp đi theo ghi chú khi thiết bị k
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 - ux: docs/ux/ux-spec.md#pf-09-tiếp-tục-trên-thiết-bị-khác-và-xử-lý-xung-đột
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-4/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-4/A-verification.json (sha256:7188073f62cd5c7ea7bd4eeda5db3554040e972303fad6ca4cfe4717d06f12aa)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-4/A-verification.json (sha256:7188073f62cd5c7ea7bd4eeda5db3554040e972303fad6ca4cfe4717d06f12aa)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-4/A-verification.json (sha256:7188073f62cd5c7ea7bd4eeda5db3554040e972303fad6ca4cfe4717d06f12aa)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-4/A-verification.json (sha256:7188073f62cd5c7ea7bd4eeda5db3554040e972303fad6ca4cfe4717d06f12aa)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-4/A-verification.json (sha256:7188073f62cd5c7ea7bd4eeda5db3554040e972303fad6ca4cfe4717d06f12aa)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** ghi chú có bản nháp chưa lưu không còn trong danh sách của vở **When** danh sách mới về **Then** client không kết luận là đã xóa; lần lưu cho server quyết định, 404 mới là đã xóa và không ghi chú nào được tạo lại.
+- Evidenced behavior: **Given** thiết bị khác đã chuyển ghi chú sang vở khác trong khi thiết bị này còn thay đổi chưa lưu hoặc xung đột **When** client biết vở mới từ danh sách, phản hồi lưu hoặc bản xung đột **Then** bản nháp giữ chữ, gốc phiên bản và trạng thá
+- Evidenced behavior: **Given** người dùng đang gõ trong một ghi chú vừa bị chuyển vở ở thiết bị khác **When** lần lưu trả về vở mới **Then** editor vẫn mở, giữ focus và vở đang chọn đi theo ghi chú, kể cả khi vở đó chưa có trong danh sách.
+- Evidenced behavior: **Given** một ghi chú cần xử lý không còn trong danh sách và không đang mở **When** người dùng xem thông báo lỗi hoặc danh sách ghi chú **Then** có một dòng và một nút để mở lại bản nháp đó.
+- Evidenced behavior: **Given** form đổi tên cuốn vở đang mở và thiết bị khác vừa đổi tên vở **When** người dùng gửi form **Then** client gửi phiên bản lúc mở form và báo xung đột, không ghi đè tên mới.
+
+### File List
+
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/note-conflict.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

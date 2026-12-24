@@ -243,9 +243,10 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const deletes = new Map<string, Promise<NoteDeleteOutcome>>()
   /**
    * Membership fence for list refetches: rises each time a create or a move is
-   * acknowledged, and each such draft keeps the value it got. A list whose
-   * fetch started before that value may not hold the note yet, so it never
-   * marks that draft remote-deleted.
+   * acknowledged, a draft follows its note to another notebook or a note is
+   * found deleted, and each such draft keeps the value it got. A list whose
+   * fetch started before that value may be older than that knowledge, so it
+   * neither drops that draft nor proves that its note exists again.
    */
   let membershipSequence = 0
   const membershipStamps = new Map<string, number>()
@@ -377,13 +378,61 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   /**
-   * Seeds or refreshes the draft of a listed note. A refetch never replaces a
-   * dirty, saving, failed, conflicting or quarantined draft, and never moves a
-   * saved draft back to an older row_version. A listed note that an
-   * unacknowledged create committed resolves to that brand-new draft, which is
-   * left alone, so a note never gets a second draft.
+   * Another device moved the note of a draft that still holds unsaved work: the
+   * draft follows it to its notebook, with its membership_version and
+   * row_version. The text, the state and the content_version the draft was
+   * edited from stay, so its next save is still checked against the text the
+   * owner saw. An open conflict shows the newer note, so either choice still
+   * applies. A state that is not newer never moves the draft.
    */
-  function hydrate(note: Note): NoteDraftRecord | null {
+  function followNote(record: NoteDraftRecord, note: Note): void {
+    const base = record.acknowledgedNote
+    if (
+      base === null || record.acknowledgedVersion === null ||
+      note.notebook_id === record.notebookId || note.row_version <= record.acknowledgedVersion
+    ) return
+    // An open conflict can already know a newer state than the acknowledged one.
+    if (record.conflictSnapshot && note.row_version < record.conflictSnapshot.row_version) return
+    const source = record.notebookId
+    record.notebookId = note.notebook_id
+    record.acknowledgedVersion = note.row_version
+    record.acknowledgedNote = withContentOf(note, base)
+    if (record.conflictSnapshot && note.row_version > record.conflictSnapshot.row_version) record.conflictSnapshot = note
+    leaveNotebook(record, source, note)
+  }
+
+  /** The note is known to be in another notebook now: its list row goes there and the note counts are loaded again. */
+  function leaveNotebook(record: NoteDraftRecord, source: string, note: Note): void {
+    stampMembership(record)
+    removeFromNoteList(source, note.id)
+    placeInNoteList(note)
+    void currentQueryClient.invalidateQueries({ queryKey: ['notebooks'] })
+  }
+
+  /**
+   * A list requested after the note was found deleted holds it: the note
+   * exists, so the kept text becomes a conflict with the listed note and the
+   * owner chooses. Nothing is sent.
+   */
+  function reviveAsConflict(record: NoteDraftRecord, note: Note): void {
+    const base = record.acknowledgedNote
+    if (base === null || (record.acknowledgedVersion !== null && note.row_version < record.acknowledgedVersion)) return
+    followNote(record, note)
+    record.conflictSnapshot = note
+    record.error = { kind: 'conflict', message: 'Ghi chú vẫn còn ở nơi khác. Bản nháp hiện tại được giữ lại.' }
+    record.status = 'conflict'
+  }
+
+  /**
+   * Seeds or refreshes the draft of a listed note. A refetch never replaces
+   * the text of a dirty, saving, failed, conflicting or quarantined draft, and
+   * never moves a saved draft back to an older row_version; a draft with
+   * unsaved work only follows its note to another notebook. A listed note that
+   * an unacknowledged create committed resolves to that brand-new draft, which
+   * is left alone, so a note never gets a second draft. listedFence is the
+   * listFence() of the list response that holds the note; a cached row has none.
+   */
+  function hydrate(note: Note, listedFence?: number): NoteDraftRecord | null {
     const ownerId = sessionOwnerId()
     if (ownerId === null || account.status !== 'ready' || !account.context || !notesApi.isNote(note)) return null
 
@@ -415,7 +464,13 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
         return existing
       }
 
-      if (needsAttention(existing) || timers.has(existing.localId) || inFlight.has(existing.localId)) return existing
+      if (needsAttention(existing) || timers.has(existing.localId) || inFlight.has(existing.localId)) {
+        // A draft of another data epoch and a quarantined draft stay exactly as they are.
+        if (existing.dataEpoch !== dataEpoch || existing.status === 'quarantined') return existing
+        if (existing.status !== 'remote_deleted') followNote(existing, note)
+        else if (listedFence !== undefined && listedFence >= (membershipStamps.get(existing.localId) ?? 0)) reviveAsConflict(existing, note)
+        return existing
+      }
       if (existing.dataEpoch !== dataEpoch) {
         acceptServerNote(existing, note, dataEpoch)
         return existing
@@ -454,14 +509,16 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    * Seeds or refreshes the drafts of a listed notebook. With a complete list
    * of one notebook (its notebookId and the listFence() captured before the
    * fetch), a saved note of that notebook that the list no longer holds was
-   * deleted elsewhere: a clean draft of it is dropped silently, and a draft
-   * that still holds unsaved work is marked remote-deleted with its text kept.
+   * moved or deleted elsewhere. A clean draft of it is dropped silently. For a
+   * draft that still holds unsaved work the list proves nothing: its save is
+   * sent now and the server decides, so only a 404 marks it remote-deleted. A
+   * running timer or save is left alone, and a conflict waits for the owner.
    * A quarantined draft, a draft of another session or data epoch, a draft
    * with a move or delete running, and a draft whose create or move was
    * acknowledged after the fetch started are never touched.
    */
   function hydrateList(notes: readonly Note[], listing?: { readonly notebookId: string; readonly fence: number }): void {
-    for (const note of notes) hydrate(note)
+    for (const note of notes) hydrate(note, listing?.notebookId === note.notebook_id ? listing.fence : undefined)
     if (listing) reconcileMissingNotes(notes, listing.notebookId, listing.fence)
   }
 
@@ -482,11 +539,10 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       if (moves.has(record.localId) || deletes.has(record.localId)) continue
       if ((membershipStamps.get(record.localId) ?? 0) > fence) continue
 
-      if (holdsUnsavedWork(record) || timers.has(record.localId) || inFlight.has(record.localId)) {
-        markRemoteDeleted(record)
-      } else {
-        forgetRecord(record)
-      }
+      // A running timer or save already asks the server.
+      if (timers.has(record.localId) || inFlight.has(record.localId)) continue
+      if (holdsUnsavedWork(record)) void save(record.noteId)
+      else forgetRecord(record)
     }
   }
 
@@ -591,6 +647,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   function markRemoteDeleted(record: NoteDraftRecord): void {
     if (record.status === 'quarantined') return
     clearTimer(record)
+    stampMembership(record)
     record.pendingCommand = null
     record.conflictSnapshot = null
     record.error = {
@@ -604,14 +661,17 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    * Takes a note whose text this draft now builds on as its acknowledged base.
    * When a move acknowledged first already set a newer row_version, only the
    * text and content_version advance; the notebook and the other versions stay
-   * as the move set them.
+   * as the move set them. A note that another device moved takes its draft and
+   * its list row along.
    */
   function advanceBase(record: NoteDraftRecord, note: Note): void {
     const base = record.acknowledgedNote
     if (record.acknowledgedVersion === null || base === null || note.row_version > record.acknowledgedVersion) {
+      const source = record.notebookId
       record.acknowledgedVersion = note.row_version
       record.acknowledgedNote = note
       record.notebookId = note.notebook_id
+      if (source !== note.notebook_id) leaveNotebook(record, source, note)
     } else if (note.content_version > base.content_version) {
       record.acknowledgedNote = withContentOf(base, note)
     }
@@ -673,6 +733,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.conflictSnapshot = acknowledged && snapshot.row_version < acknowledged.row_version
         ? withContentOf(acknowledged, snapshot)
         : snapshot
+      followNote(record, snapshot)
       record.error = {
         kind: 'conflict',
         message: 'Ghi chú đã thay đổi ở nơi khác. Bản nháp hiện tại được giữ lại.',
@@ -1086,6 +1147,18 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
   }
 
+  /** Puts a note at the top of its notebook's list when that list is loaded and holds no row as new. */
+  function placeInNoteList(note: Note): void {
+    const key = ['notes', note.notebook_id]
+    const cached = currentQueryClient.getQueryData<NoteListResult>(key)
+    const listed = cached?.notes.find((n) => n.id === note.id)
+    if (cached && (!listed || listed.row_version < note.row_version)) {
+      currentQueryClient.setQueryData<NoteListResult>(key, {
+        notes: [note, ...cached.notes.filter((n) => n.id !== note.id)],
+      })
+    }
+  }
+
   /**
    * Applies a confirmed move: the draft follows the note to its notebook. The
    * answer may carry a newer content_version that another device, or a save of
@@ -1118,14 +1191,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     stampMembership(record)
 
     if (sourceNotebookId !== note.notebook_id) removeFromNoteList(sourceNotebookId, note.id)
-    const targetKey = ['notes', note.notebook_id]
-    const target = currentQueryClient.getQueryData<NoteListResult>(targetKey)
-    const listed = target?.notes.find((n) => n.id === note.id)
-    if (target && (!listed || listed.row_version < note.row_version)) {
-      currentQueryClient.setQueryData<NoteListResult>(targetKey, {
-        notes: [note, ...target.notes.filter((n) => n.id !== note.id)],
-      })
-    }
+    placeInNoteList(note)
 
     if (realMove && sourceNotebookId !== note.notebook_id) {
       adjustNoteCount(sourceNotebookId, -1)

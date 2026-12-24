@@ -2101,20 +2101,30 @@ test('closing a remote-deleted draft asks to discard it and then removes the not
   view.wrapper.unmount()
 })
 
-test('a list refetch without a note that has an unsaved draft shows the remote-delete notice with the text read-only', async () => {
+test('a list refetch without a note that has an unsaved draft leaves it editable until its save answers 404', async () => {
   useNoteDraftsStore().setQueryClient(queryClient)
-  vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+    .mockRejectedValue(new notesApi.NoteApiError('Không tìm thấy ghi chú.', 404))
   const view = await mountWorkspace()
   const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
 
   await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
   expect(find('note-remote-deleted-notice').exists()).toBe(false)
 
-  // Another device deleted note A: the next list no longer holds it.
+  // Another device deleted note A: the next list no longer holds it, which alone concludes nothing.
   vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
   await queryClient.refetchQueries({ queryKey: ['notes', defaultNotebook.id] })
   await flushPromises()
 
+  expect(find('note-remote-deleted-notice').exists()).toBe(false)
+  expect(view.body().value).toBe(LOCAL_BODY)
+  expect(view.body().readOnly).toBe(false)
+  expect(updateSpy).not.toHaveBeenCalled()
+
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+
+  expect(updateSpy).toHaveBeenCalledTimes(1)
   expect(find('note-remote-deleted-notice').text()).toContain('đã bị xóa ở thiết bị khác')
   expect(view.body().value).toBe(LOCAL_BODY)
   expect(view.title().readOnly).toBe(true)
@@ -2138,6 +2148,234 @@ test('a list refetch without a note that has a clean draft drops the draft silen
   expect(find('note-remote-deleted-notice').exists()).toBe(false)
   expect(find(`note-item-${noteA.id}`).exists()).toBe(false)
   expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})
+
+// Story 7.4: a note moved or deleted on another device keeps its draft reachable.
+const TYPED = 'Đang gõ trên máy này'
+
+/** Note A is being edited; `answer` settles its save, which is on the wire. */
+async function setupTyping() {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  let answer!: (value: Awaited<ReturnType<typeof notesApi.updateNote>>) => void
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+    .mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    .mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  return {
+    ...view,
+    find,
+    updateSpy,
+    async typeAndSave() {
+      const editor = view.body()
+      editor.focus()
+      await view.wrapper.get('[data-testid="note-body-input"]').setValue(TYPED)
+      useNoteDraftsStore().flush(noteA.id)
+      await flushPromises()
+      return editor
+    },
+    async answerFrom(notebookId: string) {
+      const saved: Note = {
+        ...noteA, notebook_id: notebookId, body: TYPED, row_version: 3, content_version: 2, membership_version: 2,
+      }
+      vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (id) => ({
+        notes: id === notebookId ? [saved] : id === defaultNotebook.id ? [noteB] : [],
+      }))
+      answer({ note: saved, account_revision: 2, data_epoch: 1 })
+      await flushPromises()
+    },
+    rest: settleReloads,
+  }
+}
+
+/** Lets the list reloads and their timer turns end; a reload left running would reach the stores of the next test. */
+async function settleReloads() {
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  await flushPromises()
+}
+
+test.each([
+  ['has no cached list', false],
+  ['has a cached list that lacks the note', true],
+])('the editor keeps its element and focus and the selection follows when a save answer names a notebook that %s', async (_case, cached) => {
+  const view = await setupTyping()
+  if (cached) {
+    await view.click(`notebook-item-${regularNotebook.id}`)
+    await view.click(`notebook-item-${defaultNotebook.id}`)
+    await view.click(`note-item-${noteA.id}`)
+  }
+  expect(queryClient.getQueryData(['notes', regularNotebook.id])).toEqual(cached ? { notes: [] } : undefined)
+  const historyLength = vi.spyOn(view.router, 'push')
+  const editor = await view.typeAndSave()
+
+  await view.answerFrom(regularNotebook.id)
+  for (const settle of [async () => {}, view.rest]) {
+    await settle()
+    expect(view.body()).toBe(editor)
+    expect(document.activeElement).toBe(editor)
+    expect(editor.value).toBe(TYPED)
+    expect(view.find('selected-notebook-title').text()).toBe(regularNotebook.name)
+    expect(view.find('editor-notebook-name').text()).toBe(regularNotebook.name)
+  }
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
+  expect(view.router.currentRoute.value.query).toMatchObject({ notebook: regularNotebook.id, note: noteA.id })
+  // The location is replaced, not pushed.
+  expect(historyLength).not.toHaveBeenCalled()
+
+  // Typing goes on in the same draft.
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(`${TYPED}, gõ tiếp`)
+  expect(useNoteDraftsStore().getDraft(noteA.id)).toMatchObject({
+    body: `${TYPED}, gõ tiếp`, status: 'dirty', notebookId: regularNotebook.id,
+  })
+
+  view.wrapper.unmount()
+})
+
+test.each([
+  ['still', [defaultNotebook]],
+  ['no longer', []],
+])('the editor stays open until a notebook that is not listed yet is loaded, when the old notebook is %s listed', async (_case, kept) => {
+  const other: Notebook = { ...regularNotebook, id: 'nb-other-device', name: 'Vở từ thiết bị khác' }
+  const view = await setupTyping()
+  const editor = await view.typeAndSave()
+  let load!: () => void
+  vi.mocked(notebooksApi.getNotebooks).mockReturnValue(new Promise((resolve) => {
+    load = () => resolve({ notebooks: [...kept, regularNotebook, other] })
+  }))
+
+  await view.answerFrom(other.id)
+  await view.rest()
+  expect(view.body()).toBe(editor)
+  expect(document.activeElement).toBe(editor)
+  expect(view.find('selected-notebook-title').text()).toBe(defaultNotebook.name)
+
+  load()
+  await view.rest()
+  expect(view.body()).toBe(editor)
+  expect(document.activeElement).toBe(editor)
+  expect(editor.value).toBe(TYPED)
+  expect(view.find('selected-notebook-title').text()).toBe(other.name)
+  expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
+  expect(view.router.currentRoute.value.query).toMatchObject({ notebook: other.id, note: noteA.id })
+
+  view.wrapper.unmount()
+})
+
+test('a conflict that names another notebook keeps the editor open there and its row opens it again', async () => {
+  const view = await setupConflictIn(regularNotebook.id)
+  expect(view.find('selected-notebook-title').text()).toBe(regularNotebook.name)
+  expect(view.find('note-conflict-notice').exists()).toBe(true)
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  // Another note is opened; the conflicting draft is reached again from the announcement.
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+  await view.click(`note-save-open-${noteA.id}`)
+  expect(view.find('selected-notebook-title').text()).toBe(regularNotebook.name)
+  expect(view.body().value).toBe(LOCAL_BODY)
+  expect(document.activeElement).toBe(view.body())
+
+  // The reloads end by themselves: a list that lacks the note never starts another one.
+  await settleReloads()
+  const loads = vi.mocked(notesApi.getNotebookNotes).mock.calls.length
+  await settleReloads()
+  expect(notesApi.getNotebookNotes).toHaveBeenCalledTimes(loads)
+  expect(view.find('selected-notebook-title').text()).toBe(regularNotebook.name)
+  expect(view.body().value).toBe(LOCAL_BODY)
+
+  view.wrapper.unmount()
+})
+
+/** Note A has an edit refused by a conflict with a snapshot in another notebook, whose list does not hold it. */
+async function setupConflictIn(notebookId: string) {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict({ ...savedSnapshot, notebook_id: notebookId, membership_version: 2 }))
+  const view = await mountWorkspace()
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (id) => ({ notes: id === defaultNotebook.id ? [noteB] : [] }))
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+  return { ...view, find: (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`) }
+}
+
+test.each([
+  ['in its notebook', false],
+  ['in the default notebook when its own is gone', true],
+])('a remote-deleted draft that is neither listed nor open is reached by its row and its announcement %s', async (_case, notebookGone) => {
+  const home = notebookGone ? defaultNotebook : regularNotebook
+  const noteC: Note = { ...serverNote('note-c', 'Ghi chú C', 'Nội dung C'), notebook_id: regularNotebook.id }
+  useNoteDraftsStore().setQueryClient(queryClient)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+    .mockRejectedValue(new notesApi.NoteApiError('Không tìm thấy ghi chú.', 404))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  const drafts = useNoteDraftsStore()
+  drafts.hydrate(noteC)
+  drafts.editDraft(noteC.id, { body: LOCAL_BODY })
+  drafts.flush(noteC.id)
+  await flushPromises()
+  if (notebookGone) {
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook] })
+    await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+    await flushPromises()
+  }
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(drafts.getDraft(noteC.id)).toMatchObject({ status: 'remote_deleted', body: LOCAL_BODY })
+
+  const expectNotice = () => {
+    expect(find('selected-notebook-title').text()).toBe(home.name)
+    expect(find('note-remote-deleted-notice').exists()).toBe(true)
+    expect(view.body().value).toBe(LOCAL_BODY)
+  }
+
+  // The announcement opens it.
+  await view.click(`note-save-open-${noteC.id}`)
+  expectNotice()
+  expect(find(`note-save-open-${noteC.id}`).exists()).toBe(false)
+
+  // Its row, with the mark of any other row, opens it.
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  await view.click(`note-item-${noteB.id}`)
+  if (!notebookGone) await view.click(`notebook-item-${regularNotebook.id}`)
+  expect(find(`note-row-${noteC.id}`).text()).toContain('Đã bị xóa')
+  await view.click(`note-item-${noteC.id}`)
+  expectNotice()
+
+  // Discarding removes both.
+  await view.click('note-remote-deleted-close')
+  await view.click('note-remote-deleted-discard')
+  expect(find(`note-row-${noteC.id}`).exists()).toBe(false)
+  expect(find(`note-save-open-${noteC.id}`).exists()).toBe(false)
+  expect(find('note-save-announcement').text()).toBe('')
+  expect(drafts.getDraft(noteC.id)).toBeUndefined()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+  await settleReloads()
+
+  view.wrapper.unmount()
+})
+
+test('the rename form sends the row_version it was opened with after the notebook list was refreshed', async () => {
+  const renameSpy = vi.spyOn(notebooksApi, 'renameNotebook')
+    .mockRejectedValue(new NotebookApiError('Cuốn vở đã thay đổi ở nơi khác.', 409))
+  const view = await mountWorkspace()
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  await view.wrapper.get(`[data-testid="rename-notebook-name-input-${regularNotebook.id}"]`).setValue('Tên của máy này')
+
+  const renamed: Notebook = { ...regularNotebook, name: 'Tên từ thiết bị khác', row_version: 2 }
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, renamed] })
+  await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+  await vi.waitFor(() => {
+    expect(view.wrapper.get(`[data-testid="notebook-name-${regularNotebook.id}"]`).text()).toBe(renamed.name)
+  })
+  await view.wrapper.get(`[data-testid="rename-notebook-form-${regularNotebook.id}"]`).trigger('submit')
+  await flushPromises()
+
+  expect(renameSpy).toHaveBeenCalledWith(regularNotebook.id, expect.objectContaining({ base_version: 1, name: 'Tên của máy này' }))
+  expect(view.wrapper.get(`[data-testid="rename-notebook-error-${regularNotebook.id}"]`).text()).toContain('đã thay đổi ở nơi khác')
+  expect(view.wrapper.get(`[data-testid="notebook-name-${regularNotebook.id}"]`).text()).toBe(renamed.name)
 
   view.wrapper.unmount()
 })
