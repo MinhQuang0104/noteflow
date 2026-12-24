@@ -1,0 +1,74 @@
+---
+schema_version: 2
+story_id: "7.5"
+story:
+  path: _bmad-output/implementation-artifacts/7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại.md
+  normative_digest: sha256:dd2defdb20d1b9d604aba71a9b0275803ae9a7c1bb2ee2b10904124e43ef5a90
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:32d9894634947fc866e0fa28fe54e766b033ad9677283c200a2d44563572b1fb
+sprint_key: 7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:dd2defdb20d1b9d604aba71a9b0275803ae9a7c1bb2ee2b10904124e43ef5a90
+  approved_at: 2026-12-24
+readiness:
+  status: READY
+  story_normative_digest: sha256:dd2defdb20d1b9d604aba71a9b0275803ae9a7c1bb2ee2b10904124e43ef5a90
+  dependency_sprint_keys: [7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency, idempotency]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/components/QuarantinedDraftNotice.vue, frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, tests/e2e/note-autosave.spec.ts, tests/e2e/backup-restore.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - noteDrafts.spec.ts proves a new note with text and no server ID is returned by quarantinedNotes after the same owner logs in again, is never sent, and leaves no unsaved warning after it is discarded, while a blank one is dropped
+      - noteDrafts.spec.ts proves an unsaved edit of an existing note is sent exactly once after the new login with its old content_version and ends saved, a 409 opens a conflict with both versions, a conflict that was open at the expiry is a conflict again, and a newer listed note opens the conflict without a request
+      - noteDrafts.spec.ts proves a save with an unknown outcome and a save in flight at the expiry are repeated with the identical command, that a late 200, 409 or 404 of the first request changes nothing, and that one more edit is saved afterwards
+      - noteDrafts.spec.ts proves another owner sees no draft and no copy, a changed data epoch gives a read-only copy, and neither sends a request, also when the login finishes before the account context is ready
+      - QuarantinedDraftNotice.spec.ts and notes.spec.ts prove the session text is shown for these copies and the restore text is unchanged for restore copies and journals
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the session ends on the server while an existing note and a new note hold unsaved text, the same owner signs in again without a reload, the existing note is stored with the text and the new note is shown as a copy and is not stored) and the existing backup-restore.spec.ts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.5 execution plan
+
+One Lead slice, the first half of package P5 of the audit fix plan. P5 is split into this
+Story and Story 7.6 because a Story with two slices on noteDrafts.ts stops with
+UNEXPLAINED_DRIFT (V4 backlog item 1), and because the two halves can be reviewed apart.
+
+A trial on a scratch copy of 7c5d8c26 passed for nine cases (new note, same version,
+unknown outcome, conflict, other epoch, other owner, and a save in flight answered late
+with 200, 409 and 404). Eight of them failed on the old code; the other-owner case
+already passed there and guards the rule. No existing test failed in the trial. The test "never resolves, marks or
+sends a draft quarantined for another auth generation" sets a new generation without a
+login, so the Lead must rewrite it to the new rule and keep its data epoch twin.
+
+Owner decision 1 of the audit (2026-12-24) is "reconcile as the journal does". Notes
+differ in one point. The journal waits until its day is opened; a note may belong to a
+notebook that is not open, so the draft is reconciled as soon as the account is ready
+and the version check of the server replaces the listed snapshot.
+
+Lead decision for the owner to confirm with planning approval: an unsaved edit of an
+existing note is sent by itself once after the new login. If the note changed
+elsewhere, nothing is overwritten and the conflict choice opens.

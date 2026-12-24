@@ -1,0 +1,72 @@
+---
+schema_version: 2
+story_id: "7.6"
+story:
+  path: _bmad-output/implementation-artifacts/7-6-lưu-lại-bản-nháp-bị-từ-chối.md
+  normative_digest: sha256:0d73397b3c81b22256e50fe630cee03bd747e0cacdb94154ae0e0d1c31d5d363
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:85a3eb867f39e6c080e7775fbc0f7cab633066261941c19fe287e41783deb251
+sprint_key: 7-6-lưu-lại-bản-nháp-bị-từ-chối
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:0d73397b3c81b22256e50fe630cee03bd747e0cacdb94154ae0e0d1c31d5d363
+  approved_at: 2026-12-24
+readiness:
+  status: READY
+  story_normative_digest: sha256:0d73397b3c81b22256e50fe630cee03bd747e0cacdb94154ae0e0d1c31d5d363
+  dependency_sprint_keys: [7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, idempotency]
+    scope:
+      paths: [frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, tests/e2e/note-autosave.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/backup-restore.spec.ts, tests/e2e/cross-device-sync.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - AppShell.spec.ts proves flushAll runs exactly once after paused, syncing, synced and once after error, syncing, synced, and not again on the next normal poll
+      - notes.spec.ts proves the retry button appears for a blocked draft and for a network error, sends exactly one request, repeats the identical command when the outcome is unknown, and is absent for a conflict, a validation error and a remote-deleted draft
+      - noteDrafts.spec.ts and notes.spec.ts prove a create answered with 404 shows the Vietnamese message, sends nothing on later edits or flushAll, is saved once in the default notebook with the latest text and a new command ID after the button, stays reachable when its notebook is gone, and that deleting a notebook with an unsaved new note of this device is refused without a request
+      - noteDrafts.spec.ts proves a save answered with 423 is sent again exactly once with the same command on the first reconcile that reports the account open in the same data epoch, and never after a data epoch change
+      - noteDrafts.spec.ts proves a delete after a save with a lost answer repeats that save once and then sends one delete with the version it returned, a second lost answer sends no delete, and a real remote change still refuses the delete
+      - noteDrafts.spec.ts and sync.spec.ts prove with the real sync store that an answer which arrives while the session is loading is accepted for the same owner and generation, refused for another generation, and that the next edit is saved
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the page is hidden before the autosave runs and shown again, and the text is stored after exactly one save request without another key press) and the existing note-move-delete.spec.ts, backup-restore.spec.ts and cross-device-sync.spec.ts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.6 execution plan
+
+One Lead slice, the second half of package P5 of the audit fix plan.
+
+A trial on a scratch copy of 7c5d8c26 covered both sync recovery paths, the 423 resend,
+the delete after a lost save, the create for a deleted notebook and the answer during a
+session check. All passed, all failed on the old code, and no existing test changed. The
+retry button and the refused notebook delete were not part of the trial.
+
+T-1 follows the audit correction. The first idea, a watcher for synced directly after
+paused, does not work because the status passes through syncing.
+
+Owner decision 3 of the audit (2026-12-24) extends decision F-3 of Story 4.3. F-3 named
+two recovery events, back online and writes reopened. A successful sync after an
+interrupted one is the third. There is still no timer.
+
+Lead decision for the owner to confirm with planning approval: deleting a notebook is
+refused while this device holds a new note in it that is not saved yet.

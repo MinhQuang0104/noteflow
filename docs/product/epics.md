@@ -196,7 +196,7 @@ Người dùng xuất dữ liệu cá nhân và khôi phục toàn bộ dataset 
 
 Người dùng tin được ngày ghi nhận, trạng thái lưu và nội dung khi dùng hai thiết bị; hành vi đã duyệt được khôi phục, không thêm requirement.
 
-**FRs covered:** không có FR mới; sửa cách thực hiện FR-003, FR-004, FR-006, FR-009, FR-015, FR-028, FR-029, FR-034, FR-037, FR-043.
+**FRs covered:** không có FR mới; sửa cách thực hiện FR-002, FR-003, FR-004, FR-005, FR-006, FR-009, FR-015, FR-028, FR-029, FR-034, FR-037, FR-043, FR-045.
 
 **Phụ thuộc:** EPIC-001–006.
 
@@ -803,3 +803,73 @@ As a chủ tài khoản, I want chuyển vở không làm mất bản sửa từ
 **Given** server đã nhận lần lưu của thiết bị này trước khi chuyển vở nhưng phản hồi chuyển vở đến trước **When** người dùng sửa tiếp và lưu **Then** lần lưu được chấp nhận, không có xung đột giả.
 
 **Given** lần lưu bị từ chối vì xung đột nhưng phản hồi chuyển vở đến trước **When** người dùng chọn một trong hai bản **Then** lựa chọn được áp dụng đúng một lần và ghi chú ở lại vở mới.
+
+### Story 7.4: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
+
+As a chủ tài khoản, I want bản nháp đi theo ghi chú khi thiết bị khác chuyển vở và chỉ báo đã xóa khi ghi chú thật sự bị xóa, So that tôi không mất chữ hoặc bị báo sai.
+
+**Maps to PRD:** FR-002, FR-004, FR-005, FR-028, FR-029; NFR-006. **Depends on:** Story 7.3.
+
+**Acceptance Criteria:**
+
+**Given** ghi chú có bản nháp chưa lưu không còn trong danh sách của vở **When** danh sách mới về **Then** client không kết luận là đã xóa; lần lưu cho server quyết định, 404 mới là đã xóa và không ghi chú nào được tạo lại.
+
+**Given** thiết bị khác đã chuyển ghi chú sang vở khác trong khi thiết bị này còn thay đổi chưa lưu hoặc xung đột **When** client biết vở mới từ danh sách, phản hồi lưu hoặc bản xung đột **Then** bản nháp giữ chữ, gốc phiên bản và trạng thái, và mở được ở vở mới.
+
+**Given** người dùng đang gõ trong một ghi chú vừa bị chuyển vở ở thiết bị khác **When** lần lưu trả về vở mới **Then** editor vẫn mở, giữ focus và vở đang chọn đi theo ghi chú, kể cả khi vở đó chưa có trong danh sách.
+
+**Given** một ghi chú cần xử lý không còn trong danh sách và không đang mở **When** người dùng xem thông báo lỗi hoặc danh sách ghi chú **Then** có một dòng và một nút để mở lại bản nháp đó.
+
+**Given** form đổi tên cuốn vở đang mở và thiết bị khác vừa đổi tên vở **When** người dùng gửi form **Then** client gửi phiên bản lúc mở form và báo xung đột, không ghi đè tên mới.
+
+### Story 7.5: Khôi phục bản nháp sau khi đăng nhập lại
+
+As a chủ tài khoản, I want chữ chưa lưu còn dùng được sau khi phiên hết hạn và tôi đăng nhập lại, So that tôi không mất chữ chỉ vì để ứng dụng quá lâu.
+
+**Maps to PRD:** FR-003, FR-004, FR-005, FR-029; NFR-005. **Depends on:** Story 7.4.
+
+**Acceptance Criteria:**
+
+**Given** ghi chú mới chưa có trên server còn chữ khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại **Then** chữ hiện dưới dạng bản chỉ đọc để sao chép hoặc bỏ, có nêu lý do hết phiên, và không tự gửi.
+
+**Given** ghi chú có sẵn còn thay đổi chưa lưu khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại trong cùng chu kỳ dữ liệu **Then** thay đổi được lưu nếu server chưa đổi, hoặc hiện xung đột với đủ hai bản nếu server đã đổi.
+
+**Given** một lần lưu chưa rõ kết quả hoặc đang gửi khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại **Then** client gửi lại đúng yêu cầu cũ trước mọi lần lưu mới và phản hồi đến muộn không khóa ghi chú.
+
+**Given** chủ tài khoản khác đăng nhập, hoặc chu kỳ dữ liệu đã đổi **When** bản nháp của phiên trước còn trong bộ nhớ **Then** chủ khác không thấy gì, chu kỳ khác chỉ cho đọc và sao chép, và không yêu cầu nào được gửi.
+
+### Story 7.6: Lưu lại bản nháp bị từ chối
+
+As a chủ tài khoản, I want lần lưu bị từ chối được gửi lại khi có thể, và có cách xử lý khi cuốn vở không còn, So that ghi chú không nằm mãi ở trạng thái lỗi.
+
+**Maps to PRD:** FR-002, FR-003, FR-005, FR-029, FR-045; NFR-005. **Depends on:** Story 7.5.
+
+**Acceptance Criteria:**
+
+**Given** lần lưu bị từ chối vì ứng dụng đang ẩn hoặc vì một lần đồng bộ hỏng **When** ứng dụng đồng bộ lại được **Then** thay đổi được gửi đúng một lần mà người dùng không phải gõ thêm.
+
+**Given** ghi chú đang hiện lỗi lưu có thể thử lại **When** người dùng bấm Thử lại **Then** client gửi lại đúng yêu cầu chưa rõ kết quả, hoặc lưu nội dung mới nhất nếu chưa có yêu cầu nào.
+
+**Given** ghi chú mới thuộc một cuốn vở đã bị xóa **When** server từ chối tạo **Then** client báo bằng tiếng Việt, không tự gửi lại, và cho lưu vào vở mặc định khi người dùng bấm nút.
+
+**Given** lần lưu bị khóa ghi từ chối rồi việc khôi phục thất bại nhanh **When** client đọc thấy tài khoản đã mở ghi trong cùng chu kỳ dữ liệu **Then** yêu cầu cũ được gửi lại đúng một lần.
+
+**Given** một lần lưu mất phản hồi, hoặc phản hồi về trong lúc phiên đang được kiểm tra **When** người dùng xóa hoặc sửa tiếp ghi chú **Then** client dùng phiên bản server đã xác nhận, không báo sai là đã thay đổi ở nơi khác và không khóa ghi chú.
+
+### Story 7.7: Đồng bộ đúng ngay khi mở ứng dụng
+
+As a chủ tài khoản, I want ứng dụng đồng bộ đúng ngay từ lần đầu sau khi mở hoặc đăng nhập và không bị kẹt khi mạng treo, So that tôi không xem dữ liệu cũ hoặc bị chặn lưu mà không rõ lý do.
+
+**Maps to PRD:** FR-003, FR-005, FR-029; NFR-005, NFR-006. **Depends on:** Story 7.6.
+
+**Acceptance Criteria:**
+
+**Given** trạng thái ẩn hoặc mất mạng đổi khi bộ đồng bộ đang dừng **When** bộ đồng bộ khởi động lại **Then** client dùng trạng thái hiện tại của trình duyệt và đồng bộ ngay nếu đang hiện và có mạng.
+
+**Given** dữ liệu đổi ở thiết bị khác giữa lúc tải ngữ cảnh tài khoản và lần đối chiếu đầu tiên **When** lần đối chiếu đầu tiên chạy **Then** client tải lại dữ liệu bị ảnh hưởng, và xử lý chu kỳ dữ liệu mới đúng một lần.
+
+**Given** một thao tác khác được xác nhận trong lúc kiểm tra trước khi ghi đang tải lại dữ liệu **When** kiểm tra kết thúc **Then** client đối chiếu lại một lần rồi cho ghi, không từ chối nhầm.
+
+**Given** yêu cầu đọc tài khoản bị treo **When** quá 15 giây **Then** client báo lỗi đồng bộ, cho thử lại và không giữ mọi lần lưu chờ mãi.
+
+**Given** đăng xuất thất bại vì mất phản hồi **When** người dùng vẫn ở trong ứng dụng **Then** client tiếp tục đồng bộ và phát hiện phiên đã kết thúc.
