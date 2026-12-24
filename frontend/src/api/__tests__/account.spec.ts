@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { type AccountContext, getAccountContext } from '../account'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -24,7 +25,44 @@ test('account context uses the private same-origin API and preserves canonical d
   expect(fetchSpy).toHaveBeenCalledWith('/api/v1/account', {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
+    signal: expect.any(AbortSignal),
   })
+})
+
+test.each(['headers', 'body'] as const)('an account read whose %s never arrive is aborted after 15 seconds', async (part) => {
+  vi.useFakeTimers()
+  let signal: AbortSignal | null | undefined
+  const untilAborted = () => new Promise<never>((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal!.reason))
+  })
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>((_input, init) => {
+    signal = init?.signal
+    if (part === 'headers') return untilAborted()
+    const response = new Response(null, { status: 200 })
+    vi.spyOn(response, 'json').mockImplementation(untilAborted)
+    return Promise.resolve(response)
+  }))
+  const failed = vi.fn<(error: unknown) => void>()
+
+  void getAccountContext().catch(failed)
+  await vi.advanceTimersByTimeAsync(14_999)
+  expect(failed).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+
+  expect(failed).toHaveBeenCalledTimes(1)
+  expect(signal?.aborted).toBe(true)
+})
+
+test.each([200, 503])('an account read answered with %s leaves no time limit behind', async (status) => {
+  vi.useFakeTimers()
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status }))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  await getAccountContext().catch(() => {})
+
+  expect(vi.getTimerCount()).toBe(0)
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(fetchSpy.mock.calls[0]![1]?.signal?.aborted).toBe(false)
 })
 
 test('an account context without active_import_operation_id still parses', async () => {

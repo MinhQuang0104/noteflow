@@ -1172,6 +1172,7 @@ describe('useSyncStore', () => {
     )
 
     const pending = sync.reconcileBeforeWrite()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     sync.handleOnlineStatusChange(false)
     resolveAccount({
       timezone: 'Asia/Ho_Chi_Minh',
@@ -1869,6 +1870,295 @@ describe('useSyncStore', () => {
       expect(sync.writeFenceHeld).toBe(false)
       expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
       sync.stop()
+    })
+  })
+
+  describe('Story 7.7: the first sync after the coordinator starts', () => {
+    const baseContext = {
+      timezone: 'Asia/Ho_Chi_Minh' as const,
+      account_date: '2026-09-19',
+      week: { start_date: '2026-09-15', end_date: '2026-09-21' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open' as const,
+    }
+
+    function setBrowser(state: { online?: boolean; visible?: boolean }) {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state.visible === false ? 'hidden' : 'visible')
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(state.online !== false)
+      return visibility
+    }
+
+    /** The account context is loaded, but no reconcile has run in this session yet. */
+    function prepareFirstReconcile() {
+      const sync = prepareAuthenticatedSync()
+      sync.lastRevision = null
+      sync.lastEpoch = null
+      return sync
+    }
+
+    const accountReads = () => vi.mocked(accountApi.getAccountContext).mock.calls.length
+
+    it.each(['hidden', 'offline'] as const)('AC-1: a coordinator stopped while %s reads the browser again at its next start', async (kind) => {
+      const sync = prepareAuthenticatedSync()
+      await sync.start()
+      setBrowser(kind === 'hidden' ? { visible: false } : { online: false })
+      if (kind === 'hidden') document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      else window.dispatchEvent(new Event('offline'))
+      expect(sync.syncStatus).toBe('paused')
+      sync.stop()
+
+      // Nothing listens while the coordinator is stopped.
+      setBrowser({})
+      const reads = accountReads()
+
+      expect(await sync.start()).toBe(true)
+      expect(sync.isVisible).toBe(true)
+      expect(sync.isOnline).toBe(true)
+      expect(sync.syncStatus).toBe('synced')
+      expect(accountReads()).toBe(reads + 1)
+      sync.stop()
+    })
+
+    it.each(['hidden', 'offline'] as const)('AC-1: a coordinator started while the browser went %s waits for it to come back', async (kind) => {
+      const sync = prepareAuthenticatedSync()
+      await sync.start()
+      sync.stop()
+      setBrowser(kind === 'hidden' ? { visible: false } : { online: false })
+      const reads = accountReads()
+
+      expect(await sync.start()).toBe(false)
+      expect(accountReads()).toBe(reads)
+      expect((await sync.reconcileBeforeWrite()).allowed).toBe(false)
+
+      setBrowser({})
+      if (kind === 'hidden') document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      else window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(1)
+      expect(sync.syncStatus).toBe('synced')
+      expect(accountReads()).toBe(reads + 1)
+      sync.stop()
+    })
+
+    it('AC-1: handles one visibilitychange once, and none after a stop', async () => {
+      const sync = prepareAuthenticatedSync()
+      await sync.start()
+      const visibility = setBrowser({})
+      visibility.mockClear()
+      const reads = accountReads()
+
+      // A browser fires it on the document, from where it bubbles to the window.
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(1)
+      expect(visibility).toHaveBeenCalledTimes(1)
+      expect(accountReads()).toBe(reads + 1)
+
+      sync.stop()
+      visibility.mockClear()
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      expect(visibility).not.toHaveBeenCalled()
+      expect(accountReads()).toBe(reads + 1)
+    })
+
+    it('AC-2: refetches when the first reconcile finds a newer revision than the loaded context', async () => {
+      const sync = prepareFirstReconcile()
+      const refetch = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 2 })
+
+      expect(await sync.start()).toBe(true)
+      expect(refetch.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['challenges'], ['challenge-journal']])
+      expect(sync.lastRevision).toBe(2)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(refetch).toHaveBeenCalledTimes(2)
+      sync.stop()
+    })
+
+    it('AC-2: reports a newer data epoch once and resets every owner query before the first write', async () => {
+      const sync = prepareFirstReconcile()
+      const epochs = vi.fn<(previous: number, next: number) => void>()
+      sync.onDataEpochChange(epochs)
+      const resetting = createDeferredInvalidation()
+      const reset = vi.spyOn(queryClient, 'resetQueries').mockReturnValue(resetting.promise)
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2 })
+
+      const preflight = sync.reconcileBeforeWrite()
+      await flushPendingConvergence()
+      expect(epochs).toHaveBeenCalledExactlyOnceWith(1, 2)
+      expect(sync.writeFenceHeld).toBe(true)
+      expect(reset.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(OWNER_QUERY_ROOTS.map((root) => [...root]))
+
+      resetting.resolve()
+      expect(await preflight).toEqual({ allowed: true })
+      expect(await sync.reconcile()).toBe(true)
+      expect(epochs).toHaveBeenCalledTimes(1)
+      expect(reset).toHaveBeenCalledTimes(OWNER_QUERY_ROOTS.length)
+      sync.stop()
+    })
+
+    it('AC-2: refetches nothing when the account did not change since the context was loaded', async () => {
+      const sync = prepareFirstReconcile()
+      const epochs = vi.fn<(previous: number, next: number) => void>()
+      sync.onDataEpochChange(epochs)
+      const refetch = vi.spyOn(queryClient, 'refetchQueries')
+      const reset = vi.spyOn(queryClient, 'resetQueries')
+
+      expect(await sync.start()).toBe(true)
+      expect(refetch).not.toHaveBeenCalled()
+      expect(reset).not.toHaveBeenCalled()
+      expect(epochs).not.toHaveBeenCalled()
+      expect(sync.lastRevision).toBe(1)
+      expect(sync.lastEpoch).toBe(1)
+      sync.stop()
+    })
+
+    it('AC-2: a first answer older than the loaded context never moves the client back', async () => {
+      const sync = prepareFirstReconcile()
+      const account = useAccountStore()
+      account.context = { ...baseContext, account_revision: 5, data_epoch: 2 }
+      const epochs = vi.fn<(previous: number, next: number) => void>()
+      sync.onDataEpochChange(epochs)
+
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 9 })
+      expect(await sync.reconcile()).toBe(false)
+      expect(account.context).toMatchObject({ account_revision: 5, data_epoch: 2 })
+      expect(epochs).not.toHaveBeenCalled()
+
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 4, data_epoch: 2 })
+      expect(await sync.reconcile()).toBe(true)
+      expect(sync.lastRevision).toBe(5)
+      expect(account.context?.account_revision).toBe(5)
+      sync.stop()
+    })
+
+    /** Preflights whose refetch for revision 2 is still running when the acknowledgement of revision 3 arrives. */
+    async function overtakePreflights(sync: ReturnType<typeof useSyncStore>, count = 1) {
+      const refetch = createDeferredInvalidation()
+      vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
+        .mockReturnValueOnce(refetch.promise).mockReturnValueOnce(refetch.promise)
+      vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
+      vi.mocked(accountApi.getAccountContext)
+        .mockResolvedValueOnce({ ...baseContext, account_revision: 2 })
+        .mockResolvedValue({ ...baseContext, account_revision: 3 })
+      const preflights = Array.from({ length: count }, () => sync.reconcileBeforeWrite())
+      await flushPendingConvergence()
+      expect(queryClient.refetchQueries).toHaveBeenCalledTimes(2)
+      expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
+      return { preflights, refetch }
+    }
+
+    it.each(['success', 'failure'] as const)('AC-3: allows a preflight overtaken by an acknowledgement after one more reconcile (older refetch %s)', async (outcome) => {
+      const sync = prepareAuthenticatedSync()
+      const { preflights, refetch } = await overtakePreflights(sync)
+      if (outcome === 'success') refetch.resolve()
+      else refetch.reject(new Error('cancelled by the newer refetch'))
+
+      expect(await preflights[0]).toEqual({ allowed: true })
+      expect(accountReads()).toBe(2)
+      expect(sync.syncStatus).toBe('synced')
+      sync.stop()
+    })
+
+    it('AC-3: two preflights waiting on the overtaken reconcile share the second one', async () => {
+      const sync = prepareAuthenticatedSync()
+      const { preflights, refetch } = await overtakePreflights(sync, 2)
+      refetch.resolve()
+
+      expect(await Promise.all(preflights)).toEqual([{ allowed: true }, { allowed: true }])
+      expect(accountReads()).toBe(2)
+      sync.stop()
+    })
+
+    it('AC-3: refuses the write when the second reconcile fails', async () => {
+      const sync = prepareAuthenticatedSync()
+      const { preflights, refetch } = await overtakePreflights(sync)
+      vi.mocked(accountApi.getAccountContext).mockRejectedValue(new Error('network lost'))
+      refetch.resolve()
+
+      expect((await preflights[0])!.allowed).toBe(false)
+      expect(accountReads()).toBe(2)
+      expect(sync.syncStatus).toBe('error')
+      sync.stop()
+    })
+
+    it('AC-3: runs no third reconcile when the second one is overtaken as well', async () => {
+      const sync = prepareAuthenticatedSync()
+      const { preflights, refetch } = await overtakePreflights(sync)
+      const second = createDeferredInvalidation()
+      vi.mocked(queryClient.refetchQueries).mockReturnValue(second.promise)
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 4 })
+      refetch.resolve()
+      await vi.waitFor(() => expect(queryClient.refetchQueries).toHaveBeenCalledTimes(4))
+      expect(await sync.recordMutationAck(5, 1, 1)).toBe(true)
+      second.resolve()
+
+      expect((await preflights[0])!.allowed).toBe(false)
+      expect(accountReads()).toBe(2)
+      sync.stop()
+    })
+
+    it('AC-3: runs no second reconcile when the session changed as well', async () => {
+      const sync = prepareAuthenticatedSync()
+      // Started before, so that only the preflight waits on the overtaken reconcile.
+      await sync.start()
+      const reads = accountReads()
+      const { preflights, refetch } = await overtakePreflights(sync)
+      useAuthStore().generation++
+      refetch.resolve()
+
+      expect((await preflights[0])!.allowed).toBe(false)
+      expect(accountReads()).toBe(reads + 1)
+      sync.stop()
+    })
+
+    it('AC-4: an account read without an answer ends after 15 seconds, refuses the waiting write and never overlaps the next read', async () => {
+      const sync = prepareAuthenticatedSync()
+      vi.mocked(accountApi.getAccountContext).mockRestore()
+      let open = 0
+      let mostOpen = 0
+      let hang = true
+      const fetchSpy = vi.fn<typeof fetch>((_input, init) => {
+        mostOpen = Math.max(mostOpen, ++open)
+        if (!hang) {
+          open--
+          return Promise.resolve(new Response(JSON.stringify(baseContext), { status: 200 }))
+        }
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            open--
+            reject(init.signal!.reason)
+          })
+        })
+      })
+      vi.stubGlobal('fetch', fetchSpy)
+
+      try {
+        void sync.start()
+        const settled = vi.fn<(preflight: unknown) => void>()
+        void sync.reconcileBeforeWrite().then(settled)
+
+        await vi.advanceTimersByTimeAsync(14_999)
+        expect(settled).not.toHaveBeenCalled()
+        expect(sync.syncStatus).toBe('syncing')
+
+        await vi.advanceTimersByTimeAsync(1)
+        expect(settled).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ allowed: false }))
+        expect(sync.syncStatus).toBe('error')
+        expect(sync.syncError).toBeTruthy()
+        expect(sync.consecutiveFailures).toBe(1)
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+        // The existing backoff after one failure is 10 seconds.
+        hang = false
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(sync.syncStatus).toBe('synced')
+        expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+        expect(mostOpen).toBe(1)
+      } finally {
+        sync.stop()
+        vi.unstubAllGlobals()
+      }
     })
   })
 })

@@ -55,6 +55,9 @@ export const EPOCH_CHANGED_MESSAGE = 'Dữ liệu tài khoản vừa được th
 /** A write was sent, but its answer belongs to a data epoch that a restore has replaced meanwhile. */
 export const EPOCH_RESULT_DROPPED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên kết quả của thao tác này không còn áp dụng. Hãy kiểm tra dữ liệu mới rồi thử lại.'
 
+/** 'overtaken': the refetch no longer counts, only because a newer mutation ACK of the same session and epoch arrived. */
+type ReconcileResult = boolean | 'overtaken'
+
 const BASE_POLL_INTERVAL_MS = 5000
 const MAX_BACKOFF_DELAY_MS = 30000
 
@@ -188,7 +191,7 @@ export const useSyncStore = defineStore('sync', () => {
   const requestGeneration = ref<number>(0)
   const latestCompletedRequestGeneration = ref<number>(0)
   let ackConvergenceGeneration = 0
-  let activeReconcileInfo: { promise: Promise<boolean>; authGen: number } | null = null
+  let activeReconcileInfo: { promise: Promise<ReconcileResult>; authGen: number } | null = null
 
   function setQueryClient(qc: QueryClient): void {
     currentQueryClient = qc
@@ -231,7 +234,7 @@ export const useSyncStore = defineStore('sync', () => {
     }
   }
 
-  async function reconcileInternal(): Promise<boolean> {
+  async function reconcileInternal(): Promise<ReconcileResult> {
     if (auth.status !== 'authenticated') {
       syncStatus.value = 'idle'
       return false
@@ -279,8 +282,14 @@ export const useSyncStore = defineStore('sync', () => {
         }
       }
 
+      // The first reconcile of a session compares with the account context the app loaded
+      // before it: the views already show data of that revision and epoch.
+      const loadedContext = account.status === 'ready' ? account.context : null
+      const prevRevision = lastRevision.value ?? loadedContext?.account_revision ?? null
+      const prevEpoch = lastEpoch.value ?? loadedContext?.data_epoch ?? null
+
       // Data epochs only grow: a response carrying an older epoch is a late answer and is dropped.
-      if (lastEpoch.value !== null && nextContext.data_epoch < lastEpoch.value) {
+      if (prevEpoch !== null && nextContext.data_epoch < prevEpoch) {
         return false
       }
       latestCompletedRequestGeneration.value = currentReqGen
@@ -292,8 +301,6 @@ export const useSyncStore = defineStore('sync', () => {
       }
 
       // Cache invalidation & epoch change handling (S14-F02, S14-F03, S14-F04)
-      const prevRevision = lastRevision.value
-      const prevEpoch = lastEpoch.value
       const epochChanged = prevEpoch !== null && nextContext.data_epoch !== prevEpoch
       const revisionAdvanced = prevRevision !== null && nextContext.account_revision > prevRevision
       // At midnight the account day changes without a new revision, but every challenge row is about "today".
@@ -304,7 +311,7 @@ export const useSyncStore = defineStore('sync', () => {
       // Monotonic revision check: if same epoch, do NOT regress revision on late responses
       if (prevEpoch === null || nextContext.data_epoch === prevEpoch) {
         if (prevRevision !== null && nextContext.account_revision < prevRevision) {
-          // Keep prevRevision, do not regress
+          lastRevision.value = prevRevision
         } else {
           lastRevision.value = nextContext.account_revision
         }
@@ -342,12 +349,12 @@ export const useSyncStore = defineStore('sync', () => {
         // Carry the debt across any async boundary; clear it only after both query refetches succeed.
         pendingConvergence.value = true
         const capturedAckGeneration = ackConvergenceGeneration
-        const isCurrentConvergence = () =>
+        const isSameSessionAndEpoch = () =>
           auth.generation === capturedAuthGen && auth.status === 'authenticated' &&
           currentReqGen === requestGeneration.value &&
-          capturedAckGeneration === ackConvergenceGeneration &&
           lastEpoch.value === nextContext.data_epoch &&
           account.context?.data_epoch === nextContext.data_epoch
+        const isOvertaken = () => capturedAckGeneration !== ackConvergenceGeneration
 
         try {
           if (epochChanged || epochResetPending.value) {
@@ -365,9 +372,8 @@ export const useSyncStore = defineStore('sync', () => {
           }
 
           // Boundary check after async refetch (S14-F02)
-          if (!isCurrentConvergence()) {
-            return false
-          }
+          if (!isSameSessionAndEpoch()) return false
+          if (isOvertaken()) return 'overtaken'
 
           // Lifecycle check after refetch (S14-F01, S14-F05)
           if (!isVisible.value || !isOnline.value) {
@@ -380,7 +386,8 @@ export const useSyncStore = defineStore('sync', () => {
           // Every owner query of this epoch is refetched: only now may writes resume.
           epochResetPending.value = false
         } catch {
-          if (!isCurrentConvergence()) return false
+          if (!isSameSessionAndEpoch()) return false
+          if (isOvertaken()) return 'overtaken'
           pendingConvergence.value = true
           if (!isVisible.value || !isOnline.value) {
             syncStatus.value = 'paused'
@@ -466,6 +473,10 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   async function reconcile(force = false): Promise<boolean> {
+    return (await runReconcile(force)) === true
+  }
+
+  async function runReconcile(force: boolean): Promise<ReconcileResult> {
     clearTimer()
     if (force) {
       consecutiveFailures.value = 0
@@ -502,27 +513,27 @@ export const useSyncStore = defineStore('sync', () => {
     }
 
     const capturedAuthGen = auth.generation
-    let currentPromise: Promise<boolean> | null = null
+    let currentPromise: Promise<ReconcileResult> | null = null
     currentPromise = (async () => {
       try {
         return await reconcileInternal()
       } finally {
-        if ((activeReconcileInfo as { promise: Promise<boolean>; authGen: number } | null)?.promise === currentPromise) {
+        if ((activeReconcileInfo as { promise: Promise<ReconcileResult>; authGen: number } | null)?.promise === currentPromise) {
           activeReconcileInfo = null
         }
       }
     })()
 
     activeReconcileInfo = { promise: currentPromise, authGen: capturedAuthGen }
-    const success = await currentPromise
+    const result = await currentPromise
 
     if (auth.generation !== capturedAuthGen || auth.status !== 'authenticated') return false
 
     if (isStarted && isVisible.value && isOnline.value) {
-      scheduleNextPoll(success ? BASE_POLL_INTERVAL_MS : getBackoffDelay())
+      scheduleNextPoll(result === true ? BASE_POLL_INTERVAL_MS : getBackoffDelay())
     }
 
-    return success
+    return result
   }
 
   async function recordMutationAck(
@@ -648,7 +659,11 @@ export const useSyncStore = defineStore('sync', () => {
     const startAuthGen = auth.generation
     let ok = false
     try {
-      ok = await reconcile(true)
+      let result = await runReconcile(true)
+      // Another write was acknowledged during the refetch: that says nothing against this one, so
+      // look once more. Polls do not, or an older poll would hide a newer ACK convergence failure.
+      if (result === 'overtaken' && auth.generation === startAuthGen) result = await runReconcile(true)
+      ok = result === true
     } catch {
       ok = false
     }
@@ -757,7 +772,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   function attachListeners(): void {
     if (typeof window !== 'undefined') {
-      window.addEventListener('visibilitychange', onVisibilityChange)
+      // On the document only: the event bubbles to the window and would be handled twice.
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', onVisibilityChange)
       }
@@ -769,7 +784,6 @@ export const useSyncStore = defineStore('sync', () => {
 
   function detachListeners(): void {
     if (typeof window !== 'undefined') {
-      window.removeEventListener('visibilitychange', onVisibilityChange)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange)
       }
@@ -807,6 +821,9 @@ export const useSyncStore = defineStore('sync', () => {
       return false
     }
     isStarted = true
+    // Nothing listened while the coordinator was stopped, so its last known browser state may be old.
+    if (typeof navigator !== 'undefined') isOnline.value = navigator.onLine
+    if (typeof document !== 'undefined') isVisible.value = document.visibilityState === 'visible'
     attachListeners()
 
     if (auth.status === 'authenticated' && isVisible.value && isOnline.value) {
