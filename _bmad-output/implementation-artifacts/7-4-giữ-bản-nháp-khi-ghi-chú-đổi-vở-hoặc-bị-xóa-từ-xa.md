@@ -1,7 +1,7 @@
 ---
 story_id: "7.4"
 title: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.4: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa

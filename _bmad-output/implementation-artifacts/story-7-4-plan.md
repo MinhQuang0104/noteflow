@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:3ba58dd44684619ef6e94b8f1604954dfb612c6da8382478693b23513a8d00a4
 sprint_key: 7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: in-progress
+execution_status: in-progress
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -48,8 +48,8 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: start_story
-  target: story
+  kind: implement_slice
+  target: A
 ---
 
 # Story 7.4 execution plan
