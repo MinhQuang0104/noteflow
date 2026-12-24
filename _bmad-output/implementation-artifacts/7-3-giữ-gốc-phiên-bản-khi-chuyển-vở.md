@@ -1,7 +1,7 @@
 ---
 story_id: "7.3"
 title: Giữ gốc phiên bản khi chuyển vở
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.3: Giữ gốc phiên bản khi chuyển vở
