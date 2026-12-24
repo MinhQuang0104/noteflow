@@ -192,6 +192,14 @@ Người dùng xuất dữ liệu cá nhân và khôi phục toàn bộ dataset 
 
 **Phụ thuộc:** EPIC-001–005 vì backup bao phủ toàn bộ facts sản phẩm.
 
+### EPIC-007: Sửa lỗi sau audit 2026-12-23
+
+Người dùng tin được ngày ghi nhận, trạng thái lưu và nội dung khi dùng hai thiết bị; hành vi đã duyệt được khôi phục, không thêm requirement.
+
+**FRs covered:** không có FR mới; sửa cách thực hiện FR-003, FR-004, FR-006, FR-009, FR-015, FR-028, FR-029, FR-034, FR-037, FR-043.
+
+**Phụ thuộc:** EPIC-001–006.
+
 ## Epic 1: Truy cập riêng tư và tiếp nối giữa các thiết bị
 
 Người dùng đăng nhập an toàn, dùng cùng dữ liệu trên laptop/điện thoại, biết dữ liệu đã lưu và chủ động xử lý xung đột.
@@ -741,3 +749,57 @@ As a chủ tài khoản, I want mọi thiết bị dừng ghi và xác minh kế
 **Given** restore succeeded **When** thiết bị khác nhận epoch mới **Then** dừng retry cũ, clear server cache, quarantine old drafts và refetch trước enable writes.
 
 **Given** restore failed chắc chắn **When** client reconcile operation status và account state **Then** client chỉ mở lại mutation/draft save sau khi `write_state` trở về open và owner có thể retry.
+
+## Epic 7: Sửa lỗi sau audit 2026-12-23
+
+Người dùng tin được ngày ghi nhận, trạng thái lưu và nội dung khi dùng hai thiết bị. Epic sửa các hành vi đã duyệt ở Epic 1–6 mà audit 2026-12-23 chứng minh là sai; không thêm tính năng hay requirement mới.
+
+### Story 7.1: Ghi Done đúng ngày và không lặp lệnh cũ
+
+As a chủ tài khoản, I want Done được ghi đúng ngày đang hiển thị, kể cả khi trang mở qua nửa đêm hoặc thiết bị khác vừa đổi dữ liệu, So that lịch sử và streak không sai mà tôi không biết.
+
+**Maps to PRD:** FR-006, FR-009, FR-015, FR-034, FR-037, FR-043; NFR-003, NFR-005. **Depends on:** Story 2.2, 2.4, 5.3, 6.4.
+
+**Acceptance Criteria:**
+
+**Given** trang Hôm nay đang mở và ngày tài khoản đổi trong khi revision không đổi **When** client đọc lại account context **Then** danh sách challenge được tải lại cho ngày mới và Done ghi vào ngày mới.
+
+**Given** người dùng bấm Done khi trang còn dữ liệu của ngày cũ **When** kiểm tra trước khi ghi cho biết ngày đã đổi **Then** client không gửi Done nào cho ngày cũ và báo rõ đã sang ngày mới.
+
+**Given** Done đã lưu rồi bị thiết bị khác bỏ, hoặc một thay đổi bị khóa ghi từ chối trước khi gửi **When** người dùng Done hoặc thử lại **Then** client dùng command ID mới nếu nội dung lệnh khác, và chỉ dùng lại ID cũ khi thử lại đúng lệnh chưa rõ kết quả.
+
+**Given** lịch, lịch sử tuần, nhật ký hoặc danh sách sự kiện đã xem nhiều ngày **When** dữ liệu được tải lại khi đang xem ngày khác **Then** mỗi ngày, tuần và tháng luôn hiện đúng dữ liệu của chính nó.
+
+**Given** thao tác đã có kết quả cuối ở server **When** danh sách mới về hoặc phản hồi của chu kỳ dữ liệu cũ đến muộn **Then** UI không giữ lỗi, cảnh báo xung đột hay nhãn đã lưu trái với trạng thái đang hiển thị.
+
+### Story 7.2: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
+
+As a chủ tài khoản, I want chữ đang ghép dở được giữ trong bản nháp và thấy rõ khi nội dung chưa lưu, So that tôi không mất chữ vì tin nhầm vào nhãn đã lưu.
+
+**Maps to PRD:** FR-003, FR-004, FR-029; NFR-005. **Depends on:** Story 1.6, 2.3, 4.3, 4.5, 6.4.
+
+**Acceptance Criteria:**
+
+**Given** người dùng đang ghép từ bằng bàn phím IME trong ghi chú hoặc nhật ký **When** nội dung ô nhập đổi mà từ chưa kết thúc **Then** bản nháp có đủ chữ đang thấy và không báo đã lưu cho chữ chưa được server xác nhận.
+
+**Given** người dùng đang ghép từ trên bản nháp sạch **When** bản sửa từ thiết bị khác về trước khi từ kết thúc **Then** bản nháp giữ gốc phiên bản cũ và lần lưu cho chọn xung đột thay vì ghi đè bản từ xa.
+
+**Given** ghi chú có thay đổi chưa gửi hoặc đang bị khóa ghi giữ lại **When** người dùng nhìn editor **Then** editor hiện Chưa lưu và lý do đang giữ nếu có.
+
+**Given** nhật ký có thay đổi chưa lưu, kể cả sau khi rời đi rồi quay lại **When** người dùng nhìn editor nhật ký **Then** editor hiện Chưa lưu thay đổi, không dùng màu của trạng thái thành công.
+
+### Story 7.3: Giữ gốc phiên bản khi chuyển vở
+
+As a chủ tài khoản, I want chuyển vở không làm mất bản sửa từ thiết bị khác, So that tôi luôn được chọn khi hai thiết bị sửa cùng một ghi chú.
+
+**Maps to PRD:** FR-004, FR-028, FR-029; NFR-006. **Depends on:** Story 4.4, 4.5, 6.4.
+
+**Acceptance Criteria:**
+
+**Given** thiết bị này còn thay đổi chưa lưu và thiết bị khác đã sửa cùng ghi chú **When** chuyển ghi chú sang vở khác rồi lưu **Then** client gửi gốc phiên bản cũ, hiện lựa chọn xung đột và giữ bản sửa từ thiết bị khác.
+
+**Given** bản nháp không có thay đổi và thiết bị khác đã sửa ghi chú **When** chuyển ghi chú sang vở khác **Then** editor hiện nội dung mới nhất từ server và lần sửa tiếp theo dựa trên nội dung đó.
+
+**Given** server đã nhận lần lưu của thiết bị này trước khi chuyển vở nhưng phản hồi chuyển vở đến trước **When** người dùng sửa tiếp và lưu **Then** lần lưu được chấp nhận, không có xung đột giả.
+
+**Given** lần lưu bị từ chối vì xung đột nhưng phản hồi chuyển vở đến trước **When** người dùng chọn một trong hai bản **Then** lựa chọn được áp dụng đúng một lần và ghi chú ở lại vở mới.

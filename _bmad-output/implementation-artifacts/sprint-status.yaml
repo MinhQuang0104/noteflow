@@ -85,3 +85,9 @@ development_status:
   6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: done
   6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: done
   epic-6-retrospective: optional
+
+  epic-7: backlog
+  7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ: ready-for-dev
+  7-2-giữ-chữ-đang-gõ-và-hiện-đúng-trạng-thái-chưa-lưu: ready-for-dev
+  7-3-giữ-gốc-phiên-bản-khi-chuyển-vở: ready-for-dev
+  epic-7-retrospective: optional
