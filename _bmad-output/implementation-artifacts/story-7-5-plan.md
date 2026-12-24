@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:32d9894634947fc866e0fa28fe54e766b033ad9677283c200a2d44563572b1fb
 sprint_key: 7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: [security, concurrency, idempotency]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -44,10 +44,70 @@ slices:
       - noteDrafts.spec.ts proves another owner sees no draft and no copy, a changed data epoch gives a read-only copy, and neither sends a request, also when the login finishes before the account context is ready
       - QuarantinedDraftNotice.spec.ts and notes.spec.ts prove the session text is shown for these copies and the restore text is unchanged for restore copies and journals
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the session ends on the server while an existing note and a new note hold unsaved text, the same owner signs in again without a reload, the existing note is stored with the text and the new note is shown as a copy and is not stored) and the existing backup-restore.spec.ts
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 793a1baf1b581e336176e3640b356a91c1d750f0
+        checkpoint_commit: df26327d7b4cbd78166bf68baf632e7f92e7ec5b
+        subject_digest: sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7
+        changed_paths_sha256: sha256:1c446351f8e9e779c1644d21917faf1cd91e7b763c910be66be6b7043ed91eab
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation.json
+            digest: sha256:a300196bb56626a75892ea21c87ed04527158e47dbde55d202faaaf21857b454
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-review-attempt-2.json
+    baseline_commit: 86cc0c21268d00f3406ee47a31d186f6c1408126
+    checkpoint_commit: fd65fdfb72f196c480596e1002501a51ea85d9d4
+    subject_digest: sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7
+    changed_paths_sha256: sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-implementation-attempt-2.json
+        digest: sha256:3b3210750c4ab8f73a56a8306e253999b4009164eb793d2a06a78982f0388e15
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json
+        digest: sha256:43a4ae6ed4e8773cb718246c01806cdbf4f14f77c2c37b57e790dbb1f74045a2
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-5/A-review-attempt-2.json
+        digest: sha256:b967261b9204e3731258451d1c55b09a97e7554b8298f51325e94e4f49005296
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: fd65fdfb72f196c480596e1002501a51ea85d9d4
+      risk_context_digest: sha256:ea2ef292960a6219c92bd3aca7db6e443f3bbe7cbe58870af2ee429c27dcf55e
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-5/finalization.json
+  receipt_digest: sha256:ed9656a1261f18efb220ed76f38f8ab9aa82d269bfe91dbe4f58bcd95182ee5e
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:9fb79df540ef8a7cf43938b0a764e596c80064c83d699a0c6fc4fe77d5ad8501
+  implementation_commit_set_digest: sha256:0ee69badb35e4c08567b578da2bd5ae52606680d0dd9f9edf36f428aa0850cdd
+  final_scoped_tree_digest: sha256:fec862427c56a12dbefdfd14c60b27120b4033c57dbec62226c229cf06ca1c2b
+  prepared_from_head: e49e112236ef527e1650fa0ee2cac1d800c019be
+human_approval: null
 next_action:
-  kind: start_story
+  kind: complete_story
   target: story
 ---
 

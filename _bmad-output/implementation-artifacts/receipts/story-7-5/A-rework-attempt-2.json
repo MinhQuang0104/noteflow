@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.5",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "793a1baf1b581e336176e3640b356a91c1d750f0",
+  "checkpoint_commit": "df26327d7b4cbd78166bf68baf632e7f92e7ec5b",
+  "implementation_receipt_digest": "sha256:a300196bb56626a75892ea21c87ed04527158e47dbde55d202faaaf21857b454",
+  "rework_paths": [
+    "frontend/src/components/QuarantinedDraftNotice.vue",
+    "frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/backup-restore.spec.ts",
+    "tests/e2e/note-autosave.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "eaec363b-e19e-48c7-aad5-3a046b8d9a19",
+    "prompt_digest": "sha256:beda3be86b61ebb7044dfbc156c05d9aacb19edb8cc887eb295a7cb04f58c062"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "A reconciled draft that meetListedNote settles through acceptServerNote while its save waits in the preflight is overwritten when that preflight is refused. performSave guards only status 'conflict' (noteDrafts.ts:977), so lines 982-985 set the clean, saved draft to 'blocked' (or holdForFence sets it to 'dirty' when fenced). The blocked draft then stays stuck until the owner edits it: canSave is false, hydrate skips it because needsAttention is true, and hasUnsavedNotes reports stored text as unsaved. Fix: after the preflight, return with the settled status when the draft is not dirty and has no pending command. Extend the test 'settles without a request when the newer listed note already holds the draft text' with a refused and a fenced preflight; it covers only allowed: true today.",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:3ae7e8790a5f69c0c32a5e5f5db910038aaf1746a5331308b32add74eebac85c"
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "7.5",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "df26327d7b4cbd78166bf68baf632e7f92e7ec5b",
+  "baseline_commit": "793a1baf1b581e336176e3640b356a91c1d750f0",
+  "subject_digest": "sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7",
+  "created_from_head": "df26327d7b4cbd78166bf68baf632e7f92e7ec5b",
+  "changed_paths_sha256": "sha256:1c446351f8e9e779c1644d21917faf1cd91e7b763c910be66be6b7043ed91eab",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 7.5 worktree, Windows 11, Node, frontend/node_modules; 45 files, 942 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 7.5 worktree, Windows 11, Node, frontend/node_modules; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story 7.5 worktree, Windows 11, Node, frontend/node_modules; no errors"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 7.5 worktree, Windows 11, Node, frontend/node_modules; container runtime, before the checkpoint: 189 passed, 19 skipped"
+    }
+  ]
+}

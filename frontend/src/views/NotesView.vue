@@ -727,7 +727,7 @@ async function handleDiscardRemoteDeleted() {
 // Leaving the route or the workspace never waits for a save.
 onBeforeUnmount(flushOpen)
 
-// Epoch-quarantined drafts of a restore: read-only, copied or discarded, never sent.
+// Read-only copies left by a restore or an ended session: copied or discarded, never sent.
 const quarantinedNotes = computed<NoteDraftRecord[]>(() => drafts.quarantinedNotes())
 
 function quarantinedLabel(record: NoteDraftRecord): string {
@@ -1213,6 +1213,7 @@ async function retryLoad() {
       :label="quarantinedLabel(record)"
       :title="record.title"
       :text="record.body"
+      :reason="record.quarantineReason"
       @discard="drafts.discardQuarantined(record.localId)"
     />
 

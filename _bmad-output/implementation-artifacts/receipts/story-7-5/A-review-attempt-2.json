@@ -1,0 +1,169 @@
+{
+  "schema_version": 2,
+  "story_id": "7.5",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4",
+  "baseline_commit": "86cc0c21268d00f3406ee47a31d186f6c1408126",
+  "subject_digest": "sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7",
+  "created_from_head": "fd65fdfb72f196c480596e1002501a51ea85d9d4",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 7.5 worktree at 0b467632 (after checkpoint fd65fdfb), Windows 11, container runtime: 189 passed, 19 skipped (14.2m); includes backup-restore.spec.ts and the laptop note-autosave.spec.ts Story 7.5 case (skipped on the phone project by design)"
+    },
+    {
+      "command": "git diff 793a1baf1b581e336176e3640b356a91c1d750f0 HEAD -- frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story 7.5 worktree, Windows 11: shows the Story 7.5 noteDrafts.spec.ts cases for the noteDrafts obligations"
+    },
+    {
+      "command": "git diff 793a1baf1b581e336176e3640b356a91c1d750f0 HEAD -- frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts frontend/src/views/__tests__/notes.spec.ts tests/e2e/note-autosave.spec.ts tests/e2e/backup-restore.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story 7.5 worktree, Windows 11: shows the session and restore text assertions and the Story 7.5 e2e case"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 86cc0c21268d00f3406ee47a31d186f6c1408126 --head fd65fdfb72f196c480596e1002501a51ea85d9d4 --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-5, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The bounded change adds one guard in performSave (frontend/src/stores/noteDrafts.ts:979-982) and extends one test to allowed, refused and fenced preflights. The guard resolves R1-F-1 without skipping dirty drafts or pending replays. Type-check, lint and unit are reported PASS, and the full e2e run is reported with exit code 0 (189 passed, 19 skipped) on 0b467632, which differs from the checkpoint only in the implementation receipt and the plan. I reviewed the code and test assertions by reading only and did not run any test. All four acceptance criteria have outcome assertions."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:4fb2f0637e9db22a2c9f979ce015696ff8d8880f46fc7e014b714c5395573c1b"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "hunk_index": 1,
+      "body_digest": "sha256:c1396a4aecd2c93b9d89354bb13be844a8b9817c63b29be064396d01878575f4"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:78a0409c2a1006dd4b66f8d010c358e13b7d06a0eb28132670d8cf3df3ed3904"
+    }
+  ],
+  "scope_digest": "sha256:dc29b78e09bd3478fa7a261338124e0d5e9be212fb36071555d88a42c7d5f88b",
+  "risk_context_digest": "sha256:ea2ef292960a6219c92bd3aca7db6e443f3bbe7cbe58870af2ee429c27dcf55e",
+  "reviewed_commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "28ea517a-c5a0-408c-80de-75e28db59dda",
+    "prompt_digest": "sha256:82ede061d5ae451800d2f04c83a0063c542b40a27a90b2e3dbce5a0c1d485d62"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a new note with text and no server ID is returned by quarantinedNotes after the same owner logs in again, is never sent, and leaves no unsaved warning after it is discarded, while a blank one is dropped",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves an unsaved edit of an existing note is sent exactly once after the new login with its old content_version and ends saved, a 409 opens a conflict with both versions, a conflict that was open at the expiry is a conflict again, and a newer listed note opens the conflict without a request",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a save with an unknown outcome and a save in flight at the expiry are repeated with the identical command, that a late 200, 409 or 404 of the first request changes nothing, and that one more edit is saved afterwards",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves another owner sees no draft and no copy, a changed data epoch gives a read-only copy, and neither sends a request, also when the login finishes before the account context is ready",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "QuarantinedDraftNotice.spec.ts and notes.spec.ts prove the session text is shown for these copies and the restore text is unchanged for restore copies and journals",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (the session ends on the server while an existing note and a new note hold unsaved text, the same owner signs in again without a reload, the existing note is stored with the text and the new note is shown as a copy and is not stored) and the existing backup-restore.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
