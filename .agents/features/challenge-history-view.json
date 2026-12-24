@@ -38,7 +38,7 @@
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",
     "frontend/src/components/CompletionConflictDialog.vue": "f8e2aca7464ef8a1c64b73609d6ae8e422b460e0",
     "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts": "aaf8f2e2c77dc0471a8d60131646cb96a4e350d8",
-    "tests/e2e/done-conflict.spec.ts": "dbdc9027d67f7cfb12cef0c72242010f32405315",
+    "tests/e2e/done-conflict.spec.ts": "2a62ad8f3ad1b43c74039a61171e358fe74c3173",
     "frontend/src/components/ChallengeArchiveDialog.vue": "a0839824bfa1bdffe8aaf05e33113435f125a804",
     "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts": "dc1fb483e8ac15273ea462afc2deb1c5274082cf",
     "tests/e2e/challenge-archive.spec.ts": "dcb4967a53c7177543138882b05c5d9e0b885954",
