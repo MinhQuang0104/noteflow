@@ -2,14 +2,14 @@
   "schema_version": 1,
   "chain_id": "epic4-pilot",
   "approver_type": "human",
-  "approved_at": "2026-12-21T13:55:43.746Z",
-  "expires_at": "2026-12-28T13:55:43.746Z",
+  "approved_at": "2026-12-24T01:24:14.310Z",
+  "expires_at": "2026-12-31T01:24:14.310Z",
   "forbidden_review_flags": [],
   "stories": [
     {
-      "id": "5.3",
-      "sprint_key": "5-3-hiển-thị-challenge-done-trên-lịch",
-      "plan_normative_digest": "sha256:7ee01d1834d915b0412344d02f3141d6d4e099c74d2beb80b65f55d7b148ee70",
+      "id": "7.1",
+      "sprint_key": "7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ",
+      "plan_normative_digest": "sha256:e68d4e0763370f87c2a98c8da6349f0460d2134113b07a94c89d577475e080db",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
@@ -17,9 +17,9 @@
       }
     },
     {
-      "id": "6.1",
-      "sprint_key": "6-1-xuất-backup-đầy-đủ-và-nhất-quán",
-      "plan_normative_digest": "sha256:6ba8f48bce774fdeb5aefcdb868dd51eef982248a09a5a820346ced8d83d3310",
+      "id": "7.2",
+      "sprint_key": "7-2-giữ-chữ-đang-gõ-và-hiện-đúng-trạng-thái-chưa-lưu",
+      "plan_normative_digest": "sha256:fb954574b111c53dcb0d449cbd5e3881ed01e21980c11f07fc0cc5eb3a11424e",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
@@ -27,29 +27,9 @@
       }
     },
     {
-      "id": "6.2",
-      "sprint_key": "6-2-kiểm-tra-backup-trước-xác-nhận-import",
-      "plan_normative_digest": "sha256:2cd8b2a655f02d26b17f9c0a9a415236bb4078dad662c5e84f765830f3be17cb",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "6.3",
-      "sprint_key": "6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử",
-      "plan_normative_digest": "sha256:8b6414963634b88fa522962172ff6fc48b5080499d350470ebf29bef9253859a",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "6.4",
-      "sprint_key": "6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ",
-      "plan_normative_digest": "sha256:5ba014f4ccbe17f9820d8baf9878be48f6c12543352279713ce05170a1de6c34",
+      "id": "7.3",
+      "sprint_key": "7-3-giữ-gốc-phiên-bản-khi-chuyển-vở",
+      "plan_normative_digest": "sha256:1e8c61d7be9b62c3b2d64a49d9e420d0022af3c5e466efbf2a0b58e493e8aa72",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
