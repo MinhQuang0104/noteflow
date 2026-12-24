@@ -1,7 +1,7 @@
 ---
 story_id: "7.5"
 title: Khôi phục bản nháp sau khi đăng nhập lại
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.5: Khôi phục bản nháp sau khi đăng nhập lại
