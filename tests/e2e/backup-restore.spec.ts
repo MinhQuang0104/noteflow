@@ -130,6 +130,7 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
       await expect(pageB.getByTestId('note-title-input')).toHaveValue(ORIGINAL)
       await expect(pageB.getByTestId('note-body-input')).toHaveValue('Nội dung gốc')
       await expect(pageB.getByTestId('quarantined-draft-text')).toHaveText('Nháp của B chưa lưu')
+      await expect(pageB.getByTestId('quarantined-draft-message')).toContainText('Dữ liệu đã được thay bằng bản khôi phục.')
       expect(seed<{ body: string }>('get-note', original.id).body).toBe('Nội dung gốc')
 
       await pageB.getByTestId('quarantined-draft-copy').click()

@@ -2412,6 +2412,7 @@ test('a restore quarantines the open unsaved note: read-only, copied, discarded,
   await restoreTo([noteB], [defaultNotebook, regularNotebook])
 
   expect(view.find('quarantined-draft-text').text()).toBe(LOCAL_BODY)
+  expect(view.find('quarantined-draft-message').text()).toContain('Dữ liệu đã được thay bằng bản khôi phục.')
   expect(view.find('quarantined-draft').element.querySelector('textarea, input')).toBeNull()
   expect(view.title().value).toBe('Ghi chú B')
   expect(view.body().value).toBe('Nội dung của ghi chú B')
@@ -2426,6 +2427,36 @@ test('a restore quarantines the open unsaved note: read-only, copied, discarded,
 
   view.wrapper.unmount()
   Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('a new note left unsaved by an ended session is shown as a copy with the session text after the same owner returns', async () => {
+  const createSpy = vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const context = { ...useAccountStore().context! }
+  const drafts = useNoteDraftsStore()
+  const clientId = drafts.createDraft(defaultNotebook.id)!
+  drafts.editDraft(clientId, { title: 'Kế hoạch', body: LOCAL_BODY })
+
+  const auth = useAuthStore()
+  const account = useAccountStore()
+  const owner = auth.owner
+  drafts.reset('session_expired')
+  account.reset()
+  auth.$patch({ owner: null, status: 'guest', generation: 2 })
+  auth.$patch({ owner, status: 'authenticated', generation: 3 })
+  account.$patch({ context, status: 'ready' })
+  const view = await mountWorkspace()
+
+  const message = view.wrapper.get('[data-testid="quarantined-draft-message"]').text()
+  expect(message).toContain('Phiên đăng nhập đã kết thúc trước khi')
+  expect(message).toContain('“Kế hoạch”')
+  expect(view.wrapper.get('[data-testid="quarantined-draft-text"]').text()).toBe(LOCAL_BODY)
+
+  await view.click('quarantined-draft-discard')
+  expect(view.wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(drafts.hasUnsavedNotes()).toBe(false)
+  expect(createSpy).not.toHaveBeenCalled()
+
+  view.wrapper.unmount()
 })
 
 test('after a restore an open note the restored data no longer has returns to the list with a notice', async () => {

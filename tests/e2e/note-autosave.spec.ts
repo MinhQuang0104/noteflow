@@ -123,6 +123,66 @@ test.describe('Story 4.3 — Tự lưu và chuyển note không gián đoạn', 
     expect(stored.body).toBe(`Nội dung A${word}`)
   })
 
+  test('Story 7.5: after the session ended on the server, the same owner gets the unsaved text back', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The three-column layout is checked on laptop')
+    const storedBody = () =>
+      (JSON.parse(runTestPhp(['db-helper.php', 'get-note', noteA.id], 'helpers', testEnv)) as { body: string }).body
+    const storedTitles = () =>
+      (JSON.parse(runTestPhp(['db-helper.php', 'list-note-titles'], 'helpers', testEnv)) as { titles: string[] }).titles
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (/\/api\/v1\/notes(\/|$)/.test(new URL(request.url()).pathname) && request.method() !== 'GET') writes.push(request.method())
+    })
+
+    await loginAsOwner(page)
+    await page.goto('/notes')
+    const title = page.getByTestId('note-title-input')
+    const body = page.getByTestId('note-body-input')
+    await expect(body).toHaveValue('Nội dung A')
+    await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes' })
+
+    // Offline, both texts stay unsaved until the session is gone on the server.
+    await page.context().setOffline(true)
+    await body.fill('Nội dung A chưa lưu')
+    await page.getByTestId('create-note-button').click()
+    await expect(body).toHaveValue('')
+    await title.fill('Ghi chú mới chưa lưu')
+    await body.fill('Nội dung mới chưa lưu')
+
+    const token = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN')?.value ?? ''
+    const ended = await page.request.post('/logout', {
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
+    })
+    expect(ended.ok()).toBe(true)
+
+    await page.context().setOffline(false)
+    await expect(page.getByTestId('sync-status')).toHaveCount(0)
+    expect(storedBody()).toBe('Nội dung A')
+
+    // The same owner signs in again without a reload.
+    await page.getByRole('link', { name: 'NoteFlow' }).click()
+    await page.locator('input[name="email"]').fill('owner@example.test')
+    await page.locator('input[name="password"]').fill('secret123')
+    await page.locator('button[type="submit"]').click()
+    await expect(page.getByTestId('sync-status')).toBeVisible()
+    await page.getByRole('link', { name: 'Ghi chú', exact: true }).click()
+
+    await expect(page.getByTestId('quarantined-draft')).toHaveCount(1)
+    await expect(page.getByTestId('quarantined-draft-message')).toContainText('Phiên đăng nhập đã kết thúc')
+    await expect(page.getByTestId('quarantined-draft-title')).toHaveText('Ghi chú mới chưa lưu')
+    await expect(page.getByTestId('quarantined-draft-text')).toHaveText('Nội dung mới chưa lưu')
+    await expect.poll(storedBody).toBe('Nội dung A chưa lưu')
+    await page.getByTestId(`note-item-${noteA.id}`).click()
+    await expect(body).toHaveValue('Nội dung A chưa lưu')
+    await expect(page.getByTestId('note-save-status')).toHaveText('Đã lưu')
+
+    await page.getByTestId('quarantined-draft-discard').click()
+    await expect(page.getByTestId('quarantined-draft')).toHaveCount(0)
+    expect(storedTitles()).toEqual(['Ghi chú A', 'Ghi chú B'])
+    expect(writes).toEqual(['PATCH'])
+    expect(await page.evaluate(() => document.documentElement.dataset.sameDocument)).toBe('yes')
+  })
+
   test('AC-4: narrow-viewport drill-down with back and forward keeps the draft', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The one-pane layout is checked on the phone viewport')
     await loginAsOwner(page)
