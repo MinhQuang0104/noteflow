@@ -1,7 +1,7 @@
 ---
 story_id: "7.2"
 title: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
-status: review
+status: done
 ---
 
 # Story 7.2: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
@@ -105,4 +105,5 @@ As a chủ tài khoản, I want chữ đang ghép dở được giữ trong bả
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
