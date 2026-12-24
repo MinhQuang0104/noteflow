@@ -1145,6 +1145,205 @@ describe('useNoteDraftsStore', () => {
         status: 'saved', notebookId: TARGET, acknowledgedVersion: 7, acknowledgedClientRevision: 1, body: 'saved first',
       })
       expect(update).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')?.acknowledgedNote).toMatchObject({
+        body: 'saved first', content_version: 6, notebook_id: TARGET, membership_version: 2, row_version: 7,
+      })
+
+      // The next edit builds on the content_version of that save, so it is no conflict with itself.
+      update.mockResolvedValueOnce(mutation(moved(8, 7, 'saved first, then more')))
+      drafts.editDraft('note-a', { body: 'saved first, then more' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(update.mock.calls[1]![1]).toMatchObject({ base_version: 6, body: 'saved first, then more' })
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        status: 'saved', notebookId: TARGET, acknowledgedVersion: 8, conflictSnapshot: null,
+      })
+    })
+
+    describe('Story 7.3: a move answer that carries a newer content_version', () => {
+      /** Another device saved content_version 6 (row 6); the move of this device then made row 7. */
+      const theirs = () => moved(7, 6, 'theirs')
+
+      it('keeps the old base of a blocked draft, ends in a conflict and shows the remote text in the target notebook on the saved choice', async () => {
+        seed()
+        vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'refused' })
+        const update = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict(theirs()))
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(theirs()))
+        drafts.editDraft('note-a', { body: 'mine' })
+        drafts.flush('note-a')
+        await settle()
+        expect(drafts.getDraft('note-a')?.status).toBe('blocked')
+
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'blocked', title: 'A', body: 'mine', notebookId: TARGET, acknowledgedVersion: 7,
+          acknowledgedNote: {
+            title: 'A', body: 'original', label: 'A', content_version: 5,
+            notebook_id: TARGET, membership_version: 2, row_version: 7,
+          },
+        })
+
+        drafts.flush('note-a')
+        await settle()
+        expect(update).toHaveBeenCalledOnce()
+        expect(update.mock.calls[0]![1]).toMatchObject({ base_version: 5, body: 'mine' })
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'conflict', body: 'mine', conflictSnapshot: theirs() })
+
+        expect(await drafts.resolveConflict('note-a', 'saved', 6, 1)).toBe('resolved')
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'theirs', notebookId: TARGET })
+        expect(update).toHaveBeenCalledOnce()
+      })
+
+      it('keeps the old base of a draft with a running autosave timer', async () => {
+        seed()
+        const update = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict(theirs()))
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(theirs()))
+        drafts.editDraft('note-a', { body: 'mine' })
+
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        expect(update).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+        await settle()
+
+        expect(update.mock.calls[0]![1]).toMatchObject({ base_version: 5, body: 'mine' })
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'conflict', body: 'mine', notebookId: TARGET })
+      })
+
+      it('keeps the old base of a draft whose save is in flight and is then refused before it was written', async () => {
+        seed()
+        const save = deferred<NoteMutationResult>()
+        const update = vi.spyOn(notesApi, 'updateNote')
+          .mockReturnValueOnce(save.promise)
+          .mockRejectedValueOnce(versionConflict(theirs()))
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(theirs()))
+        drafts.editDraft('note-a', { title: 'Mine', body: 'mine' })
+        drafts.flush('note-a')
+        await settle()
+
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        expect(drafts.getDraft('note-a')?.acknowledgedNote).toMatchObject({ body: 'original', content_version: 5, notebook_id: TARGET })
+
+        // The refused command is dropped; the next edit starts a fresh save from the kept base.
+        save.reject(new notesApi.NoteApiError('Invalid', 422))
+        await settle()
+        drafts.editDraft('note-a', { body: 'mine, fixed' })
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+        await settle()
+
+        expect(update).toHaveBeenCalledTimes(2)
+        expect(update.mock.calls[1]![1]).toMatchObject({ base_version: 5, body: 'mine, fixed' })
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'conflict', body: 'mine, fixed', conflictSnapshot: theirs() })
+      })
+
+      it('shows the title and body of the answer in a clean draft and sends its content_version with the next edit', async () => {
+        seed()
+        const answer = note('note-a', 'Their title', 'theirs', 7, TARGET, 6, 2)
+        const update = vi.spyOn(notesApi, 'updateNote')
+          .mockResolvedValueOnce(mutation(note('note-a', 'Their title', 'theirs and mine', 8, TARGET, 7, 2)))
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(answer))
+
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'saved', title: 'Their title', body: 'theirs', notebookId: TARGET, acknowledgedNote: answer,
+        })
+        expect(drafts.hasUnsavedNotes()).toBe(false)
+
+        drafts.editDraft('note-a', { body: 'theirs and mine' })
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+        await settle()
+        expect(update).toHaveBeenCalledOnce()
+        expect(update.mock.calls[0]![1]).toMatchObject({ base_version: 6, title: 'Their title', body: 'theirs and mine' })
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', acknowledgedVersion: 8 })
+      })
+
+      it('takes the content_version of a refused save whose snapshot already holds the draft text', async () => {
+        seed()
+        const same = moved(7, 6, 'same text')
+        const update = vi.spyOn(notesApi, 'updateNote')
+          .mockRejectedValueOnce(versionConflict(same))
+          .mockResolvedValueOnce(mutation(moved(8, 7, 'same text, more')))
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(same))
+        drafts.editDraft('note-a', { body: 'same text' })
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+        await settle()
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', conflictSnapshot: null, notebookId: TARGET })
+
+        drafts.editDraft('note-a', { body: 'same text, more' })
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+        await settle()
+        expect(update.mock.calls[1]![1]).toMatchObject({ base_version: 6, body: 'same text, more' })
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', acknowledgedVersion: 8 })
+      })
+    })
+
+    describe('Story 7.3: a 409 that arrives after the move answer', () => {
+      /** The save was refused at row 6, before the move made row 7. */
+      async function refusedAfterMove() {
+        seed()
+        const save = deferred<NoteMutationResult>()
+        const update = vi.spyOn(notesApi, 'updateNote').mockReturnValueOnce(save.promise)
+        vi.spyOn(notesApi, 'moveNote').mockResolvedValueOnce(mutation(moved(7, 6, 'theirs')))
+        drafts.editDraft('note-a', { body: 'mine' })
+        drafts.flush('note-a')
+        await settle()
+        expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+
+        save.reject(versionConflict(note('note-a', 'A', 'theirs', 6, NOTEBOOK, 6, 1)))
+        await settle()
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'conflict', body: 'mine', notebookId: TARGET, acknowledgedVersion: 7,
+          conflictSnapshot: {
+            body: 'theirs', content_version: 6, notebook_id: TARGET, membership_version: 2, row_version: 7,
+          },
+        })
+        return update
+      }
+
+      it('sends exactly one content save at the snapshot content_version for the local choice', async () => {
+        const update = await refusedAfterMove()
+        update.mockResolvedValueOnce(mutation(moved(8, 7, 'mine')))
+
+        expect(await drafts.resolveConflict('note-a', 'local', 6, 1)).toBe('resolved')
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+        await settle()
+
+        expect(update).toHaveBeenCalledTimes(2)
+        expect(update.mock.calls[1]![1]).toMatchObject({ base_version: 6, body: 'mine' })
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'saved', body: 'mine', notebookId: TARGET, conflictSnapshot: null, acknowledgedVersion: 8,
+        })
+      })
+
+      it('sends no content save for the saved choice and stays in the target notebook', async () => {
+        const update = await refusedAfterMove()
+
+        expect(await drafts.resolveConflict('note-a', 'saved', 6, 1)).toBe('resolved')
+        await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 2)
+        await settle()
+
+        expect(update).toHaveBeenCalledOnce()
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'saved', body: 'theirs', notebookId: TARGET, conflictSnapshot: null, acknowledgedVersion: 7,
+          acknowledgedNote: { content_version: 6, membership_version: 2, notebook_id: TARGET },
+        })
+      })
+
+      it('opens a new conflict when the note changed again on the server after the snapshot', async () => {
+        const update = await refusedAfterMove()
+        const newer = moved(8, 7, 'theirs again')
+        update.mockRejectedValueOnce(versionConflict(newer))
+
+        expect(await drafts.resolveConflict('note-a', 'local', 6, 1)).toBe('conflict')
+
+        expect(update).toHaveBeenCalledTimes(2)
+        expect(drafts.getDraft('note-a')).toMatchObject({
+          status: 'conflict', body: 'mine', notebookId: TARGET, conflictSnapshot: newer,
+        })
+        expect(await drafts.resolveConflict('note-a', 'saved', 7, 1)).toBe('resolved')
+        expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'theirs again', notebookId: TARGET })
+      })
     })
 
     it.each([

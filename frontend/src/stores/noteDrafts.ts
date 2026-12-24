@@ -199,6 +199,17 @@ function holdsUnsavedWork(record: NoteDraftRecord): boolean {
     (record.status !== 'saved' && record.status !== 'dirty')
 }
 
+/** The note in the notebook and at the row_version of `state`, holding the text and content_version of `content`. */
+function withContentOf(state: Note, content: Note): Note {
+  return {
+    ...state,
+    title: content.title,
+    body: content.body,
+    label: content.label,
+    content_version: content.content_version,
+  }
+}
+
 function errorStatus(error: unknown): number | null {
   return typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
     ? error.status
@@ -590,6 +601,23 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   /**
+   * Takes a note whose text this draft now builds on as its acknowledged base.
+   * When a move acknowledged first already set a newer row_version, only the
+   * text and content_version advance; the notebook and the other versions stay
+   * as the move set them.
+   */
+  function advanceBase(record: NoteDraftRecord, note: Note): void {
+    const base = record.acknowledgedNote
+    if (record.acknowledgedVersion === null || base === null || note.row_version > record.acknowledgedVersion) {
+      record.acknowledgedVersion = note.row_version
+      record.acknowledgedNote = note
+      record.notebookId = note.notebook_id
+    } else if (note.content_version > base.content_version) {
+      record.acknowledgedNote = withContentOf(base, note)
+    }
+  }
+
+  /**
    * A conflict whose saved snapshot already holds the draft's text, or the
    * text this command sent, is no conflict: the draft converges to that
    * snapshot without asking. Newer edits stay dirty and save from it.
@@ -604,11 +632,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.acknowledgedClientRevision,
       matchesDraft ? record.clientRevision : pending.revision,
     )
-    if (record.acknowledgedVersion === null || snapshot.row_version > record.acknowledgedVersion) {
-      record.acknowledgedVersion = snapshot.row_version
-      record.acknowledgedNote = snapshot
-      record.notebookId = snapshot.notebook_id
-    }
+    advanceBase(record, snapshot)
     record.conflictSnapshot = null
     record.error = null
     record.status = settledStatus(record)
@@ -643,7 +667,12 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       if (convergeOnSnapshot(record, pending, snapshot)) return
       // The draft and the saved snapshot are kept side by side; nothing is merged or retried.
       clearTimer(record)
-      record.conflictSnapshot = snapshot
+      // A refusal older than a move acknowledged first shows its text in the
+      // note's current notebook and row_version, so either choice still applies.
+      const acknowledged = record.acknowledgedNote
+      record.conflictSnapshot = acknowledged && snapshot.row_version < acknowledged.row_version
+        ? withContentOf(acknowledged, snapshot)
+        : snapshot
       record.error = {
         kind: 'conflict',
         message: 'Ghi chú đã thay đổi ở nơi khác. Bản nháp hiện tại được giữ lại.',
@@ -732,21 +761,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     // The server applied this revision's text, even when a newer state of the
     // note, such as a move acknowledged first, was already applied.
     record.acknowledgedClientRevision = Math.max(record.acknowledgedClientRevision, pending.revision)
-    if (record.acknowledgedVersion !== null && note.row_version <= record.acknowledgedVersion) {
-      // An older snapshot than the one already applied changes nothing else.
-      record.conflictSnapshot = null
-      record.error = null
-      record.status = settledStatus(record)
-      return
-    }
-
-    record.acknowledgedVersion = note.row_version
-    record.acknowledgedNote = note
-    record.notebookId = note.notebook_id
+    // The open editor's text is never replaced by an acknowledgement.
+    advanceBase(record, note)
     record.conflictSnapshot = null
     record.error = null
-    // The open editor's text is never replaced by an acknowledgement.
-    record.status = record.clientRevision === pending.revision ? 'saved' : 'dirty'
+    record.status = settledStatus(record)
   }
 
   /**
@@ -1068,16 +1087,26 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   /**
-   * Applies a confirmed move: the draft follows the note to its notebook and
-   * keeps its text, revision and status; any content save keeps running on
-   * its own content_version. The note leaves the source list cache, enters the
-   * target list cache when that list is loaded, and the note counts follow.
+   * Applies a confirmed move: the draft follows the note to its notebook. The
+   * answer may carry a newer content_version that another device, or a save of
+   * this draft still in flight, wrote. A draft with unsaved work keeps its
+   * text and the content base it was edited from, so its next save is checked
+   * against the text the owner saw; a clean draft shows the answer's text. The
+   * note leaves the source list cache, enters the target list cache when that
+   * list is loaded, and the note counts follow.
    */
   function applyMoveAcknowledgement(record: NoteDraftRecord, sourceNotebookId: string, note: Note, realMove: boolean): void {
     if (record.acknowledgedVersion === null || note.row_version > record.acknowledgedVersion) {
+      const base = record.acknowledgedNote
+      const contentChanged = base !== null && base.content_version !== note.content_version
+      const holdsBase = needsAttention(record) || timers.has(record.localId) || inFlight.has(record.localId)
       record.acknowledgedVersion = note.row_version
-      record.acknowledgedNote = note
+      record.acknowledgedNote = contentChanged && holdsBase ? withContentOf(note, base) : note
       record.notebookId = note.notebook_id
+      if (contentChanged && !holdsBase) {
+        record.title = note.title
+        record.body = note.body
+      }
     }
     // A move never changes content, but it raises row_version; an open
     // conflict takes the moved note as its snapshot so it stays resolvable
