@@ -25,7 +25,7 @@ risk:
   flags: [concurrency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6]
     depends_on: []
     executor: lead
@@ -45,10 +45,18 @@ slices:
       - AppShell.spec.ts proves with the real auth and sync stores that a 401 poll during a logout which then fails is followed by further polls that end in the signed-out state
       - sync.spec.ts proves the existing case of a connection that drops during a preflight is still refused, with navigator.onLine set to false in the test like in a browser
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the existing cross-device-sync.spec.ts, backup-restore.spec.ts and account-time.spec.ts
+    baseline_commit: c96f3858ed1a92e6553cf2438637fcd93098bfaa
+    checkpoint_commit: 1f405f44c80c205a8a54cab0b6cd121abcb9de04
+    subject_digest: sha256:9b2383633af1861710941ad39a0f4b25e994c0e36dc02a65e937ed855fcf972e
+    changed_paths_sha256: sha256:ae08a914829d6d15d1ef3abfadd0a8adbbe46e62b6bb7f7e998c679b48e06d21
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-7/A-implementation.json
+        digest: sha256:f4e3a3a0ab5782c7086e1252a6126691f3682a0f0d0be7b531e6713565fbc833
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
