@@ -1,7 +1,7 @@
 ---
 story_id: "7.3"
 title: Giữ gốc phiên bản khi chuyển vở
-status: review
+status: done
 ---
 
 # Story 7.3: Giữ gốc phiên bản khi chuyển vở
@@ -103,4 +103,5 @@ As a chủ tài khoản, I want chuyển vở không làm mất bản sửa từ
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
