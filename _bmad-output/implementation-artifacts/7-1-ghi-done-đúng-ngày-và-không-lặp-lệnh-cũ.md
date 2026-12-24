@@ -1,7 +1,7 @@
 ---
 story_id: "7.1"
 title: Ghi Done đúng ngày và không lặp lệnh cũ
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.1: Ghi Done đúng ngày và không lặp lệnh cũ
@@ -66,3 +66,64 @@ As a chủ tài khoản, I want Done được ghi đúng ngày đang hiển th�
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-8--revision-polling-and-refetch-adopted
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-1/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json (sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json (sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json (sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json (sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-1/A-verification-attempt-2.json (sha256:2c866c30b85be74bf5918de0d0e5340e53bf41dcfda1d8f4f16eb0685e4b5ed3)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** trang Hôm nay đang mở và ngày tài khoản đổi trong khi revision không đổi **When** client đọc lại account context **Then** danh sách challenge được tải lại cho ngày mới và Done ghi vào ngày mới.
+- Evidenced behavior: **Given** người dùng bấm Done khi trang còn dữ liệu của ngày cũ **When** kiểm tra trước khi ghi cho biết ngày đã đổi **Then** client không gửi Done nào cho ngày cũ và báo rõ đã sang ngày mới.
+- Evidenced behavior: **Given** Done đã lưu rồi bị thiết bị khác bỏ, hoặc một thay đổi bị khóa ghi từ chối trước khi gửi **When** người dùng Done hoặc thử lại **Then** client dùng command ID mới nếu nội dung lệnh khác, và chỉ dùng lại ID cũ khi thử lại đúng lệnh
+- Evidenced behavior: **Given** lịch, lịch sử tuần, nhật ký hoặc danh sách sự kiện đã xem nhiều ngày **When** dữ liệu được tải lại khi đang xem ngày khác **Then** mỗi ngày, tuần và tháng luôn hiện đúng dữ liệu của chính nó.
+- Evidenced behavior: **Given** thao tác đã có kết quả cuối ở server **When** danh sách mới về hoặc phản hồi của chu kỳ dữ liệu cũ đến muộn **Then** UI không giữ lỗi, cảnh báo xung đột hay nhãn đã lưu trái với trạng thái đang hiển thị.
+
+### File List
+
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/TodayEvents.vue
+- frontend/src/components/__tests__/CalendarMonthGrid.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/TodayEvents.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/sync.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/calendar-done.spec.ts
+- tests/e2e/done-conflict.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

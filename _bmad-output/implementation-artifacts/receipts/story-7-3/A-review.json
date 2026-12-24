@@ -1,0 +1,210 @@
+{
+  "schema_version": 2,
+  "story_id": "7.3",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "e0093720141a840235ed2a69f869746cc42d092b",
+  "baseline_commit": "4712abe27f49c9b45873806777806a69d81d0711",
+  "subject_digest": "sha256:e5cf181d8a2c1a8c9e56b05706daef29cec45f84c8efcab4265ca6e94b1fc8a4",
+  "created_from_head": "e0093720141a840235ed2a69f869746cc42d092b",
+  "changed_paths_sha256": "sha256:ea61f377afb0741a415c2cb1a19daf8c64a3eed229395440f031806742800108",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-3 worktree at ecbeaaf4, Windows 11; full suite 186 passed, 16 skipped; note-conflict Story 7.3 AC-1 and note-move-delete passed on laptop (skipped on the phone project)"
+    },
+    {
+      "command": "git diff 4712abe27f49c9b45873806777806a69d81d0711 HEAD -- frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "story-7-3 worktree; shows the Story 7.3 store tests named by the obligations"
+    },
+    {
+      "command": "git diff 4712abe27f49c9b45873806777806a69d81d0711 HEAD -- tests/e2e/note-conflict.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "story-7-3 worktree; shows the two-device move-then-conflict e2e"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 4712abe27f49c9b45873806777806a69d81d0711 --head e0093720141a840235ed2a69f869746cc42d092b --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/note-conflict.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "None. All four changed paths are listed in the slice scope: noteDrafts.ts implements T-1 to T-3; noteDrafts.spec.ts, notes.spec.ts and note-conflict.spec.ts are the T-4 regression tests. note-move-delete.spec.ts is in scope but unchanged, which is fine because the Plan calls it existing."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    },
+    {
+      "path": "tests/e2e/note-conflict.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "d8a0ba9a3421b1e835ae8b0c7f9b0b1920cef37494863c7a1dffa9d571562379"
+    }
+  ],
+  "scope_digest": "sha256:03cfb14e6ebc9c599f5ab443a5340d44cc526132ec71c9ad80ba923c3bb60f46",
+  "risk_context_digest": "sha256:6f706f0f29862f095c4c24aa6292a37193eec68eae045dff79571eb9649622a4",
+  "reviewed_commit": "e0093720141a840235ed2a69f869746cc42d092b",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "c2dd90ce-94fd-4422-b7a0-ee08a48c6fe6",
+    "prompt_digest": "sha256:c48828316f6bbc9ac74d0d49e8100199475b18fd6e12ed422236aa8c647cefcf"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "If another device saves again between the refused save and the move, a late 409 carries older text than the move answer, and the saved choice briefly shows that older text as saved. T-3 prescribes keeping the snapshot text and content_version, the draft holds the matching content_version so its next save is refused rather than overwriting, and a list refetch at an equal row_version refreshes the text. No text is lost.",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-full"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a blocked draft moved with an answer that carries a newer content_version and another body keeps its text, sends its next save with the old content_version, ends in a conflict on the 409, and choosing the saved version shows the remote text in the target notebook",
+      "evidence": [
+        {
+          "check": "unit-full"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves the same old base is kept for a draft with a running autosave timer and for a draft with a save in flight",
+      "evidence": [
+        {
+          "check": "unit-full"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a clean draft moved with a newer content_version shows the title and body of the answer as saved, and its next edit sends that content_version",
+      "evidence": [
+        {
+          "check": "unit-full"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a save the server ran before the move but acknowledged after it leaves the draft saved in the target notebook, and one more edit sends the content_version of that save and is accepted without a conflict",
+      "evidence": [
+        {
+          "check": "unit-full"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a 409 that arrives after the move answer opens a conflict in the target notebook, choosing the local version sends exactly one content save at the snapshot content_version, choosing the saved version sends none, and a snapshot changed again on the server opens a new conflict",
+      "evidence": [
+        {
+          "check": "unit-full"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts (device B has an unsaved edit its write check refused, device A saves the same note, B moves the note and saves, B gets the conflict choice in the target notebook and the text of A is still stored until B chooses) and the existing note-move-delete.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        },
+        {
+          "command": 2
+        }
+      ]
+    }
+  ]
+}

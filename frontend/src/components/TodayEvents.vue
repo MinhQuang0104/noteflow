@@ -24,8 +24,9 @@ const {
   refetch,
 } = useQuery({
   queryKey: computed(() => ['events', 'day', today.value]),
-  queryFn: () => {
-    const day = today.value as string
+  // The key, not today: a cached earlier day can be reloaded after the account day changed.
+  queryFn: ({ queryKey }) => {
+    const day = queryKey[2] as string
     return getEventsInRange(day, shiftDate(day, 1))
   },
   enabled: computed(() => today.value !== null),

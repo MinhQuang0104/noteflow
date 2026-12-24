@@ -34,7 +34,8 @@ const {
   refetch,
 } = useQuery({
   queryKey: journalQueryKey,
-  queryFn: () => getChallengeJournal(props.challengeId, props.localDate),
+  // The key, not the day shown: a cached journal can be reloaded after another day is opened.
+  queryFn: ({ queryKey: [, challengeId, localDate] }) => getChallengeJournal(challengeId, localDate),
   enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId && props.localDate)),
   retry: false,
 })
@@ -82,13 +83,22 @@ const saveError = computed(() => localActionError.value ?? (
 const isRetryable = computed(() =>
   record.value?.error?.kind === 'network' || record.value?.error?.kind === 'preflight',
 )
+/** An unsaved draft is always labelled; saving and saved are reported only after the owner saved here. */
 const saveStatus = computed(() => {
-  if (!showSaveStatus.value || !record.value) return null
-  if (record.value.status === 'saving') return 'Đang lưu…'
-  if (record.value.status === 'saved') return 'Đã lưu nhật ký.'
-  if (record.value.status === 'dirty') return 'Chưa lưu thay đổi.'
+  if (!record.value) return null
+  if (showSaveStatus.value && record.value.status === 'saving') return 'Đang lưu…'
+  if (isDirty.value) return 'Chưa lưu thay đổi.'
+  if (showSaveStatus.value && record.value.status === 'saved') return 'Đã lưu nhật ký.'
   return null
 })
+/**
+ * v-model holds the textarea back while an IME composes a word, so each input
+ * event also passes what the field shows to the draft. v-model stays for its
+ * guard against rewriting the field during composition.
+ */
+function onJournalInput(event: Event): void {
+  draft.value = (event.target as HTMLTextAreaElement).value
+}
 const conflictResourceLabel = computed(() => `Challenge ${props.challengeId} · ngày ${props.localDate}`)
 const conflictClientRevision = computed(() => record.value?.clientRevision ?? 0)
 const conflictDialogError = computed(() => localActionError.value ?? record.value?.error?.message ?? null)
@@ -345,6 +355,7 @@ async function saveJournal(): Promise<void> {
           id="journal-editor"
           ref="journalEditor"
           v-model="draft"
+          @input="onJournalInput"
           :aria-describedby="validationError ? 'journal-error' : undefined"
           :aria-invalid="validationError ? 'true' : 'false'"
           :aria-label="`Nhật ký ngày ${localDate}`"
@@ -363,7 +374,7 @@ async function saveJournal(): Promise<void> {
       <p v-if="saveError" id="journal-save-error" role="alert" aria-live="polite" class="text-sm text-rose-800">
         {{ saveError }}
       </p>
-      <p v-if="saveStatus" id="journal-save-status" role="status" aria-live="polite" class="text-sm text-emerald-800">
+      <p v-if="saveStatus" id="journal-save-status" role="status" aria-live="polite" class="text-sm" :class="saveStatus === 'Đã lưu nhật ký.' ? 'text-emerald-800' : 'text-slate-600'">
         {{ saveStatus }}
       </p>
 

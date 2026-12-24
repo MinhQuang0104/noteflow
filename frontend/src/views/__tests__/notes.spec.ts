@@ -14,7 +14,7 @@ import type { Note } from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 
 let queryClient: QueryClient
@@ -496,6 +496,87 @@ test('a confirmed delete moves selection and focus to the notebook above', async
   wrapper.unmount()
 })
 
+test.each([
+  ['create', true], ['rename', true], ['delete', true],
+  ['create', false], ['rename', false], ['delete', false],
+] as const)('a late notebook %s acknowledgement is dropped (same session: %s)', async (action, sameSession) => {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  const changed: Notebook = { ...regularNotebook, name: 'Tên của chu kỳ cũ', row_version: 2 }
+  let settle!: () => void
+  const create = vi.spyOn(notebooksApi, 'createNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'create') settle = () => resolve({ notebook: { ...changed, id: 'nb-old-epoch' }, account_revision: 9, data_epoch: 1 })
+  }))
+  const rename = vi.spyOn(notebooksApi, 'renameNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'rename') settle = () => resolve({ notebook: changed, account_revision: 9, data_epoch: 1 })
+  }))
+  const remove = vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise((resolve) => {
+    if (action === 'delete') settle = () => resolve({ deleted_notebook_id: regularNotebook.id, account_revision: 9, data_epoch: 1 })
+  }))
+  const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+  const id = regularNotebook.id
+  await wrapper.get(`[data-testid="notebook-item-${id}"]`).trigger('click')
+
+  if (action === 'create') {
+    await wrapper.get('[data-testid="create-notebook-button"]').trigger('click')
+    await wrapper.get('[data-testid="create-notebook-name-input"]').setValue(changed.name)
+  } else if (action === 'rename') {
+    await wrapper.get(`[data-testid="rename-notebook-button-${id}"]`).trigger('click')
+    await wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue(changed.name)
+  }
+  const send = async () => {
+    if (action === 'create') await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    else if (action === 'rename') await wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    else {
+      await wrapper.get(`[data-testid="delete-notebook-button-${id}"]`).trigger('click')
+      await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+    }
+    await flushPromises()
+  }
+  await send()
+
+  // A restore, or another session, replaced the data while the answer was on its way.
+  if (sameSession) useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  else useAuthStore().generation = 2
+  const restored = { notebooks: [defaultNotebook, { ...regularNotebook, name: 'Bản khôi phục', row_version: 5 }] }
+  queryClient.setQueryData(['notebooks'], restored)
+  await flushPromises()
+  settle()
+  await flushPromises()
+
+  expect(queryClient.getQueryData(['notebooks'])).toEqual(restored)
+  expect(wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Bản khôi phục')
+  expect(wrapper.text().includes(EPOCH_RESULT_DROPPED_MESSAGE)).toBe(sameSession)
+
+  // Nothing is left saving: the same action can be sent again.
+  await send()
+  expect({ create, rename, delete: remove }[action]).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+test('a dropped delete is reported even when the restored data no longer has the notebook', async () => {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  let settle!: () => void
+  vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise((resolve) => {
+    settle = () => resolve({ deleted_notebook_id: regularNotebook.id, account_revision: 9, data_epoch: 1 })
+  }))
+  const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+  await wrapper.get(`[data-testid="delete-notebook-button-${regularNotebook.id}"]`).trigger('click')
+  await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+  await flushPromises()
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  queryClient.setQueryData(['notebooks'], { notebooks: [defaultNotebook] })
+  settle()
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="dropped-result-notice"]').text()).toContain(EPOCH_RESULT_DROPPED_MESSAGE)
+  await wrapper.get('[data-testid="dropped-result-notice-dismiss"]').trigger('click')
+  expect(wrapper.find('[data-testid="dropped-result-notice"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 test('a load error shows retry instead of the empty state', async () => {
   const getSpy = vi.spyOn(notebooksApi, 'getNotebooks').mockRejectedValue(new Error('Network failure'))
 
@@ -596,9 +677,9 @@ test('the first typing pause with content sends exactly one create and later pau
   const bodyInput = wrapper.get('[data-testid="note-body-input"]')
   await bodyInput.setValue('Nội dung ghi chú đầu tiên')
 
-  // Before typing pause, no create sent yet, and "Đã lưu" is NOT shown
+  // Before typing pause, no create sent yet, and the text is labelled unsaved
   expect(createSpy).toHaveBeenCalledTimes(0)
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   // Nothing is sent before the 800 ms pause
   vi.advanceTimersByTime(799)
@@ -645,8 +726,8 @@ test('the first typing pause with content sends exactly one create and later pau
 
   // Later typing pause: update body
   await bodyInput.setValue('Nội dung ghi chú đã được chỉnh sửa')
-  // Immediate typing clears "Đã lưu"
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  // Immediate typing replaces "Đã lưu" with "Chưa lưu"
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   vi.advanceTimersByTime(800)
   await flushPromises()
@@ -717,8 +798,8 @@ test('a failed save keeps the text and shows an error', async () => {
   const errorEl = wrapper.get('[data-testid="note-save-error"]')
   expect(errorEl.text()).toContain('Chưa xác định được kết quả lưu.')
 
-  // "Đã lưu" is not shown
-  expect(wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+  // The failed text is still unsaved, never "Đã lưu"
+  expect(wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
 
   // Text is preserved exactly
   expect(titleInput.element.value).toBe('Tiêu đề cần giữ')
@@ -1649,6 +1730,27 @@ test('a successful move keeps the editor open with its draft and switches the li
   view.wrapper.unmount()
 })
 
+test('a move of a note without unsaved text shows the newer text of another device from the answer', async () => {
+  const moved: Note = {
+    ...noteA, body: 'Bản mới từ thiết bị khác', notebook_id: regularNotebook.id,
+    row_version: 3, content_version: noteA.content_version + 1, membership_version: 2,
+  }
+  vi.spyOn(notesApi, 'moveNote').mockResolvedValue({ note: moved, account_revision: 2, data_epoch: 1 })
+  const view = await setupManage()
+  // The target list never answers, so only the move answer can bring the text.
+  vi.spyOn(notesApi, 'getNotebookNotes').mockReturnValue(new Promise(() => {}))
+
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(view.body().value).toBe('Bản mới từ thiết bị khác')
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+
+  view.wrapper.unmount()
+})
+
 test('a failed or stale move keeps the note in its notebook with its draft and shows no success', async () => {
   const moveSpy = vi.spyOn(notesApi, 'moveNote').mockRejectedValue(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
   const view = await setupManage()
@@ -2136,6 +2238,109 @@ test('writes are disabled under the restore lock', async () => {
 
   expect(view.find('create-note-button').attributes('disabled')).toBeDefined()
   expect(view.find('create-notebook-button').attributes('disabled')).toBeDefined()
+
+  view.wrapper.unmount()
+})
+
+// Story 7.2: text being composed with an IME reaches the draft, and unsaved text is labelled.
+
+/** Puts text into a field as an IME does while the word is still being composed: no compositionend. */
+async function compose(wrapper: Awaited<ReturnType<typeof mountWorkspace>>['wrapper'], testId: string, text: string) {
+  const field = wrapper.get<HTMLInputElement | HTMLTextAreaElement>(`[data-testid="${testId}"]`)
+  await field.trigger('compositionstart')
+  field.element.value = text
+  await field.trigger('input')
+  return field
+}
+
+test('text composed without compositionend reaches the draft, is saved in full and compositionend sends nothing more', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockResolvedValue({
+    note: { ...noteA, title: 'Tiêu đề đang ghép', body: 'Nội dung đang ghép', row_version: 2, content_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const view = await mountWorkspace()
+  vi.useFakeTimers()
+
+  const title = await compose(view.wrapper, 'note-title-input', 'Tiêu đề đang ghép')
+  const body = await compose(view.wrapper, 'note-body-input', 'Nội dung đang ghép')
+  const draft = () => useNoteDraftsStore().getDraft(noteA.id)
+
+  expect(draft()?.title).toBe('Tiêu đề đang ghép')
+  expect(draft()?.body).toBe('Nội dung đang ghép')
+  expect(view.wrapper.get('[data-testid="note-save-status"]').text()).toBe('Chưa lưu')
+
+  vi.advanceTimersByTime(800)
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+  expect(updateSpy).toHaveBeenCalledWith(noteA.id, expect.objectContaining({
+    title: 'Tiêu đề đang ghép',
+    body: 'Nội dung đang ghép',
+  }))
+
+  await title.trigger('compositionend')
+  await body.trigger('compositionend')
+  vi.advanceTimersByTime(800)
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.wrapper.get('[data-testid="note-save-status"]').text()).toBe('Đã lưu')
+
+  view.wrapper.unmount()
+})
+
+test('a newer saved version arriving while a word is composed on a clean draft ends in a conflict choice, not an overwrite', async () => {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(versionConflict(savedSnapshot))
+  const view = await mountWorkspace()
+
+  const body = await compose(view.wrapper, 'note-body-input', LOCAL_BODY)
+  useNoteDraftsStore().hydrate(savedSnapshot)
+  await flushPromises()
+  expect(body.element.value).toBe(LOCAL_BODY)
+
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+
+  expect(updateSpy).toHaveBeenCalledWith(noteA.id, expect.objectContaining({
+    base_version: noteA.content_version,
+    body: LOCAL_BODY,
+  }))
+  expect(body.element.value).toBe(LOCAL_BODY)
+  await view.click('note-conflict-open')
+  expect(view.wrapper.get('[data-testid="note-conflict-saved-body"]').text()).toBe(savedSnapshot.body)
+  // A conflict keeps what it showed before: no save status.
+  expect(view.wrapper.find('[data-testid="note-save-status"]').exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test('a dirty draft held by the write fence shows "Chưa lưu" with its reason, and a new blank note shows no status', async () => {
+  const updateSpy = vi.spyOn(notesApi, 'updateNote')
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+
+  await view.click('create-note-button')
+  expect(view.body().value).toBe('')
+  expect(find('note-save-status').exists()).toBe(false)
+  expect(find('note-unsaved-reason').exists()).toBe(false)
+  await view.click(`note-item-${noteA.id}`)
+
+  useAccountStore().context = { ...useAccountStore().context!, write_state: 'locked_for_import' }
+  await flushPromises()
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Đang bị khóa ghi')
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+
+  const reason = useNoteDraftsStore().getDraft(noteA.id)?.error?.message
+  expect(reason).toBeTruthy()
+  expect(find('note-save-status').text()).toBe('Chưa lưu')
+  expect(find('note-save-status').attributes('role')).toBeUndefined()
+  expect(find('note-save-status').attributes('aria-live')).toBeUndefined()
+  expect(find('note-unsaved-reason').text()).toBe(reason)
+  expect(updateSpy).not.toHaveBeenCalled()
 
   view.wrapper.unmount()
 })

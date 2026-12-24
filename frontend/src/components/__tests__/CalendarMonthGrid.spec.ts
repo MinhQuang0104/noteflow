@@ -324,6 +324,31 @@ test('a completions load error shows retry and never an empty badge list', async
   wrapper.unmount()
 })
 
+test('a refetch while another month is shown keeps the events and Done days of each month under its own key', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockImplementation(async (from) =>
+    range(from === '2026-08-31' ? [item('a', ['2026-09-19'])] : []))
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách')]
+  const wrapper = await mountGrid()
+  await wrapper.setProps({ monthStart: '2026-11-01' })
+  await flushPromises()
+
+  load.mockClear()
+  loadDone.mockClear()
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await queryClient.refetchQueries({ queryKey: ['events'] })
+  expect.soft(load.mock.calls).toContainEqual(['2026-08-31', '2026-10-12'])
+  expect.soft(loadDone.mock.calls).toContainEqual(['2026-08-31', '2026-10-12'])
+
+  // Read from the cache alone: no reload may repair it on the way back.
+  load.mockReturnValue(new Promise(() => {}))
+  loadDone.mockReturnValue(new Promise(() => {}))
+  await wrapper.setProps({ monthStart: '2026-09-01' })
+  await flushPromises()
+  expect(cell(wrapper, '2026-09-19').text()).toContain('1 sự kiện')
+  expect(cell(wrapper, '2026-09-19').findAll('[data-testid="challenge-done-badge"]')).toHaveLength(1)
+  wrapper.unmount()
+})
+
 test('a load error shows retry and retry loads the six weeks again', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange')
     .mockRejectedValueOnce(new Error('Network failure'))

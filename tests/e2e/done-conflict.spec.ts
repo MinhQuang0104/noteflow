@@ -77,9 +77,111 @@ async function freezeReads(page: Page) {
   }
 }
 
+function shiftDate(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+/** Answers the account and challenge list reads as the server would have the day before, until released. */
+async function answerAsYesterday(page: Page) {
+  let held = true
+  await page.route(/\/api\/v1\/account(\?.*)?$/, async (route) => {
+    if (!held || route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    return route.fulfill({ response, json: { ...body, account_date: shiftDate(body.account_date, -1) } })
+  })
+  await page.route(/\/api\/v1\/challenges$/, async (route) => {
+    if (!held || route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    const challenges = body.challenges.map((item: { today: { local_date: string } }) => ({
+      ...item,
+      today: { local_date: shiftDate(item.today.local_date, -1), is_done: false, completion_version: 0 },
+    }))
+    return route.fulfill({ response, json: { ...body, challenges } })
+  })
+  return { release: () => { held = false } }
+}
+
 async function closeContexts(...contexts: BrowserContext[]) {
   await Promise.allSettled(contexts.map((context) => context.close()))
 }
+
+test.describe('Story 7.1 — Done goes to the right day with the right command', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('AC-1: Today kept open across the day change moves to the new day without a reload and Done is stored for it', async ({
+    browser,
+    baseURL,
+  }) => {
+    const contextA = await browser.newContext({ baseURL })
+    const contextB = await browser.newContext({ baseURL })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      const { id, date } = await createChallengeWithJournal(pageA, pageA, 'Qua nửa đêm')
+      const yesterday = shiftDate(date, -1)
+
+      const clock = await answerAsYesterday(pageB)
+      await login(pageB)
+      await expect(pageB.getByRole('heading', { name: yesterday })).toBeVisible()
+      await expect(pageB.getByTestId('challenge-today-state')).toHaveText('Chưa xong')
+      await pageB.evaluate(() => { (window as Window & { notReloaded?: boolean }).notReloaded = true })
+
+      clock.release()
+      await expect(pageB.getByRole('heading', { name: date })).toBeVisible({ timeout: 15_000 })
+
+      const write = pageB.waitForResponse((res) => res.request().method() === 'PUT' && /\/completions\//.test(res.url()))
+      await pageB.getByTestId('challenge-done-button').click()
+      expect((await write).url()).toContain(`/completions/${date}`)
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+      expect(await pageB.evaluate(() => (window as Window & { notReloaded?: boolean }).notReloaded)).toBe(true)
+
+      expect(getTestJournalState(id, date)).toMatchObject({ is_done: true, completion_version: 1 })
+      expect(getTestJournalState(id, yesterday)?.is_done ?? false).toBe(false)
+    } finally {
+      await closeContexts(contextA, contextB)
+    }
+  })
+
+  test('AC-3: Done, undone on the other device, then Done again is saved', async ({ browser, baseURL }) => {
+    const contextA = await browser.newContext({ baseURL })
+    const contextB = await browser.newContext({ baseURL })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      await login(pageB)
+      const { id, date } = await createChallengeWithJournal(pageA, pageA, 'Done lại')
+
+      await pageB.goto('/today')
+      await pageB.getByTestId('challenge-done-button').click()
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+
+      await pageA.goto(`/challenges/${id}`)
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Đã Done')
+      await pageA.locator('#history-action-btn').click()
+      await pageA.locator('#history-undo-confirm').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Chưa Done')
+
+      // The poll of device B shows the undo, without a reload.
+      await expect(pageB.getByTestId('challenge-today-state')).toHaveText('Chưa xong', { timeout: 15_000 })
+      await pageB.getByTestId('challenge-done-button').click()
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+      await expect(pageB.getByTestId('challenge-error-status')).toHaveCount(0)
+      expect(getTestJournalState(id, date)).toMatchObject({ is_done: true, completion_version: 3 })
+    } finally {
+      await closeContexts(contextA, contextB)
+    }
+  })
+})
 
 test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
   test.describe.configure({ mode: 'serial' })

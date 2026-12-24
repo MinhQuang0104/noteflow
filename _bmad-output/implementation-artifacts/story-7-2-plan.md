@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:4d290824f540661498a565e8affd6ee14d58751c42addc9f7863e3f34fc4ace0
 sprint_key: 7-2-giữ-chữ-đang-gõ-và-hiện-đúng-trạng-thái-chưa-lưu
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: done
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5]
     depends_on: []
     executor: claude
@@ -44,11 +44,65 @@ slices:
       - notes.spec.ts proves "Chưa lưu" is shown from the first edit until the save starts, "Đang lưu…" and "Đã lưu" still follow, a dirty draft held by the write fence shows its reason, and a new blank note shows no status
       - journal.spec.ts proves "Chưa lưu thay đổi." for a first journal typed and not saved, for a saved journal edited again, and after leaving the day and returning, that it does not use the success colour, and that an acknowledgement for one challenge leaves the label of another alone
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (a word composed with Input.imeSetComposition and never committed is stored in full on the server before "Đã lưu" appears) and backup-restore.spec.ts (the note typed under the restore lock shows "Chưa lưu")
+    baseline_commit: 78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710
+    checkpoint_commit: 230d3c5425e6637aaf9d013f75769be436f19c39
+    subject_digest: sha256:3938d5f62bb037e0ba6cccbad655c3b38a762307593d10a5a20fb2970535da25
+    changed_paths_sha256: sha256:0b8a1807614a8886586d31ffa44229760279ab8e929005caa07f3b851762f3bd
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-2/A-implementation.json
+        digest: sha256:01d6855671c3d13ba3079566006bd035708023203f5f8a7dc338f2c62c12b620
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-2/A-verification.json
+        digest: sha256:9597d7ecafb8d73bab65ef4d82cc9c18aca0599ef6c729bc99784e4a535bde2e
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-2/A-review.json
+        digest: sha256:d29edf26174d73e71f0031ca46c0a2d08dedc1ae593b41f54453378aee937925
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude worker-authored MEDIUM slice, 6 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 230d3c5425e6637aaf9d013f75769be436f19c39
+      risk_context_digest: sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
-next_action:
-  kind: start_story
-  target: story
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-2/finalization.json
+  receipt_digest: sha256:c311ac21b7cc13fc25e5a7705a7b188f15a35832d8c48ab7af92325c7a1482fe
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:1002595ba3a77d5a6ac69e4195209fdc70f9ec417840283db73265e6af96ebf3
+  implementation_commit_set_digest: sha256:6e94990669a91802257d07136d0ecdea33e2105421c0557f0adc60c66ae7bdea
+  final_scoped_tree_digest: sha256:3f884b5a67588d1f9366f823dda28c57550af6c8b5fafbff7486058cf5b384ba
+  prepared_from_head: e7468e177453f2b0be21dad4b3fd7626a6add23e
+human_approval:
+  schema_version: 1
+  story_id: "7.2"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-24T04:51:14.754Z"
+  story_normative_digest: "sha256:fb954574b111c53dcb0d449cbd5e3881ed01e21980c11f07fc0cc5eb3a11424e"
+  finalization_receipt_digest: "sha256:c311ac21b7cc13fc25e5a7705a7b188f15a35832d8c48ab7af92325c7a1482fe"
+  done_gate_summary_digest: "sha256:eaa861eefa18b8753d6adca2f249a70c89fd753db88d83573911a3513bfc84e9"
+  scope_paths_digest: "sha256:1002595ba3a77d5a6ac69e4195209fdc70f9ec417840283db73265e6af96ebf3"
+  implementation_commit_set_digest: "sha256:6e94990669a91802257d07136d0ecdea33e2105421c0557f0adc60c66ae7bdea"
+  final_scope_digest: "sha256:3f884b5a67588d1f9366f823dda28c57550af6c8b5fafbff7486058cf5b384ba"
+  final_scoped_tree_digest: "sha256:3f884b5a67588d1f9366f823dda28c57550af6c8b5fafbff7486058cf5b384ba"
+  approved_review_head: "9ee4f2bfe179fd13426101730e77967ff2b4dbbc"
+  approved_commit: "9ee4f2bfe179fd13426101730e77967ff2b4dbbc"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 7.2 execution plan

@@ -198,6 +198,57 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     })
   }
 
+  test('Story 7.3 AC-1: a move keeps the old base of an unsaved edit, so the edit of the other device is not overwritten', async ({ browser, page: pageB, baseURL }) => {
+    const target = seed<SeededNote>('seed-note', 'Ghi chú đích', 'Nội dung đích', '3', 'Sổ học tập')
+    const pageA = await twoDevices(browser, pageB, baseURL)
+    const localText = 'Bản nháp chưa lưu của thiết bị B'
+    const savedText = 'Bản đã lưu từ thiết bị A'
+    const baseVersion = storedNote(noteA.id).content_version!
+
+    // B's check before the write is refused, so its edit stays unsaved and is not sent.
+    await pageB.route('**/api/v1/account', (route) => route.abort())
+    await pageB.getByTestId('note-body-input').fill(localText)
+    await expect(pageB.getByTestId('note-save-error')).toBeVisible()
+
+    await pageA.getByTestId('note-body-input').fill(savedText)
+    await expect(pageA.getByTestId('note-save-status')).toHaveText('Đã lưu')
+    const savedVersion = storedNote(noteA.id).content_version!
+    expect(savedVersion).toBe(baseVersion + 1)
+    await pageB.unroute('**/api/v1/account')
+
+    await pageB.getByTestId('note-menu-button').click()
+    await pageB.getByTestId('note-menu-move').click()
+    await pageB.getByTestId('note-move-dialog').getByText('Sổ học tập', { exact: true }).click()
+    const refused = pageB.waitForResponse((response) => isNotePatch(response.request()))
+    await pageB.getByTestId('note-move-confirm').click()
+    await expect(pageB.getByTestId('note-move-dialog')).toHaveCount(0)
+    await expect(pageB.getByTestId('selected-notebook-title')).toHaveText('Sổ học tập')
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue(localText)
+
+    // B types on and saves: the save still names the version B edited from and is refused.
+    const finalText = `${localText}, gõ tiếp`
+    await pageB.getByTestId('note-body-input').fill(finalText)
+    const response = await refused
+    expect(response.status()).toBe(409)
+    expect(response.request().postDataJSON()).toMatchObject({ base_version: baseVersion })
+
+    await expect(pageB.getByTestId('note-conflict-notice')).toBeVisible()
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue(finalText)
+    expect(storedNote(noteA.id)).toMatchObject({
+      notebook_id: target.notebook_id, body: savedText, content_version: savedVersion,
+    })
+
+    await pageB.getByTestId('note-conflict-open').click()
+    await expect(pageB.getByTestId('note-conflict-saved-body')).toHaveText(savedText)
+    await pageB.getByTestId('note-conflict-choice-local').check()
+    await pageB.getByTestId('note-conflict-confirm').click()
+    await expect(pageB.getByTestId('note-conflict-notice')).toHaveCount(0)
+    await expect(pageB.getByTestId('note-save-status')).toHaveText('Đã lưu')
+    expect(storedNote(noteA.id)).toMatchObject({
+      notebook_id: target.notebook_id, body: finalText, content_version: savedVersion + 1,
+    })
+  })
+
   test('AC-2: a note deleted on another device shows the notice with its text and is never recreated', async ({ browser, page: pageB, baseURL }) => {
     const pageA = await twoDevices(browser, pageB, baseURL)
     const typed = 'Bản nháp đang gõ trên thiết bị B'

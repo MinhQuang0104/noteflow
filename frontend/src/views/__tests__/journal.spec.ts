@@ -177,6 +177,19 @@ test('selecting a history day opens the journal editor for that day and keeps ea
   expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('draft for today')
 })
 
+test('a refetch of a journal day that is no longer shown asks for that day', async () => {
+  const load = vi.mocked(challengesApi.getChallengeJournal)
+  const wrapper = await mountJournalEditor()
+  await wrapper.setProps({ localDate: '2026-09-18' })
+  await flushPromises()
+  load.mockClear()
+
+  await queryClient.refetchQueries({ queryKey: ['challenge-journal', challenge.id, '2026-09-19'] })
+  expect(load.mock.calls).toEqual([[challenge.id, '2026-09-19']])
+  expect(queryClient.getQueryData<challengesApi.JournalReadResult>(['challenge-journal', challenge.id, '2026-09-19'])?.journal.local_date)
+    .toBe('2026-09-19')
+})
+
 test('loads existing journal text and saves it with the typed journal version only', async () => {
   const existingJournal = {
     ...emptyJournal,
@@ -298,7 +311,7 @@ test('preserves both journal versions until the owner explicitly confirms the se
   expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('Bản nháp chưa gửi của tôi.')
   expect(wrapper.get('#journal-conflict-alert').text()).not.toContain('Nội dung đã lưu trên thiết bị khác.')
   expect(wrapper.get('#journal-conflict-alert').text()).toContain('Bản đang nhập vẫn được giữ nguyên')
-  expect(wrapper.find('#journal-save-status').exists()).toBe(false)
+  expect(wrapper.get('#journal-save-status').text()).toBe('Chưa lưu thay đổi.')
   expect(wrapper.get('#journal-save-btn').attributes('disabled')).toBeDefined()
 
   await wrapper.get('#journal-conflict-open').trigger('click')
@@ -438,7 +451,8 @@ test('an ACK for challenge A does not change the active challenge B draft', asyn
   await flushPromises()
 
   expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('draft B')
-  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  // The acknowledgement of A leaves the unsaved label of B alone.
+  expect(wrapper.get('[role="status"]').text()).toBe('Chưa lưu thay đổi.')
 })
 
 test('keeps a network-failed draft and offers an explicit retry of the same command', async () => {
@@ -495,4 +509,100 @@ test('keeps journal Saved when challenge query convergence fails after a committ
   await wrapper.get('#journal-editor').setValue('new edit')
   expect(wrapper.get('[role="status"]').text()).toContain('Chưa lưu thay đổi')
   expect(wrapper.get('[role="status"]').text()).not.toContain('Đã lưu nhật ký')
+})
+
+// Story 7.2: text being composed with an IME reaches the draft, and unsaved text is labelled.
+
+/** Puts text into the journal as an IME does while the word is still being composed: no compositionend. */
+async function composeJournal(wrapper: Awaited<ReturnType<typeof mountJournalEditor>>, text: string) {
+  const field = wrapper.get<HTMLTextAreaElement>('#journal-editor')
+  await field.trigger('compositionstart')
+  field.element.value = text
+  await field.trigger('input')
+  return field
+}
+
+test('journal text composed without compositionend reaches the draft, is saved in full and is not reported saved before that', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal').mockResolvedValue({
+    journal: { ...emptyJournal, journal: 'đang ghép', journal_version: 1 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const wrapper = await mountJournalEditor()
+
+  const field = await composeJournal(wrapper, 'đang ghép')
+  expect(useJournalDraftsStore().getDraft(challenge.id, '2026-09-19')?.text).toBe('đang ghép')
+  expect(wrapper.get('#journal-save-status').text()).toBe('Chưa lưu thay đổi.')
+
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+  expect(save.mock.calls[0]?.[2]).toMatchObject({ journal: 'đang ghép' })
+
+  await field.trigger('compositionend')
+  expect(wrapper.get('#journal-save-status').text()).toBe('Đã lưu nhật ký.')
+  expect(save).toHaveBeenCalledTimes(1)
+})
+
+test('a newer journal arriving while a word is composed on a clean draft keeps the text and the old base version', async () => {
+  const remote = { ...emptyJournal, journal: 'Bản từ thiết bị khác', journal_version: 8 }
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Xung đột phiên bản.', 409, {
+      message: 'Xung đột phiên bản.',
+      code: 'version_conflict',
+      resource_id: challenge.id,
+      current_version: 8,
+      current_snapshot: remote,
+    }),
+  )
+  const wrapper = await mountJournalEditor()
+
+  const field = await composeJournal(wrapper, 'đang ghép')
+  queryClient.setQueryData(['challenge-journal', challenge.id, '2026-09-19'], { journal: remote })
+  await flushPromises()
+  expect(field.element.value).toBe('đang ghép')
+
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect(save.mock.calls[0]?.[2]).toMatchObject({ base_version: 0, journal: 'đang ghép' })
+  expect(field.element.value).toBe('đang ghép')
+  await wrapper.get('#journal-conflict-open').trigger('click')
+  expect(wrapper.get('#content-conflict-dialog').text()).toContain('Bản từ thiết bị khác')
+})
+
+test('an unsaved journal is labelled before the first save, after a new edit and after leaving and returning', async () => {
+  vi.spyOn(challengesApi, 'saveChallengeJournal').mockResolvedValue({
+    journal: { ...emptyJournal, journal: 'lần đầu', journal_version: 1 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const wrapper = await mountJournalEditor()
+  const expectUnsaved = (view: typeof wrapper) => {
+    const label = view.get('#journal-save-status')
+    expect(label.text()).toBe('Chưa lưu thay đổi.')
+    expect(label.classes().join(' ')).not.toContain('emerald')
+  }
+
+  expect(wrapper.find('#journal-save-status').exists()).toBe(false)
+  await wrapper.get('#journal-editor').setValue('lần đầu')
+  expectUnsaved(wrapper)
+
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+  expect(wrapper.get('#journal-save-status').classes()).toContain('text-emerald-800')
+
+  await wrapper.get('#journal-editor').setValue('sửa tiếp')
+  expectUnsaved(wrapper)
+
+  await wrapper.setProps({ localDate: '2026-09-18' })
+  await flushPromises()
+  expect(wrapper.find('#journal-save-status').exists()).toBe(false)
+  await wrapper.setProps({ localDate: '2026-09-19' })
+  await flushPromises()
+  expectUnsaved(wrapper)
+
+  wrapper.unmount()
+  const remounted = await mountJournalEditor()
+  expectUnsaved(remounted)
+  remounted.unmount()
 })

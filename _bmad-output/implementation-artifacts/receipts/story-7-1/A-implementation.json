@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "7.1",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "9bc80871223584e43faf05126c2ced525b9e50dd",
+  "baseline_commit": "fdba14a439b8f9eac9f4720c867a873be8404d41",
+  "subject_digest": "sha256:598abd1b9b38ec1d596e193e5aafff60816323c8d438a43fdc52f85472a7d8d4",
+  "created_from_head": "9bc80871223584e43faf05126c2ced525b9e50dd",
+  "changed_paths_sha256": "sha256:885c4c13853cf9f2cd964f79f65a41166332ac82478b69e67b8008198cd604d3",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-1, Windows 11; jsdom, 45 files, 885 passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-1, Windows 11; clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-1, Windows 11; clean"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-1, Windows 11; compose test profile, 184 passed, 14 skipped, run before the checkpoint; one whitespace-only edit in TodayView.vue was made while it ran"
+    }
+  ]
+}

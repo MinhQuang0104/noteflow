@@ -68,7 +68,11 @@ const dayList = computed(() => weeks.value.flat())
 
 const { data, isLoading, isError, refetch } = useQuery({
   queryKey: computed(() => ['events', 'month', gridStart.value]),
-  queryFn: () => getEventsInRange(gridStart.value, gridEnd.value),
+  // The key, not the month shown: a cached month can be reloaded after another one is shown.
+  queryFn: ({ queryKey }) => {
+    const from = queryKey[2] as string
+    return getEventsInRange(from, shiftDate(from, GRID_DAYS))
+  },
 })
 
 // A mutation from another device moves the account revision: read the six weeks again.
@@ -97,7 +101,7 @@ const {
   refetch: refetchDone,
 } = useQuery({
   queryKey: computed(() => completionRangeQueryKey(gridStart.value, gridEnd.value)),
-  queryFn: () => getCompletionsInRange(gridStart.value, gridEnd.value),
+  queryFn: ({ queryKey: [, , from, to] }) => getCompletionsInRange(from, to),
 })
 
 interface DoneChallenge {
