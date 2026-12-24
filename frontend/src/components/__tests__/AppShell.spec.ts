@@ -228,6 +228,44 @@ describe('AppShell unsaved drafts', () => {
     noteDrafts.reset()
   })
 
+  it.each(['paused', 'error'] as const)('Story 7.6: flushes once when the sync works again after %s, and not on the next normal poll', async (interruption) => {
+    const flushAll = vi.spyOn(noteDrafts, 'flushAll').mockImplementation(() => {})
+    await mountShell()
+    const pass = async (...statuses: Array<typeof sync.syncStatus>) => {
+      for (const status of statuses) {
+        sync.syncStatus = status
+        await flushPromises()
+      }
+    }
+    await pass('syncing', 'synced')
+    expect(flushAll).not.toHaveBeenCalled()
+
+    await pass(interruption, 'syncing')
+    expect(flushAll).not.toHaveBeenCalled()
+    await pass('synced')
+    expect(flushAll).toHaveBeenCalledTimes(1)
+
+    await pass('syncing', 'synced')
+    expect(flushAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('Story 7.6: keeps the interruption until the session is confirmed', async () => {
+    const flushAll = vi.spyOn(noteDrafts, 'flushAll').mockImplementation(() => {})
+    const auth = useAuthStore()
+    await mountShell()
+    sync.syncStatus = 'paused'
+    auth.status = 'loading'
+    sync.syncStatus = 'synced'
+    await flushPromises()
+    expect(flushAll).not.toHaveBeenCalled()
+
+    auth.status = 'authenticated'
+    sync.syncStatus = 'syncing'
+    sync.syncStatus = 'synced'
+    await flushPromises()
+    expect(flushAll).toHaveBeenCalledTimes(1)
+  })
+
   it('flushes when the write state reopens, and sends nothing while it is closed or offline', async () => {
     const preflight = watchSaves()
     await mountShell()

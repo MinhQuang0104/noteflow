@@ -163,6 +163,14 @@ test.describe('Story 4.4 — Chuyển và xóa note an toàn', () => {
     await expect(page.getByTestId('note-delete-cancel')).toBeFocused()
     expect(storedNote(noteA.id).exists).toBe(true)
 
+    // Story 7.6: while the outcome of the save stays unknown, the note is not deleted.
+    await page.getByTestId('note-delete-confirm').click()
+    await expect(page.getByTestId('note-delete-dialog')).toContainText('Chưa xác định được kết quả của lần lưu trước')
+    await expect(page.getByTestId(`note-row-${noteA.id}`)).toHaveCount(1)
+    expect(storedNote(noteA.id).exists).toBe(true)
+
+    // Once the repeated save is answered, the note is deleted at the version it returned.
+    await page.unroute('**/api/v1/notes/*')
     await page.getByTestId('note-delete-confirm').click()
 
     await expect(page.getByTestId('note-delete-dialog')).toHaveCount(0)
@@ -170,7 +178,6 @@ test.describe('Story 4.4 — Chuyển và xóa note an toàn', () => {
     await expect(title).toHaveValue('Ghi chú B')
     await expect(page.getByTestId(`note-item-${noteB.id}`)).toBeFocused()
 
-    await page.unroute('**/api/v1/notes/*')
     await page.reload()
     await expect(page.getByTestId(`note-row-${noteB.id}`)).toBeVisible()
     await expect(page.getByTestId(`note-row-${noteA.id}`)).toHaveCount(0)

@@ -28,6 +28,9 @@ export type DataEpochListener = (previousEpoch: number, nextEpoch: number) => vo
 /** Called when the write fence opens again in the current data epoch. */
 export type WritesResumedListener = (dataEpoch: number) => void
 
+/** Called after each successful reconcile that finds writes open; sequence orders its account request, see reconcileSequence(). */
+export type ReconciledOpenListener = (dataEpoch: number, sequence: number) => void
+
 /**
  * The root key of every owner query cache the app registers. A new data epoch
  * resets each of them (challenges with their completions, progress and week
@@ -82,6 +85,7 @@ export const useSyncStore = defineStore('sync', () => {
   const writeBlockers = new Set<WriteBlocker>()
   const epochListeners = new Set<DataEpochListener>()
   const writesResumedListeners = new Set<WritesResumedListener>()
+  const reconciledOpenListeners = new Set<ReconciledOpenListener>()
   // Bumped by every registration so the fence recomputes when a blocker comes or goes.
   const blockerRegistrations = ref(0)
 
@@ -132,6 +136,26 @@ export const useSyncStore = defineStore('sync', () => {
   function onWritesResumed(listener: WritesResumedListener): () => void {
     writesResumedListeners.add(listener)
     return () => writesResumedListeners.delete(listener)
+  }
+
+  function onReconciledOpen(listener: ReconciledOpenListener): () => void {
+    reconciledOpenListeners.add(listener)
+    return () => reconciledOpenListeners.delete(listener)
+  }
+
+  /** The order of the newest account request; a reconcile proves something about now only when its own is higher. */
+  function reconcileSequence(): number {
+    return requestGeneration.value
+  }
+
+  function notifyReconciledOpen(dataEpoch: number, sequence: number): void {
+    for (const listener of reconciledOpenListeners) {
+      try {
+        listener(dataEpoch, sequence)
+      } catch {
+        // A failing listener keeps its own drafts unsaved; the reconcile itself succeeded.
+      }
+    }
   }
 
   function notifyEpochChange(previousEpoch: number, nextEpoch: number): void {
@@ -375,6 +399,7 @@ export const useSyncStore = defineStore('sync', () => {
       consecutiveFailures.value = 0
       syncError.value = null
       syncStatus.value = 'synced'
+      if (!writeFenceHeld.value) notifyReconciledOpen(nextContext.data_epoch, currentReqGen)
 
       return true
     } catch (error: unknown) {
@@ -511,7 +536,11 @@ export const useSyncStore = defineStore('sync', () => {
     if (originatingAuthGen !== undefined && originatingAuthGen !== auth.generation) {
       return false
     }
-    if (auth.status !== 'authenticated') {
+    // A session check keeps the owner and the generation while the status is loading, so
+    // the answer to a request of exactly that generation is still this session's.
+    const isAckSession = () => auth.status === 'authenticated' ||
+      (auth.status === 'loading' && auth.owner !== null && originatingAuthGen === auth.generation)
+    if (!isAckSession()) {
       return false
     }
 
@@ -550,7 +579,7 @@ export const useSyncStore = defineStore('sync', () => {
     const isCurrentAck = () =>
       capturedAckConvergenceGeneration === ackConvergenceGeneration &&
       (originatingAuthGen === undefined || originatingAuthGen === auth.generation) &&
-      auth.status === 'authenticated' &&
+      isAckSession() &&
       (lastEpoch.value === null || epoch >= lastEpoch.value) &&
       (lastRevision.value === null || revision >= lastRevision.value) &&
       (!account.context || account.context.data_epoch === epoch)
@@ -813,6 +842,8 @@ export const useSyncStore = defineStore('sync', () => {
     registerWriteBlocker,
     onDataEpochChange,
     onWritesResumed,
+    onReconciledOpen,
+    reconcileSequence,
     start,
     stop,
     poll,

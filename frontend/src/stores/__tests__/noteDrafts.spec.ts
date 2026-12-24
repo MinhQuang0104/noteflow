@@ -2831,6 +2831,379 @@ describe('useNoteDraftsStore', () => {
       expect(update).toHaveBeenCalledOnce()
     })
   })
+
+  describe('Story 7.6: a create for a deleted notebook', () => {
+    const DEFAULT = 'notebook-default'
+    const gone = () => new notesApi.NoteApiError('Notebook not found', 404)
+
+    async function refusedCreate() {
+      const create = vi.spyOn(notesApi, 'createNote').mockRejectedValueOnce(gone())
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'first' })
+      drafts.flush(clientId)
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+      return { create, clientId }
+    }
+
+    it('names the reason, drops the command and sends nothing on later edits, flushes or flushAll', async () => {
+      const { create, clientId } = await refusedCreate()
+      expect(drafts.getDraft(clientId)).toMatchObject({
+        status: 'error',
+        pendingCommand: null,
+        error: { kind: 'notebook_gone', message: 'Cuốn vở của ghi chú này đã bị xóa.' },
+      })
+
+      drafts.editDraft(clientId, { body: 'first and more' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+      drafts.flush(clientId)
+      drafts.flushAll()
+      // Emptying the note and typing again does not start a create either.
+      drafts.editDraft(clientId, { title: '', body: '' })
+      drafts.editDraft(clientId, { title: 'Plan', body: 'latest' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+      await settle()
+
+      expect(create).toHaveBeenCalledOnce()
+      expect(drafts.getDraft(clientId)).toMatchObject({ status: 'error', body: 'latest', error: { kind: 'notebook_gone' } })
+      expect(drafts.hasUnsavedNotes()).toBe(true)
+    })
+
+    it('sends no create for text typed while the refused create was on the wire', async () => {
+      const response = deferred<NoteMutationResult>()
+      const create = vi.spyOn(notesApi, 'createNote').mockReturnValueOnce(response.promise)
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { body: 'first' })
+      drafts.flush(clientId)
+      await settle()
+      drafts.editDraft(clientId, { body: 'first and more' })
+      response.reject(gone())
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+
+      expect(create).toHaveBeenCalledOnce()
+      expect(drafts.getDraft(clientId)).toMatchObject({ body: 'first and more', error: { kind: 'notebook_gone' } })
+    })
+
+    it('saves the latest text once in the chosen notebook with a new command ID', async () => {
+      const { create, clientId } = await refusedCreate()
+      drafts.editDraft(clientId, { body: 'latest' })
+      create.mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'latest', 1, DEFAULT)))
+
+      drafts.saveToNotebook(clientId, DEFAULT)
+      drafts.saveToNotebook(clientId, DEFAULT)
+      await settle()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+
+      expect(create).toHaveBeenCalledTimes(2)
+      const [refused, saved] = create.mock.calls.map(([request]) => request)
+      expect(saved).toMatchObject({ notebook_id: DEFAULT, title: 'Plan', body: 'latest' })
+      expect(saved!.command_id).not.toBe(refused!.command_id)
+      expect(drafts.getDraft(clientId)).toMatchObject({ noteId: 'note-new', notebookId: DEFAULT, status: 'saved' })
+    })
+
+    it('never sends a draft to another notebook unless its create was refused for a missing notebook', async () => {
+      const create = vi.spyOn(notesApi, 'createNote').mockRejectedValue(new TypeError('Failed to fetch'))
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { body: 'text' })
+      drafts.saveToNotebook(clientId, DEFAULT)
+      await settle()
+      expect(create).not.toHaveBeenCalled()
+
+      drafts.flush(clientId)
+      await settle()
+      drafts.saveToNotebook(clientId, DEFAULT)
+      await settle()
+      expect(create).toHaveBeenCalledOnce()
+      expect(drafts.getDraft(clientId)).toMatchObject({ notebookId: NOTEBOOK, pendingCommand: { kind: 'create' } })
+    })
+
+    it('knows which notebook holds a new note that is not saved yet', async () => {
+      const response = deferred<NoteMutationResult>()
+      vi.spyOn(notesApi, 'createNote').mockReturnValueOnce(response.promise)
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      expect(drafts.hasUnsavedNewNotes(NOTEBOOK)).toBe(false)
+      drafts.editDraft(clientId, { body: 'text' })
+      expect(drafts.hasUnsavedNewNotes(NOTEBOOK)).toBe(true)
+      expect(drafts.hasUnsavedNewNotes(DEFAULT)).toBe(false)
+      drafts.flush(clientId)
+      await settle()
+      // The create is on the wire: emptying the field does not take the note out of the notebook.
+      drafts.editDraft(clientId, { body: '' })
+      expect(drafts.hasUnsavedNewNotes(NOTEBOOK)).toBe(true)
+      drafts.editDraft(clientId, { body: 'text' })
+      response.resolve(mutation(note('note-new', '', 'text', 1)))
+      await settle()
+      expect(drafts.hasUnsavedNewNotes(NOTEBOOK)).toBe(false)
+    })
+  })
+
+  describe('Story 7.6: a save refused by the write fence', () => {
+    const fence = () => new notesApi.NoteApiError('Locked', 423, { message: 'Locked', code: 'write_fence_active' })
+
+    beforeEach(() => {
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      sync.lastEpoch = 4
+      sync.lastRevision = 11
+    })
+
+    afterEach(() => sync.stop())
+
+    function accountReports(context: Partial<accountApi.AccountContext> = {}) {
+      return vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...account.context!, ...context })
+    }
+
+    async function refusedSave(update: ReturnType<typeof vi.spyOn>) {
+      drafts.hydrate(note('note-a', 'T', 'saved', 5))
+      drafts.editDraft('note-a', { body: 'typed' })
+      drafts.flush('note-a')
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'blocked', body: 'typed', pendingCommand: { revision: 1 } })
+    }
+
+    it('is sent again exactly once with the same command when this client never saw the lock', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(fence())
+        .mockResolvedValue(mutation(note('note-a', 'T', 'typed', 6)))
+      await refusedSave(update)
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+      expect(update).toHaveBeenCalledOnce()
+
+      accountReports()
+      await sync.reconcile()
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', acknowledgedVersion: 6 })
+
+      await sync.reconcile()
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+    })
+
+    it('is not repeated on every poll when the server refuses it again', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote').mockRejectedValue(fence())
+      await refusedSave(update)
+      accountReports()
+      for (let poll = 0; poll < 4; poll += 1) {
+        await sync.reconcile()
+        await settle()
+      }
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'blocked', body: 'typed' })
+    })
+
+    it('waits while the account is locked and is then sent once', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(fence())
+        .mockResolvedValue(mutation(note('note-a', 'T', 'typed', 6)))
+      await refusedSave(update)
+      accountReports({ write_state: 'locked_for_import' })
+      await sync.reconcile()
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+
+      accountReports({ write_state: 'open' })
+      await sync.reconcile()
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+    })
+
+    it('does not trust an account answer that was requested before the refusal', async () => {
+      const early = deferred<accountApi.AccountContext>()
+      const accountRead = vi.spyOn(accountApi, 'getAccountContext').mockReturnValueOnce(early.promise)
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(fence())
+        .mockResolvedValue(mutation(note('note-a', 'T', 'typed', 6)))
+      const poll = sync.reconcile()
+      await refusedSave(update)
+
+      early.resolve({ ...account.context! })
+      await poll
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+
+      accountRead.mockResolvedValue({ ...account.context! })
+      await sync.reconcile()
+      await settle()
+      expect(update).toHaveBeenCalledTimes(2)
+    })
+
+    it('is never sent after the data epoch changed', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote').mockRejectedValue(fence())
+      await refusedSave(update)
+      accountReports({ data_epoch: 5, account_revision: 1 })
+      await sync.reconcile()
+      await settle()
+      await sync.reconcile()
+      drafts.flushAll()
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 5)
+
+      expect(update).toHaveBeenCalledOnce()
+      expect(drafts.getQuarantined('note-a')).toMatchObject({ status: 'quarantined', body: 'typed', pendingCommand: null })
+    })
+  })
+
+  describe('Story 7.6: a delete after a save with a lost answer', () => {
+    const lost = () => new TypeError('Failed to fetch')
+    const deletion: NoteDeletionResult = { deleted_note_id: 'note-a', notebook_id: NOTEBOOK, account_revision: 13, data_epoch: 4 }
+
+    async function lostSave(update: ReturnType<typeof vi.spyOn>) {
+      drafts.setQueryClient(new QueryClient())
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      drafts.editDraft('note-a', { body: 'typed' })
+      drafts.flush('note-a')
+      await settle()
+      expect(update).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'error', error: { kind: 'network' } })
+    }
+
+    it('repeats the save once and sends one delete with the version it returned', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(lost())
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'typed', 6)))
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockResolvedValue(deletion)
+      await lostSave(update)
+      // Newer text goes with the note: only the unanswered command is repeated.
+      drafts.editDraft('note-a', { body: 'typed and newer' })
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: true })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+      expect(remove).toHaveBeenCalledExactlyOnceWith('note-a', expect.objectContaining({ base_content_version: 6 }))
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+    })
+
+    it('sends no delete when the answer is lost again, and keeps the command', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote').mockRejectedValue(lost())
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+      await lostSave(update)
+
+      const outcome = await drafts.deleteNote('note-a')
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+
+      expect(outcome).toMatchObject({ ok: false, reason: 'unknown', message: expect.stringContaining('lần lưu trước') })
+      expect(remove).not.toHaveBeenCalled()
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'error', body: 'typed', pendingCommand: { revision: 1 } })
+    })
+
+    it('still refuses the delete when another device changed the note', async () => {
+      const theirs = note('note-a', 'A', 'theirs', 7)
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(versionConflict(theirs))
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+      await lostSave(update)
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: false, reason: 'conflict', snapshot: theirs })
+      expect(remove).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'conflict', body: 'typed', conflictSnapshot: theirs })
+    })
+
+    it('still refuses the delete when another device changed the note after the repeated save', async () => {
+      const theirs = note('note-a', 'A', 'theirs', 7)
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(lost())
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'typed', 6)))
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(versionConflictOn(theirs, 'row'))
+      await lostSave(update)
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: false, reason: 'conflict' })
+      expect(remove).toHaveBeenCalledExactlyOnceWith('note-a', expect.objectContaining({ base_content_version: 6 }))
+      expect(drafts.getDraft('note-a')).toBeDefined()
+    })
+
+    it('reports a note deleted elsewhere as not found and sends no delete', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(new notesApi.NoteApiError('Note not found', 404))
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+      await lostSave(update)
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: false, reason: 'not_found' })
+      expect(remove).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')?.status).toBe('remote_deleted')
+    })
+  })
+
+  describe('Story 7.6: an answer that arrives while the session is checked, with the real sync store and a fake fetch', () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+    const owner = { id: 42, name: 'Owner', email: 'owner@example.test' }
+
+    afterEach(() => {
+      sync.stop()
+      vi.unstubAllGlobals()
+    })
+
+    /** A save on the wire and a session check that has not been answered. */
+    async function saveDuringSessionCheck() {
+      vi.mocked(sync.reconcileBeforeWrite).mockRestore()
+      vi.mocked(sync.recordMutationAck).mockRestore()
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      const firstSave = deferred<Response>()
+      const session = deferred<Response>()
+      const saves: Array<Record<string, unknown>> = []
+      const context = { ...account.context! }
+      vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+        if (input === '/api/v1/account') return json(context)
+        if (input === '/api/v1/session') return session.promise
+        const request = JSON.parse(String(init?.body)) as Record<string, unknown>
+        saves.push(request)
+        return saves.length === 1
+          ? firstSave.promise
+          : json(mutation(note('note-a', 'A', String(request.body), 5 + saves.length)))
+      }))
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      drafts.editDraft('note-a', { body: 'one' })
+      drafts.flush('note-a')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(saves).toHaveLength(1)
+      const refreshed = auth.refreshSession()
+      expect(auth.status).toBe('loading')
+      return {
+        saves,
+        async answerSave() {
+          firstSave.resolve(json(mutation(note('note-a', 'A', 'one', 6))))
+          await vi.advanceTimersByTimeAsync(0)
+        },
+        async answerSession() {
+          session.resolve(json({ owner }))
+          await refreshed
+        },
+      }
+    }
+
+    it('is accepted for the same owner and generation, and the next edit is saved', async () => {
+      const view = await saveDuringSessionCheck()
+      await view.answerSave()
+
+      expect(auth.status).toBe('loading')
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', acknowledgedVersion: 6, error: null })
+      expect(sync.lastRevision).toBe(12)
+
+      await view.answerSession()
+      drafts.editDraft('note-a', { body: 'two' })
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      expect(view.saves).toHaveLength(2)
+      expect(view.saves[1]).toMatchObject({ base_version: 6, body: 'two' })
+      expect(drafts.getDraft('note-a')).toMatchObject({ status: 'saved', body: 'two' })
+    })
+
+    it('is refused for another generation', async () => {
+      const view = await saveDuringSessionCheck()
+      auth.generation = 4
+      await view.answerSave()
+
+      expect(Object.values(drafts.drafts)[0]).toMatchObject({ status: 'quarantined', acknowledgedVersion: 5 })
+      expect(sync.lastRevision).toBe(11)
+      expect(view.saves).toHaveLength(1)
+    })
+  })
 })
 
 function versionConflictOn(current: Note, compared: 'membership' | 'row'): notesApi.NoteApiError {

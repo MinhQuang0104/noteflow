@@ -183,6 +183,43 @@ test.describe('Story 4.3 — Tự lưu và chuyển note không gián đoạn', 
     expect(await page.evaluate(() => document.documentElement.dataset.sameDocument)).toBe('yes')
   })
 
+  test('Story 7.6: a page hidden before the autosave stores the text with one save when it is shown again', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The three-column layout is checked on laptop')
+    const storedBody = () =>
+      (JSON.parse(runTestPhp(['db-helper.php', 'get-note', noteA.id], 'helpers', testEnv)) as { body: string }).body
+    const setVisibility = (state: 'hidden' | 'visible') => page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    }, state)
+    const saves: string[] = []
+    page.on('request', (request) => {
+      if (/\/api\/v1\/notes\//.test(request.url()) && request.method() === 'PATCH') saves.push(request.url())
+    })
+
+    await loginAsOwner(page)
+    await page.goto('/notes')
+    const body = page.getByTestId('note-body-input')
+    await expect(body).toHaveValue('Nội dung A')
+    await expect(page.getByTestId('sync-status')).toContainText('Đã đồng bộ')
+
+    await body.fill('Nội dung A trước khi ẩn')
+    await setVisibility('hidden')
+    // The autosave ran while the page was hidden and was held back.
+    await expect(page.getByTestId('note-save-error')).toBeVisible()
+    await expect(page.getByTestId('note-save-retry')).toBeVisible()
+    expect(saves).toHaveLength(0)
+    expect(storedBody()).toBe('Nội dung A')
+
+    await setVisibility('visible')
+    await expect(page.getByTestId('note-save-status')).toHaveText('Đã lưu')
+    expect(storedBody()).toBe('Nội dung A trước khi ẩn')
+
+    // The next normal poll sends nothing more.
+    await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/account')
+    await expect(page.getByTestId('sync-status')).toContainText('Đã đồng bộ')
+    expect(saves).toHaveLength(1)
+  })
+
   test('AC-4: narrow-viewport drill-down with back and forward keeps the draft', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The one-pane layout is checked on the phone viewport')
     await loginAsOwner(page)

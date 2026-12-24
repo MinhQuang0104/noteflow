@@ -46,6 +46,8 @@ export type NoteDraftErrorKind =
   | 'unexpected'
   | 'stale_context'
   | 'not_found'
+  /** The notebook of a brand-new note was deleted: only the owner's choice of another notebook sends it again. */
+  | 'notebook_gone'
 
 /** Why a draft became a read-only copy: a restore replaced the data, or its session ended before it was saved. */
 export type NoteQuarantineReason = 'restore' | 'session'
@@ -265,8 +267,13 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    * then discarded; nothing of them is ever sent again.
    */
   const quarantinedDrafts = ref<Record<string, NoteDraftRecord>>({})
-  /** Drafts held by the write fence, by localId; each is saved once the fence is released in its epoch. */
-  const heldByFence = new Set<string>()
+  /**
+   * Drafts held by the write fence, by localId, with the sync request order at
+   * that moment; each is saved once the fence is released in its epoch.
+   */
+  const heldByFence = new Map<string, number>()
+  /** Command IDs that a successful sync already sent again; a server that keeps refusing one is not asked on every poll. */
+  const resentAfterFence = new Set<string>()
   /** Drafts taken over from an earlier session, by localId, until the server or a listed note settles them. */
   const reconciledDrafts = new Set<string>()
   /** The auth generation the account context was last loaded in; a context of an earlier session proves nothing. */
@@ -721,6 +728,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     record.clientRevision += 1
 
     if (record.status === 'conflict' || record.status === 'quarantined') return
+    // The notebook is still gone: the text is kept, and the owner chooses where to save it.
+    if (record.error?.kind === 'notebook_gone') return
 
     if (isBlankUncreated(record)) {
       // Nothing exists on the server and nothing would be created: there is nothing to save.
@@ -868,9 +877,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
 
     if (status === 423 || (status === 409 && code === 'write_fence_active')) {
-      // The server refused before writing; the identical command stays pending for a later retry.
-      record.error = { kind: 'blocked', message: apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Hãy đồng bộ rồi thử lại.' }
-      record.status = 'blocked'
+      // The server refused before writing: the identical command stays pending and is held until writes are open.
+      holdForFence(record, apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Hãy đồng bộ rồi thử lại.')
       return
     }
 
@@ -893,6 +901,16 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     if (pending.kind === 'update' && notesApi.isNoteNotFoundError(error)) {
       // The note was deleted elsewhere: never recreate it and never retry this save.
       markRemoteDeleted(record)
+      return
+    }
+
+    if (pending.kind === 'create' && notesApi.isNoteNotFoundError(error)) {
+      // The notebook was deleted: a final refusal. The notebook list is loaded again, so the draft shows in the default one.
+      clearTimer(record)
+      record.pendingCommand = null
+      record.error = { kind: 'notebook_gone', message: 'Cuốn vở của ghi chú này đã bị xóa.' }
+      record.status = 'error'
+      void currentQueryClient.invalidateQueries({ queryKey: ['notebooks'] })
       return
     }
 
@@ -957,7 +975,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    */
   function holdForFence(record: NoteDraftRecord, reason: string): void {
     clearTimer(record)
-    heldByFence.add(record.localId)
+    heldByFence.set(record.localId, sync.reconcileSequence())
     record.error = { kind: 'preflight', message: reason }
     record.status = record.pendingCommand === null ? 'dirty' : 'blocked'
   }
@@ -1139,6 +1157,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return Promise.resolve()
     }
 
+    return startSave(record)
+  }
+
+  /** Puts a save on its way: the pending command unchanged, or a new one with the latest text. */
+  function startSave(record: NoteDraftRecord): Promise<void> {
     clearTimer(record)
     const ownerIdAtStart = record.ownerId
     const authGenerationAtStart = auth.generation
@@ -1176,6 +1199,36 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     for (const record of Object.values(drafts.value)) {
       if (record.ownerId === ownerId) flush(record.noteId ?? record.clientId!)
     }
+  }
+
+  /**
+   * The owner's choice for a new note whose notebook was deleted: the draft
+   * goes to this notebook and is saved at once with its latest text and a new
+   * command. Any other draft is left alone, so a note never changes its
+   * notebook by itself.
+   */
+  function saveToNotebook(draftId: string, notebookId: string): void {
+    const record = getDraft(draftId)
+    if (!record || record.noteId !== null || record.pendingCommand !== null || record.error?.kind !== 'notebook_gone' ||
+      typeof notebookId !== 'string' || notebookId.length === 0) return
+    record.notebookId = notebookId
+    record.error = null
+    if (isBlankUncreated(record)) {
+      record.acknowledgedClientRevision = record.clientRevision
+      record.status = 'saved'
+      return
+    }
+    record.status = 'dirty'
+    flush(draftId)
+  }
+
+  /** True while this device holds a new note of the notebook that the server has not created yet; a blank one does not count. */
+  function hasUnsavedNewNotes(notebookId: string): boolean {
+    const ownerId = sessionOwnerId()
+    return Object.values(drafts.value).some((record) =>
+      record.ownerId === ownerId && record.noteId === null && record.notebookId === notebookId &&
+      !record.requiresReconciliation && record.status !== 'quarantined' && !isBlankUncreated(record),
+    )
   }
 
   /** Drops a brand-new draft that holds nothing to save. */
@@ -1429,11 +1482,43 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     adjustNoteCount(deletion.notebook_id, -1)
   }
 
+  /**
+   * A save without an answer may have raised the note's version: the identical
+   * command is sent once more, so the delete carries the version it returns.
+   * Returns why the delete must not be sent, or null when it may.
+   */
+  async function settlePendingSave(record: NoteDraftRecord, authGenerationAtStart: number): Promise<NoteCommandFailure | null> {
+    if (record.pendingCommand === null) return null
+    const stale = () => !isLive(record) || record.requiresReconciliation || record.status === 'quarantined' ||
+      auth.generation !== authGenerationAtStart
+    const staleFailure = () => failure('stale_context', 'Phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
+    if (stale()) return staleFailure()
+    if (sync.writeFenceHeld) {
+      return failure('blocked', sync.writeFenceReason ?? 'Tài khoản đang tạm khóa ghi. Ghi chú được giữ nguyên.')
+    }
+
+    await startSave(record)
+
+    if (stale()) return staleFailure()
+    if (record.pendingCommand !== null) {
+      return record.status === 'blocked'
+        ? failure('blocked', record.error?.message ?? 'Chưa thể ghi lúc này. Ghi chú được giữ nguyên.')
+        : failure('unknown', 'Chưa xác định được kết quả của lần lưu trước. Hãy thử lại sau khi ghi chú được lưu.')
+    }
+    if (record.status === 'conflict') {
+      return failure('conflict', 'Ghi chú đã thay đổi ở nơi khác. Ghi chú và bản nháp được giữ nguyên.', record.conflictSnapshot ?? undefined)
+    }
+    if (record.status === 'remote_deleted') return failure('not_found', 'Không tìm thấy ghi chú. Bản nháp được giữ nguyên.')
+    return null
+  }
+
   async function performDelete(record: NoteDraftRecord, noteId: string, ownerIdAtStart: number, authGenerationAtStart: number): Promise<NoteDeleteOutcome> {
     // The pending autosave is cancelled; a save or move already on the wire settles first,
     // so the delete carries the versions the server acknowledged last.
     clearTimer(record)
     await Promise.allSettled([inFlight.get(record.localId), moves.get(record.localId)])
+    const unsettled = await settlePendingSave(record, authGenerationAtStart)
+    if (unsettled) return unsettled
 
     const blocked = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
     if (blocked) return blocked
@@ -1478,11 +1563,11 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
 
   /**
    * Permanently deletes a saved note after the owner confirmed it. The note's
-   * pending autosave is cancelled and an in-flight save or move settles first,
-   * then the acknowledged content_version and membership_version are sent. The
-   * draft and the cached rows are dropped only after the server acknowledged
-   * the delete; on any failure the note and its draft stay, and its autosave
-   * resumes.
+   * pending autosave is cancelled, an in-flight save or move settles first and
+   * a save without an answer is repeated once, then the acknowledged
+   * content_version and membership_version are sent. The draft and the cached
+   * rows are dropped only after the server acknowledged the delete; on any
+   * failure the note and its draft stay, and its autosave resumes.
    */
   function deleteNote(draftId: string): Promise<NoteDeleteOutcome> {
     const record = getDraft(draftId)
@@ -1672,22 +1757,45 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     return true
   }
 
-  /** Saves each draft the fence held, once, when the fence is released in the epoch the draft was typed in. */
-  function resumeHeldDrafts(dataEpoch: number): void {
+  /** Saves a draft the fence held, once, when it still belongs to this session and to the epoch it was typed in. */
+  function resumeHeldDraft(record: NoteDraftRecord, dataEpoch: number): void {
+    heldByFence.delete(record.localId)
     const ownerId = sessionOwnerId()
+    if (ownerId === null || record.ownerId !== ownerId || record.dataEpoch !== dataEpoch) return
+    if (record.status === 'quarantined' || record.requiresReconciliation) return
+    record.error = null
+    void save(record.noteId ?? record.clientId!)
+  }
+
+  /** The fence was seen closed and is released: every held draft is saved. */
+  function resumeHeldDrafts(dataEpoch: number): void {
     for (const record of Object.values(drafts.value)) {
-      if (!heldByFence.has(record.localId)) continue
-      heldByFence.delete(record.localId)
-      if (ownerId === null || record.ownerId !== ownerId || record.dataEpoch !== dataEpoch) continue
-      if (record.status === 'quarantined' || record.requiresReconciliation) continue
-      record.error = null
-      void save(record.noteId ?? record.clientId!)
+      if (heldByFence.has(record.localId)) resumeHeldDraft(record, dataEpoch)
     }
     heldByFence.clear()
   }
 
+  /**
+   * A sync found writes open. A save the fence refused is sent again, also when
+   * this client never saw the lock, but only if the account was asked after the
+   * refusal, and only once per command.
+   */
+  function resumeAfterReconcile(dataEpoch: number, sequence: number): void {
+    for (const record of Object.values(drafts.value)) {
+      const heldAt = heldByFence.get(record.localId)
+      if (heldAt === undefined || sequence <= heldAt) continue
+      const commandId = record.pendingCommand?.request.command_id
+      if (commandId !== undefined) {
+        if (resentAfterFence.has(commandId)) continue
+        resentAfterFence.add(commandId)
+      }
+      resumeHeldDraft(record, dataEpoch)
+    }
+  }
+
   sync.onDataEpochChange(quarantineEpoch)
   sync.onWritesResumed(resumeHeldDrafts)
+  sync.onReconciledOpen(resumeAfterReconcile)
 
   watch(() => account.context, (context) => {
     if (context) contextGeneration.value = auth.generation
@@ -1704,6 +1812,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     moves.clear()
     deletes.clear()
     heldByFence.clear()
+    resentAfterFence.clear()
     reconciledDrafts.clear()
 
     if (reason === 'session_expired') {
@@ -1754,6 +1863,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     save,
     flush,
     flushAll,
+    saveToNotebook,
+    hasUnsavedNewNotes,
     discardDraft,
     resolveConflict,
     discardRemoteDeleted,

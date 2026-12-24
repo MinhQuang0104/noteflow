@@ -2586,6 +2586,138 @@ test('a newer saved version arriving while a word is composed on a clean draft e
   view.wrapper.unmount()
 })
 
+/** Note A is open with LOCAL_BODY typed and its first save refused as `failure` says. */
+async function setupRefusedSave(failure: () => Error) {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockRejectedValueOnce(failure())
+  updateSpy.mockImplementation(async (_id, request) => ({
+    note: { ...noteA, title: request.title, body: request.body, row_version: 2, content_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  }))
+  const view = await mountWorkspace()
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue(LOCAL_BODY)
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+  return { ...view, find, updateSpy }
+}
+
+test('Story 7.6: "Thử lại" after a network error repeats the identical request once', async () => {
+  const view = await setupRefusedSave(() => new TypeError('Failed to fetch'))
+  expect(view.updateSpy).toHaveBeenCalledTimes(1)
+  expect(view.find('note-save-retry').text()).toBe('Thử lại')
+
+  await view.click('note-save-retry')
+
+  expect(view.updateSpy).toHaveBeenCalledTimes(2)
+  expect(view.updateSpy.mock.calls[1]).toEqual(view.updateSpy.mock.calls[0])
+  expect(view.find('note-save-retry').exists()).toBe(false)
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+  view.wrapper.unmount()
+})
+
+test('Story 7.6: "Thử lại" of a blocked draft saves the latest text with one request', async () => {
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Ứng dụng đang ở trạng thái ẩn.' })
+  const view = await setupRefusedSave(() => new Error('unused'))
+  view.updateSpy.mockReset()
+  view.updateSpy.mockResolvedValue({
+    note: { ...noteA, body: LOCAL_BODY, row_version: 2, content_version: 2 }, account_revision: 2, data_epoch: 1,
+  })
+  expect(view.find('note-save-error').text()).toContain('Ứng dụng đang ở trạng thái ẩn.')
+
+  await view.click('note-save-retry')
+
+  expect(view.updateSpy).toHaveBeenCalledExactlyOnceWith(noteA.id, expect.objectContaining({ body: LOCAL_BODY, base_version: 1 }))
+  expect(view.find('note-save-error').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.6: a conflict, a validation error and a remote-deleted draft offer no "Thử lại"', async () => {
+  const refusals = [
+    [versionConflict(savedSnapshot), 'note-conflict-notice'],
+    [new notesApi.NoteApiError('Dữ liệu không hợp lệ.', 422, undefined, { message: 'Dữ liệu không hợp lệ.', errors: { title: ['Quá dài.'] } }), 'note-save-error'],
+    [new notesApi.NoteApiError('Không tìm thấy ghi chú.', 404), 'note-remote-deleted-notice'],
+  ] as const
+  for (const [refusal, shown] of refusals) {
+    const view = await setupRefusedSave(() => refusal)
+    expect(view.find(shown).exists()).toBe(true)
+    expect(view.find('note-save-retry').exists()).toBe(false)
+    expect(view.find('note-save-to-default').exists()).toBe(false)
+    view.wrapper.unmount()
+    useNoteDraftsStore().reset()
+    queryClient.clear()
+  }
+})
+
+/** A new note in the regular notebook whose create finds the notebook deleted on another device. */
+async function setupNotebookGone() {
+  useNoteDraftsStore().setQueryClient(queryClient)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const createSpy = vi.spyOn(notesApi, 'createNote').mockRejectedValueOnce(new notesApi.NoteApiError('Not found', 404))
+  const view = await mountWorkspace(`/notes?notebook=${regularNotebook.id}`)
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Ý tưởng mới')
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook] })
+  useNoteDraftsStore().flushAll()
+  await flushPromises()
+  await settleReloads()
+  return { ...view, find, createSpy }
+}
+
+test('Story 7.6: a new note whose notebook is gone stays open in the default notebook and is saved there on request', async () => {
+  const view = await setupNotebookGone()
+
+  expect(view.createSpy).toHaveBeenCalledTimes(1)
+  expect(view.find(`notebook-item-${regularNotebook.id}`).exists()).toBe(false)
+  expect(view.find('selected-notebook-title').text()).toBe(defaultNotebook.name)
+  expect(view.find('note-save-error').text()).toContain('Cuốn vở của ghi chú này đã bị xóa.')
+  expect(view.find('note-save-retry').exists()).toBe(false)
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Ý tưởng mới, bản cuối')
+  // Another note is opened: the draft stays reachable from the default list.
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.createSpy).toHaveBeenCalledTimes(1)
+  await view.click('pending-note-item')
+  expect(view.body().value).toBe('Ý tưởng mới, bản cuối')
+
+  view.createSpy.mockResolvedValueOnce({
+    note: { ...serverNote('note-new', '', 'Ý tưởng mới, bản cuối'), notebook_id: defaultNotebook.id }, account_revision: 2, data_epoch: 1,
+  })
+  expect(view.find('note-save-to-default').text()).toBe('Lưu vào vở mặc định')
+  await view.click('note-save-to-default')
+
+  expect(view.createSpy).toHaveBeenCalledTimes(2)
+  const [refused, saved] = view.createSpy.mock.calls.map(([request]) => request)
+  expect(saved).toMatchObject({ notebook_id: defaultNotebook.id, body: 'Ý tưởng mới, bản cuối' })
+  expect(saved!.command_id).not.toBe(refused!.command_id)
+  expect(view.find('note-save-error').exists()).toBe(false)
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+  view.wrapper.unmount()
+})
+
+test('Story 7.6: a notebook with a new note that this device has not saved is not deleted', async () => {
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const deleteSpy = vi.spyOn(notebooksApi, 'deleteNotebook')
+  const view = await mountWorkspace(`/notes?notebook=${regularNotebook.id}`)
+  const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+  await view.click('create-note-button')
+
+  // The dialog was opened while the note was still blank: the confirmation checks again.
+  await view.click(`delete-notebook-button-${regularNotebook.id}`)
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Chưa lưu')
+  await view.click('confirm-dialog-confirm')
+  expect(find(`delete-error-${regularNotebook.id}`).text()).toContain('ghi chú mới chưa lưu')
+  expect(deleteSpy).not.toHaveBeenCalled()
+
+  await view.click(`delete-notebook-button-${regularNotebook.id}`)
+  expect(find(`delete-error-${regularNotebook.id}`).text()).toContain('ghi chú mới chưa lưu')
+  expect(view.wrapper.find('dialog[open]').exists()).toBe(false)
+  expect(deleteSpy).not.toHaveBeenCalled()
+  view.wrapper.unmount()
+})
+
 test('a dirty draft held by the write fence shows "Chưa lưu" with its reason, and a new blank note shows no status', async () => {
   const updateSpy = vi.spyOn(notesApi, 'updateNote')
   const view = await mountWorkspace()
