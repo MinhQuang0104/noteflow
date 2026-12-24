@@ -1,7 +1,7 @@
 ---
 story_id: "7.2"
 title: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.2: Giữ chữ đang gõ và hiện đúng trạng thái chưa lưu
@@ -62,3 +62,47 @@ As a chủ tài khoản, I want chữ đang ghép dở được giữ trong bả
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 - ux: docs/ux/ux-spec.md#10-loading-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-2/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-2/A-verification.json (sha256:9597d7ecafb8d73bab65ef4d82cc9c18aca0599ef6c729bc99784e4a535bde2e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-2/A-verification.json (sha256:9597d7ecafb8d73bab65ef4d82cc9c18aca0599ef6c729bc99784e4a535bde2e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-2/A-verification.json (sha256:9597d7ecafb8d73bab65ef4d82cc9c18aca0599ef6c729bc99784e4a535bde2e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-2/A-verification.json (sha256:9597d7ecafb8d73bab65ef4d82cc9c18aca0599ef6c729bc99784e4a535bde2e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** người dùng đang ghép từ bằng bàn phím IME trong ghi chú hoặc nhật ký **When** nội dung ô nhập đổi mà từ chưa kết thúc **Then** bản nháp có đủ chữ đang thấy và không báo đã lưu cho chữ chưa được server xác nhận.
+- Evidenced behavior: **Given** người dùng đang ghép từ trên bản nháp sạch **When** bản sửa từ thiết bị khác về trước khi từ kết thúc **Then** bản nháp giữ gốc phiên bản cũ và lần lưu cho chọn xung đột thay vì ghi đè bản từ xa.
+- Evidenced behavior: **Given** ghi chú có thay đổi chưa gửi hoặc đang bị khóa ghi giữ lại **When** người dùng nhìn editor **Then** editor hiện Chưa lưu và lý do đang giữ nếu có.
+- Evidenced behavior: **Given** nhật ký có thay đổi chưa lưu, kể cả sau khi rời đi rồi quay lại **When** người dùng nhìn editor nhật ký **Then** editor hiện Chưa lưu thay đổi, không dùng màu của trạng thái thành công.
+
+### File List
+
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/backup-restore.spec.ts
+- tests/e2e/note-autosave.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

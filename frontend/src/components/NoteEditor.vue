@@ -59,6 +59,18 @@ const body = computed({
   set: (value: string) => drafts.editDraft(props.draftId, { body: value }),
 })
 
+/**
+ * v-model holds a field back while an IME composes a word, so each input event
+ * also passes what the field shows to the draft. v-model stays for its guard
+ * against rewriting the field during composition.
+ */
+function onFieldInput(field: 'title' | 'body', event: Event): void {
+  const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value
+  if (field === 'title') title.value = value
+  else body.value = value
+  rememberView()
+}
+
 const isSaved = computed(() => draft.value?.status === 'saved' && draft.value.acknowledgedNote !== null)
 
 /** A whole-note conflict: the draft and the saved snapshot are kept for the owner to choose. */
@@ -74,6 +86,19 @@ const saveError = computed(() => {
   if (isConflict.value || isRemoteDeleted.value) return null
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
 })
+
+/** Text the server has not acknowledged; a conflict, quarantine or remote delete has its own notice. */
+const isUnsaved = computed(() => {
+  const record = draft.value
+  if (!record || record.status === 'saving' || record.status === 'quarantined') return false
+  if (isConflict.value || isRemoteDeleted.value) return false
+  return drafts.isDirty(props.draftId)
+})
+
+/** Why a dirty draft is held, such as by the write fence; a failed or blocked save shows it in the error. */
+const unsavedReason = computed(() =>
+  isUnsaved.value && saveError.value === null ? draft.value?.error?.message ?? null : null,
+)
 
 /** Only a note the server has created can be moved or deleted. */
 const canManage = computed(() =>
@@ -264,6 +289,13 @@ onMounted(() => {
           Đang lưu…
         </span>
         <span
+          v-else-if="isUnsaved"
+          data-testid="note-save-status"
+          class="font-medium text-amber-700"
+        >
+          Chưa lưu
+        </span>
+        <span
           v-else-if="isSaved"
           data-testid="note-save-status"
           class="font-medium text-emerald-600"
@@ -325,6 +357,14 @@ onMounted(() => {
     >
       {{ saveError }}
     </div>
+
+    <p
+      v-if="unsavedReason"
+      data-testid="note-unsaved-reason"
+      class="rounded-md bg-amber-50 p-2 text-xs text-amber-800"
+    >
+      {{ unsavedReason }}
+    </p>
 
     <!-- Whole-note conflict: nothing is merged; the owner opens the dialog to choose. -->
     <div
@@ -423,7 +463,7 @@ onMounted(() => {
         :readonly="isRemoteDeleted"
         data-testid="note-title-input"
         class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        @input="rememberView"
+        @input="onFieldInput('title', $event)"
         @keyup="rememberView"
         @mouseup="rememberView"
         @select="rememberView"
@@ -444,7 +484,7 @@ onMounted(() => {
         :readonly="isRemoteDeleted"
         data-testid="note-body-input"
         class="w-full flex-1 min-h-[300px] resize-y rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        @input="rememberView"
+        @input="onFieldInput('body', $event)"
         @keyup="rememberView"
         @mouseup="rememberView"
         @select="rememberView"
