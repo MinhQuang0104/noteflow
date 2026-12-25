@@ -1,7 +1,7 @@
 ---
 story_id: "7.11"
 title: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.11: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
