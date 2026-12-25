@@ -20,9 +20,9 @@
     "tests/e2e/note-search.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/NotesView.vue": "f94cf253b02936355baead2f1c377853ae97510a",
+    "frontend/src/views/NotesView.vue": "80e10455c011c732c50bddf0038f9fae78389d67",
     "frontend/src/router/index.ts": "b94bee6ca125040ec8352c91d8b67ccf71b9939f",
-    "frontend/src/views/__tests__/notes.spec.ts": "9bb45d8740e29210508694c79657e2d70a4c8e8f",
+    "frontend/src/views/__tests__/notes.spec.ts": "f849496afe67737b325775970a5f33008a55d7af",
     "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
     "tests/e2e/notebooks.spec.ts": "80b465deb641ce317a9c27453c4103c84f790225",
     "tests/e2e/helpers/db-helper.php": "f5071c321d1c622f4f6eb0fd8c82ea96bc312bbf",

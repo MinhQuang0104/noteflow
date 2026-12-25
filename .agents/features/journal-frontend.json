@@ -18,14 +18,14 @@
     "frontend/src/api/schema.generated.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/ChallengeJournalEditor.vue": "4b623f44c9eda5c75c1b21cd9d02720016b795fc",
-    "frontend/src/views/ChallengesView.vue": "9aa956659c640596c1f2c04368b6d2b15ce1c4d3",
+    "frontend/src/components/ChallengeJournalEditor.vue": "87cbf3a040bd3d37fb87742c56416a66a554e64f",
+    "frontend/src/views/ChallengesView.vue": "b33d5691cf229bbceffb9c61040b473826882cbe",
     "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
-    "frontend/src/views/__tests__/journal.spec.ts": "9637bbe33bbbf20293f0b2fa39e497ecf58c10fd",
+    "frontend/src/views/__tests__/journal.spec.ts": "30e6dddf60fe79efc310f6943397be883b1e9cea",
     "frontend/src/api/__tests__/challenges.spec.ts": "f1d30d9040dd1f120e89b918d6aa2c28ab876592",
     "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/sync.ts": "bbe38df68f8a53813806bfce161568212c0cca4a",
+    "frontend/src/stores/sync.ts": "089b0fefe1d104f7b19aa300ba0c9a5573ffbe22",
     "contracts/openapi.yaml": "bb2bf0d5fb1a5861ae5d7eba9454451f0837f768",
     "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8"
   }
