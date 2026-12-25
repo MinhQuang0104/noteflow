@@ -182,6 +182,52 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
     await expect(page.getByTestId('restore-status-banner')).toHaveCount(0)
   })
 
+  test('Back after a finished restore, then a second file: its own summary and warning show before anything is sent', async ({ page, isMobile }) => {
+    seed('seed-note', ORIGINAL, 'Nội dung gốc', '5')
+    await loginAsOwner(page)
+    await openSettings(page)
+    const firstBackup = await exportBackupText(page)
+    seed('seed-note', EXTRA, 'Nội dung thêm', '1')
+    // The first export is over once the button is free again, so this is a second download.
+    const secondBackup = await exportBackupText(page)
+
+    // Settings is entered inside the app, so Back leaves the screen without a page load.
+    await page.goto('/today')
+    // The links show before the first navigation ends; a click that early replaces the /today entry.
+    await expect(page.getByRole('heading', { name: 'Challenge hôm nay' })).toBeVisible()
+    if (isMobile) await page.getByRole('button', { name: 'Mở điều hướng' }).click()
+    await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Cài đặt' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+
+    const posts: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && IMPORT_POST.test(request.url())) posts.push(request.url())
+    })
+    const dialog = await chooseBackup(page, firstBackup)
+    await expect(dialog.getByTestId('backup-import-count-notes')).toHaveText('1')
+    await dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+    await expect(dialog).toContainText('Đã khôi phục dữ liệu')
+    await expect(page.getByTestId('restore-status-banner')).toHaveCount(0)
+
+    await page.goBack()
+    await expect(page).toHaveURL(/\/today$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: 'Nhập bản sao lưu' })).toBeVisible()
+
+    const second = await chooseBackup(page, secondBackup)
+    await expect(second.getByTestId('backup-import-count-notes')).toHaveText('2')
+    await expect(second.getByTestId('backup-import-warning')).toContainText('thay toàn bộ dữ liệu hiện tại')
+    await expect(second.getByTestId('backup-import-success')).toHaveCount(0)
+    expect(posts).toHaveLength(1)
+    expect(noteTitles()).toEqual([ORIGINAL])
+
+    await second.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+    await expect(second).toContainText('Đã khôi phục dữ liệu')
+    await expect.poll(() => noteTitles().length).toBe(2)
+    expect(posts).toHaveLength(2)
+  })
+
   test('a failed restore keeps the data, then "Thử lại" restores once the cause is gone', async ({ page }) => {
     seed('seed-note', ORIGINAL, 'Nội dung gốc', '5')
     await loginAsOwner(page)

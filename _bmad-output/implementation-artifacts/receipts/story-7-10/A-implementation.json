@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "7.10",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "7e9e52121815c71af46bf52e5250c940d5a3c2a0",
+  "baseline_commit": "a845281abdd5c591c9f633f47050f179e4ee1c1b",
+  "subject_digest": "sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4",
+  "created_from_head": "7e9e52121815c71af46bf52e5250c940d5a3c2a0",
+  "changed_paths_sha256": "sha256:47dc295e14235b6164f51983a9734b540f114044f53ae5400fcfc75dc51a86c5",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-10, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-10, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-10, Windows 11; 45 files, 1089 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Story worktree story-7-10, Windows 11; Compose mode, full suite passed before the checkpoint, including Back after a finished restore and a second file on laptop and phone; an earlier run failed only that new test on laptop because it clicked before the first navigation ended, and the test now waits for Today"
+    }
+  ]
+}

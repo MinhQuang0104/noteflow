@@ -429,9 +429,10 @@ async function readImportResponse(response: Response, operationId: string): Prom
  * connection drops or the answer does not say what happened, it rejects with
  * reason unknown_outcome, never as failed: read the result with
  * getBackupImport(operationId), or resend the same request, which replays the
- * same operation instead of restoring twice.
+ * same operation instead of restoring twice. Aborting signal stops the upload;
+ * the server may already hold the file, so that is an unknown outcome as well.
  */
-export async function importBackup(request: BackupImportRequest): Promise<BackupImportOperation> {
+export async function importBackup(request: BackupImportRequest, signal?: AbortSignal): Promise<BackupImportOperation> {
   const { operationId, dataEpoch, fingerprint, file } = request
   if (file.size > BACKUP_IMPORT_MAX_BYTES) {
     throw new BackupImportError(`Tệp sao lưu lớn hơn 5 MB nên không thể khôi phục. ${unchanged}`, 'backup_too_large', null, operationId)
@@ -457,6 +458,7 @@ export async function importBackup(request: BackupImportRequest): Promise<Backup
       credentials: 'same-origin',
       headers,
       body: file,
+      ...(signal ? { signal } : {}),
     })
   } catch {
     throw new BackupImportError(unknownOutcomeMessage, 'unknown_outcome', null, operationId)

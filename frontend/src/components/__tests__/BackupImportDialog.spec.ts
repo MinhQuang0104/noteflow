@@ -82,6 +82,16 @@ test('shows the export time in the account timezone and the timezone', () => {
   expect(wrapper.get('[data-testid="backup-import-timezone"]').text()).toBe('Asia/Ho_Chi_Minh')
 })
 
+test('shows the timezone of the file when it differs from the account, and the export time in the account timezone', () => {
+  const wrapper = mount(BackupImportDialog, {
+    props: { summary: { ...summary, timezone: 'Europe/Paris' }, fileName: 'paris.json', file: backupBlob },
+    attachTo: document.body,
+  })
+
+  expect(wrapper.get('[data-testid="backup-import-timezone"]').text()).toBe('Europe/Paris')
+  expect(wrapper.get('[data-testid="backup-import-exported-at"]').text()).toContain('03:30:00')
+})
+
 test('shows the counts of notebooks, notes, challenges, Done days, journals and events, each labelled', () => {
   const { wrapper } = mountDialog()
 
@@ -270,6 +280,18 @@ describe('restore confirmation', () => {
     await wrapper.get('[data-testid="backup-import-close"]').trigger('click')
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(useBackupImportStore().status).toBe('idle')
+  })
+
+  test('a dialog opened with another file never shows the result of an earlier import', async () => {
+    vi.spyOn(backupApi, 'importBackup').mockImplementation(async (request) => operation('succeeded', request.operationId))
+    await useBackupImportStore().confirm({ file: new Blob(['other']), fingerprint: 'd'.repeat(64) })
+    expect(useBackupImportStore().status).toBe('succeeded')
+
+    const { wrapper } = mountDialog()
+
+    expect(wrapper.get('[data-testid="backup-import-dialog"]').attributes('data-phase')).toBe('review')
+    expect(wrapper.find('[data-testid="backup-import-success"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="backup-import-warning"]').exists()).toBe(true)
   })
 
   test('a failure says the previous data is kept and "Thử lại" sends a new import', async () => {

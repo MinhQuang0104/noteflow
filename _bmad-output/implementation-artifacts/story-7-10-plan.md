@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:7d04aa04a44bf9b33256c39ca95bc39edfea315fb80a0ba1f358594fe460d38d
 sprint_key: 7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, destructive]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5]
     depends_on: []
     executor: lead
@@ -44,10 +44,70 @@ slices:
       - BackupExportPanel.spec.ts proves the warning for a file one byte over the limit, no warning at the limit, and that the file is saved in both cases
       - BackupImportDialog.spec.ts proves the timezone of the file is shown when it differs from the account
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with Back after a finished restore and a second file
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: a845281abdd5c591c9f633f47050f179e4ee1c1b
+        checkpoint_commit: 7e9e52121815c71af46bf52e5250c940d5a3c2a0
+        subject_digest: sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4
+        changed_paths_sha256: sha256:47dc295e14235b6164f51983a9734b540f114044f53ae5400fcfc75dc51a86c5
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation.json
+            digest: sha256:502fe560746ad58e0c775c0020dd9e52465dca9d643d5915fea84d65eea6984b
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-review-attempt-2.json
+    baseline_commit: f06fe162a2c8ca8c9631d53c2602846d63d5f289
+    checkpoint_commit: fbda55cda88a7d98dd09e7822ab6ed37d2312f28
+    subject_digest: sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4
+    changed_paths_sha256: sha256:5265c6cb1f178b3fe3ec8ec191e9c408c55f098b421fa5422ba4b3147cbb5489
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation-attempt-2.json
+        digest: sha256:1a7e83d367bbcca4539713cf9cde54c11d41dd91af8e0dedf6d6de6ed7e5a399
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json
+        digest: sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-review-attempt-2.json
+        digest: sha256:cb7b3694387bb56ade5c9f467c057867cb7d023674d0582cb3421b55e0850989
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the MEDIUM slice, 2 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: fbda55cda88a7d98dd09e7822ab6ed37d2312f28
+      risk_context_digest: sha256:e13d51f379e9168fae53af5ed1696f69a6982dcd6da8550b1006f0c6e17ce8f1
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-10/finalization.json
+  receipt_digest: sha256:95c24f6abddd3e5c274a2df030f1a11607604b246ea5cdc10ec9bb5b8d48dff7
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:5f9e9d19ddb4053c0fdfe2b8d23f1bf11f50d4017cfb3fc49f53108b30d3c805
+  implementation_commit_set_digest: sha256:3f974fde54f1bd526c5d052a1f657a083055721be1d53289ecb5e9201ab58f66
+  final_scoped_tree_digest: sha256:b9f972187db94bd380263566ce032dea3809700f70c67086d2ff9ba9843144a2
+  prepared_from_head: 41afacd4fcfd76da3f3e71d2084659e502f75b2b
+human_approval: null
 next_action:
-  kind: start_story
+  kind: complete_story
   target: story
 ---
 

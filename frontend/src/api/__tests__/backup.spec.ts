@@ -416,6 +416,22 @@ describe('importBackup', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
   })
 
+  test('aborting the signal stops the upload itself and leaves the outcome unknown', async () => {
+    const fetchSpy = vi.fn<typeof fetch>().mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+    }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const controller = new AbortController()
+
+    const sending = importBackup({ operationId, dataEpoch: 3, fingerprint, file: new Blob([fileText]) }, controller.signal)
+    expect(fetchSpy.mock.calls[0]![1]?.signal).toBe(controller.signal)
+    controller.abort()
+
+    const error = await expectImportRejection(sending, 'unknown_outcome')
+    expect(error.outcomeUnknown).toBe(true)
+    expect(error.operationId).toBe(operationId)
+  })
+
   test('returns a failed operation as a result, not as an error', async () => {
     stubFetch(jsonResponse(importOperation({ status: 'failed', error_code: 'restore_failed', data_epoch: 3, account_revision: 7 }), 200))
 
