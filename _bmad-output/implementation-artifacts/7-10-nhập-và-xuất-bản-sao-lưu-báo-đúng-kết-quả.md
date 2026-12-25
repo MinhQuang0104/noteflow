@@ -1,7 +1,7 @@
 ---
 story_id: "7.10"
 title: Nhập và xuất bản sao lưu báo đúng kết quả
-status: in-progress
+status: review
 ---
 
 # Story 7.10: Nhập và xuất bản sao lưu báo đúng kết quả
@@ -62,3 +62,56 @@ As a chủ tài khoản, I want màn hình sao lưu luôn nói đúng về đún
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-9--atomic-backup-restore-with-a-dataset-epoch-proposed
 - ux: docs/ux/ux-spec.md#pf-10-xuất-và-nhập-bản-sao-lưu
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-10/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json (sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json (sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json (sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json (sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json (sha256:8994e42c3740d045ad4b483600d43f5432bc2f40fcfce5045f8b5f36e844ea33)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** một lần khôi phục đã có kết quả và người dùng rời màn hình **When** người dùng quay lại và chọn tệp khác **Then** dialog hiện thông tin và cảnh báo của tệp mới, không phải kết quả cũ.
+- Evidenced behavior: **Given** một lần khôi phục đang chạy hoặc chưa rõ kết quả **When** người dùng mở lại màn hình **Then** client hiện trạng thái đó và không cho chọn tệp khác.
+- Evidenced behavior: **Given** tệp đang tải lên quá thời gian chờ **When** client ngừng chờ **Then** yêu cầu tải lên bị hủy thật, để server không nhận nó sau khi client đã báo không thay đổi.
+- Evidenced behavior: **Given** bản sao vừa xuất lớn hơn giới hạn nhập 5 MB **When** tệp được lưu **Then** client vẫn giao tệp và cảnh báo rõ rằng NoteFlow hiện không nhập lại được tệp này.
+- Evidenced behavior: **Given** tệp sao lưu có múi giờ của nó **When** dialog xác nhận hiện thông tin **Then** múi giờ hiện ra là của tệp.
+
+### File List
+
+- frontend/src/api/__tests__/backup.spec.ts
+- frontend/src/api/backup.ts
+- frontend/src/components/BackupExportPanel.vue
+- frontend/src/components/BackupImportDialog.vue
+- frontend/src/components/BackupImportPanel.vue
+- frontend/src/components/__tests__/BackupExportPanel.spec.ts
+- frontend/src/components/__tests__/BackupImportDialog.spec.ts
+- frontend/src/components/__tests__/BackupImportPanel.spec.ts
+- frontend/src/stores/__tests__/backupImport.spec.ts
+- frontend/src/stores/backupImport.ts
+- tests/e2e/backup-restore.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
