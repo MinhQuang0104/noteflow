@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [concurrency, shared_boundary]
     scope:
-      paths: [frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/views/__tests__/today.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, tests/e2e/note-conflict.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/cross-device-sync.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/events.spec.ts]
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/views/__tests__/today.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, tests/e2e/note-conflict.spec.ts, tests/e2e/calendar-done.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/cross-device-sync.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/events.spec.ts]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -73,3 +73,8 @@ part of the trial.
 
 Lead decision, confirmed by the owner on 2026-12-25: when the open note is
 deleted or moved on another device, no other note opens by itself. A notice says why.
+
+Plan maintenance 2 (2026-12-25) adds tests/e2e/calendar-done.spec.ts. Its Story 7.1 AC-4
+test waits for a poll to reload a day that is not shown, which T-2 ends on purpose. Only the
+moment of the reload may change in that test. It must still prove that both days list exactly
+their own Done challenges after the owner goes back to the first day.
