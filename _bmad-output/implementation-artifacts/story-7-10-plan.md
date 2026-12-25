@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, destructive]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5]
     depends_on: []
     executor: lead
@@ -44,18 +44,30 @@ slices:
       - BackupExportPanel.spec.ts proves the warning for a file one byte over the limit, no warning at the limit, and that the file is saved in both cases
       - BackupImportDialog.spec.ts proves the timezone of the file is shown when it differs from the account
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with Back after a finished restore and a second file
-    baseline_commit: a845281abdd5c591c9f633f47050f179e4ee1c1b
-    checkpoint_commit: 7e9e52121815c71af46bf52e5250c940d5a3c2a0
-    subject_digest: sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4
-    changed_paths_sha256: sha256:47dc295e14235b6164f51983a9734b540f114044f53ae5400fcfc75dc51a86c5
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation.json
-        digest: sha256:502fe560746ad58e0c775c0020dd9e52465dca9d643d5915fea84d65eea6984b
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: a845281abdd5c591c9f633f47050f179e4ee1c1b
+        checkpoint_commit: 7e9e52121815c71af46bf52e5250c940d5a3c2a0
+        subject_digest: sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4
+        changed_paths_sha256: sha256:47dc295e14235b6164f51983a9734b540f114044f53ae5400fcfc75dc51a86c5
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation.json
+            digest: sha256:502fe560746ad58e0c775c0020dd9e52465dca9d643d5915fea84d65eea6984b
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-10/A-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
