@@ -16,7 +16,7 @@ import type {
 import { queryClient as defaultQueryClient } from '../queryClient'
 import { useAccountStore } from './account'
 import { useAuthStore, type PrivateStateResetReason } from './auth'
-import { useSyncStore } from './sync'
+import { editCachedList, restartQueries, useSyncStore } from './sync'
 
 /** Autosave runs this long after the last edit of a note (Epic AC, AD-7). */
 export const NOTE_SAVE_DELAY_MS = 800
@@ -532,7 +532,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     stampMembership(record)
     removeFromNoteList(source, note.id)
     placeInNoteList(note)
-    void currentQueryClient.invalidateQueries({ queryKey: ['notebooks'] })
+    void restartQueries(currentQueryClient, { queryKey: ['notebooks'], exact: true })
   }
 
   /**
@@ -910,7 +910,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.pendingCommand = null
       record.error = { kind: 'notebook_gone', message: 'Cuốn vở của ghi chú này đã bị xóa.' }
       record.status = 'error'
-      void currentQueryClient.invalidateQueries({ queryKey: ['notebooks'] })
+      void restartQueries(currentQueryClient, { queryKey: ['notebooks'], exact: true })
       return
     }
 
@@ -965,6 +965,17 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     record.conflictSnapshot = null
     record.error = null
     record.status = settledStatus(record)
+    if (pending.kind === 'create') listCreatedNote(note)
+  }
+
+  /** The lists show a created note, whichever view is on screen; the count is then read from the server again. */
+  function listCreatedNote(note: Note): void {
+    const listed = currentQueryClient.getQueryData<NoteListResult>(['notes', note.notebook_id])
+    // A list that already holds the note was read after the create, as were the counts.
+    const counted = listed?.notes.some((n) => n.id === note.id) ?? false
+    placeInNoteList(note)
+    if (!counted) adjustNoteCounts({ [note.notebook_id]: 1 })
+    void restartQueries(currentQueryClient, { queryKey: ['notebooks'], exact: true })
   }
 
   /**
@@ -1312,35 +1323,29 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       account.context?.data_epoch === dataEpoch
   }
 
-  function adjustNoteCount(notebookId: string, delta: number): void {
-    currentQueryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-      if (!old) return old
-      return {
-        notebooks: old.notebooks.map((nb) =>
-          nb.id === notebookId ? { ...nb, note_count: Math.max(0, nb.note_count + delta) } : nb,
-        ),
-      }
-    })
+  /** Changes the cached note count of each named notebook by its delta. */
+  function adjustNoteCounts(deltas: Record<string, number>): void {
+    editCachedList<NotebookListResult>(currentQueryClient, ['notebooks'], (old) => ({
+      notebooks: old.notebooks.map((nb) => {
+        const delta = deltas[nb.id]
+        return delta ? { ...nb, note_count: Math.max(0, nb.note_count + delta) } : nb
+      }),
+    }))
   }
 
   function removeFromNoteList(notebookId: string, noteId: string): void {
-    const key = ['notes', notebookId]
-    const cached = currentQueryClient.getQueryData<NoteListResult>(key)
-    if (cached?.notes.some((n) => n.id === noteId)) {
-      currentQueryClient.setQueryData<NoteListResult>(key, { notes: cached.notes.filter((n) => n.id !== noteId) })
-    }
+    editCachedList<NoteListResult>(currentQueryClient, ['notes', notebookId], (old) =>
+      old.notes.some((n) => n.id === noteId) ? { notes: old.notes.filter((n) => n.id !== noteId) } : old,
+    )
   }
 
   /** Puts a note at the top of its notebook's list when that list is loaded and holds no row as new. */
   function placeInNoteList(note: Note): void {
-    const key = ['notes', note.notebook_id]
-    const cached = currentQueryClient.getQueryData<NoteListResult>(key)
-    const listed = cached?.notes.find((n) => n.id === note.id)
-    if (cached && (!listed || listed.row_version < note.row_version)) {
-      currentQueryClient.setQueryData<NoteListResult>(key, {
-        notes: [note, ...cached.notes.filter((n) => n.id !== note.id)],
-      })
-    }
+    editCachedList<NoteListResult>(currentQueryClient, ['notes', note.notebook_id], (old) => {
+      const listed = old.notes.find((n) => n.id === note.id)
+      if (listed && listed.row_version >= note.row_version) return old
+      return { notes: [note, ...old.notes.filter((n) => n.id !== note.id)] }
+    })
   }
 
   /**
@@ -1378,8 +1383,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     placeInNoteList(note)
 
     if (realMove && sourceNotebookId !== note.notebook_id) {
-      adjustNoteCount(sourceNotebookId, -1)
-      adjustNoteCount(note.notebook_id, 1)
+      adjustNoteCounts({ [sourceNotebookId]: -1, [note.notebook_id]: 1 })
     }
   }
 
@@ -1479,7 +1483,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
 
     removeFromNoteList(deletion.notebook_id, deletion.deleted_note_id)
     if (record.notebookId !== deletion.notebook_id) removeFromNoteList(record.notebookId, deletion.deleted_note_id)
-    adjustNoteCount(deletion.notebook_id, -1)
+    adjustNoteCounts({ [deletion.notebook_id]: -1 })
   }
 
   /**

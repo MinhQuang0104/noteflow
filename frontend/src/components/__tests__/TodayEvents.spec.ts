@@ -187,13 +187,14 @@ test('a refetch of an earlier day still held in the cache asks for that day', as
   expect(load.mock.calls).toEqual([['2026-09-19', '2026-09-20']])
 })
 
-test('an account revision change refetches the day', async () => {
+test('Story 7.8 AC-2: a new account context with the same revision requests nothing', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
   await mountEvents()
   expect(load).toHaveBeenCalledTimes(1)
 
-  useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
+  // Every poll replaces the context; the sync store alone decides when the events are read again.
+  useAccountStore().context = { ...useAccountStore().context! }
   await flushPromises()
 
-  expect(load).toHaveBeenCalledTimes(2)
+  expect(load).toHaveBeenCalledTimes(1)
 })

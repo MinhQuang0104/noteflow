@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.8",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "aa2c2dd6c5a81dc8b1968d8ec082ab966ad4f528",
+  "checkpoint_commit": "3628048b2e85fa45b01d69397627beab989b374f",
+  "implementation_receipt_digest": "sha256:f20198b9cb73ba287335c0c0c46bfd3695341470f69b7701196f069ed009839d",
+  "rework_paths": [
+    "frontend/src/components/CalendarMonthGrid.vue",
+    "frontend/src/components/TodayEvents.vue",
+    "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+    "frontend/src/components/__tests__/TodayEvents.spec.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/__tests__/sync.spec.ts",
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/stores/sync.ts",
+    "frontend/src/views/CalendarView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/calendar.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/cross-device-sync.spec.ts",
+    "tests/e2e/note-conflict.spec.ts",
+    "tests/e2e/responsive.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": false
+  },
+  "findings": [
+    {
+      "id": "L-A-1",
+      "class": "VALID",
+      "summary": "The Plan e2e obligation (scripts/local.ps1 e2e, full suite) fails at verify of slice A: 189 passed, 2 failed. Both failures are tests/e2e/calendar-done.spec.ts:191 'Story 7.1 AC-4: the Done list of a day is still right after another device changed data while the next day was shown', on laptop and phone. The test waits for a poll to reload the list of a day that is not shown; T-2 ends that on purpose: a hidden day is only marked stale and is read when it is opened. Fix the test only, no product change. Remove the `reloaded` waitForResponse and its await. Instead, before the other device acts, count the page requests to /challenge-completions?from=<today>&to=<tomorrow>; after the other device is closed, wait for the visible proof that the poll brought the change, `await expect(badges(page, today)).toHaveCount(2, { timeout: 15_000 })` on the month grid, and expect the counted requests to be 0. Keep the last three steps unchanged: go back to today, check the selected date, and expect the Done list to be exactly 'Chạy bộ', 'Đọc sách'. A trial of exactly this change passed all 14 tests of the file on laptop and phone at 26606b67. The file is in the slice scope (Plan maintenance 2). Then run the full e2e suite (scripts/local.ps1 e2e) before the checkpoint and confirm 0 failed.",
+      "paths": [
+        "tests/e2e/calendar-done.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:7ca861c2c97fa9623399261de85fa058392eb5281affffd6fa7fc7d411bad9b8"
+}

@@ -203,11 +203,10 @@ test.describe('Story 5.3 — Challenge Done trên lịch', () => {
     await expect(page.getByTestId('calendar-selected-date')).toHaveText(shiftDate(today, 1))
     await expect(page.getByTestId('calendar-done-empty')).toBeVisible()
 
-    // The poll that brings the other device's change reloads today's cached list while tomorrow is shown.
-    const reloaded = page.waitForResponse(async (res) => {
-      if (!res.url().includes(`/challenge-completions?from=${today}&to=${shiftDate(today, 1)}`)) return false
-      const body = (await res.json()) as { items: { challenge_id: string }[] }
-      return body.items.some((entry) => entry.challenge_id === second)
+    // While tomorrow is shown, today's cached list is only marked stale: it is read again when today is opened.
+    let hiddenDayRequests = 0
+    page.on('request', (req) => {
+      if (req.url().includes(`/challenge-completions?from=${today}&to=${shiftDate(today, 1)}`)) hiddenDayRequests += 1
     })
     const otherContext = await browser.newContext({ baseURL })
     try {
@@ -220,7 +219,9 @@ test.describe('Story 5.3 — Challenge Done trên lịch', () => {
       await otherContext.close()
     }
 
-    await reloaded
+    // The month grid shows that the poll brought the change.
+    await expect(badges(page, today)).toHaveCount(2, { timeout: 15_000 })
+    expect(hiddenDayRequests).toBe(0)
     await page.getByTestId('calendar-prev-day').click()
     await expect(page.getByTestId('calendar-selected-date')).toHaveText(today)
     await expect(page.getByTestId('calendar-done-name')).toHaveText(['Chạy bộ', 'Đọc sách'])

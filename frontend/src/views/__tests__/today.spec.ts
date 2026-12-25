@@ -166,13 +166,18 @@ test('a successful event mutation invalidating the events prefix refreshes the s
   expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Mới tạo')
 })
 
-test('an account revision change refetches the events section', async () => {
+test('Story 7.8 AC-1, AC-2: a sync reads the events section again only for a higher account revision', async () => {
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(emptyRange)
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
   await mountToday()
+  expect(await sync.reconcile()).toBe(true)
+  await flushPromises()
   expect(load).toHaveBeenCalledTimes(1)
 
-  useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
+  vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 2 })
+  expect(await sync.reconcile()).toBe(true)
   await flushPromises()
 
   expect(load).toHaveBeenCalledTimes(2)

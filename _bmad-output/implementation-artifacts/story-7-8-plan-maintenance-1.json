@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "story_id": "7.8",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "today.spec.ts pins the TodayEvents revision watcher that T-3 removes; slice A scope adds this test file",
+  "before_plan_sha256": "978f9203b775db180d6bcc6b8d22663903df6fdebef4325bcc1bd7b5f305371a",
+  "after_plan_sha256": "0b99b9e14eb5af132139ff6f5e15a8ffc0068788109e9e1f78b6bb560c681cb8",
+  "paths_added": [
+    "frontend/src/views/__tests__/today.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-25T07:41:44.150Z"
+}

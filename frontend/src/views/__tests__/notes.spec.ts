@@ -67,6 +67,8 @@ beforeEach(() => {
   account.status = 'ready'
   vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
   vi.spyOn(notesApi, 'getNotebookNotes').mockResolvedValue({ notes: [] })
+  // The store keeps the lists of the view up to date.
+  useNoteDraftsStore().setQueryClient(queryClient)
 })
 
 afterEach(() => {
@@ -2134,21 +2136,158 @@ test('a list refetch without a note that has an unsaved draft leaves it editable
   view.wrapper.unmount()
 })
 
-test('a list refetch without a note that has a clean draft drops the draft silently', async () => {
-  useNoteDraftsStore().setQueryClient(queryClient)
-  const view = await mountWorkspace()
+// Story 7.8: the open note or its notebook disappears on another device.
+/** The keys the owner goes on typing reach whatever has the focus, as in a browser. */
+async function typeOn(text: string) {
+  const field = document.activeElement as HTMLElement
+  for (const key of [...text, 'Enter', ' ']) {
+    field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+      field.value += key
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    } else if (field instanceof HTMLButtonElement && (key === 'Enter' || key === ' ')) {
+      field.click()
+    }
+    field.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
+  }
+  await flushPromises()
+}
+
+async function openNoteAndFocus(narrow: boolean, url = '/notes') {
+  mockViewport(narrow)
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const createSpy = vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace(url)
+  if (narrow) {
+    await view.click(`notebook-item-${defaultNotebook.id}`)
+    await view.click(`note-item-${noteA.id}`)
+  }
+  expect(view.title().value).toBe('Ghi chú A')
+  view.body().focus()
+  expect(document.activeElement).toBe(view.body())
   const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
-  expect(useNoteDraftsStore().getDraft(noteA.id)).toBeDefined()
+  return {
+    ...view,
+    find,
+    async expectClosed(notebookName: string) {
+      const drafts = () => JSON.stringify(Object.values(useNoteDraftsStore().drafts).map(({ noteId, title, body, status }) => [noteId, title, body, status]))
+      expect(find('note-title-input').exists()).toBe(false)
+      expect(find('selected-notebook-title').text()).toBe(notebookName)
+      expect(document.activeElement).toBe(view.wrapper.get(`[aria-label="${LIST}"]`).element)
+      expect(view.hidden(LIST)).toBe(false)
+      expect(view.router.currentRoute.value.query.note).toBeUndefined()
+
+      const before = drafts()
+      await typeOn('gõ tiếp')
+      expect(drafts()).toBe(before)
+      expect(find('note-title-input').exists()).toBe(false)
+      expect(updateSpy).not.toHaveBeenCalled()
+      expect(createSpy).not.toHaveBeenCalled()
+    },
+  }
+}
+
+const refetchLists = async () => {
+  await Promise.all([queryClient.refetchQueries({ queryKey: ['notebooks'] }), queryClient.refetchQueries({ queryKey: ['notes'], type: 'active' })])
+  await settleReloads()
+}
+
+test.each([['wide', false], ['narrow', true]] as const)('Story 7.8 AC-5: a refetch without the open clean note opens no other note on a %s screen', async (_label, narrow) => {
+  const view = await openNoteAndFocus(narrow)
 
   vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
-  await queryClient.refetchQueries({ queryKey: ['notes', defaultNotebook.id] })
-  await flushPromises()
+  await refetchLists()
 
   expect(useNoteDraftsStore().getDraft(noteA.id)).toBeUndefined()
-  expect(find('note-remote-deleted-notice').exists()).toBe(false)
-  expect(find(`note-item-${noteA.id}`).exists()).toBe(false)
-  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.find(`note-item-${noteA.id}`).exists()).toBe(false)
+  expect(view.find('note-gone-notice').text()).toContain('Ghi chú bạn đang mở đã bị xóa hoặc chuyển')
+  await view.expectClosed(defaultNotebook.name)
 
+  // The next refreshes open nothing either; only the owner does.
+  await refetchLists()
+  await view.expectClosed(defaultNotebook.name)
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.find('note-gone-notice').exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test.each([['wide', false], ['narrow', true]] as const)('Story 7.8 AC-5: a refetch without the open notebook opens no other note on a %s screen', async (_label, narrow) => {
+  const other: Notebook = { ...regularNotebook, is_default: true }
+  const noteC: Note = { ...serverNote('note-c', 'Ghi chú C', 'Nội dung C'), notebook_id: other.id }
+  const view = await openNoteAndFocus(narrow)
+
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [other] })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (id) => {
+    if (id !== other.id) throw new notesApi.NoteApiError('Không tìm thấy cuốn vở.', 404)
+    return { notes: [noteC] }
+  })
+  await refetchLists()
+
+  expect(view.find('note-gone-notice').text()).toContain('Cuốn vở bạn đang mở không còn')
+  expect(view.find(`note-item-${noteC.id}`).exists()).toBe(true)
+  await view.expectClosed(other.name)
+  expect(view.router.currentRoute.value.query.notebook).toBe(other.id)
+
+  await view.click('note-gone-notice-dismiss')
+  expect(view.find('note-gone-notice').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.8 AC-5: a note that another device adds to an empty notebook does not take the focus', async () => {
+  const view = await mountWorkspace(`/notes?notebook=${regularNotebook.id}`)
+  await view.click('create-notebook-button')
+  const field = view.wrapper.get('[data-testid="create-notebook-name-input"]').element
+  expect(document.activeElement).toBe(field)
+
+  const added: Note = { ...serverNote('note-added', 'Từ máy khác', 'Nội dung'), notebook_id: regularNotebook.id }
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (id) => ({ notes: id === regularNotebook.id ? [added] : [noteA] }))
+  await refetchLists()
+
+  expect(view.wrapper.find(`[data-testid="note-item-${added.id}"]`).exists()).toBe(true)
+  expect(document.activeElement).toBe(field)
+  expect(view.wrapper.find('[data-testid="note-title-input"]').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.8 AC-5: a first load opens the newest note without a notice', async () => {
+  const view = await mountWorkspace()
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.wrapper.find('[data-testid="note-gone-notice"]').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.8 AC-5: a delete by this device opens the neighbour, also when a refreshed list arrives before its answer', async () => {
+  let answer!: () => void
+  vi.spyOn(notesApi, 'deleteNote').mockReturnValue(new Promise((resolve) => {
+    answer = () => resolve({ deleted_note_id: noteA.id, notebook_id: defaultNotebook.id, account_revision: 2, data_epoch: 1 })
+  }))
+  const view = await setupManage()
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-confirm')
+
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
+  await refetchLists()
+  answer()
+  await settleReloads()
+
+  expect(view.find('note-delete-dialog').exists()).toBe(false)
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(document.activeElement).toBe(view.find(`note-item-${noteB.id}`).element)
+  expect(view.find('note-gone-notice').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.8 AC-3: a failed refresh keeps the notebooks and notes already shown', async () => {
+  const view = await mountWorkspace()
+  vi.mocked(notebooksApi.getNotebooks).mockRejectedValue(new Error('offline'))
+  vi.mocked(notesApi.getNotebookNotes).mockRejectedValue(new Error('offline'))
+  await refetchLists()
+
+  expect(view.wrapper.find(`[data-testid="notebook-item-${regularNotebook.id}"]`).exists()).toBe(true)
+  expect(view.wrapper.find(`[data-testid="note-item-${noteB.id}"]`).exists()).toBe(true)
+  expect(view.title().value).toBe('Ghi chú A')
   view.wrapper.unmount()
 })
 

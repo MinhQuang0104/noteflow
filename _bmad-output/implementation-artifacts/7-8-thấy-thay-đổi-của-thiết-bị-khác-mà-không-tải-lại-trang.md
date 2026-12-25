@@ -1,7 +1,7 @@
 ---
 story_id: "7.8"
 title: Thấy thay đổi của thiết bị khác mà không tải lại trang
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.8: Thấy thay đổi của thiết bị khác mà không tải lại trang
@@ -69,3 +69,66 @@ As a chủ tài khoản, I want ghi chú, cuốn vở, sự kiện và challenge
 - ux: docs/ux/ux-spec.md#85-cập-nhật-liên-màn-hình
 - ux: docs/ux/ux-spec.md#pf-09-tiếp-tục-trên-thiết-bị-khác-và-xử-lý-xung-đột
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-8/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-8/A-verification-attempt-3.json (sha256:a1cfc7dfe7c4448322e0d566a5cb8a7f5e3c909bf3e29feb915ce8565ef6ef60)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** hai thiết bị cùng mở ứng dụng **When** một thiết bị thay đổi ghi chú, cuốn vở, sự kiện hoặc lưu trữ challenge **Then** thiết bị kia hiện dữ liệu mới sau lần đồng bộ kế tiếp mà không cần tải lại trang.
+- Evidenced behavior: **Given** dữ liệu tài khoản không đổi **When** client đồng bộ định kỳ **Then** client không tải lại lịch, sự kiện hay ghi chú.
+- Evidenced behavior: **Given** việc tải lại ghi chú, cuốn vở hoặc sự kiện thất bại **When** lần đồng bộ sau thành công **Then** client tải lại phần còn thiếu, và lỗi đó không chặn thao tác ghi.
+- Evidenced behavior: **Given** một thao tác của thiết bị này được xác nhận và server đã có thêm thay đổi của thiết bị khác **When** client nhận xác nhận **Then** client tải lại dữ liệu của cả hai thay đổi.
+- Evidenced behavior: **Given** ghi chú đang mở không có thay đổi chưa lưu và vừa bị thiết bị khác xóa hoặc chuyển vở **When** danh sách mới về **Then** client báo ghi chú không còn ở đây và không tự mở ghi chú khác, nên chữ gõ tiếp không vào ghi chú khác.
+- Evidenced behavior: **Given** một danh sách ghi chú đang tải khi người dùng tạo, chuyển hoặc xóa ghi chú **When** phản hồi cũ về sau **Then** danh sách và số ghi chú của vở vẫn đúng với thao tác vừa xong.
+
+### File List
+
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/TodayEvents.vue
+- frontend/src/components/__tests__/CalendarMonthGrid.spec.ts
+- frontend/src/components/__tests__/TodayEvents.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/stores/sync.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/calendar-done.spec.ts
+- tests/e2e/cross-device-sync.spec.ts
+- tests/e2e/note-conflict.spec.ts
+- tests/e2e/responsive.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

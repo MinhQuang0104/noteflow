@@ -105,15 +105,6 @@ const {
   enabled: computed(() => selectedDate.value !== null),
 })
 
-// A mutation from another device moves the account revision: read the day again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    if (selectedDate.value !== null) void refetch()
-  },
-)
-
 // Done challenges of the selected day. Under ['challenges'], so a completion acknowledgement or a
 // revision change refreshes the list together with the month badges.
 const {
