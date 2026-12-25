@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as backupApi from '../../api/backup'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
+import { useBackupImportStore } from '../../stores/backupImport'
+import { useSyncStore } from '../../stores/sync'
 import BackupImportPanel from '../BackupImportPanel.vue'
 
 const summary: backupApi.BackupPreflightSummary = {
@@ -219,6 +221,106 @@ test('confirming sends the chosen file once and shows the running restore with n
   expect(wrapper.get('[data-testid="backup-import-status"]').text()).toContain('Đang khôi phục dữ liệu…')
   expect(wrapper.find('[data-testid="backup-import-cancel"]').exists()).toBe(false)
   expect(wrapper.find('[data-testid="backup-import-confirm"]').exists()).toBe(false)
+})
+
+/** Signs the owner in, so the real restore store sends the confirmed import. */
+function signIn(): void {
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  vi.spyOn(useSyncStore(), 'reconcile').mockResolvedValue(true)
+}
+
+function settledOperation(id: string, status: 'succeeded' | 'failed'): backupApi.BackupImportOperation {
+  return {
+    operation_id: id,
+    status,
+    error_code: status === 'failed' ? 'restore_failed' : null,
+    account_revision: 2,
+    data_epoch: 2,
+    finished_at: '2026-09-21T10:00:00Z',
+  }
+}
+
+const secondSummary: backupApi.BackupPreflightSummary = {
+  ...summary,
+  fingerprint: 'c'.repeat(64),
+  counts: { ...summary.counts, notebooks: 7, notes: 41 },
+}
+
+test.each(['succeeded', 'failed', 'refused'] as const)('after a %s import, a new mount shows the confirmation of the next file and sends nothing before it is confirmed', async (outcome) => {
+  signIn()
+  vi.spyOn(backupApi, 'preflightBackup').mockResolvedValueOnce(summary).mockResolvedValueOnce(secondSummary)
+  const importSpy = vi.spyOn(backupApi, 'importBackup').mockImplementation(async ({ operationId }) => {
+    if (outcome === 'refused') throw new backupApi.BackupImportError('Dữ liệu đã đổi.', 'stale_data_epoch', 409, operationId)
+    return settledOperation(operationId, outcome)
+  })
+  const first = mountPanel()
+  await choose(first, backupFile('cu.json'))
+  await flushPromises()
+  await first.get('[data-testid="backup-import-confirm"]').trigger('click')
+  await flushPromises()
+  expect(useBackupImportStore().status).toBe(outcome)
+
+  // Leaving the screen without "Đóng" keeps the settled result in the store.
+  first.unmount()
+  const second = mountPanel()
+  expect(second.get('#backup-import-file').attributes('disabled')).toBeUndefined()
+  const nextFile = backupFile('moi.json')
+  await choose(second, nextFile)
+  await flushPromises()
+
+  expect(second.get('[data-testid="backup-import-dialog"]').attributes('data-phase')).toBe('review')
+  expect(second.get('[data-testid="backup-import-file"]').text()).toBe('moi.json')
+  expect(second.get('[data-testid="backup-import-count-notebooks"]').text()).toBe('7')
+  expect(second.get('[data-testid="backup-import-count-notes"]').text()).toBe('41')
+  expect(second.get('[data-testid="backup-import-warning"]').text()).toContain('thay toàn bộ dữ liệu hiện tại')
+  expect(second.find('[data-testid="backup-import-success"]').exists()).toBe(false)
+  expect(second.find('[data-testid="backup-import-failure"]').exists()).toBe(false)
+  expect(importSpy).toHaveBeenCalledTimes(1)
+
+  await second.get('[data-testid="backup-import-confirm"]').trigger('click')
+  await flushPromises()
+  expect(importSpy).toHaveBeenCalledTimes(2)
+  expect(importSpy.mock.calls[1]![0].file).toBe(nextFile)
+  expect(importSpy.mock.calls[1]![0].fingerprint).toBe(secondSummary.fingerprint)
+})
+
+test.each([
+  ['importing', 'Đang khôi phục dữ liệu…'],
+  ['unknown', 'Chưa xác định được kết quả nhập.'],
+] as const)('while an import is %s, a new mount shows that state and lets no file be chosen', async (status, text) => {
+  signIn()
+  const preflightSpy = vi.spyOn(backupApi, 'preflightBackup').mockResolvedValue(summary)
+  const importSpy = vi.spyOn(backupApi, 'importBackup')
+  if (status === 'importing') importSpy.mockReturnValue(new Promise(() => {}))
+  else importSpy.mockRejectedValue(new backupApi.BackupImportError('mất kết nối', 'unknown_outcome', null, 'op'))
+  const first = mountPanel()
+  await choose(first, backupFile('cu.json'))
+  await flushPromises()
+  await first.get('[data-testid="backup-import-confirm"]').trigger('click')
+  await flushPromises()
+  expect(first.get('#backup-import-file').attributes('disabled')).toBeDefined()
+
+  first.unmount()
+  const second = mountPanel()
+  const restore = useBackupImportStore()
+  expect(restore.status).toBe(status)
+  expect(second.get('[data-testid="backup-import-status"]').text()).toContain(text)
+  const chooser = second.get('#backup-import-file')
+  expect(chooser.attributes('disabled')).toBeDefined()
+
+  // A change that still arrives, from a file picker opened earlier, is ignored too.
+  Object.defineProperty(chooser.element, 'files', { value: [backupFile('moi.json')], configurable: true })
+  chooser.element.dispatchEvent(new Event('change'))
+  await flushPromises()
+
+  expect(preflightSpy).toHaveBeenCalledTimes(1)
+  expect(importSpy).toHaveBeenCalledTimes(1)
+  expect(restore.status).toBe(status)
+  expect(second.find('[data-testid="backup-import-dialog"]').exists()).toBe(false)
+  // Detach the window listeners of the unknown state before the next test.
+  restore.reset('logout')
 })
 
 test('cancelling the dialog closes it, sends nothing more and returns focus to the chooser', async () => {

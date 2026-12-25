@@ -30,6 +30,13 @@ async function onChoose(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  if (restore.blocksWrites) {
+    // A file picker opened before the import started can still answer; that file is not used.
+    input.value = ''
+    return
+  }
+  // The result of an earlier import does not belong to this file.
+  restore.dismiss()
 
   const current = ++attempt
   state.value = { kind: 'checking', fileName: file.name }
@@ -73,7 +80,8 @@ async function closeDialog(): Promise<void> {
         ref="chooserRef"
         type="file"
         accept=".json,application/json"
-        class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
+        class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white disabled:cursor-not-allowed disabled:opacity-60"
+        :disabled="restore.blocksWrites"
         :aria-busy="checking"
         :aria-describedby="state.kind === 'invalid' ? 'backup-import-error' : undefined"
         @change="onChoose"

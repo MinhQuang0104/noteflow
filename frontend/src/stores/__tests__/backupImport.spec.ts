@@ -107,7 +107,7 @@ describe('useBackupImportStore', () => {
       dataEpoch: 3,
       fingerprint: FINGERPRINT,
       file: FILE,
-    })
+    }, expect.any(AbortSignal))
     expect(store.status).toBe('succeeded')
 
     expect(await store.confirm({ file: FILE, fingerprint: FINGERPRINT })).toBe(true)
@@ -211,6 +211,41 @@ describe('useBackupImportStore', () => {
       await settle()
       expect(store.status).toBe('unknown')
       expect(importBackup).toHaveBeenCalledOnce()
+    })
+
+    it('aborts the upload itself when the wait ends, and stays unknown until the check', async () => {
+      importBackup.mockRestore()
+      let signal: AbortSignal | null | undefined
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+        signal = init?.signal
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }))
+
+      const confirming = store.confirm({ file: FILE, fingerprint: FINGERPRINT })
+      await vi.advanceTimersByTimeAsync(IMPORT_RESPONSE_TIMEOUT_MS - 1)
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await confirming
+
+      expect(signal?.aborted).toBe(true)
+      expect(fetchSpy).toHaveBeenCalledOnce()
+      expect(store.status).toBe('unknown')
+      expect(store.blocksWrites).toBe(true)
+
+      readOperation.mockRejectedValue(new backupApi.BackupImportError('gone', 'not_found', 404, store.operationId!))
+      expect(await store.check()).toBe('refused')
+      expect(store.message).toContain('không thay đổi')
+    })
+
+    it('never aborts a request that was answered in time', async () => {
+      importBackup.mockImplementation(async ({ operationId }) => operation(operationId, 'succeeded', 4))
+
+      await store.confirm({ file: FILE, fingerprint: FINGERPRINT })
+      await vi.advanceTimersByTimeAsync(IMPORT_RESPONSE_TIMEOUT_MS)
+
+      expect(importBackup.mock.calls[0]?.[1]?.aborted).toBe(false)
+      expect(store.status).toBe('succeeded')
     })
 
     it('reconciles by operation status on reconnect, on focus and on an explicit check until it is settled', async () => {

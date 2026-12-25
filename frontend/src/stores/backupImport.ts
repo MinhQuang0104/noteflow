@@ -117,12 +117,17 @@ export const useBackupImportStore = defineStore('backupImport', () => {
     void sync.reconcile(true).catch(() => undefined)
   }
 
-  function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  /** Runs the request until the wait ends; then its upload is aborted, so the server cannot receive it later. */
+  function withTimeout<T>(send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | null = null
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new ImportTimeout()), IMPORT_RESPONSE_TIMEOUT_MS)
+      timer = setTimeout(() => {
+        reject(new ImportTimeout())
+        controller.abort()
+      }, IMPORT_RESPONSE_TIMEOUT_MS)
     })
-    return Promise.race([promise, timeout]).finally(() => {
+    return Promise.race([send(controller.signal), timeout]).finally(() => {
       if (timer !== null) clearTimeout(timer)
     })
   }
@@ -148,14 +153,15 @@ export const useBackupImportStore = defineStore('backupImport', () => {
     message.value = null
     status.value = 'importing'
 
+    const request: backupApi.BackupImportRequest = {
+      operationId: id,
+      dataEpoch: account.context.data_epoch,
+      fingerprint: confirmation.fingerprint,
+      file: confirmation.file,
+    }
     let result: BackupImportOperation
     try {
-      result = await withTimeout(backupApi.importBackup({
-        operationId: id,
-        dataEpoch: account.context.data_epoch,
-        fingerprint: confirmation.fingerprint,
-        file: confirmation.file,
-      }))
+      result = await withTimeout((signal) => backupApi.importBackup(request, signal))
     } catch (error) {
       if (!sameSession(capturedAttempt, capturedGeneration)) return true
       if (error instanceof backupApi.BackupImportError && !error.outcomeUnknown) {
