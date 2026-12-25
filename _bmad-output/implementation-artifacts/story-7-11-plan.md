@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8, T-9]
     depends_on: []
     executor: lead
@@ -45,18 +45,30 @@ slices:
       - notes.spec.ts proves the restore from /notes without a note in the location keeps the note that was open and shows no notice
       - journalDrafts.spec.ts proves typing and restoring the saved text leaves no unsaved draft, a 423 on a resolution allows the other choice with a new command, an unknown outcome does not, and a lower journal_version does not replace a newer draft base
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with an unsaved journal of a challenge that the backup does not hold
-    baseline_commit: 22ca7c1d8cf8551a1d6a88cd4532bf80da727201
-    checkpoint_commit: fd94c9b8f25cac67b89ef322f63ba12398e78a4a
-    subject_digest: sha256:37235f06c4f4d63800ef021f956da625cba0f8d5ad76cb286bd9562e1c726ae6
-    changed_paths_sha256: sha256:c80ab87c2348809593534826ef4d8d9c80f0d63944e82c81e0f33624c57971c1
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-11/A-implementation.json
-        digest: sha256:7e1cae450e49ac90f8a9bac6c4922f0de3ac5e17464fa3409764e2ae012cc8fa
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 22ca7c1d8cf8551a1d6a88cd4532bf80da727201
+        checkpoint_commit: fd94c9b8f25cac67b89ef322f63ba12398e78a4a
+        subject_digest: sha256:37235f06c4f4d63800ef021f956da625cba0f8d5ad76cb286bd9562e1c726ae6
+        changed_paths_sha256: sha256:c80ab87c2348809593534826ef4d8d9c80f0d63944e82c81e0f33624c57971c1
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-11/A-implementation.json
+            digest: sha256:7e1cae450e49ac90f8a9bac6c4922f0de3ac5e17464fa3409764e2ae012cc8fa
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-11/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-11/A-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
