@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -44,10 +44,18 @@ slices:
       - today.spec.ts proves the late result of one Done conflict changes nothing in the dialog of another challenge
       - notes.spec.ts proves the delete dialog stays open while its request runs, and AppShell.spec.ts proves the shortcut is ignored over an alertdialog
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including browser Back over an open conflict dialog in the phone project
+    baseline_commit: 30c62b62f4ef9fadb7d1902940c93e087aa40d18
+    checkpoint_commit: 2e4bf9d9f3dbee813f69c0d80fc6eab4b291ee3d
+    subject_digest: sha256:fd258c310405db20913399272bb68a138e1fe89fdd019b1d6363fdc271e6cb96
+    changed_paths_sha256: sha256:815fe2504bf4a3fb2fd26c8a241392792afb4feb4749ad3ca981f5ff66965f9f
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-9/A-implementation.json
+        digest: sha256:43c7609d39c6d377938b008d6ea167d94b2a75294975abd62ef6be7fa3dec9c2
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
