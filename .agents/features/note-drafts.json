@@ -15,6 +15,6 @@
     "frontend/src/stores/noteDrafts.ts": "a26ff78f62f93e5582d01dc93c3797942d8c5175",
     "frontend/src/stores/__tests__/noteDrafts.spec.ts": "90407057b5e000974bca55275654d63001b63e88",
     "frontend/src/api/notes.ts": "e067c3f37d0e62ff80e1e8b98001f57c6a5973b0",
-    "frontend/src/stores/sync.ts": "c3ec4e3fbf28d46e0b4823bc4b8d727e9a6bef3d"
+    "frontend/src/stores/sync.ts": "c439cc0876078956499bbecb9ec85967910583ad"
   }
 }
