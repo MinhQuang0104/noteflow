@@ -1,7 +1,7 @@
 ---
 story_id: "7.9"
 title: Hủy và Back không làm sai ý người dùng
-status: in-progress
+status: review
 ---
 
 # Story 7.9: Hủy và Back không làm sai ý người dùng
@@ -67,3 +67,72 @@ As a chủ tài khoản, I want nút Hủy, phím Esc và nút Back dừng đún
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 - ux: docs/ux/ux-spec.md#pf-07-sửa-lịch-sử-mục-tiêu-và-lưu-trữ-challenge
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-9/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-9/A-verification-attempt-4.json (sha256:42ff8811d9ddcb4b5ab5b54bbd82c32c6c3e505764f49d17a11effe451a64661)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** người dùng đã xác nhận lưu trữ, tạo hoặc đổi challenge và client còn đang kiểm tra trước khi ghi **When** người dùng bấm Hủy hoặc rời màn hình **Then** client không gửi yêu cầu ghi nào.
+- Evidenced behavior: **Given** yêu cầu ghi đã được gửi **When** người dùng cố đóng dialog **Then** dialog ở lại cho đến khi có kết quả, và kết quả luôn thuộc đúng thao tác đã mở nó.
+- Evidenced behavior: **Given** một dialog đang mở trên điện thoại **When** người dùng bấm Back của hệ thống một hoặc nhiều lần **Then** trạng thái dialog và màn hình luôn khớp, và dialog mở lại được.
+- Evidenced behavior: **Given** challenge đã bị thiết bị khác thay đổi sau khi dialog lưu trữ mở **When** người dùng xác nhận lưu trữ **Then** client báo xung đột và không lưu trữ bằng phiên bản mới hơn.
+- Evidenced behavior: **Given** form sửa challenge đang có thay đổi **When** người dùng chuyển sang challenge khác bằng Back hoặc đường dẫn **Then** nội dung đang sửa không bao giờ được lưu vào challenge khác.
+- Evidenced behavior: **Given** yêu cầu lưu trữ mất phản hồi **When** người dùng thử lại **Then** client gửi lại đúng yêu cầu cũ và báo thành công nếu server đã thực hiện.
+
+### File List
+
+- frontend/src/components/AppShell.vue
+- frontend/src/components/ChallengeArchiveDialog.vue
+- frontend/src/components/ChallengeTargetEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/CompletionConflictDialog.vue
+- frontend/src/components/ContentConflictDialog.vue
+- frontend/src/components/NoteConflictDialog.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/CompletionConflictDialog.spec.ts
+- frontend/src/components/__tests__/ContentConflictDialog.spec.ts
+- frontend/src/components/__tests__/NoteConflictDialog.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/challenge-archive.spec.ts
+- tests/e2e/challenges.spec.ts
+- tests/e2e/content-conflict.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
