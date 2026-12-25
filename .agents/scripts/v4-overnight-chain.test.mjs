@@ -52,6 +52,40 @@ test('a finalize child that reports HUMAN_REVIEW_REQUIRED leads to the chain mer
   assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PROVISIONAL_DONE'], ['9.2', 'PROVISIONAL_DONE']], JSON.stringify(w.report))
 })
 
+test('a finalize child that names another human status still leads to the chain merge when the Story is finalized', t => {
+  // Epic 7 run 2: Story 7.7 finalized cleanly, its child ended with HUMAN_REQUIRED, and the Story was parked instead of merged.
+  const w = world(t)
+  w.statuses('9.1', cont('finalize_story', 'story'), gate)
+  w.statuses('9.2', cont('finalize_story', 'story'), gate)
+  w.script.children.push({ ...implement('backend/app/F1.php'), status: 'HUMAN_REQUIRED', reason: 'owner approval needed at Human Gate' },
+    { ...implement('backend/app/F2.php'), status: 'NEEDS_HUMAN', reason: 'waiting at the Human Gate' })
+  w.run()
+  assert.deepEqual(w.report.stories.map(item => [item.id, item.outcome]), [['9.1', 'PROVISIONAL_DONE'], ['9.2', 'PROVISIONAL_DONE']], JSON.stringify(w.report))
+})
+
+test('a finalize child that stops for a human before the Story is finalized parks with its own reason', t => {
+  for (const status of ['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED']) {
+    const w = world(t)
+    w.script.classify = 'FINALIZE_STORY_ACTION_REQUIRED'
+    w.statuses('9.1', cont('finalize_story', 'story'), cont('finalize_story', 'story'))
+    w.script.children.push({ status, reason: 'an AC has no evidence' })
+    w.run()
+    const parked = w.story('9.1')
+    assert.deepEqual([parked.outcome, parked.stop.reasons, parked.stop.detail], ['PARKED', [status], 'an AC has no evidence'], JSON.stringify(parked))
+    assert.equal(w.chainCommits().some(subject => subject.includes('merge Story 9.1')), false)
+  }
+})
+
+test('a finalize child that reports BLOCKED or FAILED parks even when the Story is finalized', t => {
+  for (const status of ['BLOCKED', 'FAILED']) {
+    const w = world(t)
+    w.statuses('9.1', cont('finalize_story', 'story'), gate)
+    w.script.children.push({ ...implement('backend/app/F1.php'), status, reason: 'a check failed' })
+    w.run()
+    assert.deepEqual([w.story('9.1').outcome, w.story('9.1').stop.reasons], ['PARKED', [status]])
+  }
+})
+
 test('a Story waits for its dependency and is skipped when the dependency is parked; an independent Story still runs', t => {
   const stories = [...DEFAULT_STORIES, { id: '9.3', key: '9-3-three', file: 'backend/app/F3.php' }]
   const w = world(t, { stories })

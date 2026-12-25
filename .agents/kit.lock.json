@@ -1,6 +1,6 @@
 {
   "blocks": {},
-  "commit": "8548bcc86accd78de8c4d4b64390d25e721f4104",
+  "commit": "686ec3518ddcd1a125d8d868c1c3ac2a27e00bb3",
   "managed": {
     ".agents/context/context-routing.md": "3b38c11d72d4d966c929e80b5e46425318e3ec34bc993843070f239bf754c5f2",
     ".agents/context/verification-context.md": "253fbcee9697729d8a9f0ee823f6dde5862eda3a9acf187b87304d5f147c30f8",
@@ -54,7 +54,7 @@
     ".agents/scripts/v4-child-stream.mjs": "d18f0963f2dea77b846c18f309eaca0bfe6ff976ad1587cec4255e07795225c4",
     ".agents/scripts/v4-model-tiers.mjs": "4fc870c56d1386878b7d5a2a4b0fdda45409bef5f1937f9d7c5b693079aa68e6",
     ".agents/scripts/v4-observations.mjs": "3c273e3e17079f9f4deb566625a9102bb6c72febf0cda4c24377d5569f52fe0e",
-    ".agents/scripts/v4-overnight-chain.mjs": "aa5310de94f85381e3ff08375390071b0081a6a193028cc674a1ebbdb15f26b9",
+    ".agents/scripts/v4-overnight-chain.mjs": "bf9b8818d55d3ac4b18f6861097245aabd7e480ed4a02d71876ac1fa4b8d6103",
     ".agents/scripts/v4-overnight.mjs": "627500d5f061a876bb7c49533bf3a82825c171679921ccaf8794647777adae0d",
     ".agents/scripts/v4-plan-maintenance.mjs": "55fd403e1a1c594fef0be63a451c6632a58208dc17b6439706c5d7350c6de2ad",
     ".agents/scripts/v4-plan-template.mjs": "92a80100e2abb4734a279c14d7712e5a12291140af54e0283bc3924607dfc558",
@@ -129,5 +129,5 @@
     }
   },
   "schema": "agent-kit-lock-v1",
-  "version": "0.2.0"
+  "version": "0.3.1"
 }
