@@ -95,7 +95,7 @@ development_status:
   7-6-lưu-lại-bản-nháp-bị-từ-chối: done
   7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng: done
   7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang: review
-  7-9-hủy-và-back-không-làm-sai-ý-người-dùng: ready-for-dev
+  7-9-hủy-và-back-không-làm-sai-ý-người-dùng: in-progress
   7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: ready-for-dev
   7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: ready-for-dev
   7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: ready-for-dev

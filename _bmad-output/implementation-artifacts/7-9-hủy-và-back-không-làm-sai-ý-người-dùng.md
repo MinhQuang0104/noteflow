@@ -1,7 +1,7 @@
 ---
 story_id: "7.9"
 title: Hủy và Back không làm sai ý người dùng
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.9: Hủy và Back không làm sai ý người dùng
