@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeTargetEditor from '../ChallengeTargetEditor.vue'
 
 const challengeId = 'c1111111-2026-4444-9999-000000000001'
@@ -205,6 +205,37 @@ test('sends nothing when the write preflight refuses', async () => {
 
   expect(set).not.toHaveBeenCalled()
   expect(mounted.get('#challenge-target-error').text()).toBe('Không thể kết nối mạng.')
+})
+
+type Send = (targetDays: number | null) => Promise<'applied' | 'not-applied' | 'gone'>
+
+test('Story 7.9: a send refused because the editor is gone tells the caller and sends nothing', async () => {
+  let release!: (result: { allowed: boolean }) => void
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockReturnValue(new Promise((resolve) => { release = resolve }))
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+  const mounted = await mountEditor()
+
+  const vm = mounted.vm as unknown as { send: Send, isSubmitting: boolean }
+  const outcome = vm.send(5)
+  mounted.unmount()
+  wrapper = null
+  release({ allowed: true })
+
+  expect(await outcome).toBe('gone')
+  expect(vm.isSubmitting).toBe(false)
+  expect(set).not.toHaveBeenCalled()
+})
+
+test('Story 7.9: an answer that no longer counts is shown and frees the button', async () => {
+  vi.spyOn(challengesApi, 'setPendingTarget').mockImplementation(async () => ack(5, 2))
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(false)
+  const mounted = await mountEditor()
+
+  await submitTarget(mounted, '5')
+
+  expect(mounted.get('#challenge-target-error').text()).toBe(EPOCH_RESULT_DROPPED_MESSAGE)
+  expect(mounted.get('#challenge-target-submit').attributes('disabled')).toBeUndefined()
+  expect((mounted.get('#challenge-target-input').element as HTMLInputElement).value).toBe('5')
 })
 
 test('shows no editor for an archived challenge', async () => {

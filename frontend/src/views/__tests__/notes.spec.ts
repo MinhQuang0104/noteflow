@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import NoteDeleteDialog from '../../components/NoteDeleteDialog.vue'
 import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../../components/NoteSearchOverlay.vue'
 import * as accountApi from '../../api/account'
 import * as notebooksApi from '../../api/notebooks'
@@ -1860,6 +1861,63 @@ test('cancelling a delete changes nothing and a failed delete keeps the note, it
   view.wrapper.unmount()
 })
 
+test('Story 7.9: the note delete dialog stays open while its request runs', async () => {
+  let fail!: (reason: unknown) => void
+  vi.spyOn(notesApi, 'deleteNote').mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+  const view = await setupManage()
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-confirm')
+
+  await view.click('note-delete-cancel')
+  await view.find('note-delete-dialog').trigger('keydown', { key: 'Escape' })
+  // Neither the dialog's own cancel event nor another note takes the dialog away from its request.
+  view.wrapper.findComponent(NoteDeleteDialog).vm.$emit('cancel')
+  await flushPromises()
+  expect(view.find('note-delete-dialog').exists()).toBe(true)
+  expect(view.find('note-delete-label').text()).toBe('Ghi chú A')
+
+  fail(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
+  await flushPromises()
+  expect(view.find('note-delete-error').text()).toContain('Ghi chú chưa bị xóa')
+  await view.click('note-delete-cancel')
+  expect(view.find('note-delete-dialog').exists()).toBe(false)
+
+  view.wrapper.unmount()
+})
+
+test('Story 7.9: the notebook delete dialog stays open while its request runs and follows a native close', async () => {
+  let fail!: (reason: unknown) => void
+  vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+  const view = await mountWorkspace()
+  const dialog = () => view.wrapper.get('dialog[aria-labelledby="confirm-delete-title"]')
+  const closeNatively = async () => {
+    const element = dialog().element as HTMLDialogElement
+    element.removeAttribute('open')
+    element.dispatchEvent(new Event('close'))
+    await flushPromises()
+  }
+  const open = () => view.click(`delete-notebook-button-${regularNotebook.id}`)
+
+  // Closed by the browser, it is closed for the view as well and opens again.
+  await open()
+  await closeNatively()
+  await open()
+  expect(dialog().attributes('open')).toBeDefined()
+
+  await view.click('confirm-dialog-confirm')
+  await view.click('confirm-dialog-cancel')
+  await dialog().trigger('cancel')
+  await closeNatively()
+  expect(dialog().attributes('open')).toBeDefined()
+  expect(dialog().text()).toContain(regularNotebook.name)
+
+  fail(new NotebookApiError('Lỗi máy chủ.', 500))
+  await flushPromises()
+  expect(dialog().attributes('open')).toBeUndefined()
+
+  view.wrapper.unmount()
+})
+
 // Story 4.5: whole-note conflict dialog and remote-delete notice.
 const LOCAL_BODY = 'Bản nháp trên máy này'
 const savedSnapshot: Note = {
@@ -1979,6 +2037,37 @@ test('choosing the local version shows "Đã lưu" only after the acknowledgemen
   expect(view.find('note-conflict-notice').exists()).toBe(false)
   expect(view.find('note-save-status').text()).toBe('Đã lưu')
   expect(view.body().value).toBe(LOCAL_BODY)
+
+  view.wrapper.unmount()
+})
+
+test('Story 7.9: the late result of a conflict choice changes nothing in a dialog opened later', async () => {
+  const view = await setupConflict()
+  const answers: Array<(outcome: 'failed') => void> = []
+  vi.spyOn(useNoteDraftsStore(), 'resolveConflict')
+    .mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+  const choose = async () => {
+    await view.click(`note-conflict-marker-${noteA.id}`)
+    await view.find('note-conflict-choice-local').setValue()
+    await view.click('note-conflict-confirm')
+  }
+
+  await choose()
+  await view.click('note-conflict-close')
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+
+  // Another note closes the dialog; opened again it belongs to its own request only.
+  await view.click(`note-item-${noteB.id}`)
+  await choose()
+  answers[0]!('failed')
+  await flushPromises()
+  expect(view.find('note-conflict-error').exists()).toBe(false)
+  expect(view.find('note-conflict-confirm').attributes('aria-busy')).toBe('true')
+
+  answers[1]!('failed')
+  await flushPromises()
+  expect(view.find('note-conflict-error').exists()).toBe(true)
+  expect(view.find('note-conflict-confirm').attributes('aria-busy')).toBe('false')
 
   view.wrapper.unmount()
 })

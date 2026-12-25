@@ -33,6 +33,10 @@ const closeButton = ref<HTMLButtonElement | null>(null)
 /** No default: the owner must pick one side before the choice can be confirmed. */
 const selectedChoice = ref<NoteConflictChoice | null>(null)
 let returnFocusElement: HTMLElement | null = null
+/** The last key belonged to an IME composition, so a close that follows it is no request to close. */
+let composing = false
+/** A native close was already reported; the parent answers it by removing this dialog. */
+let nativeCloseReported = false
 
 function restoreFocus(): void {
   if (returnFocusElement?.isConnected) returnFocusElement.focus()
@@ -44,6 +48,10 @@ function open(): void {
   if (!dialog || dialog.open) return
   const active = document.activeElement
   returnFocusElement = active instanceof HTMLElement ? active : null
+  showDialog(dialog)
+}
+
+function showDialog(dialog: HTMLDialogElement): void {
   if (typeof dialog.showModal === 'function') {
     try {
       dialog.showModal()
@@ -56,8 +64,23 @@ function open(): void {
   void nextTick(() => closeButton.value?.focus())
 }
 
+/** The dialog stays with its request until the result is known. */
 function close(): void {
+  if (props.busy) return
   emit('close')
+}
+
+/** The browser can close a dialog without a cancel event, for example on a repeated system Back. */
+function handleNativeClose(): void {
+  const dialog = dialogElement.value
+  if (!dialog?.isConnected || dialog.open) return
+  if (props.busy || composing) {
+    showDialog(dialog)
+    return
+  }
+  if (nativeCloseReported) return
+  nativeCloseReported = true
+  close()
 }
 
 function recoverDisabledFocus(): void {
@@ -74,6 +97,7 @@ function recoverDisabledFocus(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
+  composing = event.isComposing || event.keyCode === 229
   if (event.key === 'Escape') {
     if (event.isComposing || event.keyCode === 229) return
     event.preventDefault()
@@ -148,7 +172,9 @@ onBeforeUnmount(() => {
     aria-describedby="note-conflict-description"
     class="max-h-[min(90dvh,52rem)] w-[min(64rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
     @keydown="handleKeydown"
+    @keyup="composing = false"
     @cancel="preventNativeCancel"
+    @close="handleNativeClose"
   >
     <div class="space-y-5 p-4 sm:p-6">
       <header class="flex items-start justify-between gap-4">
@@ -164,6 +190,7 @@ onBeforeUnmount(() => {
           ref="closeButton"
           type="button"
           data-testid="note-conflict-close"
+          :aria-disabled="busy ? 'true' : undefined"
           class="shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >
@@ -264,6 +291,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           data-testid="note-conflict-later"
+          :aria-disabled="busy ? 'true' : undefined"
           class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >

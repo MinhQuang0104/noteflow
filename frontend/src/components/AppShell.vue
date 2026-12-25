@@ -50,7 +50,7 @@ function onShortcut(event: KeyboardEvent): void {
     return
   }
   // No background shortcut while a dialog is up.
-  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]:not(dialog)')) return
+  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]:not(dialog), [role="alertdialog"]:not(dialog)')) return
   event.preventDefault()
   searchOpen.value = true
 }

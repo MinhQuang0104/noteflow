@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
@@ -23,7 +23,7 @@ import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useCompletionConflictsStore } from '../stores/completionConflicts'
-import { useSyncStore } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../stores/sync'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,6 +47,15 @@ const lastCreateCanonicalPayload = ref<string | null>(null)
 const activeEditCommandId = ref<string | null>(null)
 const lastEditCanonicalPayload = ref<string | null>(null)
 const editSubmitInFlight = ref(false)
+/** The challenge the edit form was opened for; the route may name another one meanwhile. */
+const editTargetId = ref<string | null>(null)
+/** Every opening or leaving of a form starts a new attempt, so an earlier submit can no longer write or answer in it. */
+let createAttempt = 0
+let editAttempt = 0
+const createSubmitInFlight = ref(false)
+/** The request itself was sent: a cancel can no longer stop it, so the form waits for the result. */
+const createRequestSent = ref(false)
+const editRequestSent = ref(false)
 
 // Form states
 const createForm = ref({
@@ -85,8 +94,16 @@ const mutationBlockedReason = computed(() => {
 })
 
 const listFilter = ref<'active' | 'archived'>('active')
-const isArchiveDialogOpen = ref(false)
-const archiveGeneralError = ref<string | null>(null)
+/** The challenge as the owner saw it when the archive dialog opened; null while the dialog is closed. */
+const archiveTarget = ref<{ id: string; name: string; rowVersion: number } | null>(null)
+const archiveDialog = ref<InstanceType<typeof ChallengeArchiveDialog> | null>(null)
+/** An archive failure belongs to the challenge it happened on, however the selection changes afterwards. */
+const archiveFailure = ref<{ challengeId: string; message: string } | null>(null)
+const archiveGeneralError = computed(() =>
+  archiveFailure.value?.challengeId === selectedId.value ? (archiveFailure.value?.message ?? null) : null,
+)
+/** The archive error shown is a lost answer, not a refusal: the server may have archived the challenge. */
+let archiveOutcomeUnknown = false
 const lastArchivedChallenge = ref<ChallengeListItem | ChallengeSnapshot | Challenge | null>(null)
 
 // Queries
@@ -138,8 +155,18 @@ const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Chall
 watch(
   () => route.params.id,
   (newId) => {
+    // Back or a link left the screen the create form was opened on: the create ends here.
+    if (mode.value === 'create') {
+      resetCreateForm()
+      mode.value = selectedChallenge.value ? 'detail' : 'list'
+    }
     if (typeof newId === 'string' && newId) {
+      // An archive failure is not shown again after its challenge was left.
+      if (selectedId.value !== newId) archiveFailure.value = null
       selectedId.value = newId
+      // The route names another challenge: an edit or an archive of the earlier one ends here.
+      if (mode.value === 'edit' && editTargetId.value !== newId) leaveEdit()
+      if (archiveTarget.value && archiveTarget.value.id !== newId) archiveDialog.value?.requestClose()
       if (mode.value === 'list') {
         mode.value = 'detail'
       }
@@ -166,6 +193,14 @@ watch(
   () => account.context?.data_epoch,
   (newEpoch, oldEpoch) => {
     if (oldEpoch !== undefined && newEpoch !== oldEpoch) {
+      // The dialog shows a challenge of the replaced data; a request already sent still brings its result.
+      if (archiveTarget.value) {
+        const challengeId = archiveTarget.value.id
+        archiveDialog.value?.requestClose()
+        if (!archiveTarget.value) {
+          archiveFailure.value = { challengeId, message: `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}` }
+        }
+      }
       activeCreateCommandId.value = null
       lastCreateCanonicalPayload.value = null
       activeEditCommandId.value = null
@@ -198,8 +233,9 @@ async function handleSyncRetry() {
 
 // Mutations
 const createMutation = useMutation({
-  mutationFn: createChallenge,
-  onSuccess: async (result) => {
+  mutationFn: ({ payload }: { attempt: number; payload: Parameters<typeof createChallenge>[0] }) =>
+    createChallenge(payload),
+  onSuccess: async (result, { attempt }) => {
     const accepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, activeCreateAuthGen.value)
     if (!accepted) {
       return
@@ -207,8 +243,8 @@ const createMutation = useMutation({
     if (auth.status !== 'authenticated' || (activeCreateAuthGen.value !== undefined && auth.generation !== activeCreateAuthGen.value)) {
       return
     }
-    activeCreateCommandId.value = null
-    lastCreateCanonicalPayload.value = null
+    // The form was left: the new challenge appears in the list, but the screen shown now stays.
+    if (attempt !== createAttempt) return
     selectedId.value = result.challenge.id
     mode.value = 'detail'
     resetCreateForm()
@@ -217,7 +253,7 @@ const createMutation = useMutation({
 })
 
 const updateMutation = useMutation({
-  mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof updateChallengeMetadata>[1] }) =>
+  mutationFn: ({ id, payload }: { attempt: number; id: string; payload: Parameters<typeof updateChallengeMetadata>[1] }) =>
     updateChallengeMetadata(id, payload),
   onSuccess: async (result, variables) => {
     const accepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, activeEditAuthGen.value)
@@ -227,18 +263,31 @@ const updateMutation = useMutation({
     if (auth.status !== 'authenticated' || (activeEditAuthGen.value !== undefined && auth.generation !== activeEditAuthGen.value)) {
       return
     }
-    if (selectedId.value !== variables.id || mode.value !== 'edit') {
-      return
-    }
-    activeEditCommandId.value = null
-    lastEditCanonicalPayload.value = null
-    mode.value = 'detail'
-    editConflictSnapshot.value = null
+    if (variables.attempt !== editAttempt) return
+    leaveEdit()
   },
 })
 
 // Handlers
+function endCreateAttempt() {
+  createAttempt += 1
+  createSubmitInFlight.value = false
+  createRequestSent.value = false
+}
+
+function endEditAttempt() {
+  editAttempt += 1
+  editSubmitInFlight.value = false
+  editRequestSent.value = false
+}
+
+onBeforeUnmount(() => {
+  endCreateAttempt()
+  endEditAttempt()
+})
+
 function resetCreateForm() {
+  endCreateAttempt()
   createForm.value = {
     name: '',
     description: '',
@@ -252,21 +301,26 @@ function resetCreateForm() {
 }
 
 function startCreate() {
+  if (createRequestSent.value) return
+  leaveEdit()
   resetCreateForm()
   mode.value = 'create'
 }
 
 function cancelCreate() {
+  if (createRequestSent.value) return
   resetCreateForm()
   mode.value = selectedChallenge.value ? 'detail' : 'list'
 }
 
 function selectChallenge(challenge: Challenge | ChallengeListItem | ChallengeSnapshot) {
+  endCreateAttempt()
+  endEditAttempt()
   selectedId.value = challenge.id
   mode.value = 'detail'
   editConflictSnapshot.value = null
   epochChangeBlocked.value = false
-  archiveGeneralError.value = null
+  archiveFailure.value = null
   router.replace({ path: `/challenges/${challenge.id}` }).catch(() => {})
 }
 
@@ -275,13 +329,19 @@ function challengePath(id: string): string {
 }
 
 function openArchiveDialog() {
-  archiveGeneralError.value = null
-  isArchiveDialogOpen.value = true
+  const challenge = selectedChallenge.value
+  if (!challenge) return
+  archiveFailure.value = null
+  archiveTarget.value = { id: challenge.id, name: challenge.name, rowVersion: challenge.row_version }
+}
+
+function closeArchiveDialog() {
+  archiveTarget.value = null
 }
 
 function handleArchiveSuccess(result: ChallengeMutationResult) {
-  isArchiveDialogOpen.value = false
-  archiveGeneralError.value = null
+  closeArchiveDialog()
+  archiveFailure.value = null
   const archived = result.challenge
   lastArchivedChallenge.value = archived
 
@@ -319,15 +379,21 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
     }
   })
 
-  selectedId.value = archived.id
-  mode.value = 'detail'
+  // The route may name another challenge since the request was sent; that one stays open.
+  if (selectedId.value === archived.id) mode.value = 'detail'
 
   void queryClient.invalidateQueries({ queryKey: ['challenges'] })
   void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
 }
 
 function handleArchiveError(msg: string, error?: unknown) {
-  archiveGeneralError.value = msg
+  archiveOutcomeUnknown = archiveDialog.value?.hasUnknownOutcome() ?? false
+  const challengeId = archiveTarget.value?.id
+  if (challengeId && selectedId.value === challengeId) {
+    // A lost answer is no failure when the list already shows the challenge archived.
+    archiveFailure.value =
+      archiveOutcomeUnknown && selectedChallenge.value?.archived_on ? null : { challengeId, message: msg }
+  }
 
   const isConflictOrArchived =
     (error instanceof ChallengeApiError && (error.status === 409 || error.problem?.code === 'version_conflict' || error.problem?.code === 'challenge_archived')) ||
@@ -346,14 +412,19 @@ function handleArchiveError(msg: string, error?: unknown) {
 watch(
   () => selectedChallenge.value?.archived_on,
   (archivedOn) => {
-    if (archivedOn && isArchiveDialogOpen.value) {
-      isArchiveDialogOpen.value = false
+    if (!archivedOn) return
+    if (archiveOutcomeUnknown) archiveFailure.value = null
+    // Archived on another device. A dialog that sent its command stays: its result or its retry tells the outcome.
+    if (archiveTarget.value?.id === selectedId.value && !archiveDialog.value?.hasUnknownOutcome()) {
+      archiveDialog.value?.requestClose()
     }
   },
 )
 
 function startEdit() {
   if (!selectedChallenge.value || selectedChallenge.value.archived_on) return
+  endEditAttempt()
+  editTargetId.value = selectedChallenge.value.id
   editForm.value = {
     name: selectedChallenge.value.name,
     description: selectedChallenge.value.description ?? '',
@@ -369,6 +440,13 @@ function startEdit() {
 }
 
 function cancelEdit() {
+  if (editRequestSent.value) return
+  leaveEdit()
+}
+
+function leaveEdit() {
+  endEditAttempt()
+  editTargetId.value = null
   mode.value = 'detail'
   editErrors.value = {}
   editGeneralError.value = null
@@ -378,7 +456,22 @@ function cancelEdit() {
   epochChangeBlocked.value = false
 }
 
-async function submitCreate() {
+async function submitCreate(): Promise<void> {
+  if (createSubmitInFlight.value) return
+  createSubmitInFlight.value = true
+  const attempt = createAttempt
+
+  try {
+    await submitCreateInternal(attempt)
+  } finally {
+    if (attempt === createAttempt) {
+      createSubmitInFlight.value = false
+      createRequestSent.value = false
+    }
+  }
+}
+
+async function submitCreateInternal(attempt: number): Promise<void> {
   createErrors.value = {}
   createGeneralError.value = null
 
@@ -402,8 +495,14 @@ async function submitCreate() {
     return
   }
 
+  // What the owner submitted: typing during the preflight belongs to a later submit.
+  const normalizedDescription = createForm.value.description.trim() || null
+  const submittedEpoch = account.context?.data_epoch
+
   // Reconcile account revision, epoch, and write_state before write (AC3, AD-8)
   const writeCheck = await sync.reconcileBeforeWrite()
+  // Cancelled or left during the preflight: nothing is sent.
+  if (attempt !== createAttempt) return
   if (!writeCheck.allowed) {
     createGeneralError.value = writeCheck.reason ?? 'Chưa thể tạo challenge: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
     return
@@ -417,8 +516,10 @@ async function submitCreate() {
     createGeneralError.value = `Chưa thể tạo challenge: Tài khoản đang tạm khóa ghi (${account.context.write_state}).`
     return
   }
-
-  const normalizedDescription = createForm.value.description.trim() || null
+  if (submittedEpoch !== undefined && account.context.data_epoch !== submittedEpoch) {
+    createGeneralError.value = `Challenge chưa được tạo. ${EPOCH_CHANGED_MESSAGE}`
+    return
+  }
 
   // Canonical payload representation for idempotency tracking (Finding 3)
   const canonicalPayload = JSON.stringify({
@@ -437,16 +538,21 @@ async function submitCreate() {
 
   // S14-F02: Capture auth generation at mutation dispatch
   activeCreateAuthGen.value = auth.generation
+  createRequestSent.value = true
 
   try {
     await createMutation.mutateAsync({
-      command_id: commandId,
-      data_epoch: account.context.data_epoch,
-      name: trimmedName,
-      description: normalizedDescription,
-      target_days: target,
+      attempt,
+      payload: {
+        command_id: commandId,
+        data_epoch: account.context.data_epoch,
+        name: trimmedName,
+        description: normalizedDescription,
+        target_days: target,
+      },
     })
   } catch (error) {
+    if (attempt !== createAttempt) return
     if (error instanceof ChallengeApiError) {
       if (error.status === 422 && error.validation?.errors) {
         for (const [key, msgs] of Object.entries(error.validation.errors)) {
@@ -464,17 +570,22 @@ async function submitCreate() {
 async function submitEdit(): Promise<void> {
   if (editSubmitInFlight.value) return
   editSubmitInFlight.value = true
+  const attempt = editAttempt
 
   try {
-    await submitEditInternal()
+    await submitEditInternal(attempt)
   } finally {
-    editSubmitInFlight.value = false
+    if (attempt === editAttempt) {
+      editSubmitInFlight.value = false
+      editRequestSent.value = false
+    }
   }
 }
 
-async function submitEditInternal(): Promise<void> {
-  const target = selectedChallenge.value
-  if (!target) return
+async function submitEditInternal(attempt: number): Promise<void> {
+  // The edit belongs to the challenge it was started for, whatever the route names now.
+  const targetId = editTargetId.value
+  if (!targetId || selectedId.value !== targetId) return
   editErrors.value = {}
   editGeneralError.value = null
 
@@ -496,7 +607,6 @@ async function submitEditInternal(): Promise<void> {
     return
   }
 
-  const targetId = target.id
   const baseVersion = editBaseVersion.value
   const context = account.context
   if (account.status !== 'ready' || !context) {
@@ -540,6 +650,8 @@ async function submitEditInternal(): Promise<void> {
 
   // Reconcile account revision, epoch, and write_state before write (AC3, AD-8)
   const writeCheck = await sync.reconcileBeforeWrite()
+  // Cancelled or left during the preflight: nothing is sent.
+  if (attempt !== editAttempt) return
   if (!writeCheck.allowed) {
     editGeneralError.value = writeCheck.reason ?? 'Chưa thể lưu thay đổi: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
     return
@@ -560,12 +672,15 @@ async function submitEditInternal(): Promise<void> {
     return
   }
 
+  editRequestSent.value = true
   try {
     await updateMutation.mutateAsync({
+      attempt,
       id: targetId,
       payload,
     })
   } catch (error) {
+    if (attempt !== editAttempt) return
     if (error instanceof ChallengeApiError) {
       if (error.status === 409 && error.problem?.code === 'version_conflict') {
         // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
@@ -961,7 +1076,8 @@ async function submitEditInternal(): Promise<void> {
               <button
                 type="button"
                 id="create-cancel-btn"
-                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                :disabled="createRequestSent"
+                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-indigo-600"
                 @click="cancelCreate"
               >
                 Hủy
@@ -969,10 +1085,10 @@ async function submitEditInternal(): Promise<void> {
               <button
                 type="submit"
                 id="create-submit-btn"
-                :disabled="createMutation.isPending.value || isMutationBlocked || epochChangeBlocked"
+                :disabled="createSubmitInFlight || isMutationBlocked || epochChangeBlocked"
                 class="inline-flex items-center rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-indigo-600"
               >
-                {{ createMutation.isPending.value ? 'Đang tạo…' : 'Tạo challenge' }}
+                {{ createRequestSent ? 'Đang tạo…' : 'Tạo challenge' }}
               </button>
             </div>
           </form>
@@ -1112,7 +1228,8 @@ async function submitEditInternal(): Promise<void> {
               <button
                 type="button"
                 id="edit-cancel-btn"
-                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                :disabled="editRequestSent"
+                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-indigo-600"
                 @click="cancelEdit"
               >
                 Hủy
@@ -1120,10 +1237,10 @@ async function submitEditInternal(): Promise<void> {
               <button
                 type="submit"
                 id="edit-submit-btn"
-                :disabled="editSubmitInFlight || updateMutation.isPending.value || isMutationBlocked || !!editConflictSnapshot || epochChangeBlocked"
+                :disabled="editSubmitInFlight || isMutationBlocked || !!editConflictSnapshot || epochChangeBlocked"
                 class="inline-flex items-center rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-indigo-600"
               >
-                {{ updateMutation.isPending.value ? 'Đang lưu…' : 'Lưu thay đổi' }}
+                {{ editRequestSent ? 'Đang lưu…' : 'Lưu thay đổi' }}
               </button>
             </div>
           </form>
@@ -1258,13 +1375,14 @@ async function submitEditInternal(): Promise<void> {
 
     <!-- Archive Confirmation Dialog -->
     <ChallengeArchiveDialog
-      v-if="selectedChallenge && isArchiveDialogOpen"
-      :open="isArchiveDialogOpen"
-      :challenge-id="selectedChallenge.id"
-      :challenge-name="selectedChallenge.name"
+      v-if="archiveTarget"
+      ref="archiveDialog"
+      :open="true"
+      :challenge-id="archiveTarget.id"
+      :challenge-name="archiveTarget.name"
       :account-date="account.context?.account_date || ''"
-      :base-version="selectedChallenge.row_version"
-      @close="isArchiveDialogOpen = false"
+      :base-version="archiveTarget.rowVersion"
+      @close="closeArchiveDialog"
       @success="handleArchiveSuccess"
       @error="handleArchiveError"
     />

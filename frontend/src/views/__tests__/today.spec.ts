@@ -895,6 +895,82 @@ test('a newer snapshot from refetch updates the shown saved state or closes when
   expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(false)
 })
 
+test('Story 7.9: the late result of one Done conflict changes nothing in the dialog of another challenge', async () => {
+  const other = { ...challenge, id: 'c1111111-2026-4444-9999-000000000002', name: 'Chạy bộ' }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge), listItem(other)] })
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockImplementation(async (id) => {
+    throw new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: id,
+      current_version: 2,
+      current_snapshot: { challenge_id: id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    })
+  })
+  const wrapper = await mountToday()
+  for (const button of wrapper.findAll('[data-testid="challenge-done-button"]')) {
+    await button.trigger('click')
+    await flushPromises()
+  }
+  const choose = (id: string) =>
+    wrapper.get(`[data-testid="today-challenge-${id}"] [data-testid="challenge-conflict-choose-button"]`).trigger('click')
+  type Outcome = Awaited<ReturnType<ReturnType<typeof useCompletionConflictsStore>['resolve']>>
+  const answers: Array<(outcome: Outcome) => void> = []
+  vi.spyOn(useCompletionConflictsStore(), 'resolve')
+    .mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+
+  await choose(challenge.id)
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+
+  // The dialog stays with its request.
+  await wrapper.get('#completion-conflict-cancel').trigger('click')
+  await wrapper.get('#completion-conflict-dialog').trigger('keydown', { key: 'Escape' })
+  expect(wrapper.get('#completion-conflict-dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe(challenge.name)
+
+  // The dialog of another challenge takes its place and sends its own choice.
+  await choose(other.id)
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  const busy = () => wrapper.get('[data-testid="completion-conflict-confirm"]').attributes('aria-busy')
+  expect(busy()).toBe('true')
+
+  answers[0]!({ status: 'failed', error: 'Lỗi của challenge đầu tiên' })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe('Chạy bộ')
+  expect(wrapper.find('[data-testid="completion-conflict-error"]').exists()).toBe(false)
+  expect(busy()).toBe('true')
+
+  answers[1]!({ status: 'failed', error: 'Lỗi của Chạy bộ' })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="completion-conflict-error"]').text()).toBe('Lỗi của Chạy bộ')
+  expect(busy()).toBe('false')
+})
+
+test('Story 7.9: a late applied result does not close the dialog of another challenge', async () => {
+  const other = { ...challenge, id: 'c1111111-2026-4444-9999-000000000002', name: 'Chạy bộ' }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge), listItem(other)] })
+  const store = useCompletionConflictsStore()
+  for (const id of [challenge.id, other.id]) {
+    store.recordConflict(id, '2026-09-19', true, { challenge_id: id, local_date: '2026-09-19', is_done: false, completion_version: 2 })
+  }
+  const wrapper = await mountToday()
+  let answer!: (outcome: Awaited<ReturnType<typeof store.resolve>>) => void
+  vi.spyOn(store, 'resolve').mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+
+  const buttons = wrapper.findAll('[data-testid="challenge-conflict-choose-button"]')
+  await buttons[0]!.trigger('click')
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await buttons[1]!.trigger('click')
+  answer({ status: 'applied', result: doneAck('2026-09-19', 3) })
+  await flushPromises()
+
+  expect(wrapper.get('#completion-conflict-dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe('Chạy bộ')
+})
+
 test('an already-done day shows Done without a second request', async () => {
   const item = listItem(challenge, {
     week_progress: { start_date: '2026-09-14', end_date: '2026-09-20', done_days: 3, target_days: 5 },

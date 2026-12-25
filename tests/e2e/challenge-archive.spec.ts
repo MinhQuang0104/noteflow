@@ -147,4 +147,38 @@ test.describe('Story 2.5 — Lưu trữ challenge', () => {
     await expect(page.locator('button:has-text("Mở lại")')).toHaveCount(0)
     await expect(page.locator('button:has-text("Reopen")')).toHaveCount(0)
   })
+
+  test('Story 7.9 AC-6 — a retry after a lost archive answer sends the same command and succeeds', async ({ page }) => {
+    await login(page)
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Mất phản hồi e2e')
+    await page.locator('#create-target').fill('3')
+    await page.locator('#create-submit-btn').click()
+    await expect(page.locator('#challenge-detail-name')).toHaveText('Mất phản hồi e2e')
+
+    const commands: unknown[] = []
+    await page.route('**/api/v1/challenges/*/archive', async (route) => {
+      commands.push(route.request().postDataJSON())
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      if (commands.length === 1) return route.abort('failed')
+      return route.fulfill({ response })
+    })
+
+    await page.locator('#archive-challenge-btn').click()
+    await page.locator('#archive-dialog-confirm').click()
+    await expect(page.locator('#archive-dialog-error')).toBeVisible()
+    // The normal poll shows the challenge archived behind the dialog; the retry stays available.
+    await expect(page.locator('[data-testid="challenge-archived-label"]')).toContainText('Đã lưu trữ ngày', { timeout: 30_000 })
+    await expect(page.locator('#challenge-archive-dialog')).toBeVisible()
+    await expect(page.locator('#archive-general-error')).toHaveCount(0)
+    await page.locator('#archive-dialog-confirm').click()
+
+    await expect(page.locator('#challenge-archive-dialog')).toHaveCount(0)
+    await expect(page.locator('#archive-general-error')).toHaveCount(0)
+    await expect(page.locator('[data-testid="challenge-archived-label"]')).toContainText('Đã lưu trữ ngày')
+    expect(commands).toHaveLength(2)
+    expect(commands[1]).toEqual(commands[0])
+  })
 })

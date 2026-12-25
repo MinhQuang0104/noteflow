@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.9",
+  "slice_id": "A",
+  "attempt_id": 3,
+  "previous_attempt_id": 2,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "527e96a21dc820256ee5ffa6e4a6ed82e5cf7919",
+  "checkpoint_commit": "40eeef06e1b5e98967484750aacc2457a5547351",
+  "implementation_receipt_digest": "sha256:a735c1923c1ded9121434c88e2d1e15cf1c4fe3d0a25fce2f31608014eef572d",
+  "rework_paths": [
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/ContentConflictDialog.vue",
+    "frontend/src/components/__tests__/ContentConflictDialog.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "tests/e2e/challenge-archive.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "b432de09-0ee7-497e-a292-3d3ed8afa113",
+    "prompt_digest": "sha256:efaaa456c5d519ba0c271a3a5a5b9fdd29342c3b27c4dbc559f63762082eb47d"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "The rework broke the class lists of both 'Để sau' buttons in ContentConflictDialog.vue. Line 194 has 'shrink-0rounded-md' (baseline 'shrink-0 rounded-md') and line 239 has 'px-4py-2' (baseline 'px-4 py-2'). These are not valid utility classes, so the header button loses its rounding and shrink protection and the footer button loses all its padding, which makes its touch target smaller. Restore the missing spaces.",
+      "paths": [
+        "frontend/src/components/ContentConflictDialog.vue"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "VALID",
+      "summary": "The route watcher in ChallengesView (lines 151-170) does not clear archiveGeneralError when the route names another challenge; only selectChallenge does. Open /challenges/A, use the nav link to /challenges, click B (route replaced by /challenges/B), let the archive of B fail, close the dialog and press Back: the detail of A shows B's archive failure (line 1286). This violates AC-2, a result belongs to the action that opened it, and AC-3, the screen stays in step. Clear the error, or bind it to its challenge ID, on such a route change, and add a view test with router.back() after a failed archive.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    },
+    {
+      "id": "F-3",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "When the route goes from /challenges/A to /challenges, the watcher ends a create but leaves an edit or archive of A open, so a write in preflight is still sent. AC-1 says leaving the screen stops the write, while T-3 only requires leaving the edit form when the route names another challenge.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue"
+      ],
+      "resolution": {
+        "decision": "A route change to /challenges without an ID is not leaving the screen for an edit or archive, because the same view keeps showing the same challenge with its form or dialog open. The current behaviour stays.",
+        "rationale": "T-3 names only a route to another challenge. The form or dialog stays visible, can still be cancelled during the preflight, and the write goes only to the challenge it was started for, so AC-1 and AC-5 keep their meaning."
+      }
+    }
+  ],
+  "findings_digest": "sha256:b4ba09d8093c03d9866485841d550261fc4354a8c0b04e64d87d01007cc06bb2"
+}

@@ -59,16 +59,38 @@ test('requires a fresh choice when the server snapshot or local revision changes
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
 })
 
-test('keeps close available while saving, disables confirmation, and reports close and Escape', async () => {
+test('Story 7.9: both "Để sau" buttons keep their padding, rounding and shrink classes', () => {
+  const wrapper = mount(ContentConflictDialog, { props: baseProps })
+  const [header, footer] = wrapper.findAll('button').filter(button => button.text() === 'Để sau')
+
+  expect(header!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'rounded-md', 'px-3', 'py-2']))
+  expect(footer!.classes()).toEqual(expect.arrayContaining(['rounded-md', 'px-4', 'py-2']))
+})
+
+test('Story 7.9: while busy neither Escape nor "Để sau" closes the dialog, and both work again after the result', async () => {
   const wrapper = mount(ContentConflictDialog, { props: { ...baseProps, busy: true } })
+  const laterButtons = wrapper.findAll('button').filter(button => button.text() === 'Để sau')
+  expect(laterButtons).toHaveLength(2)
 
-  expect((wrapper.get('#content-conflict-close').element as HTMLButtonElement).disabled).toBe(false)
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
-  await wrapper.get('#content-conflict-close').trigger('click')
-  expect(wrapper.emitted('close')).toHaveLength(1)
-
+  for (const button of laterButtons) {
+    // Focusable, so that the focus stays in the dialog, but announced as unavailable.
+    expect((button.element as HTMLButtonElement).disabled).toBe(false)
+    expect(button.attributes('aria-disabled')).toBe('true')
+    await button.trigger('click')
+  }
   await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
-  expect(wrapper.emitted('close')).toHaveLength(2)
+  expect(wrapper.emitted('close')).toBeUndefined()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[role="status"]').text()).not.toContain('đóng hộp thoại')
+
+  await wrapper.setProps({ busy: false })
+  for (const button of laterButtons) {
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    await button.trigger('click')
+  }
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+  expect(wrapper.emitted('close')).toHaveLength(3)
 })
 
 test.each([{ serverVersion: 8 }, { clientRevision: 4 }])(
@@ -123,6 +145,51 @@ test('snapshot and error announcements do not steal focus from an enabled contro
   wrapper.get('button').element.focus()
   await flushPromises()
   expect(document.activeElement).toBe(wrapper.get('button').element)
+})
+
+/** What the browser does on a repeated system Back: it closes the dialog without a cancel event. */
+async function closeNatively(wrapper: ReturnType<typeof mount>) {
+  const dialog = wrapper.get('dialog').element as HTMLDialogElement
+  dialog.removeAttribute('open')
+  dialog.dispatchEvent(new Event('close'))
+  await flushPromises()
+}
+
+test('Story 7.9: a native close without a cancel event tells the parent once, and the dialog opens again', async () => {
+  const wrapper = mountAttached()
+  await flushPromises()
+
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: false })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: true })
+  await flushPromises()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(2)
+})
+
+test('Story 7.9: a native close while busy or composing opens the dialog again', async () => {
+  const wrapper = mountAttached()
+  await wrapper.setProps({ busy: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.setProps({ busy: false })
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape', isComposing: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.get('dialog').trigger('keyup', { key: 'Escape' })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
 })
 
 test('focus recovery does not consume IME Escape or restore focus into a closed dialog', async () => {
