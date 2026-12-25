@@ -7,9 +7,11 @@ import {
   preflightBackup,
   type BackupPreflightSummary,
 } from '../api/backup'
+import { useAccountStore } from '../stores/account'
 import { useBackupImportStore } from '../stores/backupImport'
 import BackupImportDialog from './BackupImportDialog.vue'
 
+const account = useAccountStore()
 const restore = useBackupImportStore()
 
 type ImportState =
@@ -21,6 +23,10 @@ type ImportState =
 const state = ref<ImportState>({ kind: 'idle' })
 const chooserRef = ref<HTMLInputElement | null>(null)
 const checking = computed(() => state.value.kind === 'checking')
+/** The server holds an import this session may not know: started on another device, or before a page reload. */
+const accountLocked = computed(() => account.context !== null && account.context.write_state !== 'open')
+/** While an import runs or its result is unknown, no other file can be chosen. */
+const chooserBlocked = computed(() => restore.blocksWrites || accountLocked.value)
 // Only the latest chosen file may set the result; an older answer is dropped.
 let attempt = 0
 
@@ -30,7 +36,7 @@ async function onChoose(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  if (restore.blocksWrites) {
+  if (chooserBlocked.value) {
     // A file picker opened before the import started can still answer; that file is not used.
     input.value = ''
     return
@@ -43,6 +49,12 @@ async function onChoose(event: Event): Promise<void> {
   try {
     const summary = await preflightBackup(file)
     if (current !== attempt) return
+    if (chooserBlocked.value) {
+      // An import started elsewhere during the check; the file can be chosen again when it ends.
+      state.value = { kind: 'idle' }
+      input.value = ''
+      return
+    }
     state.value = { kind: 'valid', fileName: file.name, summary, file }
   } catch (error) {
     if (current !== attempt) return
@@ -81,7 +93,7 @@ async function closeDialog(): Promise<void> {
         type="file"
         accept=".json,application/json"
         class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="restore.blocksWrites"
+        :disabled="chooserBlocked"
         :aria-busy="checking"
         :aria-describedby="state.kind === 'invalid' ? 'backup-import-error' : undefined"
         @change="onChoose"
@@ -93,6 +105,7 @@ async function closeDialog(): Promise<void> {
       <template v-else-if="restore.status === 'importing'">Đang khôi phục dữ liệu…</template>
       <template v-else-if="restore.status === 'unknown'">Chưa xác định được kết quả nhập.</template>
       <template v-else-if="state.kind === 'valid'">Tệp hợp lệ. Hãy xem tóm tắt trong hộp thoại.</template>
+      <template v-else-if="accountLocked">Đang khôi phục dữ liệu…</template>
     </div>
     <p v-if="state.kind === 'invalid'" id="backup-import-error" class="mt-2 text-sm text-rose-800" role="alert" data-testid="backup-import-error">
       Không thể dùng tệp {{ state.fileName }}. {{ state.message }}

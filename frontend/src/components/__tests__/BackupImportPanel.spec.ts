@@ -323,6 +323,53 @@ test.each([
   restore.reset('logout')
 })
 
+/** The account as the server reports it while a restore started elsewhere, or before a page reload, holds it. */
+function reportWriteState(writeState: 'open' | 'locked_for_import'): void {
+  const account = useAccountStore()
+  account.context = { ...account.context!, write_state: writeState }
+}
+
+test('while the account is locked for an import this session did not start, the panel shows it and lets no file be chosen', async () => {
+  const preflightSpy = vi.spyOn(backupApi, 'preflightBackup').mockResolvedValue(summary)
+  reportWriteState('locked_for_import')
+  const wrapper = mountPanel()
+
+  expect(useBackupImportStore().status).toBe('idle')
+  expect(wrapper.get('[data-testid="backup-import-status"]').text()).toContain('Đang khôi phục dữ liệu…')
+  const chooser = wrapper.get('#backup-import-file')
+  expect(chooser.attributes('disabled')).toBeDefined()
+
+  Object.defineProperty(chooser.element, 'files', { value: [backupFile('moi.json')], configurable: true })
+  chooser.element.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(preflightSpy).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-testid="backup-import-dialog"]').exists()).toBe(false)
+
+  // The chooser works again when the server reports the account open.
+  reportWriteState('open')
+  await flushPromises()
+  expect(chooser.attributes('disabled')).toBeUndefined()
+  expect(wrapper.get('[data-testid="backup-import-status"]').text()).toBe('')
+  await choose(wrapper, backupFile('moi.json'))
+  await flushPromises()
+  expect(wrapper.get('[data-testid="backup-import-dialog"]').attributes('data-phase')).toBe('review')
+})
+
+test('a file whose check ends after the account was locked opens no dialog', async () => {
+  const pending = deferred<backupApi.BackupPreflightSummary>()
+  vi.spyOn(backupApi, 'preflightBackup').mockReturnValue(pending.promise)
+  const wrapper = mountPanel()
+  await choose(wrapper, backupFile('moi.json'))
+
+  reportWriteState('locked_for_import')
+  pending.resolve(summary)
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="backup-import-dialog"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="backup-import-status"]').text()).toContain('Đang khôi phục dữ liệu…')
+  expect((wrapper.get('#backup-import-file').element as HTMLInputElement).value).toBe('')
+})
+
 test('cancelling the dialog closes it, sends nothing more and returns focus to the chooser', async () => {
   const spy = vi.spyOn(backupApi, 'preflightBackup').mockResolvedValue(summary)
   const fetchSpy = vi.fn<typeof fetch>()
