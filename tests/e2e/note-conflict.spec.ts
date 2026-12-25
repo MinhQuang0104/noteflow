@@ -249,6 +249,73 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     })
   })
 
+  test('Story 7.4 AC-3: a note moved on another device while this one types stays in the same editor and is stored in the target notebook', async ({ browser, page: pageB, baseURL }) => {
+    const target = seed<SeededNote>('seed-note', 'Ghi chú đích', 'Nội dung đích', '3', 'Sổ học tập')
+    const pageA = await twoDevices(browser, pageB, baseURL)
+    const bodyB = pageB.getByTestId('note-body-input')
+    const firstPart = 'Phần gõ trước khi chuyển'
+    const secondPart = ', phần gõ sau khi chuyển'
+
+    // B's save is on the wire when A moves the note.
+    const release = await holdSaves(pageB)
+    await bodyB.fill(firstPart)
+    await bodyB.evaluate((field) => { (field as HTMLElement).dataset.sameEditor = 'yes' })
+    await pageA.getByTestId('note-menu-button').click()
+    await pageA.getByTestId('note-menu-move').click()
+    await pageA.getByTestId('note-move-dialog').getByText('Sổ học tập', { exact: true }).click()
+    await pageA.getByTestId('note-move-confirm').click()
+    await expect(pageA.getByTestId('selected-notebook-title')).toHaveText('Sổ học tập')
+    expect(storedNote(noteA.id).notebook_id).toBe(target.notebook_id)
+
+    const saved = pageB.waitForResponse((response) => isNotePatch(response.request()))
+    release()
+    expect((await saved).status()).toBe(200)
+    await pageB.unroute('**/api/v1/notes/*')
+
+    // The selection follows the note; the editor keeps its element, focus and caret, so B just types on.
+    await expect(pageB.getByTestId('selected-notebook-title')).toHaveText('Sổ học tập')
+    await expect(bodyB).toBeFocused()
+    await expect(bodyB).toHaveAttribute('data-same-editor', 'yes')
+    await pageB.keyboard.type(secondPart)
+    await expect(bodyB).toHaveValue(firstPart + secondPart)
+    await expect(pageB.getByTestId('note-save-status')).toHaveText('Đã lưu')
+    await expect(bodyB).toHaveAttribute('data-same-editor', 'yes')
+    await expect(pageB.getByTestId(`note-row-${noteA.id}`)).toBeVisible()
+    expect(storedNote(noteA.id)).toMatchObject({ notebook_id: target.notebook_id, body: firstPart + secondPart })
+    expect(notesCount()).toBe(3)
+  })
+
+  test('Story 7.4 AC-1: an edit that was not saved when the note was deleted elsewhere shows the notice only after its save', async ({ browser, page: pageB, baseURL }) => {
+    const pageA = await twoDevices(browser, pageB, baseURL)
+    const typed = 'Chưa lưu được trên thiết bị B'
+
+    // B's check before the write is refused, so its edit stays unsaved and is not sent.
+    await pageB.route('**/api/v1/account', (route) => route.abort())
+    await pageB.getByTestId('note-body-input').fill(typed)
+    await expect(pageB.getByTestId('note-save-error')).toBeVisible()
+
+    await pageA.getByTestId('note-menu-button').click()
+    await pageA.getByTestId('note-menu-delete').click()
+    await pageA.getByTestId('note-delete-confirm').click()
+    await expect(pageA.getByTestId(`note-row-${noteA.id}`)).toHaveCount(0)
+    expect(storedNote(noteA.id).exists).toBe(false)
+    await expect(pageB.getByTestId('note-remote-deleted-notice')).toHaveCount(0)
+    await pageB.unroute('**/api/v1/account')
+
+    // Leaving the note sends its one save; the server answers that the note is gone.
+    const refused = pageB.waitForResponse((response) => isNotePatch(response.request()))
+    await pageB.getByTestId(`note-item-${noteB.id}`).click()
+    expect((await refused).status()).toBe(404)
+
+    // The announcement opens the draft with its text and the notice.
+    await pageB.getByTestId(`note-save-open-${noteA.id}`).click()
+    await expect(pageB.getByTestId('note-remote-deleted-notice')).toBeVisible()
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue(typed)
+    await expect(pageB.getByTestId('note-body-input')).toHaveJSProperty('readOnly', true)
+    expect(storedNote(noteA.id).exists).toBe(false)
+    expect(notesCount()).toBe(1)
+  })
+
   test('AC-2: a note deleted on another device shows the notice with its text and is never recreated', async ({ browser, page: pageB, baseURL }) => {
     const pageA = await twoDevices(browser, pageB, baseURL)
     const typed = 'Bản nháp đang gõ trên thiết bị B'

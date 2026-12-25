@@ -12,9 +12,9 @@
     "frontend/src/stores/sync.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/stores/noteDrafts.ts": "1f65b2c230c4a21c698e094b30ec87aeead2cd44",
-    "frontend/src/stores/__tests__/noteDrafts.spec.ts": "2914f3aa9d7041a40f56ced5e47968b93fa87b19",
+    "frontend/src/stores/noteDrafts.ts": "a26ff78f62f93e5582d01dc93c3797942d8c5175",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts": "90407057b5e000974bca55275654d63001b63e88",
     "frontend/src/api/notes.ts": "e067c3f37d0e62ff80e1e8b98001f57c6a5973b0",
-    "frontend/src/stores/sync.ts": "fb46944cc689535f5833bb238743510db59ce756"
+    "frontend/src/stores/sync.ts": "c3ec4e3fbf28d46e0b4823bc4b8d727e9a6bef3d"
   }
 }

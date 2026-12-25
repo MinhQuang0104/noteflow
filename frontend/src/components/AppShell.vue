@@ -73,6 +73,23 @@ watch(
   },
 )
 
+// A sync that works again after it was paused or failed sends them too, once. The status passes
+// through syncing on the way, so the interruption is remembered until then; a session that is
+// still being checked would refuse the saves, so it keeps the interruption as well.
+let syncInterrupted = false
+watch(
+  () => sync.syncStatus,
+  (status) => {
+    if (status === 'paused' || status === 'error') {
+      syncInterrupted = true
+    } else if (status === 'synced' && syncInterrupted && auth.status === 'authenticated') {
+      syncInterrupted = false
+      noteDrafts.flushAll()
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
   if (!hasUnsaved()) return
   event.preventDefault()
@@ -104,6 +121,8 @@ async function logOut(): Promise<void> {
     await router.replace('/sign-in')
   } catch {
     logoutError.value = 'Không thể đăng xuất. Phiên làm việc và bản nháp vẫn được giữ.'
+    // A 401 during the logout stops the coordinator; it has to poll again to find out whether the session ended.
+    void sync.start()
   } finally {
     loggingOut.value = false
   }

@@ -18,6 +18,25 @@ test('shows the old text read-only, without any field to type in', () => {
   expect(wrapper.get('[data-testid="quarantined-draft-message"]').text()).toContain('không bao giờ được gửi')
 })
 
+test.each(['note', 'journal'])('a %s copy without a reason, or with the restore reason, keeps the restore text', (kind) => {
+  const name = kind === 'note' ? 'Bản nháp ghi chú' : 'Bản nháp nhật ký'
+  const restoreText = `Dữ liệu đã được thay bằng bản khôi phục. ${name} “Họp” chưa lưu trước đó chỉ được giữ để đọc và sao chép; nó không bao giờ được gửi lên máy chủ.`
+
+  for (const props of [{ kind }, { kind, reason: 'restore' }]) {
+    const message = mountNotice(props).get('[data-testid="quarantined-draft-message"]').text()
+    expect(message.replace(/\s+/g, ' ')).toBe(restoreText)
+  }
+})
+
+test('a copy of an ended session names that reason and that the note may already be in the list', () => {
+  const message = mountNotice({ reason: 'session' }).get('[data-testid="quarantined-draft-message"]').text()
+
+  expect(message).toContain('Phiên đăng nhập đã kết thúc trước khi')
+  expect(message).toContain('“Họp”')
+  expect(message).toContain('có thể đã có trong danh sách')
+  expect(message).not.toContain('bản khôi phục')
+})
+
 test('"Sao chép nội dung" copies the title and the text', async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })

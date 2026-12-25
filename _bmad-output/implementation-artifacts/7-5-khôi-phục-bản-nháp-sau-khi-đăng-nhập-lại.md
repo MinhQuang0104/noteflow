@@ -1,7 +1,7 @@
 ---
 story_id: "7.5"
 title: Khôi phục bản nháp sau khi đăng nhập lại
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.5: Khôi phục bản nháp sau khi đăng nhập lại
@@ -66,3 +66,50 @@ As a chủ tài khoản, I want chữ chưa lưu còn dùng được sau khi phi
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-14--client-navigation-and-private-cache-lifecycle-proposed
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-5/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json (sha256:43a4ae6ed4e8773cb718246c01806cdbf4f14f77c2c37b57e790dbb1f74045a2)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json (sha256:43a4ae6ed4e8773cb718246c01806cdbf4f14f77c2c37b57e790dbb1f74045a2)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json (sha256:43a4ae6ed4e8773cb718246c01806cdbf4f14f77c2c37b57e790dbb1f74045a2)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-5/A-verification-attempt-2.json (sha256:43a4ae6ed4e8773cb718246c01806cdbf4f14f77c2c37b57e790dbb1f74045a2)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** ghi chú mới chưa có trên server còn chữ khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại **Then** chữ hiện dưới dạng bản chỉ đọc để sao chép hoặc bỏ, có nêu lý do hết phiên, và không tự gửi.
+- Evidenced behavior: **Given** ghi chú có sẵn còn thay đổi chưa lưu khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại trong cùng chu kỳ dữ liệu **Then** thay đổi được lưu nếu server chưa đổi, hoặc hiện xung đột với đủ hai bản nếu server đã đổi.
+- Evidenced behavior: **Given** một lần lưu chưa rõ kết quả hoặc đang gửi khi phiên hết hạn **When** cùng chủ tài khoản đăng nhập lại **Then** client gửi lại đúng yêu cầu cũ trước mọi lần lưu mới và phản hồi đến muộn không khóa ghi chú.
+- Evidenced behavior: **Given** chủ tài khoản khác đăng nhập, hoặc chu kỳ dữ liệu đã đổi **When** bản nháp của phiên trước còn trong bộ nhớ **Then** chủ khác không thấy gì, chu kỳ khác chỉ cho đọc và sao chép, và không yêu cầu nào được gửi.
+
+### File List
+
+- frontend/src/components/QuarantinedDraftNotice.vue
+- frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/backup-restore.spec.ts
+- tests/e2e/note-autosave.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->
