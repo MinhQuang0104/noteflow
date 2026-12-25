@@ -202,6 +202,9 @@ async function handleResolveConflict(chosenIsDone: boolean) {
   conflictDialogState.value.error = null
 
   const outcome = await completionConflicts.resolve(challenge.id, date, chosenIsDone)
+  // The dialog may show another conflict by now: the result belongs only to the one it was chosen in.
+  const shown = conflictDialogState.value
+  const isStillShown = shown.open && shown.challenge?.id === challenge.id && shown.date === date
 
   if (outcome.status === 'applied') {
     writeCompletion(outcome.result)
@@ -209,30 +212,32 @@ async function handleResolveConflict(chosenIsDone: boolean) {
       status: 'saved',
       localDate: date,
     }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetchChallenges()
     return
   }
 
   if (outcome.status === 'kept') {
     actionStates.value[challenge.id] = { status: 'idle' }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetchChallenges()
     return
   }
 
   if (outcome.status === 'conflict') {
-    conflictDialogState.value.busy = false
+    if (isStillShown) shown.busy = false
     return
   }
 
   if (outcome.status === 'failed') {
-    conflictDialogState.value.busy = false
-    conflictDialogState.value.error = outcome.error
+    if (isStillShown) {
+      shown.busy = false
+      shown.error = outcome.error
+    }
     return
   }
 
-  closeConflictDialog()
+  if (isStillShown) closeConflictDialog()
   await refetchChallenges()
 }
 

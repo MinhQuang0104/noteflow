@@ -158,6 +158,44 @@ test.describe('Challenges User Journey', () => {
     expect(patchRequests).toEqual([])
   })
 
+  test('Story 7.9 AC-1 — a create cancelled during the preflight is never sent', async ({ page }) => {
+    let posts = 0
+    await page.route('**/api/v1/challenges', async (route) => {
+      if (route.request().method() === 'POST') {
+        posts += 1
+        return route.abort()
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'private, no-store' },
+        body: JSON.stringify({ challenges: [] }),
+      })
+    })
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Đã hủy')
+
+    let releasePreflight!: () => void
+    const preflightStarted = new Promise<void>((resolve) => {
+      signalAccountRequestBlocked = resolve
+    })
+    blockNextAccountRequest = () => new Promise<void>((resolve) => {
+      releasePreflight = resolve
+    })
+    await page.locator('#create-submit-btn').click()
+    await preflightStarted
+    await page.locator('#create-cancel-btn').click()
+    await expect(page.locator('#create-name')).toHaveCount(0)
+
+    const accountRead = page.waitForResponse('**/api/v1/account')
+    releasePreflight()
+    await accountRead
+    await page.waitForTimeout(300)
+    expect(posts).toBe(0)
+  })
+
   test('AC1, AC2, AC3 — complete challenge lifecycle on desktop and mobile viewports', async ({ page }) => {
     let mockChallenges = [
       {

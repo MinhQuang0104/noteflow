@@ -503,6 +503,39 @@ test('clicking confirm in history conflict dialog calls completionConflicts.reso
   expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
 })
 
+test('Story 7.9: the late result of one day changes nothing in the conflict dialog of another day', async () => {
+  const store = useCompletionConflictsStore()
+  for (const date of ['2026-09-17', '2026-09-18']) {
+    store.recordConflict(challengeId, date, true, { challenge_id: challengeId, local_date: date, is_done: false, completion_version: 2 })
+  }
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+  serverWeek.days[4] = day('2026-09-18', { is_done: false, completion_version: 2 })
+  const answers: Array<(outcome: Awaited<ReturnType<typeof store.resolve>>) => void> = []
+  vi.spyOn(store, 'resolve').mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+  const w = await mountHistory()
+  const choose = async (date: string) => {
+    await select(w, date)
+    await w.get('#history-action-btn').trigger('click')
+    await w.get('[data-testid="choice-done"]').setValue()
+    await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  }
+
+  await choose('2026-09-17')
+  await w.get('#completion-conflict-cancel').trigger('click')
+  expect(w.get('[data-testid="completion-conflict-date"]').text()).toBe('2026-09-17')
+
+  await choose('2026-09-18')
+  answers[0]!({ status: 'failed', error: 'Lỗi của ngày 17' })
+  await flushPromises()
+  expect(w.get('[data-testid="completion-conflict-date"]').text()).toBe('2026-09-18')
+  expect(w.find('[data-testid="completion-conflict-error"]').exists()).toBe(false)
+  expect(w.get('[data-testid="completion-conflict-confirm"]').attributes('aria-busy')).toBe('true')
+
+  answers[1]!({ status: 'failed', error: 'Lỗi của ngày 18' })
+  await flushPromises()
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toBe('Lỗi của ngày 18')
+})
+
 test('a second 409 conflict keeps the history conflict dialog open with updated saved state', async () => {
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(
     new challengesApi.ChallengeApiError('conflict', 409, {

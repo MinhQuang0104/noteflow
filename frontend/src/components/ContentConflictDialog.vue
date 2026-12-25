@@ -27,10 +27,33 @@ const dialogElement = ref<HTMLDialogElement | null>(null)
 const closeButton = ref<HTMLButtonElement | null>(null)
 const selectedChoice = ref<ConflictChoice | null>(null)
 let returnFocusElement: HTMLElement | null = null
+/** The last key belonged to an IME composition, so a close that follows it is no request to close. */
+let composing = false
+/** A native close was already reported for this opening. */
+let nativeCloseReported = false
 
 function restoreFocus(): void {
   if (returnFocusElement?.isConnected) returnFocusElement.focus()
   returnFocusElement = null
+}
+
+function showDialog(dialog: HTMLDialogElement): void {
+  if (typeof dialog.showModal === 'function') dialog.showModal()
+  else dialog.setAttribute('open', '')
+  void nextTick(() => closeButton.value?.focus())
+}
+
+/** The browser can close a dialog without a cancel event, for example on a repeated system Back. */
+function handleNativeClose(): void {
+  const dialog = dialogElement.value
+  if (!dialog?.isConnected || !props.open || dialog.open) return
+  if (props.busy || composing) {
+    showDialog(dialog)
+    return
+  }
+  if (nativeCloseReported) return
+  nativeCloseReported = true
+  close()
 }
 
 function syncDialog(open: boolean): void {
@@ -41,9 +64,9 @@ function syncDialog(open: boolean): void {
     if (dialog.open) return
     const activeElement = document.activeElement
     returnFocusElement = activeElement instanceof HTMLElement ? activeElement : null
-    if (typeof dialog.showModal === 'function') dialog.showModal()
-    else dialog.setAttribute('open', '')
-    void nextTick(() => closeButton.value?.focus())
+    composing = false
+    nativeCloseReported = false
+    showDialog(dialog)
     return
   }
 
@@ -73,6 +96,7 @@ function recoverDisabledFocus(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
+  composing = event.isComposing || event.keyCode === 229
   if (event.key === 'Escape') {
     if (event.isComposing || event.keyCode === 229) return
     event.preventDefault()
@@ -147,7 +171,9 @@ onBeforeUnmount(() => {
     aria-describedby="content-conflict-description"
     class="max-h-[min(90dvh,52rem)] w-[min(64rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
     @keydown="handleKeydown"
+    @keyup="composing = false"
     @cancel="preventNativeCancel"
+    @close="handleNativeClose"
   >
     <div class="space-y-5 p-4 sm:p-6">
       <header class="flex items-start justify-between gap-4">

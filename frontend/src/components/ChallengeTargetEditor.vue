@@ -14,7 +14,7 @@ import {
 } from '../api/challenges'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore } from '../stores/sync'
+import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../stores/sync'
 
 const props = defineProps<{
   challengeId: string
@@ -61,9 +61,12 @@ const switchesUnit = computed(() => {
   return next !== undefined && (next === 7) !== (summary.value.current_target === 7)
 })
 
+/** 'gone': the editor was left before the write, so nothing was sent and there is no one to show a message to. */
+type SendOutcome = 'applied' | 'not-applied' | 'gone'
+
 /** `targetDays` null cancels the pending target. */
-async function send(targetDays: number | null): Promise<void> {
-  if (isSubmitting.value) return
+async function send(targetDays: number | null): Promise<SendOutcome> {
+  if (isSubmitting.value) return 'not-applied'
   isSubmitting.value = true
   generalError.value = null
 
@@ -71,7 +74,7 @@ async function send(targetDays: number | null): Promise<void> {
     const context = account.context
     if (account.status !== 'ready' || !context || context.write_state !== 'open') {
       generalError.value = 'Chưa thể đổi mục tiêu: Tài khoản chưa sẵn sàng để ghi.'
-      return
+      return 'not-applied'
     }
 
     const id = props.challengeId
@@ -80,13 +83,14 @@ async function send(targetDays: number | null): Promise<void> {
     const authGeneration = auth.generation
 
     const writeCheck = await sync.reconcileBeforeWrite()
+    if (isUnmounted) return 'gone'
     if (!writeCheck.allowed) {
       generalError.value = writeCheck.reason ?? 'Chưa thể đổi mục tiêu. Vui lòng thử lại.'
-      return
+      return 'not-applied'
     }
-    if (isUnmounted || auth.generation !== authGeneration || account.context?.data_epoch !== dataEpoch) {
+    if (auth.generation !== authGeneration || account.context?.data_epoch !== dataEpoch) {
       generalError.value = 'Dữ liệu đã thay đổi trong lúc chuẩn bị lưu. Vui lòng thử lại.'
-      return
+      return 'not-applied'
     }
 
     const canonical = JSON.stringify({ id, baseVersion, dataEpoch, targetDays })
@@ -99,12 +103,17 @@ async function send(targetDays: number | null): Promise<void> {
       ? await cancelPendingTarget(id, command)
       : await setPendingTarget(id, { ...command, target_days: targetDays })
 
-    if (!await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)) return
+    if (!await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)) {
+      generalError.value = EPOCH_RESULT_DROPPED_MESSAGE
+      return 'not-applied'
+    }
     lastCommand = null
     input.value = ''
     applyAcknowledged(id, result)
+    return 'applied'
   } catch (error: unknown) {
     handleError(error)
+    return 'not-applied'
   } finally {
     isSubmitting.value = false
   }

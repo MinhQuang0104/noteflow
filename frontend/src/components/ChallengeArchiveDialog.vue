@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import {
   archiveChallenge,
+  ChallengeApiError,
   generateCommandId,
   type ChallengeMutationResult,
 } from '../api/challenges'
@@ -31,9 +32,31 @@ const sync = useSyncStore()
 const dialogElement = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
 const confirmButton = ref<HTMLButtonElement | null>(null)
+/** From the confirmation until its result, the preflight included. */
 const isSubmitting = ref(false)
+/** The archive request itself is in flight: from here on the dialog waits for the result. */
+const isSending = ref(false)
+/** The server holds a newer version than this dialog was opened with: only a new dialog can archive. */
+const isOutdated = ref(false)
 const errorMessage = ref<string | null>(null)
 let returnFocusElement: HTMLElement | null = null
+/** The last key belonged to an IME composition, so a close that follows it is no request to close. */
+let composing = false
+/** A native close was already reported for this opening. */
+let nativeCloseReported = false
+
+/** What the owner saw when the dialog opened; a later refresh never changes what is archived. */
+let target: { challengeId: string, baseVersion: number, dataEpoch: number | undefined } | null = null
+/** A command whose outcome is unknown; a retry sends it unchanged. */
+let pendingCommand: Parameters<typeof archiveChallenge>[1] | null = null
+/** Every opening and closing starts a new attempt, so an earlier preflight can no longer send. */
+let attempt = 0
+
+function endAttempt(): void {
+  attempt += 1
+  isSubmitting.value = false
+  isSending.value = false
+}
 
 function restoreFocus(): void {
   if (returnFocusElement?.isConnected) {
@@ -42,24 +65,39 @@ function restoreFocus(): void {
   returnFocusElement = null
 }
 
+function showDialog(dialog: HTMLDialogElement): void {
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal()
+  } else {
+    dialog.setAttribute('open', '')
+  }
+  void nextTick(() => cancelButton.value?.focus())
+}
+
 function syncDialog(open: boolean): void {
   const dialog = dialogElement.value
   if (!dialog) return
 
   if (open) {
     if (dialog.open) return
+    endAttempt()
+    target = {
+      challengeId: props.challengeId,
+      baseVersion: props.baseVersion,
+      dataEpoch: account.context?.data_epoch,
+    }
+    pendingCommand = null
+    isOutdated.value = false
+    composing = false
+    nativeCloseReported = false
     errorMessage.value = null
     const activeElement = document.activeElement
     returnFocusElement = activeElement instanceof HTMLElement ? activeElement : null
-    if (typeof dialog.showModal === 'function') {
-      dialog.showModal()
-    } else {
-      dialog.setAttribute('open', '')
-    }
-    void nextTick(() => cancelButton.value?.focus())
+    showDialog(dialog)
     return
   }
 
+  endAttempt()
   errorMessage.value = null
   if (dialog.open) {
     if (typeof dialog.close === 'function') {
@@ -71,12 +109,36 @@ function syncDialog(open: boolean): void {
   restoreFocus()
 }
 
+/** Refused while the archive request is in flight; before that it cancels the archive. */
 function close(): void {
+  if (isSending.value) return
+  endAttempt()
   emit('close')
   restoreFocus()
 }
 
+defineExpose({ requestClose: close })
+
+/** The browser can close a dialog without a cancel event, for example on a repeated system Back. */
+function handleNativeClose(): void {
+  const dialog = dialogElement.value
+  if (!dialog?.isConnected || !props.open || dialog.open) return
+  if (isSending.value || composing) {
+    showDialog(dialog)
+    return
+  }
+  if (nativeCloseReported) return
+  nativeCloseReported = true
+  close()
+}
+
+/** A refusal is an answer; a lost connection, a server error or an unreadable acknowledgement is not. */
+function isRefusal(error: unknown): boolean {
+  return error instanceof ChallengeApiError && error.status >= 400 && error.status < 500 && error.status !== 408
+}
+
 function handleKeydown(event: KeyboardEvent): void {
+  composing = event.isComposing || event.keyCode === 229
   if (event.key === 'Escape') {
     if (event.isComposing || event.keyCode === 229) return
     event.preventDefault()
@@ -113,7 +175,9 @@ function preventNativeCancel(event: Event): void {
 }
 
 async function confirmArchive(): Promise<void> {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isOutdated.value || !target) return
+  const { challengeId, baseVersion } = target
+  const currentAttempt = attempt
   isSubmitting.value = true
   errorMessage.value = null
 
@@ -123,9 +187,12 @@ async function confirmArchive(): Promise<void> {
     errorMessage.value = `Challenge chưa được lưu trữ. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
     return
   }
-  // The archive was confirmed in this epoch: an epoch change during the preflight refuses it instead of stamping it with the new epoch.
-  const confirmedEpoch = account.context?.data_epoch
+  // The dialog belongs to the epoch it was opened in: an epoch change refuses the archive instead of stamping it with the new epoch.
+  const confirmedEpoch = target.dataEpoch ?? account.context?.data_epoch
+  const authGeneration = auth.generation
   const writeCheck = await sync.reconcileBeforeWrite()
+  // Cancelled, closed or left during the preflight: nothing is sent, and a newer attempt keeps its own state.
+  if (attempt !== currentAttempt) return
   if (!writeCheck.allowed) {
     isSubmitting.value = false
     errorMessage.value = `Challenge chưa được lưu trữ. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
@@ -137,25 +204,38 @@ async function confirmArchive(): Promise<void> {
     return
   }
 
+  pendingCommand ??= {
+    command_id: generateCommandId(),
+    data_epoch: confirmedEpoch ?? 1,
+    base_version: baseVersion,
+  }
+  isSending.value = true
   try {
-    const dataEpoch = confirmedEpoch ?? 1
-    const commandId = generateCommandId()
-    const result = await archiveChallenge(props.challengeId, {
-      command_id: commandId,
-      data_epoch: dataEpoch,
-      base_version: props.baseVersion,
-    })
+    const result = await archiveChallenge(challengeId, pendingCommand)
     if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+      await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
     }
+    if (attempt !== currentAttempt) return
+    pendingCommand = null
+    isSending.value = false
     emit('success', result)
     close()
   } catch (error: unknown) {
+    if (attempt !== currentAttempt) return
     const message = error instanceof Error && error.message ? error.message : 'Lưu trữ challenge thất bại.'
     errorMessage.value = message
+    if (isRefusal(error)) pendingCommand = null
+    if (error instanceof ChallengeApiError && error.problem?.code === 'version_conflict') {
+      isOutdated.value = true
+      errorMessage.value = `${message} Hãy đóng hộp thoại, xem lại challenge rồi lưu trữ lại.`
+      void nextTick(() => cancelButton.value?.focus())
+    }
     emit('error', message, error)
   } finally {
-    isSubmitting.value = false
+    if (attempt === currentAttempt) {
+      isSubmitting.value = false
+      isSending.value = false
+    }
   }
 }
 
@@ -166,6 +246,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  endAttempt()
   const dialog = dialogElement.value
   if (dialog?.open) {
     if (typeof dialog.close === 'function') {
@@ -186,7 +267,9 @@ onBeforeUnmount(() => {
     aria-describedby="challenge-archive-description"
     class="max-h-[min(90dvh,40rem)] w-[min(38rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
     @keydown="handleKeydown"
+    @keyup="composing = false"
     @cancel="preventNativeCancel"
+    @close="handleNativeClose"
   >
     <div class="space-y-4 p-5 sm:p-6">
       <header class="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
@@ -238,6 +321,7 @@ onBeforeUnmount(() => {
           id="archive-dialog-cancel"
           ref="cancelButton"
           type="button"
+          :aria-disabled="isSending ? 'true' : undefined"
           data-testid="archive-dialog-cancel"
           class="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
@@ -248,7 +332,7 @@ onBeforeUnmount(() => {
           id="archive-dialog-confirm"
           ref="confirmButton"
           type="button"
-          :disabled="isSubmitting"
+          :disabled="isSubmitting || isOutdated"
           :aria-busy="isSubmitting ? 'true' : 'false'"
           data-testid="archive-dialog-confirm"
           class="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-rose-600"

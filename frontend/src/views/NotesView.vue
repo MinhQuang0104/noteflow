@@ -627,6 +627,11 @@ function closeNoteDialog() {
   noteDialogError.value = null
 }
 
+/** The dialog stays with its request until the result is known. */
+function cancelNoteDialog() {
+  if (!noteDialogBusy.value) closeNoteDialog()
+}
+
 // A dialog never outlives the note it is about.
 watch(noteKey, (key) => {
   if (noteDialog.value && !noteDialogBusy.value && key !== noteDialogKey.value) closeNoteDialog()
@@ -696,6 +701,8 @@ async function handleDeleteNote() {
 const conflictKey = ref<string | null>(null)
 const conflictBusy = ref(false)
 const conflictError = ref<string | null>(null)
+/** Bumped whenever the dialog opens or closes: a late result only reaches the opening it was chosen in. */
+let conflictOpening = 0
 
 const conflictDraft = computed<NoteDraftRecord | null>(() =>
   conflictKey.value ? drafts.getDraft(conflictKey.value) ?? null : null,
@@ -712,14 +719,17 @@ function hasConflict(record: NoteDraftRecord | undefined): boolean {
 function openConflictDialog() {
   const key = noteKey.value
   if (!key || !hasConflict(drafts.getDraft(key))) return
+  conflictOpening += 1
   conflictKey.value = key
   conflictError.value = null
   conflictBusy.value = false
 }
 
 function closeConflictDialog() {
+  conflictOpening += 1
   conflictKey.value = null
   conflictError.value = null
+  conflictBusy.value = false
 }
 
 /** From the list marker: the note opens in the editor first, then its own dialog. */
@@ -743,6 +753,7 @@ async function handleConflictConfirm(payload: {
 }) {
   const key = conflictKey.value
   if (!key || conflictBusy.value) return
+  const opening = conflictOpening
   conflictBusy.value = true
   conflictError.value = null
   try {
@@ -752,6 +763,7 @@ async function handleConflictConfirm(payload: {
       payload.expectedContentVersion,
       payload.expectedClientRevision,
     )
+    if (opening !== conflictOpening) return
     if (outcome === 'resolved') {
       closeConflictDialog()
     } else if (outcome === 'conflict') {
@@ -764,9 +776,11 @@ async function handleConflictConfirm(payload: {
       conflictError.value = 'Bản xung đột không còn khớp. Chưa có gì được lưu; hãy chọn lại.'
     }
   } finally {
-    conflictBusy.value = false
-    // A resolved or vanished conflict leaves nothing to show.
-    if (conflictKey.value !== null && !hasConflict(drafts.getDraft(conflictKey.value))) closeConflictDialog()
+    if (opening === conflictOpening) {
+      conflictBusy.value = false
+      // A resolved or vanished conflict leaves nothing to show.
+      if (!hasConflict(drafts.getDraft(key))) closeConflictDialog()
+    }
   }
 }
 
@@ -1139,9 +1153,18 @@ function handleDeleteClick(notebook: Notebook) {
   })
 }
 
+/** The dialog stays with its request until the result is known. */
 function handleCancelDelete() {
+  if (isDeleting.value) return
   isConfirmDialogOpen.value = false
   notebookToDelete.value = null
+}
+
+/** The browser can close the dialog without a cancel event, for example on a repeated system Back. */
+function handleNativeDialogClose() {
+  if (!isConfirmDialogOpen.value || confirmDialogRef.value?.open) return
+  if (isDeleting.value) syncDialog(true)
+  else handleCancelDelete()
 }
 
 async function handleConfirmDelete() {
@@ -1758,7 +1781,7 @@ async function retryLoad() {
       :busy="noteDialogBusy"
       :error="noteDialogError"
       @confirm="handleDeleteNote"
-      @cancel="closeNoteDialog"
+      @cancel="cancelNoteDialog"
     />
 
     <!-- Confirm Delete Dialog -->
@@ -1769,6 +1792,7 @@ async function retryLoad() {
       aria-labelledby="confirm-delete-title"
       class="w-[min(28rem,calc(100vw-2rem))] max-w-md rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/40"
       @cancel.prevent="handleCancelDelete"
+      @close="handleNativeDialogClose"
     >
       <h3 id="confirm-delete-title" class="text-lg font-semibold text-slate-900">
         Xác nhận xóa cuốn vở

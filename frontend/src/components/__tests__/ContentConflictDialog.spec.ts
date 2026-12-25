@@ -125,6 +125,51 @@ test('snapshot and error announcements do not steal focus from an enabled contro
   expect(document.activeElement).toBe(wrapper.get('button').element)
 })
 
+/** What the browser does on a repeated system Back: it closes the dialog without a cancel event. */
+async function closeNatively(wrapper: ReturnType<typeof mount>) {
+  const dialog = wrapper.get('dialog').element as HTMLDialogElement
+  dialog.removeAttribute('open')
+  dialog.dispatchEvent(new Event('close'))
+  await flushPromises()
+}
+
+test('Story 7.9: a native close without a cancel event tells the parent once, and the dialog opens again', async () => {
+  const wrapper = mountAttached()
+  await flushPromises()
+
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: false })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: true })
+  await flushPromises()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(2)
+})
+
+test('Story 7.9: a native close while busy or composing opens the dialog again', async () => {
+  const wrapper = mountAttached()
+  await wrapper.setProps({ busy: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.setProps({ busy: false })
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape', isComposing: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.get('dialog').trigger('keyup', { key: 'Escape' })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+})
+
 test('focus recovery does not consume IME Escape or restore focus into a closed dialog', async () => {
   const trigger = document.createElement('button')
   document.body.append(trigger)

@@ -417,20 +417,24 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
   const day = conflictDialogDay.value
   if (!day) return
 
+  const challengeId = props.challengeId
+  const start = weekStart.value
   conflictDialogBusy.value = true
   conflictDialogError.value = null
 
-  const outcome = await completionConflicts.resolve(props.challengeId, day.local_date, chosenIsDone)
+  const outcome = await completionConflicts.resolve(challengeId, day.local_date, chosenIsDone)
+  // The dialog may show another day by now: the result belongs only to the one it was chosen in.
+  const isStillShown = props.challengeId === challengeId && conflictDialogDay.value?.local_date === day.local_date
 
   if (outcome.status === 'applied') {
     const result = outcome.result
-    writeWeekDay(props.challengeId, weekStart.value, result.completion)
+    writeWeekDay(challengeId, start, result.completion)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
         ...old,
         challenges: old.challenges.map((item) =>
-          item.id === props.challengeId
+          item.id === challengeId
             ? {
                 ...item,
                 week_progress: result.week_progress,
@@ -446,7 +450,7 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
         ),
       }
     })
-    const key = stateKey(props.challengeId, day.local_date)
+    const key = stateKey(challengeId, day.local_date)
     actionStates.value[key] = {
       status: 'saved',
       isDone: result.completion.is_done,
@@ -454,33 +458,35 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
       dataEpoch: result.data_epoch,
       commandId: '',
     }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetch()
     await queryClient.invalidateQueries({ queryKey: ['challenges'] })
     return
   }
 
   if (outcome.status === 'kept') {
-    const key = stateKey(props.challengeId, day.local_date)
+    const key = stateKey(challengeId, day.local_date)
     delete actionStates.value[key]
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetch()
     await queryClient.invalidateQueries({ queryKey: ['challenges'] })
     return
   }
 
   if (outcome.status === 'conflict') {
-    conflictDialogBusy.value = false
+    if (isStillShown) conflictDialogBusy.value = false
     return
   }
 
   if (outcome.status === 'failed') {
-    conflictDialogBusy.value = false
-    conflictDialogError.value = outcome.error
+    if (isStillShown) {
+      conflictDialogBusy.value = false
+      conflictDialogError.value = outcome.error
+    }
     return
   }
 
-  closeConflictDialog()
+  if (isStillShown) closeConflictDialog()
   await refetch()
 }
 
