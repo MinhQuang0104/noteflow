@@ -1,7 +1,7 @@
 ---
 story_id: "7.10"
 title: Nhập và xuất bản sao lưu báo đúng kết quả
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.10: Nhập và xuất bản sao lưu báo đúng kết quả
