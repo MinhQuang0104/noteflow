@@ -78,7 +78,9 @@ function syncDialog(open: boolean): void {
   restoreFocus()
 }
 
+/** Refused while the choice is being sent: the dialog waits for the result. */
 function close(): void {
+  if (props.busy) return
   emit('close')
 }
 
@@ -188,7 +190,8 @@ onBeforeUnmount(() => {
           id="content-conflict-close"
           ref="closeButton"
           type="button"
-          class="shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          :aria-disabled="busy ? 'true' : undefined"
+          class="shrink-0rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >
           Để sau
@@ -227,12 +230,13 @@ onBeforeUnmount(() => {
       <p v-if="error" role="alert" aria-live="polite" class="rounded-md bg-rose-50 p-3 text-sm text-rose-800">
         {{ error }}
       </p>
-      <p v-if="busy" role="status" aria-live="polite" class="text-sm text-slate-600">Đang gửi lựa chọn; đóng hộp thoại không hủy yêu cầu.</p>
+      <p v-if="busy" role="status" aria-live="polite" class="text-sm text-slate-600">Đang lưu lựa chọn…</p>
 
       <footer class="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
         <button
           type="button"
-          class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          :aria-disabled="busy ? 'true' : undefined"
+          class="rounded-md border border-slate-300 px-4py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >
           Để sau

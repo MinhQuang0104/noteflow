@@ -117,7 +117,12 @@ function close(): void {
   restoreFocus()
 }
 
-defineExpose({ requestClose: close })
+/** A sent command still waits for its answer, or its answer was lost: only a retry can tell the result. */
+function hasUnknownOutcome(): boolean {
+  return pendingCommand !== null
+}
+
+defineExpose({ requestClose: close, hasUnknownOutcome })
 
 /** The browser can close a dialog without a cancel event, for example on a repeated system Back. */
 function handleNativeClose(): void {

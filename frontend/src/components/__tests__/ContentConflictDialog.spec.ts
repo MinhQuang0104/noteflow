@@ -59,16 +59,30 @@ test('requires a fresh choice when the server snapshot or local revision changes
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
 })
 
-test('keeps close available while saving, disables confirmation, and reports close and Escape', async () => {
+test('Story 7.9: while busy neither Escape nor "Để sau" closes the dialog, and both work again after the result', async () => {
   const wrapper = mount(ContentConflictDialog, { props: { ...baseProps, busy: true } })
+  const laterButtons = wrapper.findAll('button').filter(button => button.text() === 'Để sau')
+  expect(laterButtons).toHaveLength(2)
 
-  expect((wrapper.get('#content-conflict-close').element as HTMLButtonElement).disabled).toBe(false)
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
-  await wrapper.get('#content-conflict-close').trigger('click')
-  expect(wrapper.emitted('close')).toHaveLength(1)
-
+  for (const button of laterButtons) {
+    // Focusable, so that the focus stays in the dialog, but announced as unavailable.
+    expect((button.element as HTMLButtonElement).disabled).toBe(false)
+    expect(button.attributes('aria-disabled')).toBe('true')
+    await button.trigger('click')
+  }
   await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
-  expect(wrapper.emitted('close')).toHaveLength(2)
+  expect(wrapper.emitted('close')).toBeUndefined()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[role="status"]').text()).not.toContain('đóng hộp thoại')
+
+  await wrapper.setProps({ busy: false })
+  for (const button of laterButtons) {
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    await button.trigger('click')
+  }
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+  expect(wrapper.emitted('close')).toHaveLength(3)
 })
 
 test.each([{ serverVersion: 8 }, { clientRevision: 4 }])(

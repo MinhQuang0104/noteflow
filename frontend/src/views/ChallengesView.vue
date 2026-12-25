@@ -98,6 +98,8 @@ const listFilter = ref<'active' | 'archived'>('active')
 const archiveTarget = ref<{ id: string; name: string; rowVersion: number } | null>(null)
 const archiveDialog = ref<InstanceType<typeof ChallengeArchiveDialog> | null>(null)
 const archiveGeneralError = ref<string | null>(null)
+/** The archive error shown is a lost answer, not a refusal: the server may have archived the challenge. */
+let archiveOutcomeUnknown = false
 const lastArchivedChallenge = ref<ChallengeListItem | ChallengeSnapshot | Challenge | null>(null)
 
 // Queries
@@ -149,6 +151,11 @@ const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Chall
 watch(
   () => route.params.id,
   (newId) => {
+    // Back or a link left the screen the create form was opened on: the create ends here.
+    if (mode.value === 'create') {
+      resetCreateForm()
+      mode.value = selectedChallenge.value ? 'detail' : 'list'
+    }
     if (typeof newId === 'string' && newId) {
       selectedId.value = newId
       // The route names another challenge: an edit or an archive of the earlier one ends here.
@@ -371,7 +378,11 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
 }
 
 function handleArchiveError(msg: string, error?: unknown) {
-  if (selectedId.value === archiveTarget.value?.id) archiveGeneralError.value = msg
+  archiveOutcomeUnknown = archiveDialog.value?.hasUnknownOutcome() ?? false
+  if (selectedId.value === archiveTarget.value?.id) {
+    // A lost answer is no failure when the list already shows the challenge archived.
+    archiveGeneralError.value = archiveOutcomeUnknown && selectedChallenge.value?.archived_on ? null : msg
+  }
 
   const isConflictOrArchived =
     (error instanceof ChallengeApiError && (error.status === 409 || error.problem?.code === 'version_conflict' || error.problem?.code === 'challenge_archived')) ||
@@ -390,8 +401,12 @@ function handleArchiveError(msg: string, error?: unknown) {
 watch(
   () => selectedChallenge.value?.archived_on,
   (archivedOn) => {
-    // Archived on another device; a request of this dialog still in flight brings its own result.
-    if (archivedOn && archiveTarget.value?.id === selectedId.value) archiveDialog.value?.requestClose()
+    if (!archivedOn) return
+    if (archiveOutcomeUnknown) archiveGeneralError.value = null
+    // Archived on another device. A dialog that sent its command stays: its result or its retry tells the outcome.
+    if (archiveTarget.value?.id === selectedId.value && !archiveDialog.value?.hasUnknownOutcome()) {
+      archiveDialog.value?.requestClose()
+    }
   },
 )
 

@@ -157,31 +157,26 @@ test.describe('Story 2.5 — Lưu trữ challenge', () => {
     await page.locator('#create-submit-btn').click()
     await expect(page.locator('#challenge-detail-name')).toHaveText('Mất phản hồi e2e')
 
-    // The poll must not show the archived challenge before the retry.
-    let holdReads = false
-    await page.route(/\/api\/v1\/account(\?.*)?$/, async (route) => {
-      if (holdReads) return route.abort('failed')
-      return route.continue()
-    })
     const commands: unknown[] = []
     await page.route('**/api/v1/challenges/*/archive', async (route) => {
       commands.push(route.request().postDataJSON())
       const response = await route.fetch()
       expect(response.status()).toBe(200)
-      if (commands.length === 1) {
-        holdReads = true
-        return route.abort('failed')
-      }
+      if (commands.length === 1) return route.abort('failed')
       return route.fulfill({ response })
     })
 
     await page.locator('#archive-challenge-btn').click()
     await page.locator('#archive-dialog-confirm').click()
     await expect(page.locator('#archive-dialog-error')).toBeVisible()
-    holdReads = false
+    // The normal poll shows the challenge archived behind the dialog; the retry stays available.
+    await expect(page.locator('[data-testid="challenge-archived-label"]')).toContainText('Đã lưu trữ ngày', { timeout: 30_000 })
+    await expect(page.locator('#challenge-archive-dialog')).toBeVisible()
+    await expect(page.locator('#archive-general-error')).toHaveCount(0)
     await page.locator('#archive-dialog-confirm').click()
 
     await expect(page.locator('#challenge-archive-dialog')).toHaveCount(0)
+    await expect(page.locator('#archive-general-error')).toHaveCount(0)
     await expect(page.locator('[data-testid="challenge-archived-label"]')).toContainText('Đã lưu trữ ngày')
     expect(commands).toHaveLength(2)
     expect(commands[1]).toEqual(commands[0])

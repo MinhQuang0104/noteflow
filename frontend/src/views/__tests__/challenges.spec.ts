@@ -1245,6 +1245,35 @@ test.each(['cancel', 'other challenge', 'unmount'])('Story 7.9: a create left by
   if (how !== 'unmount') wrapper.unmount()
 })
 
+test.each(['a challenge', 'the list'])('Story 7.9: Back to %s during the create preflight leaves the form and sends nothing', async (backTo) => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))
+  const pathA = `/challenges/${storyA.id}`
+  const [first, second] = backTo === 'a challenge' ? [pathA, '/challenges'] : ['/challenges', pathA]
+  const { router, wrapper } = await mountStory(first)
+  await router.push(second)
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Không được tạo')
+  await wrapper.get('form').trigger('submit')
+
+  router.back()
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe(first)
+  expect(wrapper.find('#create-name').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+  expect(create).not.toHaveBeenCalled()
+
+  // A form opened again starts empty.
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  expect((wrapper.get('#create-name').element as HTMLInputElement).value).toBe('')
+  wrapper.unmount()
+})
+
 test('Story 7.9: a create form opened again after a cancel is not submitted by the old preflight', async () => {
   const preflight = deferred<{ allowed: boolean }>()
   vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
@@ -1394,6 +1423,75 @@ test('Story 7.9: a list refresh while the archive dialog is open does not raise 
   await flushPromises()
 
   expect(archive).toHaveBeenCalledWith(storyA.id, expect.objectContaining({ base_version: 1 }))
+  wrapper.unmount()
+})
+
+/** The server archived A: every later list read shows it, as the next poll does. */
+async function refreshWithArchivedA() {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({
+    challenges: [listItem({ ...storyA, archived_on: '2026-09-19', row_version: 2 })],
+  })
+  await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+  await queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
+  await flushPromises()
+}
+
+test.each(['after', 'before'])('Story 7.9: a list refresh %s a lost archive answer keeps the retry, which sends the same command and succeeds', async (when) => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockReturnValueOnce(request.promise)
+    .mockResolvedValueOnce({ challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  if (when === 'before') await refreshWithArchivedA()
+  request.reject(new TypeError('Failed to fetch'))
+  await flushPromises()
+  if (when === 'after') await refreshWithArchivedA()
+
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  expect(wrapper.get('#challenge-archive-dialog').attributes('open')).toBeDefined()
+
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(archive).toHaveBeenCalledTimes(2)
+  expect(archive.mock.calls[1]).toEqual(archive.mock.calls[0])
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a lost archive answer is no longer shown as a failure once the list shows the challenge archived', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(true)
+
+  await refreshWithArchivedA()
+
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+
+  await refreshWithArchivedA()
+
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
   wrapper.unmount()
 })
 
