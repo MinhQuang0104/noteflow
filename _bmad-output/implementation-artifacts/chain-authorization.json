@@ -2,14 +2,14 @@
   "schema_version": 1,
   "chain_id": "epic4-pilot",
   "approver_type": "human",
-  "approved_at": "2026-12-24T11:38:16.498Z",
-  "expires_at": "2026-12-31T11:38:16.498Z",
+  "approved_at": "2026-12-25T07:24:07.626Z",
+  "expires_at": "2027-01-01T07:24:07.626Z",
   "forbidden_review_flags": [],
   "stories": [
     {
-      "id": "7.4",
-      "sprint_key": "7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa",
-      "plan_normative_digest": "sha256:32b9da92ef6780d4248582cd7df98e372ba51fc02899e6ce28ec51fbd5eb40ea",
+      "id": "7.8",
+      "sprint_key": "7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang",
+      "plan_normative_digest": "sha256:04872aa8544cb9949f6388199d99938e4454665738e3482c232f308a284750fe",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
@@ -17,9 +17,9 @@
       }
     },
     {
-      "id": "7.5",
-      "sprint_key": "7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại",
-      "plan_normative_digest": "sha256:dd2defdb20d1b9d604aba71a9b0275803ae9a7c1bb2ee2b10904124e43ef5a90",
+      "id": "7.9",
+      "sprint_key": "7-9-hủy-và-back-không-làm-sai-ý-người-dùng",
+      "plan_normative_digest": "sha256:2cb06cc83c34603bc6848c66cb18c71e6536546ddb3aa6985d67eee066e0afbb",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
@@ -27,9 +27,9 @@
       }
     },
     {
-      "id": "7.6",
-      "sprint_key": "7-6-lưu-lại-bản-nháp-bị-từ-chối",
-      "plan_normative_digest": "sha256:0d73397b3c81b22256e50fe630cee03bd747e0cacdb94154ae0e0d1c31d5d363",
+      "id": "7.10",
+      "sprint_key": "7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả",
+      "plan_normative_digest": "sha256:f42ea099e7c050ead47d7a1a545324d39d74710c7fc8c4252ad83e506dd97776",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
@@ -37,9 +37,19 @@
       }
     },
     {
-      "id": "7.7",
-      "sprint_key": "7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng",
-      "plan_normative_digest": "sha256:7b43d893d46f74d99befc85de7e4424af2e4440f46d5e4ff9fe25386af161c86",
+      "id": "7.11",
+      "sprint_key": "7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục",
+      "plan_normative_digest": "sha256:1c45c2d14adcdfd3171b32a599a44813a11c57904518c144b0f2330817458674",
+      "budgets": {
+        "max_rework_per_slice": 3,
+        "max_minutes_per_slice": 120,
+        "max_extension_minutes_per_slice": 120
+      }
+    },
+    {
+      "id": "7.12",
+      "sprint_key": "7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ",
+      "plan_normative_digest": "sha256:58c3841d234c9b06b2d1da32833feb9b3eb96651cb693b121a14df30c3f5ba6f",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,
