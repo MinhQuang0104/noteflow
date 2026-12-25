@@ -1,7 +1,7 @@
 ---
 story_id: "7.4"
 title: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
-status: review
+status: done
 ---
 
 # Story 7.4: Giữ bản nháp khi ghi chú đổi vở hoặc bị xóa từ xa
@@ -113,4 +113,5 @@ As a chủ tài khoản, I want bản nháp đi theo ghi chú khi thiết bị k
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
