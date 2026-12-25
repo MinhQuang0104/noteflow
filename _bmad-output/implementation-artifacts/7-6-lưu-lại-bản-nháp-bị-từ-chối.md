@@ -1,7 +1,7 @@
 ---
 story_id: "7.6"
 title: Lưu lại bản nháp bị từ chối
-status: review
+status: done
 ---
 
 # Story 7.6: Lưu lại bản nháp bị từ chối
@@ -119,4 +119,5 @@ As a chủ tài khoản, I want lần lưu bị từ chối được gửi lại
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
