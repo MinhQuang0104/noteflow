@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
           ref="closeButton"
           type="button"
           :aria-disabled="busy ? 'true' : undefined"
-          class="shrink-0rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          class="shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >
           Để sau
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           :aria-disabled="busy ? 'true' : undefined"
-          class="rounded-md border border-slate-300 px-4py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
           @click="close"
         >
           Để sau

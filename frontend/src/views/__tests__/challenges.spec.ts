@@ -1411,6 +1411,30 @@ test('Story 7.9: a sent archive keeps its dialog and its challenge over a route 
   wrapper.unmount()
 })
 
+test('Story 7.9: Back to another challenge does not show the archive failure of the one left', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new Error('Không lưu trữ được B'))
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await router.push('/challenges')
+  await flushPromises()
+  await wrapper.findAll('li a')[1]!.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyB.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được B')
+
+  router.back()
+  await flushPromises()
+
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyA.id}`)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 test('Story 7.9: a list refresh while the archive dialog is open does not raise the version it sends', async () => {
   vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
   const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(new Promise(() => {}))

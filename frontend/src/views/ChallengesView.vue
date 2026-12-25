@@ -157,6 +157,8 @@ watch(
       mode.value = selectedChallenge.value ? 'detail' : 'list'
     }
     if (typeof newId === 'string' && newId) {
+      // An archive failure belongs to the challenge it was shown for.
+      if (selectedId.value !== newId) archiveGeneralError.value = null
       selectedId.value = newId
       // The route names another challenge: an edit or an archive of the earlier one ends here.
       if (mode.value === 'edit' && editTargetId.value !== newId) leaveEdit()

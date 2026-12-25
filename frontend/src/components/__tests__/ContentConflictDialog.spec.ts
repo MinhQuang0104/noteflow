@@ -59,6 +59,14 @@ test('requires a fresh choice when the server snapshot or local revision changes
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
 })
 
+test('Story 7.9: both "Để sau" buttons keep their padding, rounding and shrink classes', () => {
+  const wrapper = mount(ContentConflictDialog, { props: baseProps })
+  const [header, footer] = wrapper.findAll('button').filter(button => button.text() === 'Để sau')
+
+  expect(header!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'rounded-md', 'px-3', 'py-2']))
+  expect(footer!.classes()).toEqual(expect.arrayContaining(['rounded-md', 'px-4', 'py-2']))
+})
+
 test('Story 7.9: while busy neither Escape nor "Để sau" closes the dialog, and both work again after the result', async () => {
   const wrapper = mount(ContentConflictDialog, { props: { ...baseProps, busy: true } })
   const laterButtons = wrapper.findAll('button').filter(button => button.text() === 'Để sau')
