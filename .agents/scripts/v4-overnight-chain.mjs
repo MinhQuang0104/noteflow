@@ -456,11 +456,17 @@ function reviewStep(ctx, run, story, status, head, state, log) {
   }
 }
 
+/** The child results that ask for a human, as opposed to BLOCKED and FAILED. */
+const HUMAN_STOPS = ['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN']
+
+/** What the committed finalization artifacts at the Story HEAD say, whatever the child reported. */
+const storyClassification = (ctx, story, head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])) => (ctx.classify ?? classifyFinalizationRecovery)(story.worktree, story.id, head).classification
+
 // Story finalized and waiting for the Human Gate: merge it into the chain, mark it PROVISIONAL_DONE, refresh the anchors.
 function finishStory(ctx, run, story, state, log) {
   const finalHead = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
-  const classified = (ctx.classify ?? classifyFinalizationRecovery)(story.worktree, story.id, finalHead)
-  if (classified.classification !== 'HUMAN_GATE_PENDING') return park(ctx, story, log, ['HUMAN_GATE_NOT_FINALIZED'], { detail: classified.classification })
+  const classification = storyClassification(ctx, story, finalHead)
+  if (classification !== 'HUMAN_GATE_PENDING') return park(ctx, story, log, ['HUMAN_GATE_NOT_FINALIZED'], { detail: classification })
   const chainRoot = ctx.chain.root
   if (gitOk(ctx, chainRoot, ['status', '--porcelain', '--untracked-files=all'])) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_WORKTREE_DIRTY'] }; return log }
   const branch = git(ctx, story.worktree, ['branch', '--show-current'])
@@ -610,11 +616,12 @@ function storyLoop(ctx, run, story, state) {
     if (derived) return park(ctx, story, log, derived.reasons, { human: false })
     const ended = child.summary.terminal_reason
     if (ended && ended !== 'completed') return park(ctx, story, log, [`CHILD_ENDED:${ended}`], { detail: child.summary.reason, next_action: status.next_action, dirty: dirtyInventory(ctx, story.worktree), human: false })
-    // A finalize child reports HUMAN_REVIEW_REQUIRED by design: the Story now waits on the Human Gate, which the chain merges
-    // as PROVISIONAL_DONE. Loop to autopilot-status (STOP HUMAN_GATE complete_story) instead of parking (Epic 4 pilot run 14).
-    if (kind === 'finalize_story' && child.summary.status === 'HUMAN_REVIEW_REQUIRED') continue
-    if (['HUMAN_REVIEW_REQUIRED', 'HUMAN_REQUIRED', 'NEEDS_HUMAN', 'BLOCKED', 'FAILED'].includes(child.summary.status)) {
-      const human = !['BLOCKED', 'FAILED'].includes(child.summary.status)
+    // A finalize child stops for a human by design: the Story now waits on the Human Gate, which the chain merges as
+    // PROVISIONAL_DONE. Children name that stop differently (Epic 4 pilot run 14, Epic 7 run 2), so the committed state decides:
+    // a finalized Story loops to autopilot-status (STOP HUMAN_GATE complete_story), any other one parks with the child's reason.
+    if (kind === 'finalize_story' && HUMAN_STOPS.includes(child.summary.status) && storyClassification(ctx, story) === 'HUMAN_GATE_PENDING') continue
+    if ([...HUMAN_STOPS, 'BLOCKED', 'FAILED'].includes(child.summary.status)) {
+      const human = HUMAN_STOPS.includes(child.summary.status)
       return park(ctx, story, log, [child.summary.status], { detail: child.summary.reason, next_action: status.next_action, human })
     }
   }
