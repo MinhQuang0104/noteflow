@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -45,10 +45,18 @@ slices:
       - notes.spec.ts proves a delete by this device still opens the neighbour and that a first load still opens the newest note
       - noteDrafts.spec.ts proves a list answer requested before a delete, move or create does not bring back or drop the note, also for the first load of a list, and that a create acknowledged while NotesView is not mounted updates the list and the note count
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two devices without any reload for a note edit, a note delete, a notebook rename, an event and an archived challenge
+    baseline_commit: aa2c2dd6c5a81dc8b1968d8ec082ab966ad4f528
+    checkpoint_commit: 3628048b2e85fa45b01d69397627beab989b374f
+    subject_digest: sha256:5998fdd9fef138b486ef63c5bd4704b467d3858e9db13f6804726040bb37e707
+    changed_paths_sha256: sha256:1f622ed2b8335778a98f1cf360a0a2035360553fae9dbd0235a8bae441feed4a
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-8/A-implementation.json
+        digest: sha256:f20198b9cb73ba287335c0c0c46bfd3695341470f69b7701196f069ed009839d
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "story_id": "7.8",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "3628048b2e85fa45b01d69397627beab989b374f",
+  "baseline_commit": "aa2c2dd6c5a81dc8b1968d8ec082ab966ad4f528",
+  "subject_digest": "sha256:5998fdd9fef138b486ef63c5bd4704b467d3858e9db13f6804726040bb37e707",
+  "created_from_head": "3628048b2e85fa45b01d69397627beab989b374f",
+  "changed_paths_sha256": "sha256:1f622ed2b8335778a98f1cf360a0a2035360553fae9dbd0235a8bae441feed4a",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --maxWorkers=40%",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; full unit suite: 45 files, 1024 tests passed"
+    }
+  ]
+}
