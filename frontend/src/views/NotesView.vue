@@ -1024,10 +1024,21 @@ function setRenameInputRef(el: unknown) {
   }
 }
 
-let renameEpoch: number | undefined
+const renameEpoch = ref<number>()
+
+/** A rename form whose notebook the restored data no longer has: its row is gone, so its name and refusal are shown above the list. */
+const lostRename = computed(() => {
+  const id = renamingId.value
+  // Without a loaded list nothing is known about the notebook yet.
+  if (id === null || isLoading.value || isError.value) return null
+  if (!account.context || account.context.data_epoch === renameEpoch.value) return null
+  if (orderedNotebooks.value.some((nb) => nb.id === id)) return null
+  // There is no form to open again.
+  return { name: renameName.value, refusal: renameError.value?.replace(EPOCH_FORM_HINT, '').trim() }
+})
 
 function startRename(notebook: Notebook) {
-  renameEpoch = account.context?.data_epoch
+  renameEpoch.value = account.context?.data_epoch
   renamingId.value = notebook.id
   renameBaseVersion.value = notebook.row_version
   renameName.value = notebook.name
@@ -1059,7 +1070,7 @@ async function handleRenameSubmit(notebook: Notebook) {
   isRenameSubmitting.value = true
 
   try {
-    const held = await notebookFormHeld(renameEpoch)
+    const held = await notebookFormHeld(renameEpoch.value)
     if (held) {
       renameError.value = held
       return
@@ -1202,15 +1213,15 @@ async function handleConfirmDelete() {
     droppedResultNotice.value = null
     const held = await notebookWriteHeld() ??
       (drafts.hasUnsavedNewNotes(target.id) ? UNSAVED_NEW_NOTES_MESSAGE : null)
-    if (held) {
-      actionErrors.value[target.id] = held
+    // First, also when the check held the write: the restored list may not have this notebook, so the reason is shown above the list.
+    if (account.context?.data_epoch !== deleteEpoch) {
+      droppedResultNotice.value = EPOCH_CHANGED_MESSAGE
       isConfirmDialogOpen.value = false
       notebookToDelete.value = null
       return
     }
-    if (account.context?.data_epoch !== deleteEpoch) {
-      // The restored list may not have this notebook, so the reason is shown above the list.
-      droppedResultNotice.value = EPOCH_CHANGED_MESSAGE
+    if (held) {
+      actionErrors.value[target.id] = held
       isConfirmDialogOpen.value = false
       notebookToDelete.value = null
       return
@@ -1344,6 +1355,30 @@ async function retryLoad() {
         data-testid="dropped-result-notice-dismiss"
         class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
         @click="droppedResultNotice = null"
+      >
+        Đóng
+      </button>
+    </div>
+
+    <div
+      v-if="lostRename"
+      role="alert"
+      data-testid="lost-rename-notice"
+      class="flex items-center justify-between gap-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <div class="min-w-0 space-y-1">
+        <p v-if="lostRename.refusal">{{ lostRename.refusal }}</p>
+        <p>
+          Cuốn vở bạn đang đổi tên không còn trong dữ liệu đã khôi phục. Tên đã nhập chỉ còn để đọc và sao chép:
+          <strong data-testid="lost-rename-name" class="select-all break-words">{{ lostRename.name }}</strong>
+        </p>
+      </div>
+      <button
+        type="button"
+        :disabled="isRenameSubmitting"
+        data-testid="lost-rename-dismiss"
+        class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
+        @click="cancelRename"
       >
         Đóng
       </button>
