@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.9",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "30c62b62f4ef9fadb7d1902940c93e087aa40d18",
+  "checkpoint_commit": "2e4bf9d9f3dbee813f69c0d80fc6eab4b291ee3d",
+  "implementation_receipt_digest": "sha256:43c7609d39c6d377938b008d6ea167d94b2a75294975abd62ef6be7fa3dec9c2",
+  "rework_paths": [
+    "frontend/src/components/AppShell.vue",
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/ChallengeTargetEditor.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/CompletionConflictDialog.vue",
+    "frontend/src/components/ContentConflictDialog.vue",
+    "frontend/src/components/NoteConflictDialog.vue",
+    "frontend/src/components/__tests__/AppShell.spec.ts",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/components/__tests__/CompletionConflictDialog.spec.ts",
+    "frontend/src/components/__tests__/ContentConflictDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteConflictDialog.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/challenge-archive.spec.ts",
+    "tests/e2e/challenges.spec.ts",
+    "tests/e2e/content-conflict.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "db959378-1dcb-4792-832b-2b9b8e3b9d46",
+    "prompt_digest": "sha256:9bf231eb86d3fd7eb11e1de9c8341feb175d1c6b8c184614d56492f85d36c593"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "ContentConflictDialog.close() (line 81) has no busy guard, so Escape and both 'Để sau' buttons close the journal conflict dialog while its write request is in flight. This violates AC-2 and contradicts the dialog's own native-close handler, which reopens it while busy. The existing test 'keeps close available while saving, disables confirmation, and reports close and Escape' asserts the wrong outcome, and the busy text at line 230 says closing is possible. Refuse to close while busy, align the busy text, and replace the test with one that proves the dialog stays open.",
+      "paths": [
+        "frontend/src/components/ContentConflictDialog.vue",
+        "frontend/src/components/__tests__/ContentConflictDialog.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "VALID",
+      "summary": "The route watcher in ChallengesView (lines 149-163) ends an edit or archive on a route change but never a create. From /challenges/A, open /challenges by the nav link, submit a create and press Back during the preflight: the route becomes /challenges/A, mode stays 'create', createAttempt is unchanged and the POST is sent. This violates AC-1 and T-3. The 'other challenge' test case clicks a list link that calls selectChallenge, so it does not cover Back. End the create attempt and leave the form on such a route change, and add a deferred-preflight test with router.back().",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    },
+    {
+      "id": "F-3",
+      "class": "VALID",
+      "summary": "After an archive that the server applied but whose answer was lost, the next normal poll refetches the lists, selectedChallenge becomes archived, and the archived_on watcher (ChallengesView line 390) calls requestClose(). The dialog and its pending command disappear before the owner can retry, no success is reported, and archiveGeneralError is not cleared, so the detail view shows the failure alert beside the archived label. This defeats AC-6 in normal timing. The e2e test hides it by blocking account reads and the unit test mounts the dialog alone. Keep the retry available or report the success and clear the error when the list shows the challenge archived, and add a view-level test that lets the refresh happen after the lost answer.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:519df3022ef9cc8d1a6447afb5379f4b62f868587dcdc4b23d187d3c173f687d"
+}
