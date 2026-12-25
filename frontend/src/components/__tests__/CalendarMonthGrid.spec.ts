@@ -349,6 +349,18 @@ test('a refetch while another month is shown keeps the events and Done days of e
   wrapper.unmount()
 })
 
+test('Story 7.8 AC-2: a new account context with the same revision requests nothing', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountGrid()
+  expect([load.mock.calls.length, loadDone.mock.calls.length]).toEqual([1, 1])
+
+  useAccountStore().context = { ...useAccountStore().context! }
+  await flushPromises()
+
+  expect([load.mock.calls.length, loadDone.mock.calls.length]).toEqual([1, 1])
+  wrapper.unmount()
+})
+
 test('a load error shows retry and retry loads the six weeks again', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange')
     .mockRejectedValueOnce(new Error('Network failure'))

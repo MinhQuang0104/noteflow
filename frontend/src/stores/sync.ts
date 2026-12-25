@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/vue-query'
+import type { QueryClient, QueryFilters, QueryKey } from '@tanstack/vue-query'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -47,6 +47,45 @@ export const OWNER_QUERY_ROOTS = [
   ['notes'],
   ['events'],
 ] as const
+
+/**
+ * The lists that another device can change without this one knowing. They are
+ * refreshed beside the reconcile: a failure here is no sync error and never
+ * refuses a write.
+ */
+const LIST_QUERY_ROOTS = [['notebooks'], ['notes'], ['events'], ['archived-challenges']] as const
+
+/**
+ * Marks the matching queries stale and reads the shown ones again. A request
+ * that is still running may have been answered before the change, so it is
+ * dropped, also when it is the first load or its view is gone. Never rejects.
+ */
+export function restartQueries(queryClient: QueryClient, filters: QueryFilters): Promise<void> {
+  for (const query of queryClient.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' })) {
+    // A refetch by itself replaces only the running request of a shown query that already has data.
+    if (query.state.data === undefined || !query.isActive()) void query.cancel({ revert: true })
+  }
+  // Two calls: the refetch of invalidateQueries starts a tick later, and until then the list would look idle.
+  void queryClient.invalidateQueries({ ...filters, refetchType: 'none' })
+  return queryClient.refetchQueries({ ...filters, type: 'active' })
+}
+
+/**
+ * Applies an acknowledged change to a cached list. The edit makes the list look
+ * fresh, so a list that was stale, or whose running request may not hold the
+ * change yet, is read again; also when it has no data yet.
+ */
+export function editCachedList<T>(queryClient: QueryClient, queryKey: QueryKey, update: (old: T) => T): void {
+  const state = queryClient.getQueryState<T>(queryKey)
+  if (!state) return
+  const outdated = state.fetchStatus !== 'idle' || state.isInvalidated
+  if (state.data !== undefined) {
+    const edited = update(state.data)
+    // An edit that changes nothing must not make an older list look just loaded.
+    if (edited !== state.data) queryClient.setQueryData<T>(queryKey, edited)
+  }
+  if (outdated) void restartQueries(queryClient, { queryKey, exact: true })
+}
 
 export const WRITE_FENCE_MESSAGE = 'Tài khoản đang khôi phục dữ liệu nên tạm khóa ghi. Nội dung đang nhập được giữ lại và chưa được lưu.'
 const EPOCH_RESET_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế. Đang tải lại dữ liệu mới trước khi cho phép ghi.'
@@ -192,9 +231,35 @@ export const useSyncStore = defineStore('sync', () => {
   const latestCompletedRequestGeneration = ref<number>(0)
   let ackConvergenceGeneration = 0
   let activeReconcileInfo: { promise: Promise<ReconcileResult>; authGen: number } | null = null
+  /** Hashes of the list queries read for a newer revision, until a later reconcile finds them loaded. */
+  const owedLists = new Set<string>()
 
   function setQueryClient(qc: QueryClient): void {
     currentQueryClient = qc
+  }
+
+  /** Reads the lists again for a newer revision and remembers the shown ones until they are known to be loaded. */
+  function refreshLists(): void {
+    for (const root of LIST_QUERY_ROOTS) {
+      const queryKey = [...root]
+      for (const query of currentQueryClient.getQueryCache().findAll({ queryKey, type: 'active' })) {
+        owedLists.add(query.queryHash)
+      }
+      void restartQueries(currentQueryClient, { queryKey })
+    }
+  }
+
+  /** Reads only the shown lists whose refresh failed; one that is no longer shown is stale and is read when it opens. */
+  function retryOwedLists(): void {
+    for (const hash of owedLists) {
+      const query = currentQueryClient.getQueryCache().get(hash)
+      if (!query?.isActive()) {
+        owedLists.delete(hash)
+      } else if (query.state.fetchStatus === 'idle') {
+        if (query.state.isInvalidated) void restartQueries(currentQueryClient, { queryKey: query.queryKey, exact: true })
+        else owedLists.delete(hash)
+      }
+    }
   }
 
   function getBackoffDelay(): number {
@@ -343,12 +408,17 @@ export const useSyncStore = defineStore('sync', () => {
         // conflict stores quarantine or drop their old-epoch state now, so no
         // old retry, ACK or draft reaches the server or the editor.
         epochResetPending.value = true
+        owedLists.clear()
         ackConvergenceGeneration++
         notifyEpochChange(prevEpoch, nextContext.data_epoch)
       } else if (dateChanged) {
         // An ACK convergence that began on the old day must not settle the refetch owed to the new one.
         ackConvergenceGeneration++
       }
+
+      // Beside the convergence below: these lists never delay, fail or refuse anything. An epoch reset reads them itself.
+      const listsRefreshed = revisionAdvanced && !epochChanged && !epochResetPending.value
+      if (listsRefreshed) refreshLists()
 
       // Observable query convergence (S14-F03, S14-F04)
       if (needsConvergence) {
@@ -370,11 +440,12 @@ export const useSyncStore = defineStore('sync', () => {
               currentQueryClient.resetQueries({ queryKey: [...queryKey] }, { throwOnError: true }),
             ))
           } else {
-            // S14-F04: throwOnError ensures refetch rejection is not swallowed by TanStack Query
-            await Promise.all([
-              currentQueryClient.refetchQueries({ queryKey: ['challenges'] }, { throwOnError: true }),
-              currentQueryClient.refetchQueries({ queryKey: ['challenge-journal'] }, { throwOnError: true }),
-            ])
+            // S14-F04: throwOnError ensures refetch rejection is not swallowed by TanStack Query.
+            // Every query becomes stale, but only the shown ones are read now.
+            await Promise.all([['challenges'], ['challenge-journal']].map((queryKey) => {
+              void currentQueryClient.invalidateQueries({ queryKey, refetchType: 'none' })
+              return currentQueryClient.refetchQueries({ queryKey, type: 'active' }, { throwOnError: true })
+            }))
           }
 
           // Boundary check after async refetch (S14-F02)
@@ -412,6 +483,7 @@ export const useSyncStore = defineStore('sync', () => {
       consecutiveFailures.value = 0
       syncError.value = null
       syncStatus.value = 'synced'
+      if (!listsRefreshed) retryOwedLists()
       if (!writeFenceHeld.value) notifyReconciledOpen(nextContext.data_epoch, currentReqGen)
 
       return true
@@ -569,6 +641,11 @@ export const useSyncStore = defineStore('sync', () => {
       return false
     }
 
+    // More than one revision ahead: another device changed the account before this acknowledgement.
+    const knownRevision = lastRevision.value ?? account.context?.account_revision ?? null
+    const hasGap = (lastEpoch.value === null || epoch === lastEpoch.value) &&
+      knownRevision !== null && revision > knownRevision + 1
+
     const isLatestRevisionForEpoch = lastEpoch.value === null || epoch > lastEpoch.value ||
       lastRevision.value === null || revision >= lastRevision.value
 
@@ -586,6 +663,8 @@ export const useSyncStore = defineStore('sync', () => {
         data_epoch: epoch,
       }
     }
+
+    if (hasGap) refreshLists()
 
     if (isLatestRevisionForEpoch) ackConvergenceGeneration++
     const capturedAckConvergenceGeneration = ackConvergenceGeneration
@@ -801,6 +880,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   function reset(): void {
     clearTimer()
+    owedLists.clear()
     ackConvergenceGeneration++
     syncStatus.value = 'idle'
     syncError.value = null

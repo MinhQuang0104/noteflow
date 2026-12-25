@@ -189,10 +189,8 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
         content_version: choice === 'local' ? savedVersion + 1 : savedVersion,
       })
 
-      // Device A, without edits of its own, shows the chosen text after a refetch.
-      await pageA.reload()
-      await expect(pageA.getByTestId('note-body-input')).toHaveValue(expectedText)
-      await pageB.reload()
+      // Device A, without edits of its own, shows the chosen text after its next poll, with no reload.
+      await expect(pageA.getByTestId('note-body-input')).toHaveValue(expectedText, { timeout: 15_000 })
       await expect(pageB.getByTestId('note-body-input')).toHaveValue(expectedText)
       expect(notesCount()).toBe(2)
     })
@@ -343,7 +341,7 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     await expect(pageB.getByTestId('note-title-input')).toHaveJSProperty('readOnly', true)
     await expect(pageB.getByTestId('note-remote-deleted-copy')).toBeVisible()
 
-    // Neither the late save nor a reload recreates the note, on either device.
+    // Neither the late save nor a refreshed list recreates the note, on either device.
     expect(storedNote(noteA.id).exists).toBe(false)
     expect(notesCount()).toBe(1)
 
@@ -354,8 +352,11 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     await expect(pageB.getByTestId('note-remote-deleted-confirm')).toHaveCount(0)
     await expect(pageB.getByTestId('note-body-input')).toHaveValue(typed)
 
-    await pageB.reload()
-    await pageA.reload()
+    // The next poll keeps the draft; it goes only when the owner discards it.
+    await pageB.waitForResponse((response) => response.url().endsWith('/api/v1/account'), { timeout: 15_000 })
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue(typed)
+    await pageB.getByTestId('note-remote-deleted-close').click()
+    await pageB.getByTestId('note-remote-deleted-discard').click()
     for (const page of [pageA, pageB]) {
       await expect(page.getByTestId(`note-row-${noteB.id}`)).toBeVisible()
       await expect(page.getByTestId(`note-row-${noteA.id}`)).toHaveCount(0)

@@ -209,16 +209,16 @@ test('a list load error shows retry instead of the empty state, and retry loads 
   wrapper.unmount()
 })
 
-test('an account revision change refetches the day', async () => {
+test('Story 7.8 AC-2: a new account context with the same revision requests nothing', async () => {
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
   const wrapper = await mountCalendar()
   // One request for the day panel and one for the six-week grid.
   expect(load).toHaveBeenCalledTimes(2)
 
-  useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
+  useAccountStore().context = { ...useAccountStore().context! }
   await flushPromises()
 
-  expect(load).toHaveBeenCalledTimes(4)
+  expect(load).toHaveBeenCalledTimes(2)
   wrapper.unmount()
 })
 

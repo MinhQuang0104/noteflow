@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
 import { getEventsInRange, type EventRangeItem } from '../api/events'
 import { useAccountStore } from '../stores/account'
@@ -16,7 +16,8 @@ function shiftDate(date: string, days: number): string {
 /** The account's own today; the device date never decides which events appear. */
 const today = computed(() => account.context?.account_date ?? null)
 
-// Same ['events', 'day', date] key as the Calendar day panel: one event mutation invalidates both.
+// Same ['events', 'day', date] key as the Calendar day panel: one event mutation invalidates both. The
+// sync store reads every ['events'] query again when another device changed the account.
 const {
   data: rangeData,
   isLoading,
@@ -31,15 +32,6 @@ const {
   },
   enabled: computed(() => today.value !== null),
 })
-
-// A mutation from another device moves the account revision: read the day again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    if (today.value !== null) void refetch()
-  },
-)
 
 const events = computed<EventRangeItem[]>(() => {
   const list = rangeData.value?.events ?? []

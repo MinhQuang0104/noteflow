@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
 import {
   bumpTestAccountRevision,
@@ -6,6 +6,28 @@ import {
   resetTestDatabase,
   setTestAccountWriteState,
 } from './helpers/db-state'
+import { getRuntimeMode, runTestPhp } from './helpers/php-runtime'
+
+const composeMode = getRuntimeMode() === 'compose'
+
+const testEnv = {
+  ...process.env,
+  APP_ENV: 'testing',
+  DB_CONNECTION: 'pgsql',
+  DB_HOST: composeMode ? 'postgres-test' : (process.env.DB_HOST || '127.0.0.1'),
+  DB_PORT: composeMode ? '5432' : (process.env.DB_PORT || '55414'),
+  DB_DATABASE: 'noteflow_test',
+  DB_USERNAME: process.env.DB_USERNAME || 'noteflow',
+  DB_PASSWORD: process.env.DB_PASSWORD || 'noteflow',
+  DB_URL: composeMode ? '' : (process.env.DB_URL || ''),
+}
+
+function dbHelper<T>(...args: string[]): T {
+  return JSON.parse(runTestPhp(['db-helper.php', ...args], 'helpers', testEnv)) as T
+}
+
+const seedNote = (title: string, body: string, minutesAgo: number, notebook = '') =>
+  dbHelper<{ id: string; notebook_id: string }>('seed-note', title, body, String(minutesAgo), notebook)
 
 async function loginAsOwner(page: Page) {
   await page.goto('/sign-in')
@@ -328,5 +350,125 @@ test.describe('Story 1.4 — Cross-Device Synchronization with PostgreSQL', () =
       await contextA.close()
       await contextB.close()
     }
+  })
+})
+
+test.describe('Story 7.8 — a change of one device reaches the other without a reload', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+
+  /** One poll period plus the refetch. */
+  const converged = { timeout: 15_000 }
+  let contexts: BrowserContext[] = []
+
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, 'The two-device flow is checked on laptop')
+    resetTestDatabase()
+  })
+
+  test.afterEach(async () => {
+    await Promise.all(contexts.map((context) => context.close()))
+    contexts = []
+  })
+
+  /** Two signed-in devices on the same page; neither is reloaded afterwards. */
+  async function twoDevices(browser: Browser, path: string): Promise<[Page, Page]> {
+    const open = async () => {
+      const context = await browser.newContext()
+      contexts.push(context)
+      const page = await context.newPage()
+      await loginAsOwner(page)
+      await page.goto(path)
+      return page
+    }
+    const pageA = await open()
+    return [pageA, await open()]
+  }
+
+  test('AC-1: an edited note shows its new text', async ({ browser }) => {
+    const note = seedNote('Ghi chú A', 'Nội dung A', 1)
+    const [pageA, pageB] = await twoDevices(browser, '/notes')
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue('Nội dung A')
+
+    await pageA.getByTestId('note-body-input').fill('Sửa từ thiết bị A')
+    await expect(pageA.getByTestId('note-save-status')).toHaveText('Đã lưu')
+
+    await expect(pageB.getByTestId('note-body-input')).toHaveValue('Sửa từ thiết bị A', converged)
+    await expect(pageB.getByTestId(`note-excerpt-${note.id}`)).toHaveText('Sửa từ thiết bị A')
+  })
+
+  test('AC-5: a deleted note closes with a notice, and the text typed on reaches no other note', async ({ browser }) => {
+    const noteA = seedNote('Ghi chú A', 'Nội dung A', 1)
+    const noteB = seedNote('Ghi chú B', 'Nội dung B', 2)
+    const [pageA, pageB] = await twoDevices(browser, '/notes')
+    await expect(pageB.getByTestId('note-title-input')).toHaveValue('Ghi chú A')
+    await pageB.getByTestId('note-body-input').click()
+    await expect(pageB.getByTestId('note-body-input')).toBeFocused()
+
+    await pageA.getByTestId('note-menu-button').click()
+    await pageA.getByTestId('note-menu-delete').click()
+    await pageA.getByTestId('note-delete-confirm').click()
+    // The device that deletes keeps opening the neighbour.
+    await expect(pageA.getByTestId('note-title-input')).toHaveValue('Ghi chú B')
+
+    await expect(pageB.getByTestId('note-gone-notice')).toBeVisible(converged)
+    await expect(pageB.getByTestId(`note-row-${noteA.id}`)).toHaveCount(0)
+    await expect(pageB.getByTestId('note-title-input')).toHaveCount(0)
+    await expect(pageB.getByRole('region', { name: 'Danh sách ghi chú' })).toBeFocused()
+
+    const writes: string[] = []
+    pageB.on('request', (request) => {
+      if (request.url().includes('/api/v1/notes') && request.method() !== 'GET') writes.push(request.method())
+    })
+    await pageB.keyboard.type('gõ tiếp ')
+    await pageB.keyboard.press('Enter')
+    // Longer than the save delay and one more poll.
+    await pageB.waitForTimeout(6_000)
+    await expect(pageB.getByTestId('note-title-input')).toHaveCount(0)
+    expect(writes).toEqual([])
+    expect(dbHelper('get-note', noteB.id)).toMatchObject({ exists: true, title: 'Ghi chú B', body: 'Nội dung B' })
+    expect(dbHelper<{ count: number }>('get-notes-count').count).toBe(1)
+  })
+
+  test('AC-1: a renamed notebook shows its new name', async ({ browser }) => {
+    const { notebook_id: id } = seedNote('Ghi chú A', 'Nội dung A', 1, 'Sổ học tập')
+    const [pageA, pageB] = await twoDevices(browser, '/notes')
+    await expect(pageB.getByTestId(`notebook-name-${id}`)).toHaveText('Sổ học tập')
+
+    await pageA.getByTestId(`rename-notebook-button-${id}`).click()
+    await pageA.getByTestId(`rename-notebook-name-input-${id}`).fill('Sổ công việc')
+    await pageA.getByTestId(`rename-notebook-submit-${id}`).click()
+
+    await expect(pageB.getByTestId(`notebook-name-${id}`)).toHaveText('Sổ công việc', converged)
+  })
+
+  test('AC-1: a new event appears on the calendar', async ({ browser }) => {
+    const [pageA, pageB] = await twoDevices(browser, '/calendar')
+    await expect(pageB.getByTestId('calendar-empty')).toBeVisible()
+
+    await pageA.getByTestId('calendar-create-event').click()
+    await pageA.getByTestId('event-form-name').fill('Họp nhóm')
+    await pageA.getByTestId('event-form-start-time').fill('09:00')
+    await pageA.getByTestId('event-form-end-time').fill('10:00')
+    await pageA.getByTestId('event-form-save').click()
+    await expect(pageA.getByTestId('calendar-event-name')).toHaveText('Họp nhóm')
+
+    await expect(pageB.getByTestId('calendar-event-name')).toHaveText('Họp nhóm', converged)
+  })
+
+  test('AC-1: an archived challenge appears in the archived list', async ({ browser }) => {
+    const [pageA, pageB] = await twoDevices(browser, '/challenges')
+    await pageB.locator('#archived-challenges-tab').click()
+    await expect(pageB.locator('#archived-empty-message')).toBeVisible()
+
+    await pageA.locator('#create-challenge-btn').click()
+    await pageA.locator('#create-name').fill('Đọc sách')
+    await pageA.locator('#create-target').fill('3')
+    await pageA.locator('#create-submit-btn').click()
+    await expect(pageA.locator('#challenge-detail-name')).toHaveText('Đọc sách')
+    await pageA.locator('#archive-challenge-btn').click()
+    await pageA.locator('#archive-dialog-confirm').click()
+
+    await expect(pageB.getByTestId('archived-challenge-list').getByText('Đọc sách')).toBeVisible(converged)
   })
 })

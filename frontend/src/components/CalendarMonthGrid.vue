@@ -4,7 +4,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { completionRangeQueryKey, getCompletionsInRange } from '../api/challenges'
 import { getEventsInRange } from '../api/events'
-import { useAccountStore } from '../stores/account'
 import ChallengeDoneBadge from './ChallengeDoneBadge.vue'
 
 const props = defineProps<{
@@ -20,8 +19,6 @@ const emit = defineEmits<{
   select: [date: string]
   'month-change': [monthStart: string]
 }>()
-
-const account = useAccountStore()
 
 const GRID_DAYS = 42
 const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -74,15 +71,6 @@ const { data, isLoading, isError, refetch } = useQuery({
     return getEventsInRange(from, shiftDate(from, GRID_DAYS))
   },
 })
-
-// A mutation from another device moves the account revision: read the six weeks again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (_next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    void refetch()
-  },
-)
 
 /** Counts come only from the server's account-local dates of each event. */
 const counts = computed(() => {

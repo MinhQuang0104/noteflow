@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/vue-query'
+import { QueryClient, QueryObserver } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -1158,6 +1158,113 @@ describe('useNoteDraftsStore', () => {
       expect(update.mock.calls[1]![1]).toMatchObject({ base_version: 6, body: 'saved first, then more' })
       expect(drafts.getDraft('note-a')).toMatchObject({
         status: 'saved', notebookId: TARGET, acknowledgedVersion: 8, conflictSnapshot: null,
+      })
+    })
+
+    describe('Story 7.8: a list requested before a delete, move or create', () => {
+      const stops: Array<() => void> = []
+      afterEach(() => stops.splice(0).forEach((stop) => stop()))
+
+      /** Shows a list whose running request is answered with `older`; every later request gets `server`. */
+      function showList<T>(queryKey: readonly string[], older: T, server: T) {
+        const running = deferred<T>()
+        const load = vi.fn<() => Promise<T>>().mockImplementation(async () => server).mockReturnValueOnce(running.promise)
+        stops.push(new QueryObserver<T>(queryClient, { queryKey, queryFn: load, retry: false }).subscribe(() => {}))
+        expect(load).toHaveBeenCalledTimes(1)
+        return { load, answer: () => running.resolve(older) }
+      }
+
+      function dropCaches(cached: boolean): Note {
+        const noteA = seed()
+        if (!cached) queryClient.clear()
+        return noteA
+      }
+
+      const noteB = note('note-b', 'B', '', 1)
+      const noteC = note('note-c', 'C', '', 1, TARGET)
+
+      describe.each([['refresh', true], ['first load', false]] as const)('during a %s', (_label, cached) => {
+        it('does not bring a deleted note back', async () => {
+          const noteA = dropCaches(cached)
+          const list = showList<NoteListResult>(['notes', NOTEBOOK], { notes: [noteA, noteB] }, { notes: [noteB] })
+          const books = showList<NotebookListResult>(['notebooks'],
+            { notebooks: [notebook(NOTEBOOK, 2), notebook(TARGET, 1)] }, { notebooks: [notebook(NOTEBOOK, 1), notebook(TARGET, 1)] })
+          vi.spyOn(notesApi, 'deleteNote').mockResolvedValue(deletion('note-a'))
+
+          expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+          list.answer()
+          books.answer()
+          await settle()
+
+          expect(list.load).toHaveBeenCalledTimes(2)
+          expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+          expect(counts()).toEqual({ [NOTEBOOK]: 1, [TARGET]: 1 })
+        })
+
+        it('keeps a moved note in the target list and out of the source list', async () => {
+          const noteA = dropCaches(cached)
+          const source = showList<NoteListResult>(['notes', NOTEBOOK], { notes: [noteA, noteB] }, { notes: [noteB] })
+          const target = showList<NoteListResult>(['notes', TARGET], { notes: [noteC] }, { notes: [moved(6, 5), noteC] })
+          const books = showList<NotebookListResult>(['notebooks'],
+            { notebooks: [notebook(NOTEBOOK, 2), notebook(TARGET, 1)] }, { notebooks: [notebook(NOTEBOOK, 1), notebook(TARGET, 2)] })
+          vi.spyOn(notesApi, 'moveNote').mockResolvedValue(mutation(moved(6, 5)))
+
+          expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+          for (const request of [source, target, books]) request.answer()
+          await settle()
+
+          expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+          expect(listIds(TARGET)).toEqual(['note-a', 'note-c'])
+          expect(counts()).toEqual({ [NOTEBOOK]: 1, [TARGET]: 2 })
+        })
+
+        it('keeps a created note', async () => {
+          const noteA = dropCaches(cached)
+          const created = note('note-new', 'Mới', '', 1)
+          const list = showList<NoteListResult>(['notes', NOTEBOOK], { notes: [noteA, noteB] }, { notes: [created, noteA, noteB] })
+          vi.spyOn(notesApi, 'createNote').mockResolvedValue(mutation(created))
+          const clientId = drafts.createDraft(NOTEBOOK)!
+          drafts.editDraft(clientId, { title: 'Mới' })
+          drafts.flush(clientId)
+          await settle()
+          list.answer()
+          await settle()
+
+          expect(listIds(NOTEBOOK)).toEqual(['note-new', 'note-a', 'note-b'])
+        })
+      })
+
+      it('sends no list request again when none was running and the lists were fresh', async () => {
+        seed()
+        const load = vi.fn<() => Promise<NoteListResult>>()
+        stops.push(new QueryObserver(queryClient, { queryKey: ['notes', NOTEBOOK], queryFn: load, staleTime: Infinity }).subscribe(() => {}))
+        vi.spyOn(notesApi, 'deleteNote').mockResolvedValue(deletion('note-a'))
+        expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+        await settle()
+        expect(load).not.toHaveBeenCalled()
+        expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+      })
+
+      it('keeps a list that is still owed a refresh stale after the edit', async () => {
+        seed()
+        await queryClient.invalidateQueries({ queryKey: ['notes'], refetchType: 'none' })
+        vi.spyOn(notesApi, 'deleteNote').mockResolvedValue(deletion('note-a'))
+        expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+        expect(listIds(NOTEBOOK)).toEqual(['note-b'])
+        expect(queryClient.getQueryState(['notes', NOTEBOOK])?.isInvalidated).toBe(true)
+      })
+
+      it('adds a note created while no view is mounted to its list and to the note count, and marks the notebooks stale', async () => {
+        seed()
+        vi.spyOn(notesApi, 'createNote').mockResolvedValue(mutation(note('note-new', 'Mới', '', 1)))
+        const clientId = drafts.createDraft(NOTEBOOK)!
+        drafts.editDraft(clientId, { title: 'Mới' })
+        drafts.flush(clientId)
+        await settle()
+
+        expect(listIds(NOTEBOOK)).toEqual(['note-new', 'note-a', 'note-b'])
+        expect(counts()).toEqual({ [NOTEBOOK]: 3, [TARGET]: 1 })
+        expect(queryClient.getQueryState(['notebooks'])?.isInvalidated).toBe(true)
       })
     })
 
