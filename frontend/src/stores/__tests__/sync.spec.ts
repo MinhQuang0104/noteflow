@@ -2161,6 +2161,137 @@ describe('useSyncStore', () => {
       }
     })
   })
+
+  describe('polling goes on after a session check that ran beside it', () => {
+    const POLL_MS = 5000
+    const accountReads = () => vi.mocked(accountApi.getAccountContext).mock.calls.length
+
+    /** A started coordinator that has synced once and has its next poll scheduled. */
+    async function prepareStartedSync() {
+      const sync = prepareAuthenticatedSync()
+      useAuthStore().owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+      expect(await sync.start()).toBe(true)
+      return sync
+    }
+
+    /** Starts the session check another request asks for after a 401; confirm() lets the server answer it. */
+    async function beginSessionCheck() {
+      const auth = useAuthStore()
+      let answer!: (session: Awaited<ReturnType<typeof authApi.getSession>>) => void
+      vi.spyOn(authApi, 'getSession').mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+      const check = auth.refreshSession()
+      await flushPromises()
+      expect(auth.status).toBe('loading')
+      return async () => {
+        answer({ owner: auth.owner! } as NonNullable<Awaited<ReturnType<typeof authApi.getSession>>>)
+        expect(await check).toBe(true)
+        await flushPromises()
+      }
+    }
+
+    async function expectPollingGoesOn(sync: ReturnType<typeof useSyncStore>, reads: number) {
+      expect(sync.syncStatus).toBe('synced')
+      expect(accountReads()).toBe(reads)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      expect(accountReads()).toBe(reads + 1)
+      expect(sync.syncStatus).toBe('synced')
+    }
+
+    it('after a hide and show with a save answer in between', async () => {
+      const sync = await prepareStartedSync()
+      const confirm = await beginSessionCheck()
+      sync.handleVisibilityChange(false)
+      sync.handleVisibilityChange(true)
+      expect(await sync.recordMutationAck(2, 1, 1)).toBe(true)
+      await flushPromises()
+      expect(sync.syncStatus).toBe('synced')
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 2 })
+      const reads = accountReads()
+
+      await confirm()
+      await expectPollingGoesOn(sync, reads + 1)
+      sync.stop()
+    })
+
+    it('after the poll timer fired during the check', async () => {
+      const sync = await prepareStartedSync()
+      const confirm = await beginSessionCheck()
+      const reads = accountReads()
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      expect(accountReads()).toBe(reads)
+
+      await confirm()
+      await expectPollingGoesOn(sync, reads + 1)
+      sync.stop()
+    })
+
+    it('after the answer of an account read arrived during the check', async () => {
+      const sync = await prepareStartedSync()
+      let answer!: (context: accountApi.AccountContext) => void
+      vi.mocked(accountApi.getAccountContext).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      const confirm = await beginSessionCheck()
+      answer(useAccountStore().context!)
+      await flushPromises()
+      // The answer is dropped, so nothing has ended the sync yet.
+      expect(sync.syncStatus).toBe('syncing')
+      const reads = accountReads()
+
+      await confirm()
+      await expectPollingGoesOn(sync, reads + 1)
+      sync.stop()
+    })
+
+    it('after a failed sync whose retry was cancelled by a hide', async () => {
+      const sync = await prepareStartedSync()
+      vi.mocked(accountApi.getAccountContext).mockRejectedValueOnce(new Error('unavailable'))
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      expect(sync.syncStatus).toBe('error')
+      const confirm = await beginSessionCheck()
+      sync.handleVisibilityChange(false)
+      sync.handleVisibilityChange(true)
+      expect(sync.syncStatus).toBe('error')
+      const reads = accountReads()
+
+      await confirm()
+      await expectPollingGoesOn(sync, reads + 1)
+      sync.stop()
+    })
+
+    it('reads nothing extra while the next poll is still scheduled, and keeps the backoff of a failed sync', async () => {
+      const sync = await prepareStartedSync()
+      const reads = accountReads()
+      await (await beginSessionCheck())()
+      expect(accountReads()).toBe(reads)
+
+      vi.mocked(accountApi.getAccountContext).mockRejectedValueOnce(new Error('unavailable'))
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      expect(sync.syncStatus).toBe('error')
+      await (await beginSessionCheck())()
+      expect(sync.consecutiveFailures).toBe(1)
+      await vi.advanceTimersByTimeAsync(2 * POLL_MS - 1)
+      expect(accountReads()).toBe(reads + 1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(accountReads()).toBe(reads + 2)
+      expect(sync.syncStatus).toBe('synced')
+      sync.stop()
+    })
+
+    it('leaves an account read that is still running when the check ends alone', async () => {
+      const sync = await prepareStartedSync()
+      let answer!: (context: accountApi.AccountContext) => void
+      vi.mocked(accountApi.getAccountContext).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+      const reads = accountReads()
+      await (await beginSessionCheck())()
+      expect(accountReads()).toBe(reads)
+
+      answer(useAccountStore().context!)
+      await flushPromises()
+      await expectPollingGoesOn(sync, reads)
+      sync.stop()
+    })
+  })
 })
 
 describe('the write fence holds every notebook change of the Notes view', () => {
