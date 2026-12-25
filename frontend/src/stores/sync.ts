@@ -56,18 +56,27 @@ export const OWNER_QUERY_ROOTS = [
 const LIST_QUERY_ROOTS = [['notebooks'], ['notes'], ['events'], ['archived-challenges']] as const
 
 /**
- * Marks the matching queries stale and reads the shown ones again. A request
- * that is still running may have been answered before the change, so it is
- * dropped, also when it is the first load or its view is gone. Never rejects.
+ * Drops the running requests that a refetch would not replace: it replaces only
+ * that of a shown query that already has data. Their answers may be older than
+ * the change, and would clear the stale mark.
  */
-export function restartQueries(queryClient: QueryClient, filters: QueryFilters): Promise<void> {
+function dropRunningRequests(queryClient: QueryClient, filters: QueryFilters): void {
   for (const query of queryClient.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' })) {
-    // A refetch by itself replaces only the running request of a shown query that already has data.
     if (query.state.data === undefined || !query.isActive()) void query.cancel({ revert: true })
   }
+}
+
+/**
+ * Marks the matching queries stale and reads the shown ones again. A request
+ * that is still running may have been answered before the change, so it is
+ * dropped, also when it is the first load or its view is gone. Rejects only
+ * with throwOnError, when a shown query cannot be read.
+ */
+export function restartQueries(queryClient: QueryClient, filters: QueryFilters, options?: { throwOnError: boolean }): Promise<void> {
+  dropRunningRequests(queryClient, filters)
   // Two calls: the refetch of invalidateQueries starts a tick later, and until then the list would look idle.
   void queryClient.invalidateQueries({ ...filters, refetchType: 'none' })
-  return queryClient.refetchQueries({ ...filters, type: 'active' })
+  return queryClient.refetchQueries({ ...filters, type: 'active' }, options)
 }
 
 /**
@@ -442,10 +451,9 @@ export const useSyncStore = defineStore('sync', () => {
           } else {
             // S14-F04: throwOnError ensures refetch rejection is not swallowed by TanStack Query.
             // Every query becomes stale, but only the shown ones are read now.
-            await Promise.all([['challenges'], ['challenge-journal']].map((queryKey) => {
-              void currentQueryClient.invalidateQueries({ queryKey, refetchType: 'none' })
-              return currentQueryClient.refetchQueries({ queryKey, type: 'active' }, { throwOnError: true })
-            }))
+            await Promise.all([['challenges'], ['challenge-journal']].map((queryKey) =>
+              restartQueries(currentQueryClient, { queryKey }, { throwOnError: true }),
+            ))
           }
 
           // Boundary check after async refetch (S14-F02)
@@ -681,10 +689,11 @@ export const useSyncStore = defineStore('sync', () => {
       (!account.context || account.context.data_epoch === epoch)
 
     void Promise.resolve()
-      .then(() => Promise.all([
-        currentQueryClient.invalidateQueries({ queryKey: ['challenges'] }, { throwOnError: true }),
-        currentQueryClient.invalidateQueries({ queryKey: ['challenge-journal'] }, { throwOnError: true }),
-      ]))
+      .then(() => Promise.all([['challenges'], ['challenge-journal']].map((queryKey) => {
+        // An older acknowledgement must not drop the requests of a newer one or of a reconcile.
+        if (isCurrentAck()) dropRunningRequests(currentQueryClient, { queryKey })
+        return currentQueryClient.invalidateQueries({ queryKey }, { throwOnError: true })
+      })))
       .then(
         () => {
           if (!isCurrentAck()) return

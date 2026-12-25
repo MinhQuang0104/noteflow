@@ -2064,6 +2064,93 @@ describe('useSyncStore', () => {
       expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(true)
       expect(queryClient.getQueryState(journalKey)?.isInvalidated).toBe(true)
     })
+
+    const CHALLENGE_KEYS = [['challenges'], ['challenge-journal', 'challenge-a', '2026-09-19']]
+
+    /** Another device's change reaches this one by a poll, or by an acknowledgement that shows a gap. */
+    const arrivals = {
+      poll: async (sync: ReturnType<typeof useSyncStore>) => {
+        serverRevision(3)
+        expect(await sync.reconcile()).toBe(true)
+      },
+      acknowledgement: async (sync: ReturnType<typeof useSyncStore>) => {
+        expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
+      },
+    }
+
+    /** The first answer is held back until resolve() and is older than the change; the next ones are newer. */
+    function loadAcrossChange() {
+      const older = createDeferredInvalidation()
+      const load = vi.fn<() => Promise<unknown>>()
+        .mockImplementationOnce(async () => { await older.promise; return { from: 'before the change' } })
+        .mockResolvedValue({ from: 'after the change' })
+      return { load, resolve: older.resolve }
+    }
+
+    it.each(['poll', 'acknowledgement'] as const)('AC-1, AC-4: a first challenge or journal load requested before the change is requested again (%s)', async (arrival) => {
+      const sync = prepareAuthenticatedSync()
+      const loads = CHALLENGE_KEYS.map((queryKey) => {
+        const running = loadAcrossChange()
+        observe(queryKey, running.load, null)
+        expect(running.load).toHaveBeenCalledTimes(1)
+        return running
+      })
+
+      const arrived = arrivals[arrival](sync)
+      await flushPromises()
+      loads.forEach((running) => running.resolve())
+      await arrived
+      await flushPromises()
+
+      loads.forEach((running) => expect(running.load).toHaveBeenCalledTimes(2))
+      for (const queryKey of CHALLENGE_KEYS) {
+        expect(queryClient.getQueryData(queryKey)).toEqual({ from: 'after the change' })
+      }
+      expect(sync.syncStatus).toBe('synced')
+      expect(sync.pendingConvergence).toBe(false)
+    })
+
+    it.each(['poll', 'acknowledgement'] as const)('AC-1, AC-4: a challenge or journal view closed during its refetch stays stale after the old answer (%s)', async (arrival) => {
+      const sync = prepareAuthenticatedSync()
+      const loads = CHALLENGE_KEYS.map((queryKey) => {
+        const running = loadAcrossChange()
+        const close = observe(queryKey, running.load)
+        void queryClient.refetchQueries({ queryKey, exact: true })
+        expect(running.load).toHaveBeenCalledTimes(1)
+        close()
+        return running
+      })
+
+      const arrived = arrivals[arrival](sync)
+      await flushPromises()
+      loads.forEach((running) => running.resolve())
+      await arrived
+      await flushPromises()
+
+      loads.forEach((running) => expect(running.load).toHaveBeenCalledTimes(1))
+      for (const queryKey of CHALLENGE_KEYS) {
+        expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
+        expect(queryClient.getQueryData(queryKey)).toEqual({ from: 'cache' })
+      }
+      expect(sync.syncStatus).not.toBe('error')
+    })
+
+    it('AC-1: a restarted first challenge load that fails still fails the reconcile and is retried', async () => {
+      const sync = prepareAuthenticatedSync()
+      const load = vi.fn<() => Promise<unknown>>()
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ from: 'after the change' })
+      observe(['challenges'], load, null)
+      serverRevision(2)
+
+      expect(await sync.reconcile()).toBe(false)
+      expect(sync.syncStatus).toBe('error')
+      expect(sync.pendingConvergence).toBe(true)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(queryClient.getQueryData(['challenges'])).toEqual({ from: 'after the change' })
+    })
   })
 
   describe('Story 7.7: the first sync after the coordinator starts', () => {
