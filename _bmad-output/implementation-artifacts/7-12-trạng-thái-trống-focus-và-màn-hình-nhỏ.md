@@ -1,7 +1,7 @@
 ---
 story_id: "7.12"
 title: Trạng thái trống, focus và màn hình nhỏ
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.12: Trạng thái trống, focus và màn hình nhỏ
