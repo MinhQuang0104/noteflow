@@ -1,7 +1,7 @@
 ---
 story_id: "7.8"
 title: Thấy thay đổi của thiết bị khác mà không tải lại trang
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.8: Thấy thay đổi của thiết bị khác mà không tải lại trang
