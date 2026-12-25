@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "story_id": "7.11",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "fd94c9b8f25cac67b89ef322f63ba12398e78a4a",
+  "baseline_commit": "22ca7c1d8cf8551a1d6a88cd4532bf80da727201",
+  "subject_digest": "sha256:37235f06c4f4d63800ef021f956da625cba0f8d5ad76cb286bd9562e1c726ae6",
+  "created_from_head": "fd94c9b8f25cac67b89ef322f63ba12398e78a4a",
+  "changed_paths_sha256": "sha256:c80ab87c2348809593534826ef4d8d9c80f0d63944e82c81e0f33624c57971c1",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; vitest 5 jsdom; 568 passed in 23 files; run before the last test-only lint edit of notes.spec.ts"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; vitest 5 jsdom; 562 passed in 22 files; run before the last test-only lint edit of notes.spec.ts"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/views/__tests__/notes.spec.ts src/views/__tests__/challenges.spec.ts --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; vitest 5 jsdom; 147 passed on the final files"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; no errors on the final files"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; no errors on the final files"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; ; isolated compose test runtime; 205 passed, 25 skipped on the final files, including the new Story 7.11 test on laptop and phone. An earlier native run of two spec files never started: backend/vendor is missing in this worktree"
+    }
+  ]
+}
