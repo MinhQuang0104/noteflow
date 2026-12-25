@@ -1,0 +1,63 @@
+---
+schema_version: 2
+story_id: "7.11"
+story:
+  path: _bmad-output/implementation-artifacts/7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục.md
+  normative_digest: sha256:1c45c2d14adcdfd3171b32a599a44813a11c57904518c144b0f2330817458674
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:c642a0f5da2acba7806e670bcc6259467fd3b08e977d75879856ca988605c391
+sprint_key: 7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:1c45c2d14adcdfd3171b32a599a44813a11c57904518c144b0f2330817458674
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:1c45c2d14adcdfd3171b32a599a44813a11c57904518c144b0f2330817458674
+  dependency_sprint_keys: [7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8, T-9]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, idempotency]
+    scope:
+      paths: [frontend/src/stores/journalDrafts.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/views/__tests__/journal.spec.ts, frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/ContentConflictDialog.vue, frontend/src/components/__tests__/ContentConflictDialog.spec.ts, frontend/src/components/QuarantinedDraftNotice.vue, frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/EventDeleteDialog.vue, frontend/src/components/__tests__/EventDeleteDialog.spec.ts, frontend/src/components/BackupImportDialog.vue, frontend/src/components/__tests__/BackupImportDialog.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, tests/e2e/backup-restore.spec.ts, tests/e2e/content-conflict.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - journalDrafts.spec.ts proves a dirty draft of an older data epoch is quarantined after a new login, the restored text is shown, nothing is sent, and that two restores keep two quarantined drafts of the same day
+      - challenges.spec.ts proves a quarantined journal of a missing challenge can be read, copied and discarded, and that hasUnsavedDrafts is false afterwards
+      - EventFormDialog.spec.ts, EventDeleteDialog.spec.ts and notes.spec.ts prove no request is sent when the data epoch changed while the form was open
+      - sync.spec.ts proves a 404 of an active detail query completes the epoch reset and a 500 keeps the write lock, and challenges.spec.ts proves the archived challenge shown before a restore is left
+      - notes.spec.ts proves the restore from /notes without a note in the location keeps the note that was open and shows no notice
+      - journalDrafts.spec.ts proves typing and restoring the saved text leaves no unsaved draft, a 423 on a resolution allows the other choice with a new command, an unknown outcome does not, and a lower journal_version does not replace a newer draft base
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with an unsaved journal of a challenge that the backup does not hold
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.11 execution plan
+
+One Lead slice, the second half of package P9 of the audit fix plan. The causes were
+confirmed by reading the code at 1e7027b1; the audit reproduced X7-04, X7-05, BK-04 and
+X3-04. No trial was made.
+
+The slice has nine small tasks because they share journalDrafts.ts and one rule, that
+nothing from before a restore is written after it. If T-1 or T-4 turns out larger than
+planned, stop and split the Story instead of widening the slice.

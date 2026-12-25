@@ -1,0 +1,67 @@
+---
+schema_version: 2
+story_id: "7.13"
+story:
+  path: _bmad-output/implementation-artifacts/7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do.md
+  normative_digest: sha256:e070144370ed1365bdfb412784adb06aa5b084edb2ab8f84e02e34840c508f20
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:63648c4599da6f3eb5d7f437314cfd63aaf11334db02ef723cdac85b5de7d40c
+sprint_key: 7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:e070144370ed1365bdfb412784adb06aa5b084edb2ab8f84e02e34840c508f20
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:e070144370ed1365bdfb412784adb06aa5b084edb2ab8f84e02e34840c508f20
+  dependency_sprint_keys: [7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại, 7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, concurrency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, concurrency]
+    scope:
+      paths: [backend/routes/web.php, backend/tests/Feature/OwnerAuthenticationTest.php, backend/tests/Contract/AuthResponseContractTest.php, frontend/src/api/auth.ts, frontend/src/api/__tests__/auth.spec.ts, frontend/src/stores/auth.ts, frontend/src/stores/__tests__/auth.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, frontend/src/views/LoginView.vue, frontend/src/views/__tests__/login.spec.ts, frontend/src/__tests__/App.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, docs/deployment/edge-security-checklist.md, tests/e2e/routing.spec.ts, tests/e2e/note-autosave.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - OwnerAuthenticationTest proves a login with a valid session returns the JSON answer with a new session ID, a wrong password there returns 422 and leaves the present session signed in, the sixth attempt in a minute returns 429, and a hostile redirect_to still gives /today
+      - auth.spec.ts proves the texts for 419, 422, 429 with and without Retry-After, 500 and a network failure
+      - login.spec.ts and router.spec.ts prove a deep link with its query survives the login on wide and narrow screens, and that an absolute address, a double slash, a slash with a backslash, a control character, an encoded form, an unknown path and the sign-in page itself all lead to Hôm nay
+      - AppShell.spec.ts and App.spec.ts prove the gate link carries the current path, the line about unsaved changes appears only with a retained draft and contains no content, and beforeunload is prevented in that case
+      - journalDrafts.spec.ts and noteDrafts.spec.ts prove a save after 419 and after 429 sends again without an edit and with a new command, and after 408 with the same command
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two tabs of one browser whose session ends, a login in the first and then in the second, where the draft of the second tab is saved
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.13 execution plan
+
+One Lead slice, package P11 of the audit fix plan. It changes the authentication
+boundary, so the review includes the security checks named in the obligations. The causes
+were confirmed by reading the code at 1e7027b1; the audit reproduced SE-01.
+
+T-1 removes a middleware instead of adding a JSON branch for signed-in users. The
+controller already regenerates the session on every successful login, and there is only
+one owner. A failed attempt does not end the session that is already valid.
+
+The server list of five redirect paths stays as the fallback, so the contract does not
+change (Y1-01).

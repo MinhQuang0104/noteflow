@@ -94,4 +94,15 @@ development_status:
   7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại: done
   7-6-lưu-lại-bản-nháp-bị-từ-chối: done
   7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng: done
+  7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang: ready-for-dev
+  7-9-hủy-và-back-không-làm-sai-ý-người-dùng: ready-for-dev
+  7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: ready-for-dev
+  7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: ready-for-dev
+  7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: ready-for-dev
+  7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do: ready-for-dev
+  7-14-tìm-thấy-từ-đứng-cạnh-dấu-câu: ready-for-dev
+  7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai: ready-for-dev
+  7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả: ready-for-dev
+  7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận: ready-for-dev
+  7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch: ready-for-dev
   epic-7-retrospective: optional

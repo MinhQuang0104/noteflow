@@ -1,0 +1,62 @@
+---
+schema_version: 2
+story_id: "7.10"
+story:
+  path: _bmad-output/implementation-artifacts/7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả.md
+  normative_digest: sha256:f42ea099e7c050ead47d7a1a545324d39d74710c7fc8c4252ad83e506dd97776
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:7d04aa04a44bf9b33256c39ca95bc39edfea315fb80a0ba1f358594fe460d38d
+sprint_key: 7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:f42ea099e7c050ead47d7a1a545324d39d74710c7fc8c4252ad83e506dd97776
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:f42ea099e7c050ead47d7a1a545324d39d74710c7fc8c4252ad83e506dd97776
+  dependency_sprint_keys: [7-9-hủy-và-back-không-làm-sai-ý-người-dùng]
+current_slice: A
+risk:
+  level: MEDIUM
+  flags: [concurrency, destructive]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5]
+    depends_on: []
+    executor: lead
+    risk:
+      level: MEDIUM
+      flags: [concurrency, destructive]
+    scope:
+      paths: [frontend/src/components/BackupImportPanel.vue, frontend/src/components/__tests__/BackupImportPanel.spec.ts, frontend/src/components/BackupImportDialog.vue, frontend/src/components/__tests__/BackupImportDialog.spec.ts, frontend/src/components/BackupExportPanel.vue, frontend/src/components/__tests__/BackupExportPanel.spec.ts, frontend/src/stores/backupImport.ts, frontend/src/stores/__tests__/backupImport.spec.ts, frontend/src/api/backup.ts, frontend/src/api/__tests__/backup.spec.ts, tests/e2e/backup-export.spec.ts, tests/e2e/backup-preflight.spec.ts, tests/e2e/backup-restore.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - BackupImportPanel.spec.ts proves with the real store that after a succeeded and after a failed import, a new mount and another file show the confirmation of the new file with its own name and counts, and send nothing before the confirmation
+      - BackupImportPanel.spec.ts proves no file can be chosen while an import is sending, running or unknown
+      - backupImport.spec.ts and backup.spec.ts prove the signal of the upload is aborted when the wait ends, the state is unknown, and a late answer changes nothing
+      - BackupExportPanel.spec.ts proves the warning for a file one byte over the limit, no warning at the limit, and that the file is saved in both cases
+      - BackupImportDialog.spec.ts proves the timezone of the file is shown when it differs from the account
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with Back after a finished restore and a second file
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.10 execution plan
+
+One Lead slice, the first half of package P9 of the audit fix plan. The causes were
+confirmed by reading the code at 1e7027b1; the audit reproduced X5-01.
+
+T-2 closes the case of a slow upload. One narrow case of BK-01 stays open by the
+decision in the fix plan. When the connection drops after the server already holds the
+whole file, a check in the next moment can still find no operation. Closing it needs a
+server change and a new contract, which is out of scope here.
