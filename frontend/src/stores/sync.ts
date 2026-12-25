@@ -220,8 +220,14 @@ export const useSyncStore = defineStore('sync', () => {
 
     const delay = delayMs ?? (consecutiveFailures.value > 0 ? getBackoffDelay() : BASE_POLL_INTERVAL_MS)
     pollTimer = setTimeout(() => {
+      pollTimer = null
       void poll()
     }, delay)
+  }
+
+  /** True while the next poll is scheduled, or a reconcile of this session is running that will schedule it. */
+  function isPollingAlive(): boolean {
+    return pollTimer !== null || activeReconcileInfo?.authGen === auth.generation
   }
 
   /** Reads a restore operation by ID; an unreadable status is null and the fence stays as the account reports it. */
@@ -815,7 +821,10 @@ export const useSyncStore = defineStore('sync', () => {
 
   async function start(): Promise<boolean> {
     if (isStarted) {
-      if (auth.status === 'authenticated' && isVisible.value && isOnline.value && (syncStatus.value === 'idle' || syncStatus.value === 'paused')) {
+      // While a session check runs, polls and account answers are dropped and a hide cancels the next
+      // poll. The status does not tell: a save answer may have set it to synced since.
+      const needsReconcile = syncStatus.value === 'idle' || syncStatus.value === 'paused' || !isPollingAlive()
+      if (auth.status === 'authenticated' && isVisible.value && isOnline.value && needsReconcile) {
         return await reconcile(true)
       }
       return false

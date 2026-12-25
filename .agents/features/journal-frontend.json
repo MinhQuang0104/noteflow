@@ -25,7 +25,7 @@
     "frontend/src/api/__tests__/challenges.spec.ts": "f1d30d9040dd1f120e89b918d6aa2c28ab876592",
     "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/sync.ts": "c3ec4e3fbf28d46e0b4823bc4b8d727e9a6bef3d",
+    "frontend/src/stores/sync.ts": "c439cc0876078956499bbecb9ec85967910583ad",
     "contracts/openapi.yaml": "bb2bf0d5fb1a5861ae5d7eba9454451f0837f768",
     "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8"
   }
