@@ -8,6 +8,7 @@ import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
 
@@ -150,6 +151,31 @@ async function select(w: VueWrapper, date: string) {
   await dayButton(w, date).trigger('click')
   await flushPromises()
 }
+
+test('Story 7.11: an unsaved journal of a day that no longer accepts writes is read-only text that can be discarded', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ challenge_id: challengeId, local_date: '2026-09-19', journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText(challengeId, '2026-09-19', 'chưa lưu trước khi lưu trữ')
+  const w = await mountHistory()
+  expect(w.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+
+  // Another device archived the challenge the day before.
+  serverWeek.days = serverWeek.days.map((d) => d.local_date === '2026-09-19'
+    ? { ...d, editable: false, not_editable_reason: 'after_archive' as const }
+    : d)
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+
+  expect(w.find('#slot-journal').exists()).toBe(false)
+  expect(w.get('[data-testid="quarantined-draft-text"]').text()).toBe('chưa lưu trước khi lưu trữ')
+  expect(w.get('[data-testid="quarantined-draft-message"]').text()).toContain('không còn nhận thay đổi')
+
+  await w.get('[data-testid="quarantined-draft-discard"]').trigger('click')
+  expect(w.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(drafts.hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
+})
 
 test('shows seven labelled day buttons that distinguish today, Done, journal and not editable with a readable reason', async () => {
   const w = await mountHistory()

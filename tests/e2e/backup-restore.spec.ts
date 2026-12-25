@@ -148,6 +148,54 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
     }
   })
 
+  test('Story 7.11: B\'s unsaved journal of a challenge the backup does not have is listed, copied and discarded, and B can write again', async ({ browser }) => {
+    test.setTimeout(90_000)
+    const contextA = await browser.newContext()
+    const contextB = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await loginAsOwner(pageA)
+      await openSettings(pageA)
+      const backup = await exportBackupText(pageA)
+
+      // Created after the backup, so the restore removes it.
+      const startDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)
+      const challenge = seed<{ id: string }>('seed-challenge', 'Challenge sau bản sao lưu', startDate, '3')
+
+      await loginAsOwner(pageB)
+      await pageB.goto(`/challenges/${challenge.id}`)
+      const journalWrites: string[] = []
+      pageB.on('request', (request) => {
+        if (request.method() === 'PUT' && request.url().includes('/journal')) journalWrites.push(request.url())
+      })
+      await pageB.locator('#journal-editor').fill('Nhật ký của B chưa lưu')
+      await expect(pageB.locator('#journal-save-status')).toHaveText('Chưa lưu thay đổi.')
+
+      const dialog = await chooseBackup(pageA, backup)
+      await dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+      await expect(dialog).toContainText('Đã khôi phục dữ liệu')
+
+      // The open challenge answers 404 now; that ends the reset instead of keeping the write lock.
+      await syncNow(pageB)
+      await expect(pageB.getByTestId('quarantined-draft-text')).toHaveText('Nhật ký của B chưa lưu')
+      await expect(pageB.getByTestId('restore-status-banner')).toHaveCount(0)
+      await expect(pageB.locator('#challenge-detail-name')).toHaveCount(0)
+      await expect(pageB.locator('#account-status-alert')).toHaveCount(0)
+
+      await pageB.getByTestId('quarantined-draft-copy').click()
+      await expect(pageB.getByTestId('quarantined-draft-copy-status')).toContainText('Đã sao chép')
+      expect(await pageB.evaluate(() => navigator.clipboard.readText())).toContain('Nhật ký của B chưa lưu')
+
+      await pageB.getByTestId('quarantined-draft-discard').click()
+      await expect(pageB.getByTestId('quarantined-draft')).toHaveCount(0)
+      expect(journalWrites).toEqual([])
+    } finally {
+      await Promise.allSettled([contextA.close(), contextB.close()])
+    }
+  })
+
   test('a lost import response shows the unknown state, blocks a new import and resolves to the real result', async ({ page }) => {
     seed('seed-note', ORIGINAL, 'Nội dung gốc', '5')
     await loginAsOwner(page)

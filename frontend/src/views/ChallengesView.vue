@@ -20,9 +20,11 @@ import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeProgressSummary from '../components/ChallengeProgressSummary.vue'
 import ChallengeTargetEditor from '../components/ChallengeTargetEditor.vue'
 import ChallengeWeekHistory from '../components/ChallengeWeekHistory.vue'
+import QuarantinedDraftNotice from '../components/QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useCompletionConflictsStore } from '../stores/completionConflicts'
+import { useJournalDraftsStore, type QuarantinedJournal } from '../stores/journalDrafts'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../stores/sync'
 
 const route = useRoute()
@@ -32,6 +34,7 @@ const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
 const completionConflicts = useCompletionConflictsStore()
+const journalDrafts = useJournalDraftsStore()
 
 // State
 const mode = ref<'list' | 'detail' | 'create' | 'edit'>('list')
@@ -151,6 +154,16 @@ const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Chall
   return null
 })
 
+const weekHistory = ref<InstanceType<typeof ChallengeWeekHistory> | null>(null)
+/** Journals of the data a restore replaced, also of challenges it no longer has. The open day shows its own in the editor. */
+const oldJournals = computed<QuarantinedJournal[]>(() => journalDrafts.quarantinedJournals().filter((record) =>
+  !(weekHistory.value && record.challengeId === selectedId.value && record.localDate === weekHistory.value.journalDate),
+))
+function oldJournalLabel(record: QuarantinedJournal): string {
+  const challenge = [...challenges.value, ...archivedChallenges.value].find((c) => c.id === record.challengeId)
+  return challenge ? `${challenge.name} · ngày ${record.localDate}` : `ngày ${record.localDate}`
+}
+
 // Sync with route param
 watch(
   () => route.params.id,
@@ -193,6 +206,8 @@ watch(
   () => account.context?.data_epoch,
   (newEpoch, oldEpoch) => {
     if (oldEpoch !== undefined && newEpoch !== oldEpoch) {
+      // The restored data may not have it; the refetched lists show it again when they do.
+      lastArchivedChallenge.value = null
       // The dialog shows a challenge of the replaced data; a request already sent still brings its result.
       if (archiveTarget.value) {
         const challengeId = archiveTarget.value.id
@@ -342,6 +357,8 @@ function closeArchiveDialog() {
 function handleArchiveSuccess(result: ChallengeMutationResult) {
   closeArchiveDialog()
   archiveFailure.value = null
+  // An archive of the replaced data must not appear in the restored lists.
+  if (result.data_epoch !== account.context?.data_epoch) return
   const archived = result.challenge
   lastArchivedChallenge.value = archived
 
@@ -730,6 +747,15 @@ async function submitEditInternal(attempt: number): Promise<void> {
         {{ mutationBlockedReason }}
       </p>
     </div>
+
+    <QuarantinedDraftNotice
+      v-for="record in oldJournals"
+      :key="record.quarantineId"
+      kind="journal"
+      :label="oldJournalLabel(record)"
+      :text="record.text"
+      @discard="journalDrafts.discardQuarantined(record.quarantineId)"
+    />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Challenge List Section -->
@@ -1341,6 +1367,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
           <ChallengeWeekHistory
             v-if="account.context"
+            ref="weekHistory"
             :key="selectedChallenge.id"
             :challenge-id="selectedChallenge.id"
             :challenge-name="selectedChallenge.name"

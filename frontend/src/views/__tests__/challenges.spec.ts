@@ -9,6 +9,7 @@ import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengesView from '../ChallengesView.vue'
 
@@ -1226,7 +1227,103 @@ async function mountStory(path: string) {
   return { router, wrapper }
 }
 
-test.each(['cancel', 'other challenge', 'unmount'])('Story 7.9: a create left by %s during the preflight sends nothing', async (how) => {
+/** A restore on another device: the account moves to a new data epoch that holds only these challenges. */
+async function restoreChallenges(list: challengesApi.Challenge[]): Promise<boolean> {
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: list.map(listItem) })
+  vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 1, data_epoch: 2 })
+  const completed = await useSyncStore().reconcile(true)
+  await flushPromises()
+  return completed
+}
+
+test('Story 7.11: an unsaved journal of a challenge the restored data does not have is listed, copied and discarded', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  const drafts = useJournalDraftsStore()
+  await wrapper.get('#journal-editor').setValue('Nhật ký của challenge đã mất')
+
+  expect(await restoreChallenges([storyB])).toBe(true)
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  const notice = wrapper.get('[data-testid="quarantined-draft"]')
+  expect(notice.text()).toContain('2026-09-19')
+  expect(notice.get('[data-testid="quarantined-draft-text"]').text()).toBe('Nhật ký của challenge đã mất')
+  expect(notice.find('textarea, input').exists()).toBe(false)
+  await notice.get('[data-testid="quarantined-draft-copy"]').trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenCalledWith('Nhật ký của challenge đã mất')
+
+  expect(drafts.hasUnsavedDrafts()).toBe(true)
+  await notice.get('[data-testid="quarantined-draft-discard"]').trigger('click')
+  expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(drafts.hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
+  wrapper.unmount()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('Story 7.11: the old journal of the open day is shown once in its editor, and in the list from another challenge', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#journal-editor').setValue('Nháp cũ của A')
+
+  await restoreChallenges([storyA, storyB])
+  expect(wrapper.findAll('[data-testid="quarantined-draft"]')).toHaveLength(1)
+  expect(wrapper.find('#challenge-journal [data-testid="quarantined-draft"]').exists()).toBe(true)
+
+  await wrapper.get(`a[href="/challenges/${storyB.id}"]`).trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('[data-testid="quarantined-draft"]')).toHaveLength(1)
+  expect(wrapper.find('#challenge-journal [data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="quarantined-draft"]').text()).toContain('Challenge A')
+  wrapper.unmount()
+})
+
+test('Story 7.11: a challenge archived just before a restore that does not have it is left, and writes are open again', async () => {
+  const sync = useSyncStore()
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  vi.spyOn(challengesApi, 'archiveChallenge').mockResolvedValue({
+    challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 1, data_epoch: 1,
+  })
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: [listItem(storyB)] })
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+
+  const missing = () => Promise.reject(new challengesApi.ChallengeApiError('Không tìm thấy challenge.', 404))
+  vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(missing)
+  vi.mocked(challengesApi.getChallengeProgressSummary).mockImplementation(missing)
+  vi.mocked(challengesApi.getChallengeJournal).mockImplementation(missing)
+
+  expect(await restoreChallenges([storyB])).toBe(true)
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Chưa chọn challenge')
+  expect(sync.writeFenceHeld).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.11: an archive answered after a restore does not bring the old challenge back', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(request.promise)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(archive).toHaveBeenCalledOnce()
+
+  await restoreChallenges([storyB])
+  request.resolve({ challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Chưa chọn challenge')
+  wrapper.unmount()
+})
+
+test.each(['cancel', 'other challenge', 'unmount'])('Story 7.9: a create left by %s during the preflight sends nothing',async (how) => {
   const preflight = deferred<{ allowed: boolean }>()
   vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
   const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))

@@ -37,6 +37,15 @@ test('a copy of an ended session names that reason and that the note may already
   expect(message).not.toContain('bản khôi phục')
 })
 
+test('Story 7.11: a draft of a day that no longer accepts writes names that reason', () => {
+  const message = mountNotice({ kind: 'journal', label: 'ngày 2026-09-19', title: undefined, reason: 'closed' })
+    .get('[data-testid="quarantined-draft-message"]').text()
+
+  expect(message).toContain('không còn nhận thay đổi')
+  expect(message).toContain('“ngày 2026-09-19”')
+  expect(message).not.toContain('bản khôi phục')
+})
+
 test('"Sao chép nội dung" copies the title and the text', async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })

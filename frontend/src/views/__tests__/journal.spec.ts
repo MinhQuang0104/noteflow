@@ -255,9 +255,33 @@ test('a restore shows the old unsaved journal read-only with copy and discard, k
 
   await wrapper.get('[data-testid="quarantined-draft-discard"]').trigger('click')
   expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
-  expect(useJournalDraftsStore().getQuarantined(challenge.id, '2026-09-19')).toBeUndefined()
+  expect(useJournalDraftsStore().getQuarantined(challenge.id, '2026-09-19')).toEqual([])
   expect(saveSpy).not.toHaveBeenCalled()
   Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('Story 7.11: "Bỏ thay đổi chưa lưu" returns to the newest saved journal and sends nothing', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: { ...emptyJournal, journal: 'Đã lưu', journal_version: 1 } })
+  const wrapper = await mountJournalEditor()
+  const text = () => (wrapper.get('#journal-editor').element as HTMLTextAreaElement).value
+  expect(wrapper.find('#journal-discard-btn').exists()).toBe(false)
+  await wrapper.get('#journal-editor').setValue('Đang gõ dở')
+
+  // A newer version arrived meanwhile; the draft kept its own base.
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: { ...emptyJournal, journal: 'Mới hơn', journal_version: 2 } })
+  await queryClient.refetchQueries({ queryKey: ['challenge-journal'] })
+  await flushPromises()
+  expect(text()).toBe('Đang gõ dở')
+
+  await wrapper.get('#journal-discard-btn').trigger('click')
+  await flushPromises()
+
+  expect(text()).toBe('Mới hơn')
+  expect(wrapper.find('#journal-discard-btn').exists()).toBe(false)
+  expect(wrapper.find('#journal-save-status').exists()).toBe(false)
+  expect(useJournalDraftsStore().hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
 })
 
 test('the journal save is disabled while the restore lock holds writes', async () => {

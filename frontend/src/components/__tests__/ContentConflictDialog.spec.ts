@@ -59,6 +59,19 @@ test('requires a fresh choice when the server snapshot or local revision changes
   expect((wrapper.get('#content-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
 })
 
+test('Story 7.11: while the outcome of a choice is unknown only that choice can be sent again, and the dialog says why', async () => {
+  const wrapper = mount(ContentConflictDialog, { props: { ...baseProps, lockedChoice: 'local' } })
+
+  expect((wrapper.get('#conflict-server').element as HTMLInputElement).disabled).toBe(true)
+  expect((wrapper.get('#conflict-local').element as HTMLInputElement).disabled).toBe(false)
+  expect(wrapper.get('#content-conflict-locked').text()).toContain('Chưa rõ kết quả')
+  expect(wrapper.get('#conflict-server').attributes('aria-describedby')).toBe('content-conflict-locked')
+
+  await wrapper.setProps({ lockedChoice: null })
+  expect((wrapper.get('#conflict-server').element as HTMLInputElement).disabled).toBe(false)
+  expect(wrapper.find('#content-conflict-locked').exists()).toBe(false)
+})
+
 test('Story 7.9: both "Để sau" buttons keep their padding, rounding and shrink classes', () => {
   const wrapper = mount(ContentConflictDialog, { props: baseProps })
   const [header, footer] = wrapper.findAll('button').filter(button => button.text() === 'Để sau')

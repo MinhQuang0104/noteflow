@@ -150,21 +150,25 @@ describe('useJournalDraftsStore', () => {
     })
   })
 
-  it('rebases only after an explicit epoch refresh while preserving dirty text', () => {
+  it('Story 7.11: a journal loaded in a newer data epoch replaces the old draft, which is kept read-only and never rebased', async () => {
+    const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
     drafts.hydrate(snapshot('challenge-a', 'old server text', 3))
     drafts.setDraftText('challenge-a', DATE, 'local draft')
     account.context!.data_epoch = 5
 
-    drafts.rebaseAfterEpochChange('challenge-a', DATE, snapshot('challenge-a', 'restored server text', 7))
+    drafts.hydrate(snapshot('challenge-a', 'restored server text', 1))
 
     expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
-      text: 'local draft',
+      text: 'restored server text',
       acknowledgedText: 'restored server text',
-      journalVersion: 7,
+      journalVersion: 1,
       dataEpoch: 5,
-      status: 'dirty',
+      status: 'saved',
       pendingCommand: null,
     })
+    expect(drafts.getQuarantined('challenge-a', DATE)).toMatchObject([{ text: 'local draft', dataEpoch: 4, status: 'quarantined' }])
+    await drafts.save('challenge-a', DATE)
+    expect(save).not.toHaveBeenCalled()
   })
 
   it('does not expose a draft to another owner', () => {
@@ -427,11 +431,14 @@ describe('useJournalDraftsStore', () => {
     expect(drafts.getDraft('challenge-a', DATE)).toBeUndefined()
     drafts.hydrate(snapshot('challenge-a', 'new epoch server text', 7))
     expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
-      text: 'private draft',
-      dataEpoch: 4,
-      status: 'quarantined',
-      pendingCommand: { request: originalRequest },
+      text: 'new epoch server text',
+      dataEpoch: 5,
+      status: 'saved',
+      pendingCommand: null,
     })
+    expect(drafts.getQuarantined('challenge-a', DATE)).toMatchObject([
+      { text: 'private draft', dataEpoch: 4, status: 'quarantined', pendingCommand: null },
+    ])
 
     await drafts.save('challenge-a', DATE)
 
@@ -819,6 +826,219 @@ describe('useJournalDraftsStore', () => {
     })
   })
 
+  describe('Story 7.11: old drafts, clean drafts and refused resolutions', () => {
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 30; i += 1) await Promise.resolve()
+    }
+
+    /** Ends the session and signs an owner in again; the account answers with this data epoch. */
+    async function signInAgain(dataEpoch: number, ownerId = 42): Promise<void> {
+      vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+      await auth.refreshSession()
+      vi.spyOn(authApi, 'login').mockResolvedValue({
+        owner: { id: ownerId, name: 'Owner', email: 'owner@example.test' },
+        redirect_to: '/challenges',
+      } as authApi.LoginResult)
+      await auth.logIn({ email: 'owner@example.test', password: 'secret' })
+      vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({
+        timezone: 'Asia/Ho_Chi_Minh',
+        account_date: DATE,
+        week: { start_date: '2026-09-21', end_date: '2026-09-27' },
+        account_revision: 13,
+        data_epoch: dataEpoch,
+        write_state: 'open',
+      })
+      await account.refresh()
+      await settle()
+    }
+
+    /** Leaves challenge-a in conflict: local text at revision 1 against server text at version 2. */
+    async function openConflict() {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+      save.mockRejectedValueOnce(versionConflict(snapshot('challenge-a', 'server text', 2)))
+      drafts.hydrate(snapshot('challenge-a', 'original', 1))
+      drafts.setDraftText('challenge-a', DATE, 'local text')
+      await drafts.save('challenge-a', DATE)
+      expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('conflict')
+      return save
+    }
+    const locked = () => new challengesApi.ChallengeApiError('Tài khoản đang tạm khóa ghi.', 423)
+
+    it('AC-1: two restores keep two quarantined drafts of the same day, each discarded on its own', () => {
+      drafts.hydrate(snapshot('challenge-a', 'first', 1))
+      drafts.setDraftText('challenge-a', DATE, 'before restore one')
+      account.context!.data_epoch = 5
+      drafts.hydrate(snapshot('challenge-a', 'second', 1))
+      drafts.setDraftText('challenge-a', DATE, 'before restore two')
+      account.context!.data_epoch = 6
+      drafts.hydrate(snapshot('challenge-a', 'third', 1))
+
+      const kept = drafts.getQuarantined('challenge-a', DATE)
+      expect(kept.map((record) => record.text)).toEqual(['before restore one', 'before restore two'])
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'third', status: 'saved' })
+
+      expect(drafts.discardQuarantined(kept[0]!.quarantineId)).toBe(true)
+      expect(drafts.getQuarantined('challenge-a', DATE).map((record) => record.text)).toEqual(['before restore two'])
+    })
+
+    it('AC-1, AC-2: after a new login in a newer epoch the old draft is quarantined without opening its day', async () => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+      drafts.hydrate(snapshot('challenge-gone', 'saved', 1))
+      drafts.hydrate(snapshot('challenge-clean', 'saved', 1))
+      drafts.setDraftText('challenge-gone', DATE, 'text of a missing challenge')
+
+      await signInAgain(5)
+
+      expect(drafts.quarantinedJournals()).toMatchObject([{ challengeId: 'challenge-gone', text: 'text of a missing challenge' }])
+      expect(drafts.drafts).toEqual({})
+      drafts.discardQuarantined(drafts.quarantinedJournals()[0]!.quarantineId)
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('keeps the old drafts of another owner hidden after a login', async () => {
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'text of owner 42')
+
+      await signInAgain(5, 43)
+
+      expect(drafts.quarantinedJournals()).toEqual([])
+      expect(drafts.unsavedJournals()).toEqual([])
+      expect(drafts.getUnsaved('challenge-a', DATE)).toBeUndefined()
+      expect(drafts.discardChanges('challenge-a', DATE)).toBe(false)
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+    })
+
+    it('AC-1: ignores a lower journal_version of the same epoch and accepts one of a newer epoch', () => {
+      drafts.hydrate(snapshot('challenge-a', 'newer', 5))
+      drafts.hydrate(snapshot('challenge-a', 'older', 4))
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'newer', journalVersion: 5 })
+
+      drafts.setDraftText('challenge-a', DATE, 'typed')
+      auth.generation += 1
+      drafts.hydrate(snapshot('challenge-a', 'older', 4))
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'typed', acknowledgedText: 'newer', journalVersion: 5, status: 'dirty' })
+
+      account.context!.data_epoch = 5
+      drafts.hydrate(snapshot('challenge-a', 'restored', 1))
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'restored', journalVersion: 1 })
+    })
+
+    it('AC-5: typing and restoring the saved text leaves no unsaved draft', async () => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'saved and more')
+      expect(drafts.hasUnsavedDrafts()).toBe(true)
+
+      drafts.setDraftText('challenge-a', DATE, 'saved')
+
+      expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('saved')
+      expect(drafts.isDirty('challenge-a', DATE)).toBe(false)
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+      await drafts.save('challenge-a', DATE)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('AC-5: the saved text typed again is still unsaved while a command has an unknown outcome', async () => {
+      vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValueOnce(new TypeError('network timeout'))
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'maybe saved')
+      await drafts.save('challenge-a', DATE)
+
+      drafts.setDraftText('challenge-a', DATE, 'saved')
+
+      expect(drafts.hasUnsavedDrafts()).toBe(true)
+      expect(drafts.getDraft('challenge-a', DATE)?.pendingCommand).not.toBeNull()
+    })
+
+    it('AC-5: a draft that returned to the sent text while the save ran is clean after the acknowledgement', async () => {
+      const response = deferred<challengesApi.JournalMutationResult>()
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal').mockReturnValue(response.promise)
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'sent')
+      const saving = drafts.save('challenge-a', DATE)
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+      expect(drafts.discardChanges('challenge-a', DATE)).toBe(false)
+      drafts.setDraftText('challenge-a', DATE, 'sent, and more')
+      drafts.setDraftText('challenge-a', DATE, 'sent')
+      response.resolve(mutation('challenge-a', 'sent', 2))
+      await saving
+
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'sent', status: 'saved' })
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+    })
+
+    it('AC-5: discarding the changes returns to the saved text, or to the server version of a conflict, and sends nothing', async () => {
+      drafts.hydrate(snapshot('challenge-b', 'saved', 1))
+      drafts.setDraftText('challenge-b', DATE, 'typed')
+      expect(drafts.discardChanges('challenge-b', DATE)).toBe(true)
+      expect(drafts.getDraft('challenge-b', DATE)).toMatchObject({ text: 'saved', status: 'saved' })
+
+      const save = await openConflict()
+      expect(drafts.discardChanges('challenge-a', DATE)).toBe(true)
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'server text', journalVersion: 2, status: 'saved', conflictSnapshot: null })
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+      expect(save).toHaveBeenCalledOnce()
+    })
+
+    it('a draft waiting for reconciliation after a login of the same epoch can be read and discarded', async () => {
+      drafts.hydrate(snapshot('challenge-a', 'saved', 1))
+      drafts.setDraftText('challenge-a', DATE, 'typed')
+      await signInAgain(4)
+
+      expect(drafts.getDraft('challenge-a', DATE)).toBeUndefined()
+      expect(drafts.getUnsaved('challenge-a', DATE)).toMatchObject({ text: 'typed' })
+      expect(drafts.discardChanges('challenge-a', DATE)).toBe(true)
+      expect(drafts.getUnsaved('challenge-a', DATE)).toBeUndefined()
+      expect(drafts.hasUnsavedDrafts()).toBe(false)
+    })
+
+    it('AC-6: a 423 on a resolution allows the other choice with a new command', async () => {
+      const save = await openConflict()
+      vi.mocked(challengesApi.generateCommandId).mockReturnValueOnce('resolve-local').mockReturnValueOnce('resolve-server')
+      save.mockRejectedValueOnce(locked())
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 2, 1)
+
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
+        status: 'conflict',
+        pendingCommand: null,
+        conflictSnapshot: { journal_version: 2 },
+        error: { message: 'Tài khoản đang tạm khóa ghi.' },
+      })
+
+      save.mockResolvedValueOnce(mutation('challenge-a', 'server text', 3))
+      await drafts.resolveConflict('challenge-a', DATE, 'server', 2, 1)
+
+      expect(save.mock.calls.slice(1).map((call) => [call[2].command_id, call[2].journal])).toEqual([
+        ['resolve-local', 'local text'],
+        ['resolve-server', 'server text'],
+      ])
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'server text', status: 'saved' })
+    })
+
+    it('AC-6: a resolution with an unknown outcome is never replaced, also when its repeat is refused with 423', async () => {
+      const save = await openConflict()
+      vi.mocked(challengesApi.generateCommandId).mockReturnValue('resolve-local')
+      save.mockRejectedValueOnce(new TypeError('network timeout'))
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 2, 1)
+      await drafts.resolveConflict('challenge-a', DATE, 'server', 2, 1)
+      expect(save).toHaveBeenCalledTimes(2)
+
+      // The first request may have been applied, so this refusal says nothing about it.
+      save.mockRejectedValueOnce(locked())
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 2, 1)
+      expect(save).toHaveBeenCalledTimes(3)
+      await drafts.resolveConflict('challenge-a', DATE, 'server', 2, 1)
+      expect(save).toHaveBeenCalledTimes(3)
+
+      save.mockResolvedValueOnce(mutation('challenge-a', 'local text', 3))
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 2, 1)
+      expect(save.mock.calls[2]).toEqual(save.mock.calls[1])
+      expect(save.mock.calls[3]).toEqual(save.mock.calls[1])
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'local text', status: 'saved' })
+    })
+  })
+
   describe('Story 6.4: restore epoch quarantine and the write fence', () => {
     async function settle(): Promise<void> {
       for (let i = 0; i < 30; i += 1) await Promise.resolve()
@@ -863,10 +1083,10 @@ describe('useJournalDraftsStore', () => {
       for (const id of ['challenge-dirty', 'challenge-saving', 'challenge-retry', 'challenge-clean']) {
         expect(drafts.getDraft(id, DATE)).toBeUndefined()
       }
-      expect(drafts.getQuarantined('challenge-clean', DATE)).toBeUndefined()
-      expect(drafts.getQuarantined('challenge-dirty', DATE)).toMatchObject({ status: 'quarantined', text: 'dirty text', pendingCommand: null })
-      expect(drafts.getQuarantined('challenge-saving', DATE)).toMatchObject({ status: 'quarantined', text: 'saving text', pendingCommand: null })
-      expect(drafts.getQuarantined('challenge-retry', DATE)).toMatchObject({ status: 'quarantined', text: 'retry text', pendingCommand: null })
+      expect(drafts.getQuarantined('challenge-clean', DATE)).toEqual([])
+      expect(drafts.getQuarantined('challenge-dirty', DATE)).toMatchObject([{ status: 'quarantined', text: 'dirty text', pendingCommand: null }])
+      expect(drafts.getQuarantined('challenge-saving', DATE)).toMatchObject([{ status: 'quarantined', text: 'saving text', pendingCommand: null }])
+      expect(drafts.getQuarantined('challenge-retry', DATE)).toMatchObject([{ status: 'quarantined', text: 'retry text', pendingCommand: null }])
       expect(drafts.quarantinedJournals()).toHaveLength(3)
 
       // The late ACK of the old epoch is dropped.
@@ -881,10 +1101,10 @@ describe('useJournalDraftsStore', () => {
       expect(save).toHaveBeenCalledTimes(2)
       expect(drafts.hasUnsavedDrafts()).toBe(true)
 
-      expect(drafts.discardQuarantined('challenge-dirty', DATE)).toBe(true)
-      expect(drafts.discardQuarantined('challenge-dirty', DATE)).toBe(false)
-      expect(drafts.discardQuarantined('challenge-saving', DATE)).toBe(true)
-      expect(drafts.discardQuarantined('challenge-retry', DATE)).toBe(true)
+      const oldDraft = drafts.getQuarantined('challenge-dirty', DATE)[0]!
+      expect(drafts.discardQuarantined(oldDraft.quarantineId)).toBe(true)
+      expect(drafts.discardQuarantined(oldDraft.quarantineId)).toBe(false)
+      for (const record of drafts.quarantinedJournals()) expect(drafts.discardQuarantined(record.quarantineId)).toBe(true)
       expect(drafts.quarantinedJournals()).toHaveLength(0)
       expect(drafts.getDraft('challenge-dirty', DATE)).toMatchObject({ status: 'saved', text: 'restored' })
       expect(drafts.hasUnsavedDrafts()).toBe(false)
@@ -920,7 +1140,7 @@ describe('useJournalDraftsStore', () => {
 
       expect(save).not.toHaveBeenCalled()
       expect(drafts.getDraft('challenge-a', DATE)).toBeUndefined()
-      expect(drafts.getQuarantined('challenge-a', DATE)).toMatchObject({ status: 'quarantined', text: 'typed while importing' })
+      expect(drafts.getQuarantined('challenge-a', DATE)).toMatchObject([{ status: 'quarantined', text: 'typed while importing' }])
     })
 
     it('drops epoch-quarantined journals on logout', async () => {

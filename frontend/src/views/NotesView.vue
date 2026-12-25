@@ -25,6 +25,8 @@ import { useAuthStore } from '../stores/auth'
 import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
 import {
   editCachedList,
+  EPOCH_CHANGED_MESSAGE,
+  EPOCH_FORM_HINT,
   EPOCH_RESULT_DROPPED_MESSAGE,
   restartQueries,
   useSyncStore,
@@ -322,13 +324,15 @@ function applyLocation(navigated: boolean): void {
     }
   }
   const firstSelection = selectedId.value === null
+  // The epoch reset empties the lists and with them the selection: what was open before comes back when the restored lists hold it.
+  const before = navigated ? null : selectionBeforeRestore
   const current = known(selectedId.value) ? selectedId.value : null
   const requested = known(queryNotebook) ? queryNotebook : null
   // The location may name a just-created notebook before the list holds it: that is our own selection.
   const ownSelection = queryNotebook !== null && queryNotebook === selectedId.value
   const notebookId = navigated
     ? (ownSelection ? queryNotebook : requested ?? (isNarrow.value ? current : null) ?? list[0]!.id)
-    : current ?? requested ?? list[0]!.id
+    : current ?? (known(before?.notebookId ?? null) ? before!.notebookId! : null) ?? requested ?? list[0]!.id
 
   if (notebookId !== selectedId.value) {
     flushOpen()
@@ -337,7 +341,9 @@ function applyLocation(navigated: boolean): void {
   }
   if (navigated || firstSelection) {
     // A narrow viewport keeps the note behind the list; a wide one returns to the newest note.
-    const next = queryNote ?? (isNarrow.value && !firstSelection ? noteKey.value : null)
+    const next = queryNote ??
+      (before?.notebookId === notebookId ? before.noteKey : null) ??
+      (isNarrow.value && !firstSelection ? noteKey.value : null)
     if (next !== noteKey.value) {
       flushOpen()
       noteKey.value = next
@@ -899,8 +905,10 @@ const createName = ref('')
 const createError = ref<string | null>(null)
 const isCreateSubmitting = ref(false)
 const createInputRef = ref<HTMLInputElement | null>(null)
+let createEpoch: number | undefined
 
 function openCreateForm() {
+  createEpoch = account.context?.data_epoch
   showCreateForm.value = true
   createName.value = ''
   createError.value = null
@@ -926,6 +934,15 @@ async function notebookWriteHeld(): Promise<string | null> {
   return check.allowed ? null : (check.reason ?? WRITE_FENCE_MESSAGE)
 }
 
+/**
+ * The write check of a form, which belongs to the data it was opened on: after a
+ * restore it is never sent, and what was typed stays to be read and copied.
+ */
+async function notebookFormHeld(openedEpoch: number | undefined): Promise<string | null> {
+  return await notebookWriteHeld() ??
+    (account.context?.data_epoch === openedEpoch ? null : `${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`)
+}
+
 /** Shown above the list, because the restored data may no longer have the notebook the change was about. */
 const droppedResultNotice = ref<string | null>(null)
 
@@ -949,7 +966,7 @@ async function handleCreateSubmit() {
   isCreateSubmitting.value = true
 
   try {
-    const held = await notebookWriteHeld()
+    const held = await notebookFormHeld(createEpoch)
     if (held) {
       createError.value = held
       return
@@ -1007,7 +1024,10 @@ function setRenameInputRef(el: unknown) {
   }
 }
 
+let renameEpoch: number | undefined
+
 function startRename(notebook: Notebook) {
+  renameEpoch = account.context?.data_epoch
   renamingId.value = notebook.id
   renameBaseVersion.value = notebook.row_version
   renameName.value = notebook.name
@@ -1039,7 +1059,7 @@ async function handleRenameSubmit(notebook: Notebook) {
   isRenameSubmitting.value = true
 
   try {
-    const held = await notebookWriteHeld()
+    const held = await notebookFormHeld(renameEpoch)
     if (held) {
       renameError.value = held
       return
@@ -1130,6 +1150,8 @@ onBeforeUnmount(() => {
 
 const UNSAVED_NEW_NOTES_MESSAGE = 'Cuốn vở này có ghi chú mới chưa lưu trên thiết bị này nên chưa thể xóa. Hãy lưu ghi chú đó rồi thử lại.'
 
+let deleteEpoch: number | undefined
+
 function handleDeleteClick(notebook: Notebook) {
   delete actionErrors.value[notebook.id]
 
@@ -1146,6 +1168,7 @@ function handleDeleteClick(notebook: Notebook) {
     return
   }
 
+  deleteEpoch = account.context?.data_epoch
   notebookToDelete.value = notebook
   isConfirmDialogOpen.value = true
   void nextTick(() => {
@@ -1181,6 +1204,13 @@ async function handleConfirmDelete() {
       (drafts.hasUnsavedNewNotes(target.id) ? UNSAVED_NEW_NOTES_MESSAGE : null)
     if (held) {
       actionErrors.value[target.id] = held
+      isConfirmDialogOpen.value = false
+      notebookToDelete.value = null
+      return
+    }
+    if (account.context?.data_epoch !== deleteEpoch) {
+      // The restored list may not have this notebook, so the reason is shown above the list.
+      droppedResultNotice.value = EPOCH_CHANGED_MESSAGE
       isConfirmDialogOpen.value = false
       notebookToDelete.value = null
       return

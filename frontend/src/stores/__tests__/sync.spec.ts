@@ -529,8 +529,8 @@ describe('useSyncStore', () => {
     await vi.advanceTimersByTimeAsync(5000)
 
     expect(sync.lastEpoch).toBe(2)
-    expect(resetSpy).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
-    expect(resetSpy).toHaveBeenCalledWith({ queryKey: ['challenge-journal'] }, { throwOnError: true })
+    expect(resetSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['challenges'] }), { throwOnError: true })
+    expect(resetSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['challenge-journal'] }), { throwOnError: true })
 
     sync.stop()
   })
@@ -1836,12 +1836,73 @@ describe('useSyncStore', () => {
       expect(sync.epochResetPending).toBe(true)
       // The next try resets the caches again before anything is written.
       expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
-      expect(queryClient.resetQueries).toHaveBeenCalledWith({ queryKey: ['notes'] }, { throwOnError: true })
+      expect(queryClient.resetQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['notes'] }), { throwOnError: true })
 
       vi.mocked(queryClient.resetQueries).mockResolvedValue()
       expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
       expect(sync.epochResetPending).toBe(false)
       sync.stop()
+    })
+
+    describe('Story 7.11: a query that the restored data answers with an error', () => {
+      /** Moves the account to epoch 2 while these active queries answer with a status, or with data for null. */
+      async function resetWith(answers: Array<{ queryKey: readonly unknown[]; status: number | null }>) {
+        const sync = prepareOwner()
+        const loads = answers.map(({ queryKey, status }, index) => {
+          const load = vi.fn<() => Promise<unknown>>(async () => {
+            // Later queries answer later, so a 404 arrives before the other error.
+            for (let tick = 0; tick < index * 3; tick++) await Promise.resolve()
+            if (status !== null) throw Object.assign(new Error('refused'), { status })
+            return { epoch: 2 }
+          })
+          new QueryObserver(queryClient, {
+            queryKey: [...queryKey], initialData: { epoch: 1 }, staleTime: Infinity, retry: false, queryFn: load,
+          }).subscribe(() => {})
+          return load
+        })
+        vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2 })
+        const completed = await sync.reconcile(true)
+        for (const load of loads) expect(load).toHaveBeenCalledTimes(1)
+        sync.stop()
+        return { completed, sync }
+      }
+      const details: Array<readonly unknown[]> = [
+        ['challenges', 'challenge-a', 'progress'],
+        ['challenges', 'challenge-a', 'week-days', '2026-09-15'],
+        ['challenge-journal', 'challenge-a', '2026-09-19'],
+        ['notes', 'nb'],
+      ]
+      const lists: Array<readonly unknown[]> = [
+        ['challenges'],
+        completionRangeQueryKey('2026-09-01', '2026-10-13'),
+        ['archived-challenges'],
+        ['notebooks'],
+        ['events', 'day', '2026-09-19'],
+      ]
+
+      it('AC-4: a 404 of every active detail query completes the epoch reset and opens writes', async () => {
+        const { completed, sync } = await resetWith([
+          { queryKey: ['challenges'], status: null },
+          ...details.map((queryKey) => ({ queryKey, status: 404 })),
+        ])
+        expect(completed).toBe(true)
+        expect(sync.epochResetPending).toBe(false)
+        expect(sync.writeFenceHeld).toBe(false)
+      })
+
+      it.each(details.map((queryKey) => ({ queryKey })))('AC-4: a 500 of $queryKey keeps the write lock, also after a 404 of another one', async ({ queryKey }) => {
+        const missing = details.find((key) => key !== queryKey)!
+        const { completed, sync } = await resetWith([{ queryKey: missing, status: 404 }, { queryKey, status: 500 }])
+        expect(completed).toBe(false)
+        expect(sync.epochResetPending).toBe(true)
+        expect(sync.writeFenceHeld).toBe(true)
+      })
+
+      it.each(lists.map((queryKey) => ({ queryKey })))('AC-4: a 404 of the list $queryKey is no final answer and keeps the write lock', async ({ queryKey }) => {
+        const { completed, sync } = await resetWith([{ queryKey, status: 404 }])
+        expect(completed).toBe(false)
+        expect(sync.writeFenceHeld).toBe(true)
+      })
     })
 
     it('drops late account responses and ACKs of the old epoch', async () => {

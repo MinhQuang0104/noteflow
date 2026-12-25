@@ -14,9 +14,11 @@ import {
   type WeekEvaluation,
 } from '../api/challenges'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
+import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
+import { useJournalDraftsStore } from '../stores/journalDrafts'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
@@ -34,6 +36,7 @@ const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
 const completionConflicts = useCompletionConflictsStore()
+const journalDrafts = useJournalDraftsStore()
 const queryClient = useQueryClient()
 
 const weekdayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const
@@ -208,6 +211,17 @@ const journalDate = computed<string | null>(() => {
   if (!weekData.value && selectedDate.value === props.accountDate) return props.accountDate
   return null
 })
+/** The day whose journal editor is open, for the view around it. */
+defineExpose({ journalDate })
+
+/** The selected day no longer accepts writes, for example after an archive, but its journal was not saved. */
+const closedJournal = computed(() => {
+  const day = selectedDay.value
+  return day && !day.editable ? journalDrafts.getUnsaved(props.challengeId, day.local_date) : undefined
+})
+function discardClosedJournal(): void {
+  if (closedJournal.value) journalDrafts.discardChanges(props.challengeId, closedJournal.value.localDate)
+}
 
 const mutationBlockedReason = computed<string | null>(() => {
   if (account.status !== 'ready' || !account.context) {
@@ -706,6 +720,15 @@ async function retryLoad(): Promise<void> {
     <div v-if="journalDate" class="mt-4">
       <slot name="journal" :date="journalDate" />
     </div>
+    <QuarantinedDraftNotice
+      v-else-if="closedJournal"
+      class="mt-4"
+      kind="journal"
+      reason="closed"
+      :label="`ngày ${closedJournal.localDate}`"
+      :text="closedJournal.text"
+      @discard="discardClosedJournal"
+    />
 
     <!-- Undo confirmation dialog -->
     <div
