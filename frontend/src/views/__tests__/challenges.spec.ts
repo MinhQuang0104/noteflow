@@ -1368,6 +1368,51 @@ test.each(['before the submit', 'during the preflight'])('Story 7.9: a route cha
   wrapper.unmount()
 })
 
+test('Story 7.9: an edit cancelled during the preflight closes the form and sends nothing', async () => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('Không được lưu')
+  await wrapper.get('form').trigger('submit')
+
+  await wrapper.get('#edit-cancel-btn').trigger('click')
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+  wrapper.unmount()
+})
+
+test('Story 7.9: a sent edit cannot be cancelled and stays open until its result', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockReturnValue(request.promise)
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledTimes(1)
+
+  const cancel = wrapper.get('#edit-cancel-btn')
+  expect(cancel.attributes('disabled')).toBeDefined()
+  // A native event also reaches the handler's own guard, which trigger() skips on a disabled button.
+  ;(cancel.element as HTMLButtonElement).disabled = false
+  cancel.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await flushPromises()
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('A đổi tên')
+
+  request.resolve({ challenge: { ...storyA, name: 'A đổi tên', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 test('Story 7.9: a route change closes the archive dialog during the preflight and nothing is archived', async () => {
   const preflight = deferred<{ allowed: boolean }>()
   vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
@@ -1431,6 +1476,31 @@ test('Story 7.9: Back to another challenge does not show the archive failure of 
 
   expect(router.currentRoute.value.path).toBe(`/challenges/${storyA.id}`)
   expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a challenge created after a failed archive does not show the archive failure of the other one', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new Error('Không lưu trữ được A'))
+  const storyC = { ...storyA, id: 'c7900000-0000-4000-8000-000000000003', name: 'Challenge C' }
+  vi.spyOn(challengesApi, 'createChallenge').mockResolvedValue({ challenge: storyC, account_revision: 2, data_epoch: 1 })
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được A')
+
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Challenge C')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  queryClient.setQueryData(['challenges'], { challenges: [storyA, storyB, storyC].map(listItem) })
+  await flushPromises()
+
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyC.id}`)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge C')
   expect(wrapper.find('#archive-general-error').exists()).toBe(false)
   wrapper.unmount()
 })

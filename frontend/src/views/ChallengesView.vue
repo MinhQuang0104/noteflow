@@ -97,7 +97,11 @@ const listFilter = ref<'active' | 'archived'>('active')
 /** The challenge as the owner saw it when the archive dialog opened; null while the dialog is closed. */
 const archiveTarget = ref<{ id: string; name: string; rowVersion: number } | null>(null)
 const archiveDialog = ref<InstanceType<typeof ChallengeArchiveDialog> | null>(null)
-const archiveGeneralError = ref<string | null>(null)
+/** An archive failure belongs to the challenge it happened on, however the selection changes afterwards. */
+const archiveFailure = ref<{ challengeId: string; message: string } | null>(null)
+const archiveGeneralError = computed(() =>
+  archiveFailure.value?.challengeId === selectedId.value ? (archiveFailure.value?.message ?? null) : null,
+)
 /** The archive error shown is a lost answer, not a refusal: the server may have archived the challenge. */
 let archiveOutcomeUnknown = false
 const lastArchivedChallenge = ref<ChallengeListItem | ChallengeSnapshot | Challenge | null>(null)
@@ -157,8 +161,8 @@ watch(
       mode.value = selectedChallenge.value ? 'detail' : 'list'
     }
     if (typeof newId === 'string' && newId) {
-      // An archive failure belongs to the challenge it was shown for.
-      if (selectedId.value !== newId) archiveGeneralError.value = null
+      // An archive failure is not shown again after its challenge was left.
+      if (selectedId.value !== newId) archiveFailure.value = null
       selectedId.value = newId
       // The route names another challenge: an edit or an archive of the earlier one ends here.
       if (mode.value === 'edit' && editTargetId.value !== newId) leaveEdit()
@@ -191,8 +195,11 @@ watch(
     if (oldEpoch !== undefined && newEpoch !== oldEpoch) {
       // The dialog shows a challenge of the replaced data; a request already sent still brings its result.
       if (archiveTarget.value) {
+        const challengeId = archiveTarget.value.id
         archiveDialog.value?.requestClose()
-        if (!archiveTarget.value) archiveGeneralError.value = `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}`
+        if (!archiveTarget.value) {
+          archiveFailure.value = { challengeId, message: `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}` }
+        }
       }
       activeCreateCommandId.value = null
       lastCreateCanonicalPayload.value = null
@@ -313,7 +320,7 @@ function selectChallenge(challenge: Challenge | ChallengeListItem | ChallengeSna
   mode.value = 'detail'
   editConflictSnapshot.value = null
   epochChangeBlocked.value = false
-  archiveGeneralError.value = null
+  archiveFailure.value = null
   router.replace({ path: `/challenges/${challenge.id}` }).catch(() => {})
 }
 
@@ -324,7 +331,7 @@ function challengePath(id: string): string {
 function openArchiveDialog() {
   const challenge = selectedChallenge.value
   if (!challenge) return
-  archiveGeneralError.value = null
+  archiveFailure.value = null
   archiveTarget.value = { id: challenge.id, name: challenge.name, rowVersion: challenge.row_version }
 }
 
@@ -334,7 +341,7 @@ function closeArchiveDialog() {
 
 function handleArchiveSuccess(result: ChallengeMutationResult) {
   closeArchiveDialog()
-  archiveGeneralError.value = null
+  archiveFailure.value = null
   const archived = result.challenge
   lastArchivedChallenge.value = archived
 
@@ -381,9 +388,11 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
 
 function handleArchiveError(msg: string, error?: unknown) {
   archiveOutcomeUnknown = archiveDialog.value?.hasUnknownOutcome() ?? false
-  if (selectedId.value === archiveTarget.value?.id) {
+  const challengeId = archiveTarget.value?.id
+  if (challengeId && selectedId.value === challengeId) {
     // A lost answer is no failure when the list already shows the challenge archived.
-    archiveGeneralError.value = archiveOutcomeUnknown && selectedChallenge.value?.archived_on ? null : msg
+    archiveFailure.value =
+      archiveOutcomeUnknown && selectedChallenge.value?.archived_on ? null : { challengeId, message: msg }
   }
 
   const isConflictOrArchived =
@@ -404,7 +413,7 @@ watch(
   () => selectedChallenge.value?.archived_on,
   (archivedOn) => {
     if (!archivedOn) return
-    if (archiveOutcomeUnknown) archiveGeneralError.value = null
+    if (archiveOutcomeUnknown) archiveFailure.value = null
     // Archived on another device. A dialog that sent its command stays: its result or its retry tells the outcome.
     if (archiveTarget.value?.id === selectedId.value && !archiveDialog.value?.hasUnknownOutcome()) {
       archiveDialog.value?.requestClose()
