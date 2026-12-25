@@ -1,7 +1,7 @@
 ---
 story_id: "7.5"
 title: Khôi phục bản nháp sau khi đăng nhập lại
-status: review
+status: done
 ---
 
 # Story 7.5: Khôi phục bản nháp sau khi đăng nhập lại
@@ -111,4 +111,5 @@ As a chủ tài khoản, I want chữ chưa lưu còn dùng được sau khi phi
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
