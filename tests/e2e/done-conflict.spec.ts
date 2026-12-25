@@ -83,6 +83,9 @@ function shiftDate(date: string, days: number): string {
   return value.toISOString().slice(0, 10)
 }
 
+/** Added to the challenge names of the day before, so that a test can see which list a row comes from. */
+const YESTERDAY_MARK = ' (danh sách hôm qua)'
+
 /** Answers the account and challenge list reads as the server would have the day before, until released. */
 async function answerAsYesterday(page: Page) {
   let held = true
@@ -96,8 +99,9 @@ async function answerAsYesterday(page: Page) {
     if (!held || route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
     const body = await response.json()
-    const challenges = body.challenges.map((item: { today: { local_date: string } }) => ({
+    const challenges = body.challenges.map((item: { name: string; today: { local_date: string } }) => ({
       ...item,
+      name: item.name + YESTERDAY_MARK,
       today: { local_date: shiftDate(item.today.local_date, -1), is_done: false, completion_version: 0 },
     }))
     return route.fulfill({ response, json: { ...body, challenges } })
@@ -132,10 +136,14 @@ test.describe('Story 7.1 — Done goes to the right day with the right command',
       await login(pageB)
       await expect(pageB.getByRole('heading', { name: yesterday })).toBeVisible()
       await expect(pageB.getByTestId('challenge-today-state')).toHaveText('Chưa xong')
+      await expect(pageB.getByTestId('challenge-name')).toHaveText('Qua nửa đêm' + YESTERDAY_MARK)
       await pageB.evaluate(() => { (window as Window & { notReloaded?: boolean }).notReloaded = true })
 
       clock.release()
       await expect(pageB.getByRole('heading', { name: date })).toBeVisible({ timeout: 15_000 })
+      // The heading follows the account read; the rows follow their own read a moment later. A Done
+      // clicked in between is refused by design (the row is still about yesterday), so wait for them.
+      await expect(pageB.getByTestId('challenge-name')).toHaveText('Qua nửa đêm', { timeout: 15_000 })
 
       const write = pageB.waitForResponse((res) => res.request().method() === 'PUT' && /\/completions\//.test(res.url()))
       await pageB.getByTestId('challenge-done-button').click()
