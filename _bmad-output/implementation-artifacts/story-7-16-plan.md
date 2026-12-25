@@ -1,0 +1,58 @@
+---
+schema_version: 2
+story_id: "7.16"
+story:
+  path: _bmad-output/implementation-artifacts/7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả.md
+  normative_digest: sha256:1c8f432870a79b365c58f3eb63984e9971a48a5c16c87f7e0d76e1e2201ff5a2
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:7d5a64c6f5d798b5cfbf50b5b5464a973aa3390edd984dfc3fa56aec3c56f68d
+sprint_key: 7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:1c8f432870a79b365c58f3eb63984e9971a48a5c16c87f7e0d76e1e2201ff5a2
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:1c8f432870a79b365c58f3eb63984e9971a48a5c16c87f7e0d76e1e2201ff5a2
+  dependency_sprint_keys: [7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai]
+current_slice: A
+risk:
+  level: MEDIUM
+  flags: [concurrency, idempotency]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
+    depends_on: []
+    executor: lead
+    risk:
+      level: MEDIUM
+      flags: [concurrency, idempotency]
+    scope:
+      paths: [frontend/src/api/errorMessage.ts, frontend/src/api/__tests__/errorMessage.spec.ts, frontend/src/stores/completionConflicts.ts, frontend/src/stores/__tests__/completionConflicts.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/ChallengeArchiveDialog.vue, frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts, frontend/src/components/ChallengeTargetEditor.vue, frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts, frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/EventDeleteDialog.vue, frontend/src/components/__tests__/EventDeleteDialog.spec.ts, frontend/src/components/NoteDeleteDialog.vue, frontend/src/components/__tests__/NoteDeleteDialog.spec.ts, frontend/src/components/NoteConflictDialog.vue, frontend/src/components/__tests__/NoteConflictDialog.spec.ts, tests/e2e/events.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/note-move-delete.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - errorMessage.spec.ts proves a Vietnamese text for a network failure, 401, 404, 409, 419, 422, 423, 429 and 5xx, and that no server text or write_state value reaches the screen in the views that use it
+      - EventDeleteDialog.spec.ts and noteDrafts.spec.ts prove a lost delete answer shows the unknown text, the retry sends the identical command, and its acknowledgement removes the item
+      - EventFormDialog.spec.ts proves that after a lost create answer an edited form first repeats the first command and then updates the returned event, and notes.spec.ts proves a repeated notebook create uses the same command ID
+      - notes.spec.ts proves the dialog shows the reason for a title that is too long and stays open after a lost answer
+      - ChallengeTargetEditor.spec.ts and ChallengeProgressSummary.spec.ts prove AC-5 and AC-6
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including one event after a create whose answer was lost
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.16 execution plan
+
+One Lead slice, the first part of package P14 of the audit fix plan. All findings have the
+severity LOW. The Story can wait without an effect on the others. The causes were taken
+from the audit and checked by reading at 1e7027b1; no trial was made.

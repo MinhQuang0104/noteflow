@@ -196,7 +196,7 @@ Người dùng xuất dữ liệu cá nhân và khôi phục toàn bộ dataset 
 
 Người dùng tin được ngày ghi nhận, trạng thái lưu và nội dung khi dùng hai thiết bị; hành vi đã duyệt được khôi phục, không thêm requirement.
 
-**FRs covered:** không có FR mới; sửa cách thực hiện FR-002, FR-003, FR-004, FR-005, FR-006, FR-009, FR-015, FR-028, FR-029, FR-034, FR-037, FR-043, FR-045.
+**FRs covered:** không có FR mới; sửa cách thực hiện FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, FR-009, FR-010, FR-013, FR-015, FR-017, FR-018, FR-019, FR-020, FR-024, FR-027, FR-028, FR-029, FR-030, FR-031, FR-033, FR-034, FR-037, FR-038, FR-040, FR-041, FR-043, FR-044, FR-045, FR-046.
 
 **Phụ thuộc:** EPIC-001–006.
 
@@ -873,3 +873,213 @@ As a chủ tài khoản, I want ứng dụng đồng bộ đúng ngay từ lần
 **Given** yêu cầu đọc tài khoản bị treo **When** quá 15 giây **Then** client báo lỗi đồng bộ, cho thử lại và không giữ mọi lần lưu chờ mãi.
 
 **Given** đăng xuất thất bại vì mất phản hồi **When** người dùng vẫn ở trong ứng dụng **Then** client tiếp tục đồng bộ và phát hiện phiên đã kết thúc.
+
+### Story 7.8: Thấy thay đổi của thiết bị khác mà không tải lại trang
+
+As a chủ tài khoản, I want ghi chú, cuốn vở, sự kiện và challenge đã lưu trữ tự cập nhật khi thiết bị khác thay đổi, So that hai thiết bị luôn hiện cùng dữ liệu và tôi không gõ nhầm chỗ.
+
+**Maps to PRD:** FR-002, FR-003, FR-004, FR-029, FR-033, FR-038; NFR-005, NFR-006. **Depends on:** Story 7.7.
+
+**Acceptance Criteria:**
+
+**Given** hai thiết bị cùng mở ứng dụng **When** một thiết bị thay đổi ghi chú, cuốn vở, sự kiện hoặc lưu trữ challenge **Then** thiết bị kia hiện dữ liệu mới sau lần đồng bộ kế tiếp mà không cần tải lại trang.
+
+**Given** dữ liệu tài khoản không đổi **When** client đồng bộ định kỳ **Then** client không tải lại lịch, sự kiện hay ghi chú.
+
+**Given** việc tải lại ghi chú, cuốn vở hoặc sự kiện thất bại **When** lần đồng bộ sau thành công **Then** client tải lại phần còn thiếu, và lỗi đó không chặn thao tác ghi.
+
+**Given** một thao tác của thiết bị này được xác nhận và server đã có thêm thay đổi của thiết bị khác **When** client nhận xác nhận **Then** client tải lại dữ liệu của cả hai thay đổi.
+
+**Given** ghi chú đang mở không có thay đổi chưa lưu và vừa bị thiết bị khác xóa hoặc chuyển vở **When** danh sách mới về **Then** client báo ghi chú không còn ở đây và không tự mở ghi chú khác, nên chữ gõ tiếp không vào ghi chú khác.
+
+**Given** một danh sách ghi chú đang tải khi người dùng tạo, chuyển hoặc xóa ghi chú **When** phản hồi cũ về sau **Then** danh sách và số ghi chú của vở vẫn đúng với thao tác vừa xong.
+
+### Story 7.9: Hủy và Back không làm sai ý người dùng
+
+As a chủ tài khoản, I want nút Hủy, phím Esc và nút Back dừng đúng thao tác đang chờ, So that không có gì được lưu trữ, tạo hoặc sửa sau khi tôi đã hủy.
+
+**Maps to PRD:** FR-004, FR-007, FR-008, FR-013, FR-020, FR-027, FR-043; NFR-005. **Depends on:** Story 7.8.
+
+**Acceptance Criteria:**
+
+**Given** người dùng đã xác nhận lưu trữ, tạo hoặc đổi challenge và client còn đang kiểm tra trước khi ghi **When** người dùng bấm Hủy hoặc rời màn hình **Then** client không gửi yêu cầu ghi nào.
+
+**Given** yêu cầu ghi đã được gửi **When** người dùng cố đóng dialog **Then** dialog ở lại cho đến khi có kết quả, và kết quả luôn thuộc đúng thao tác đã mở nó.
+
+**Given** một dialog đang mở trên điện thoại **When** người dùng bấm Back của hệ thống một hoặc nhiều lần **Then** trạng thái dialog và màn hình luôn khớp, và dialog mở lại được.
+
+**Given** challenge đã bị thiết bị khác thay đổi sau khi dialog lưu trữ mở **When** người dùng xác nhận lưu trữ **Then** client báo xung đột và không lưu trữ bằng phiên bản mới hơn.
+
+**Given** form sửa challenge đang có thay đổi **When** người dùng chuyển sang challenge khác bằng Back hoặc đường dẫn **Then** nội dung đang sửa không bao giờ được lưu vào challenge khác.
+
+**Given** yêu cầu lưu trữ mất phản hồi **When** người dùng thử lại **Then** client gửi lại đúng yêu cầu cũ và báo thành công nếu server đã thực hiện.
+
+### Story 7.10: Nhập và xuất bản sao lưu báo đúng kết quả
+
+As a chủ tài khoản, I want màn hình sao lưu luôn nói đúng về đúng tệp tôi vừa chọn, So that tôi không khôi phục nhầm hoặc giữ một bản sao không dùng được.
+
+**Maps to PRD:** FR-040, FR-041, FR-044, FR-045, FR-046; NFR-005, NFR-008. **Depends on:** Story 7.9.
+
+**Acceptance Criteria:**
+
+**Given** một lần khôi phục đã có kết quả và người dùng rời màn hình **When** người dùng quay lại và chọn tệp khác **Then** dialog hiện thông tin và cảnh báo của tệp mới, không phải kết quả cũ.
+
+**Given** một lần khôi phục đang chạy hoặc chưa rõ kết quả **When** người dùng mở lại màn hình **Then** client hiện trạng thái đó và không cho chọn tệp khác.
+
+**Given** tệp đang tải lên quá thời gian chờ **When** client ngừng chờ **Then** yêu cầu tải lên bị hủy thật, để server không nhận nó sau khi client đã báo không thay đổi.
+
+**Given** bản sao vừa xuất lớn hơn giới hạn nhập 5 MB **When** tệp được lưu **Then** client vẫn giao tệp và cảnh báo rõ rằng NoteFlow hiện không nhập lại được tệp này.
+
+**Given** tệp sao lưu có múi giờ của nó **When** dialog xác nhận hiện thông tin **Then** múi giờ hiện ra là của tệp.
+
+### Story 7.11: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
+
+As a chủ tài khoản, I want nhật ký chưa lưu và form đang mở không ghi đè dữ liệu vừa khôi phục, và luôn đọc hoặc bỏ được, So that tôi không mất dữ liệu khôi phục và không bị kẹt bản nháp.
+
+**Maps to PRD:** FR-004, FR-005, FR-010, FR-031, FR-041, FR-046; NFR-005, NFR-006. **Depends on:** Story 7.10.
+
+**Acceptance Criteria:**
+
+**Given** thiết bị giữ nháp nhật ký của dữ liệu trước khôi phục, kể cả khi phải đăng nhập lại **When** người dùng mở lại ngày đó **Then** client hiện nhật ký đã khôi phục, và nháp cũ chỉ đọc, sao chép hoặc bỏ được.
+
+**Given** nháp nhật ký bị cách ly thuộc challenge không còn trong dữ liệu **When** người dùng mở trang Challenge **Then** client liệt kê nháp đó để đọc, sao chép hoặc bỏ.
+
+**Given** form tạo, sửa hoặc xóa sự kiện hay cuốn vở đang mở khi dữ liệu được khôi phục **When** người dùng gửi form **Then** client không gửi yêu cầu và báo dữ liệu đã được khôi phục.
+
+**Given** màn hình đang mở một challenge hoặc cuốn vở không còn trong dữ liệu khôi phục **When** client tải lại **Then** client rời mục đó và cho ghi lại ngay, không kẹt ở lỗi đồng bộ.
+
+**Given** nháp nhật ký có nội dung giống bản đã lưu **When** client kiểm tra nháp chưa lưu **Then** nháp đó không bị tính là chưa lưu và không chặn khôi phục.
+
+**Given** người dùng đã chọn một phía của xung đột nhật ký nhưng server từ chối vì khóa ghi hoặc chưa rõ kết quả **When** người dùng mở lại dialog **Then** client cho chọn lại sau khi bị khóa ghi, hoặc nói rõ vì sao chưa chọn được phía khác.
+
+### Story 7.12: Trạng thái trống, focus và màn hình nhỏ
+
+As a chủ tài khoản, I want ứng dụng chỉ nói trống khi thật sự trống, giữ focus đúng chỗ và dùng được trên điện thoại, So that tôi không hiểu nhầm dữ liệu và luôn bấm được nút cần dùng.
+
+**Maps to PRD:** FR-003, FR-024, FR-028, FR-031, FR-033, FR-037, FR-038; NFR-001, NFR-002, NFR-005. **Depends on:** Story 7.11.
+
+**Acceptance Criteria:**
+
+**Given** dữ liệu của một ngày, tháng, cuốn vở hoặc challenge chưa tải xong, tải lỗi hoặc đang mất mạng **When** người dùng mở màn hình đó **Then** client nói đúng trạng thái, cho thử lại khi được, và không nói là trống.
+
+**Given** dữ liệu đã hiện và một lần tải lại thất bại **When** client báo lỗi **Then** dữ liệu cũ vẫn còn trên màn hình cùng thông báo.
+
+**Given** editor ghi chú mở ra mà người dùng không tạo ghi chú mới **When** editor hiện **Then** focus ở lại chỗ cũ và chữ gõ tiếp không vào ghi chú đó.
+
+**Given** điện thoại có nhiều cuốn vở hoặc màn hình thấp **When** người dùng mở dialog chuyển ghi chú hoặc form sự kiện **Then** mọi phần và nút của dialog đều cuộn tới được.
+
+**Given** điện thoại đang ở trang Challenge **When** người dùng chọn một challenge hoặc bấm tạo mới **Then** màn hình cuộn tới phần chi tiết và focus vào tiêu đề của nó.
+
+**Given** trang Hôm nay chưa có challenge nào **When** người dùng xem danh sách **Then** có nút Tạo challenge mở đúng form tạo.
+
+### Story 7.13: Đăng nhập lại đúng chỗ và báo đúng lý do
+
+As a chủ tài khoản, I want đăng nhập lại được ở mọi tab, quay về đúng màn hình và biết lý do khi không vào được, So that tôi không mất bản nháp và không tưởng mình quên mật khẩu.
+
+**Maps to PRD:** FR-001, FR-003, FR-005; NFR-001, NFR-005, NFR-007. **Depends on:** Story 7.11.
+
+**Acceptance Criteria:**
+
+**Given** phiên hết hạn ở hai tab và người dùng đã đăng nhập lại ở một tab **When** người dùng đăng nhập ở tab kia **Then** đăng nhập thành công mà không cần tải lại trang, và bản nháp trong tab còn nguyên.
+
+**Given** đăng nhập bị giới hạn số lần, hoặc server lỗi **When** client nhận phản hồi **Then** client nói phải chờ hoặc server đang lỗi, và chỉ báo sai email hoặc mật khẩu khi server từ chối thông tin đăng nhập.
+
+**Given** người dùng đang ở một ghi chú, ngày hoặc challenge khi phiên hết hạn hoặc khi mở liên kết **When** đăng nhập xong **Then** client mở đúng màn hình đó; địa chỉ ngoài ứng dụng bị bỏ qua và về Hôm nay.
+
+**Given** phiên đã hết hạn và còn bản nháp chưa lưu **When** màn hình hết phiên hiện **Then** màn hình nói còn thay đổi chưa lưu mà không lộ tên hay nội dung, và trình duyệt hỏi trước khi tải lại hoặc đóng trang.
+
+**Given** lưu nhật ký hoặc ghi chú bị từ chối tạm thời vì token hết hạn hoặc quá nhiều yêu cầu **When** người dùng bấm lưu lại **Then** client gửi lại và không yêu cầu sửa nội dung.
+
+### Story 7.14: Tìm thấy từ đứng cạnh dấu câu
+
+As a chủ tài khoản, I want tìm được từ dính với dấu gạch chéo, dấu chấm, email hoặc địa chỉ web, So that tôi không tưởng ghi chú đã mất.
+
+**Maps to PRD:** FR-030; NFR-009. **Depends on:** Story 4.6, 7.7.
+
+**Acceptance Criteria:**
+
+**Given** ghi chú có “Hiệp ước Anh/Pháp”, “Đã xong.Tiếp theo” hoặc “họp 24/12” **When** người dùng tìm “pháp”, “tiếp” hoặc “24” **Then** ghi chú đó có trong kết quả.
+
+**Given** ghi chú có email hoặc địa chỉ web **When** người dùng tìm một phần của nó hoặc toàn bộ **Then** ghi chú đó có trong kết quả.
+
+**Given** những lượt tìm đang đúng, gồm chữ hoa, dấu tiếng Việt và nhiều từ **When** người dùng tìm lại **Then** kết quả và thứ tự ưu tiên tiêu đề vẫn như trước, và một phần của từ vẫn không khớp.
+
+**Given** từ khóa chỉ gồm dấu câu **When** người dùng tìm **Then** client nhận danh sách trống, không phải lỗi.
+
+**Given** dữ liệu có 5.000 ghi chú **When** người dùng tìm **Then** kết quả vẫn dùng index và nằm trong giới hạn thời gian đang được test.
+
+### Story 7.15: Từ chối đúng dữ liệu đầu vào sai
+
+As a chủ tài khoản, I want server từ chối dữ liệu sai bằng lý do rõ ràng và không ghi nội dung riêng tư vào log, So that tôi không gặp lỗi khó hiểu và nội dung của tôi không lộ ra.
+
+**Maps to PRD:** FR-007, FR-008, FR-031, FR-033, FR-044, FR-045; NFR-003, NFR-005, NFR-007. **Depends on:** Story 7.10, 7.12.
+
+**Acceptance Criteria:**
+
+**Given** yêu cầu có ngày năm 0000, mã challenge viết hoa, tên tham số không phải UTF-8 hoặc mã có ký tự xuống dòng **When** server nhận yêu cầu **Then** server trả lỗi 4xx đúng contract, hoặc xử lý đúng mã viết hoa, và không trả lỗi 500.
+
+**Given** người dùng nhập sự kiện có năm trước 1900 **When** người dùng lưu **Then** sự kiện bị từ chối và lỗi hiện ở ô ngày giờ tương ứng.
+
+**Given** người dùng nhập mô tả challenge dài hơn 5.000 ký tự **When** người dùng lưu **Then** yêu cầu bị từ chối và lỗi hiện ở ô mô tả.
+
+**Given** bản sao lưu có múi giờ tài khoản không hỗ trợ, sự kiện có hai mốc trùng nhau khi làm tròn đến giây, hoặc ghi nhận sau ngày xuất **When** người dùng kiểm tra tệp **Then** tệp bị từ chối trước khi xác nhận với lý do rõ.
+
+**Given** một câu lệnh cơ sở dữ liệu thất bại khi lưu nội dung **When** server ghi log **Then** log có mã lỗi và đường dẫn, không có tiêu đề, nội dung ghi chú, nhật ký hay sự kiện.
+
+**Given** dữ liệu được khôi phục trong lúc danh sách challenge đang được đọc **When** server trả lời **Then** danh sách là một trạng thái nhất quán, không lỗi 500.
+
+### Story 7.16: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
+
+As a chủ tài khoản, I want mọi lỗi được báo bằng tiếng Việt và kết quả chưa rõ được nói là chưa rõ, So that tôi biết phải làm gì và không tạo trùng dữ liệu.
+
+**Maps to PRD:** FR-003, FR-004, FR-005, FR-013, FR-019, FR-020, FR-024, FR-027, FR-031; NFR-001, NFR-005. **Depends on:** Story 7.15.
+
+**Acceptance Criteria:**
+
+**Given** một thao tác ghi thất bại vì mạng, phiên, giới hạn hoặc lỗi server **When** client báo lỗi **Then** câu báo bằng tiếng Việt nói lý do và việc cần làm, không hiện câu tiếng Anh hay mã kỹ thuật.
+
+**Given** yêu cầu xóa sự kiện hoặc ghi chú mất phản hồi **When** client báo kết quả **Then** client nói chưa xác định được kết quả, và lần thử lại gửi đúng yêu cầu cũ.
+
+**Given** yêu cầu tạo sự kiện hoặc cuốn vở mất phản hồi **When** người dùng gửi lại, có hoặc không sửa nội dung **Then** chỉ có một sự kiện hoặc cuốn vở được tạo.
+
+**Given** lựa chọn xung đột ghi chú bị từ chối vì quá dài hoặc chưa rõ kết quả **When** dialog hiện lỗi **Then** dialog nói đúng lý do và ở lại cho người dùng đọc.
+
+**Given** mục tiêu chờ đã có hiệu lực trước khi người dùng bấm hủy **When** server xác nhận **Then** client hiện mục tiêu mới và nói mục tiêu đã có hiệu lực.
+
+**Given** challenge được lưu trữ trước khi streak bắt đầu tính **When** người dùng xem chi tiết **Then** không có dòng nói streak bắt đầu vào một ngày sau ngày lưu trữ.
+
+### Story 7.17: Danh sách ghi chú và giao diện dễ tiếp cận
+
+As a chủ tài khoản, I want danh sách ghi chú nhớ đúng chỗ, dùng được bằng bàn phím, và ứng dụng đọc được bằng trình đọc màn hình, So that tôi dùng NoteFlow thoải mái trên mọi thiết bị.
+
+**Maps to PRD:** FR-003, FR-024, FR-027, FR-029, FR-033; NFR-001, NFR-002. **Depends on:** Story 7.16.
+
+**Acceptance Criteria:**
+
+**Given** người dùng đã mở một ghi chú trong một cuốn vở **When** người dùng sang vở khác rồi quay lại **Then** ghi chú đó mở lại nếu còn.
+
+**Given** liên kết hoặc Back trỏ tới ghi chú không còn **When** màn hình Ghi chú mở **Then** client báo không tìm thấy ghi chú, không lặng lẽ mở ghi chú khác.
+
+**Given** focus đang ở một hàng ghi chú **When** người dùng bấm mũi tên lên hoặc xuống, hoặc ghi chú vừa lưu đổi chỗ trong danh sách **Then** focus đi đúng hàng và không rơi khỏi danh sách.
+
+**Given** danh sách cuốn vở tải lỗi **When** người dùng tạo cuốn vở mới **Then** các cuốn vở khác không bị ẩn.
+
+**Given** người dùng dùng trình đọc màn hình **When** ứng dụng đồng bộ định kỳ, có lỗi ở form hoặc chuyển khu vực **Then** chỉ thay đổi cần biết được đọc, lỗi gắn với ô nhập, và mục đang mở được đánh dấu.
+
+**Given** người dùng xem trên điện thoại hoặc có thị lực kém **When** người dùng đọc và bấm **Then** chữ đạt độ tương phản 4,5:1 và nút đủ lớn để bấm.
+
+### Story 7.18: Dọn code thừa và sửa tài liệu lệch
+
+As a chủ tài khoản, I want code không còn phần thừa và tài liệu mô tả đúng hệ thống đang chạy, So that các thay đổi sau dựa trên thông tin đúng.
+
+**Maps to PRD:** FR-017, FR-018, FR-019; NFR-003. **Depends on:** Story 7.17.
+
+**Acceptance Criteria:**
+
+**Given** quy tắc streak thay đổi về sau **When** test streak chạy **Then** test kiểm tra đúng hàm mà ứng dụng dùng, và kết quả streak hiện tại không đổi.
+
+**Given** trang Hôm nay được mở nhiều lần **When** chu kỳ dữ liệu đổi **Then** chỉ một lần dọn trạng thái chạy cho trang đang mở.
+
+**Given** màn hình và hàm không còn đường dẫn nào dùng **When** ứng dụng được build **Then** chúng không còn trong mã nguồn và mọi đường dẫn đang có vẫn mở được.
+
+**Given** một người đọc tài liệu UX hoặc kiến trúc **When** người đó so với ứng dụng **Then** tài liệu nói rõ phím tắt nào có, và mô tả đúng module, truy cập dữ liệu và cách tải tệp sao lưu.

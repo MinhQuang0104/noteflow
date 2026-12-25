@@ -1,0 +1,59 @@
+---
+schema_version: 2
+story_id: "7.12"
+story:
+  path: _bmad-output/implementation-artifacts/7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ.md
+  normative_digest: sha256:58c3841d234c9b06b2d1da32833feb9b3eb96651cb693b121a14df30c3f5ba6f
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:09ba4956b0107bf7084f948689ec2322137f34d4e5da380840a8afd68b945bdc
+sprint_key: 7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:58c3841d234c9b06b2d1da32833feb9b3eb96651cb693b121a14df30c3f5ba6f
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:58c3841d234c9b06b2d1da32833feb9b3eb96651cb693b121a14df30c3f5ba6f
+  dependency_sprint_keys: [7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục]
+current_slice: A
+risk:
+  level: MEDIUM
+  flags: []
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8, T-9]
+    depends_on: []
+    executor: lead
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/NoteMoveDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/calendar-month.spec.ts, tests/e2e/today-events.spec.ts, tests/e2e/challenges.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/note-move-delete.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - the specs of CalendarView, TodayEvents, CalendarMonthGrid, TodayView and NotesView prove with onlineManager offline, with a pending and with a failed first load that no empty text appears, and that it does appear after an empty success
+      - the same specs prove rows and Done buttons stay after a failed refetch, together with a message and a retry
+      - challenges.spec.ts proves the loading, error and not-found texts for a selected ID
+      - notes.spec.ts proves a notebook delete leaves the focus on the notebook above also when that notebook has notes, with a cached and with a late list, that a new note still gets the focus, and that a client ID in the location is replaced on the first render
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including in the phone project a move dialog with 20 notebooks whose confirm button is in the viewport, an event form at 740 by 360 whose title and submit button can be scrolled to, and a challenge chosen from a long list whose heading is visible and focused
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.12 execution plan
+
+One Lead slice, package P10 of the audit fix plan. The causes were confirmed by reading
+the code at 1e7027b1; the audit reproduced X3-01 and X3-03. No trial was made.
+
+The heading of the detail gets the focus only after an action of the owner. A link or a
+reload on a phone keeps the page at its top, so that a screen reader starts there.

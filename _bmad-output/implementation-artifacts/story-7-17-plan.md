@@ -1,0 +1,57 @@
+---
+schema_version: 2
+story_id: "7.17"
+story:
+  path: _bmad-output/implementation-artifacts/7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận.md
+  normative_digest: sha256:b1b03da942b34da1e5b2a96a227199487a1de89b28b92e2f3dd0a35315565612
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:14348e89ff33d63dc3e39d4aaf5ea2f7dc9ffc43d8f4bf3c25019bc29c5771f2
+sprint_key: 7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:b1b03da942b34da1e5b2a96a227199487a1de89b28b92e2f3dd0a35315565612
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:b1b03da942b34da1e5b2a96a227199487a1de89b28b92e2f3dd0a35315565612
+  dependency_sprint_keys: [7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả]
+current_slice: A
+risk:
+  level: MEDIUM
+  flags: []
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
+    depends_on: []
+    executor: lead
+    risk:
+      level: MEDIUM
+      flags: []
+    scope:
+      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/routing.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - notes.spec.ts proves the last note of a notebook opens again, a link to a missing note shows the notice and opens none, the arrow keys stop at both ends, a moved row keeps the focus, and a notebook create after a failed list asks for the list
+      - noteDrafts.spec.ts proves the same table of blank characters as NoteLabelTest in the backend
+      - AppShell.spec.ts proves a normal poll leaves the live region unchanged, offline and error are announced, and the open section has aria-current on a detail page too
+      - challenges.spec.ts and notes.spec.ts prove an empty name focuses the field, which is marked invalid and described by its error
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the size of the notebook buttons at 320 px and the computed contrast of the changed texts
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.17 execution plan
+
+One Lead slice, the second part of package P14 of the audit fix plan. All findings have
+the severity LOW except AR-04 and AR-08. The causes were taken from the audit and checked
+by reading at 1e7027b1; no trial was made.

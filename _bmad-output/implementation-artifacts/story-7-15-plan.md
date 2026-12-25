@@ -1,0 +1,72 @@
+---
+schema_version: 2
+story_id: "7.15"
+story:
+  path: _bmad-output/implementation-artifacts/7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai.md
+  normative_digest: sha256:263b0704f99f6914f1cd17025ad6d4d0ddbcc6d34bdeef9484f81384a64fc621
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:0fe3ef60f3f5229a12743b444f6d3891084372dbda456b10a33cdfed313cee46
+sprint_key: 7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:263b0704f99f6914f1cd17025ad6d4d0ddbcc6d34bdeef9484f81384a64fc621
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:263b0704f99f6914f1cd17025ad6d4d0ddbcc6d34bdeef9484f81384a64fc621
+  dependency_sprint_keys: [7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả, 7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [security, public_contract, time_invariant]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [security, public_contract, time_invariant]
+    scope:
+      paths: [backend/app/Modules/Backup/Domain/BackupValidator.php, backend/app/Modules/Backup/Application/ReconcileImportOperation.php, backend/app/Modules/Backup/Application/StartRestoreUseCase.php, backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php, backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php, backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php, backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php, backend/app/Modules/Events/Domain/EventInterval.php, backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php, backend/app/Http/Controllers/BackupImportController.php, backend/app/Http/Controllers/ChallengeCompletionController.php, backend/app/Http/Controllers/ChallengeCompletionRangeController.php, backend/app/Http/Controllers/ChallengeController.php, backend/app/Http/Controllers/ChallengeJournalController.php, backend/app/Http/Controllers/ChallengeProgressController.php, backend/app/Http/Controllers/ChallengeTargetController.php, backend/app/Http/Controllers/ChallengeWeekDaysController.php, backend/app/Http/Controllers/Controller.php, backend/app/Http/Controllers/EventController.php, backend/app/Http/Controllers/NotebookController.php, backend/app/Http/Controllers/NoteController.php, backend/bootstrap/app.php, backend/config/database.php, backend/tests/Unit/BackupValidatorTest.php, backend/tests/Unit/ChallengeDayWindowTest.php, backend/tests/Unit/EventIntervalTest.php, backend/tests/Feature/BackupRestoreFailureTest.php, backend/tests/Feature/BackupPreflightTest.php, backend/tests/Feature/BackupPreflightApiTest.php, backend/tests/Feature/BackupRoundTripTest.php, backend/tests/Feature/BackupImportReconciliationTest.php, backend/tests/Feature/BackupImportApiTest.php, backend/tests/Feature/ChallengeApiTest.php, backend/tests/Feature/ChallengeCompletionApiTest.php, backend/tests/Feature/ChallengeJournalApiTest.php, backend/tests/Feature/ChallengePendingTargetApiTest.php, backend/tests/Feature/ChallengeUseCasesTest.php, backend/tests/Feature/ChallengeWeekDaysApiTest.php, backend/tests/Feature/CompletionRangeApiTest.php, backend/tests/Feature/EventApiTest.php, backend/tests/Feature/EventRangeQueryTest.php, backend/tests/Feature/NoteApiTest.php, backend/tests/Feature/NotebookApiTest.php, backend/tests/Feature/QueryErrorLogTest.php, backend/tests/Contract/ChallengeContractTest.php, backend/tests/Contract/EventContractTest.php, backend/tests/Contract/NoteContractTest.php, backend/tests/Contract/NotebookContractTest.php, backend/tests/Contract/OpenApiResponseValidator.php, contracts/openapi.yaml, frontend/src/api/schema.generated.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, tests/e2e/events.spec.ts, tests/e2e/challenges.spec.ts]
+    verification_obligations:
+      - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
+      - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
+      - npm run contract:generate, npm run contract:validate and npm run contract:check in frontend
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - BackupValidatorTest proves a trailing newline is refused for each pattern, and the three new rules, each with the nearest accepted value, and that a blank journal and a long description still pass
+      - BackupRoundTripTest proves a dataset with an event before 1900, a description over 5,000 characters and a blank journal can still be exported and restored
+      - the API tests prove a year 0000, an upper-case challenge ID on every challenge route, a parameter name with invalid UTF-8 on the four read endpoints and an operation ID with an encoded newline never give a 500, and that a Done with an upper-case ID is stored once under the lower-case ID
+      - EventIntervalTest and EventApiTest prove 1899-12-31 is refused and 1900-01-01 accepted for start, end and range, and that year 0001 gives 422
+      - the contract tests prove every write route refuses the text "1" for an integer field and that the request bodies used in the tests match the schemas
+      - QueryErrorLogTest forces a database error while a note, a journal and an event are saved and proves the log holds the SQLSTATE and the route and none of the content
+      - a test that removes a challenge between the two list reads proves the answer is one consistent state without a 500
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the error at the date field for 1899 and at the description field for 5,001 characters
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.15 execution plan
+
+One Lead slice, package P13 of the audit fix plan without its document changes. The causes
+were confirmed by reading the code at 1e7027b1; the audit reproduced SE-02 with a synthetic
+error and ran the SQL of K-01 and K-02. No further trial was made.
+
+BackupValidator also guards the export, so a rule that refuses data already stored would
+stop every backup. Therefore a blank journal stays accepted. The application never writes
+one, and a restored blank journal does no harm.
+
+Lead decisions, confirmed by the owner on 2026-12-25. First, BK-06 is done only
+for records after the export date, not for blank journals. Second, a challenge whose stored
+description is longer than 5,000 characters must be shortened before its name can be
+changed.

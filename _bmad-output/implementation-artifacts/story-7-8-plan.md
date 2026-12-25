@@ -1,0 +1,75 @@
+---
+schema_version: 2
+story_id: "7.8"
+story:
+  path: _bmad-output/implementation-artifacts/7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang.md
+  normative_digest: sha256:04872aa8544cb9949f6388199d99938e4454665738e3482c232f308a284750fe
+upstream_epic:
+  path: docs/product/epics.md
+  section_digest: sha256:a7338127aad0254bc9f6f64ca1bdab7359ab1bf20f318340b838baf8c171e3d6
+sprint_key: 7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang
+lifecycle_snapshot: ready-for-dev
+execution_status: ready-for-dev
+planning_approval:
+  decision: APPROVED
+  scope: planning
+  story_normative_digest: sha256:04872aa8544cb9949f6388199d99938e4454665738e3482c232f308a284750fe
+  approved_at: 2026-12-25
+readiness:
+  status: READY
+  story_normative_digest: sha256:04872aa8544cb9949f6388199d99938e4454665738e3482c232f308a284750fe
+  dependency_sprint_keys: [7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng]
+current_slice: A
+risk:
+  level: HIGH
+  flags: [concurrency, shared_boundary]
+slices:
+  - id: A
+    status: pending
+    task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
+    depends_on: []
+    executor: lead
+    risk:
+      level: HIGH
+      flags: [concurrency, shared_boundary]
+    scope:
+      paths: [frontend/src/stores/sync.ts, frontend/src/stores/__tests__/sync.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, tests/e2e/note-conflict.spec.ts, tests/e2e/note-move-delete.spec.ts, tests/e2e/cross-device-sync.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/events.spec.ts]
+    verification_obligations:
+      - npm run type-check in frontend
+      - npm run lint in frontend
+      - npm run test:unit -- --run in frontend - the full unit suite passes
+      - sync.spec.ts proves a higher revision invalidates the four lists, an equal one requests nothing, a failed list refetch leaves the sync state synced and writes allowed, and only the failed list is read again after the next reconcile
+      - sync.spec.ts proves an acknowledgement two revisions ahead refreshes the four lists and one that is one ahead requests none of them, and that inactive challenge queries are stale but not fetched
+      - the specs of TodayEvents, CalendarMonthGrid and CalendarView prove a new account context with the same revision requests nothing
+      - notes.spec.ts proves with the focus in the editor that a refetch without the open clean note, or without its notebook, opens no other note, shows the notice, moves the focus out of the editor, and that further key events change no draft, on wide and narrow screens
+      - notes.spec.ts proves a delete by this device still opens the neighbour and that a first load still opens the newest note
+      - noteDrafts.spec.ts proves a list answer requested before a delete, move or create does not bring back or drop the note, also for the first load of a list, and that a create acknowledged while NotesView is not mounted updates the list and the note count
+      - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two devices without any reload for a note edit, a note delete, a notebook rename, an event and an archived challenge
+blockers: []
+unresolved_questions: []
+next_action:
+  kind: start_story
+  target: story
+---
+
+# Story 7.8 execution plan
+
+One Lead slice, package P7 of the audit fix plan.
+
+A trial on a scratch copy of 1e7027b1 covered T-1 to T-5 and the restart of a running
+list request. It confirmed a hazard that the audit did not list. When another device
+deletes the open note, the view opens the first note of the list in the same text area,
+which keeps the focus, and the next keys were written into that other note. NT-06 would
+make this common, because lists then refresh by themselves. That is why T-5 is part of
+this Story and must not be split off.
+
+In the trial eight existing tests changed their result for a reason that this Story
+intends. Four in sync.spec.ts name the exact refetch calls ("detects higher revision",
+S14-F02, S14-F04 and "ignores a lower same-epoch ACK"). Three pin the removed watchers.
+One in notes.spec.ts ("drops the draft silently") expects the first note to open. Two
+more sync tests failed only as a consequence of those and passed when run alone. The
+retry of a failed list, the narrow screen, T-6 for creates and all e2e cases were not
+part of the trial.
+
+Lead decision, confirmed by the owner on 2026-12-25: when the open note is
+deleted or moved on another device, no other note opens by itself. A notice says why.
