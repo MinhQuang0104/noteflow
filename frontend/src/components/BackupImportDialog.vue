@@ -67,10 +67,7 @@ const unsavedNotes = computed(() => Object.values(noteDrafts.drafts).filter((rec
   return record.clientRevision !== record.acknowledgedClientRevision || record.pendingCommand !== null ||
     ['saving', 'error', 'conflict', 'blocked', 'quarantined', 'remote_deleted'].includes(record.status)
 }))
-const unsavedJournals = computed(() => Object.values(journalDrafts.drafts).filter((record) =>
-  record.clientRevision !== record.acknowledgedClientRevision || record.pendingCommand !== null ||
-  ['saving', 'error', 'conflict', 'blocked', 'quarantined'].includes(record.status),
-))
+const unsavedJournals = computed(() => journalDrafts.unsavedJournals())
 const unsavedCount = computed(() => unsavedNotes.value.length + unsavedJournals.value.length)
 const guardActive = computed(() => guardShown.value && unsavedCount.value > 0)
 

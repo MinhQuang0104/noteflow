@@ -15,7 +15,7 @@ import type { Note } from '../../api/notes'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
-import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import NotesView from '../NotesView.vue'
 
 let queryClient: QueryClient
@@ -551,8 +551,18 @@ test.each([
   expect(wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Bản khôi phục')
   expect(wrapper.text().includes(EPOCH_RESULT_DROPPED_MESSAGE)).toBe(sameSession)
 
-  // Nothing is left saving: the same action can be sent again.
+  // Nothing is left saving. A form of the replaced data is never sent into the restored data; one opened again is.
   await send()
+  const refused = sameSession && action !== 'delete'
+  expect({ create, rename, delete: remove }[action]).toHaveBeenCalledTimes(refused ? 1 : 2)
+  expect(wrapper.text().includes(EPOCH_CHANGED_MESSAGE)).toBe(refused)
+  if (refused) {
+    const suffix = action === 'rename' ? `-${id}` : ''
+    await wrapper.get(`[data-testid="${action}-notebook-cancel${suffix}"]`).trigger('click')
+    await wrapper.get(`[data-testid="${action}-notebook-button${suffix}"]`).trigger('click')
+    await wrapper.get(`[data-testid="${action}-notebook-name-input${suffix}"]`).setValue(changed.name)
+    await send()
+  }
   expect({ create, rename, delete: remove }[action]).toHaveBeenCalledTimes(2)
   wrapper.unmount()
 })
@@ -2724,6 +2734,137 @@ test('after a restore the selection is kept, without a notice, when the note sti
   expect(view.router.currentRoute.value.query.note).toBe(noteB.id)
   expect(view.title().value).toBe('Ghi chú B')
 
+  view.wrapper.unmount()
+})
+
+test('Story 7.11: a restore from /notes without a note in the location keeps the note that was open, without a notice', async () => {
+  const view = await setupRestore()
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.router.currentRoute.value.query.note).toBeUndefined()
+
+  // The restored list has another note first, which the fallback would open.
+  await restoreTo([noteB, noteA], [defaultNotebook, regularNotebook])
+
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(view.find('restore-navigation-notice').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.11: a restore without the open notebook leaves it although its notes answer 404, and writes are open again', async () => {
+  const view = await setupRestore(`/notes?notebook=${regularNotebook.id}`)
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+  vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...useAccountStore().context!, account_revision: 2, data_epoch: 2 })
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook] })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (notebookId) => {
+    if (notebookId !== defaultNotebook.id) throw new notesApi.NoteApiError('Không tìm thấy cuốn vở.', 404)
+    return { notes: [noteB] }
+  })
+
+  expect(await sync.reconcile(true)).toBe(true)
+  await flushPromises()
+
+  expect(sync.writeFenceHeld).toBe(false)
+  expect(view.find('restore-navigation-notice').text()).toContain('Cuốn vở bạn đang mở không còn')
+  view.wrapper.unmount()
+})
+
+test.each(['create', 'rename', 'delete'] as const)('Story 7.11: a notebook %s form opened before a restore sends nothing and says why', async (action) => {
+  const requests = [
+    vi.spyOn(notebooksApi, 'createNotebook').mockReturnValue(new Promise(() => {})),
+    vi.spyOn(notebooksApi, 'renameNotebook').mockReturnValue(new Promise(() => {})),
+    vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise(() => {})),
+  ]
+  const view = await mountWorkspace()
+  const suffix = action === 'create' ? '' : `-${regularNotebook.id}`
+  const input = `[data-testid="${action}-notebook-name-input${suffix}"]`
+  await view.click(`${action}-notebook-button${suffix}`)
+  if (action !== 'delete') await view.wrapper.get(input).setValue('Tên trước khôi phục')
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  if (action === 'delete') await view.click('confirm-dialog-confirm')
+  else await view.wrapper.get(`[data-testid="${action}-notebook-form${suffix}"]`).trigger('submit')
+  await flushPromises()
+
+  // The typed name stays in its form; the delete dialog has none.
+  expect(view.wrapper.findAll<HTMLInputElement>(input).map((field) => field.element.value))
+    .toEqual(action === 'delete' ? [] : ['Tên trước khôi phục'])
+  for (const request of requests) expect(request).not.toHaveBeenCalled()
+  expect(view.wrapper.text()).toContain(EPOCH_CHANGED_MESSAGE)
+  view.wrapper.unmount()
+})
+
+/** The write check of the next change finds a restore that no longer has the regular notebook. */
+function restoreDuringWriteCheck(check: { allowed: boolean; reason?: string }) {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockImplementation(async () => {
+    await restoreTo([noteB], [defaultNotebook])
+    return check
+  })
+}
+
+test.each([
+  [{ allowed: true }, EPOCH_CHANGED_MESSAGE],
+  [{ allowed: false, reason: 'Chưa đồng bộ xong.' }, 'Chưa đồng bộ xong.'],
+])('Story 7.11: a rename whose write check %o finds a restore without the notebook says why and keeps the typed name', async (check, message) => {
+  const request = vi.spyOn(notebooksApi, 'renameNotebook').mockReturnValue(new Promise(() => {}))
+  const view = await setupRestore()
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  await view.wrapper.get(`[data-testid="rename-notebook-name-input-${regularNotebook.id}"]`).setValue('Tên trước khôi phục')
+  restoreDuringWriteCheck(check)
+
+  await view.wrapper.get(`[data-testid="rename-notebook-form-${regularNotebook.id}"]`).trigger('submit')
+  await vi.waitFor(() => expect(view.find('lost-rename-notice').text()).toContain(message))
+
+  expect(view.find(`notebook-row-${regularNotebook.id}`).exists()).toBe(false)
+  expect(view.find('lost-rename-name').text()).toBe('Tên trước khôi phục')
+  expect(request).not.toHaveBeenCalled()
+  await view.click('lost-rename-dismiss')
+  expect(view.find('lost-rename-notice').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test.each([
+  [{ allowed: true }],
+  [{ allowed: false, reason: 'Chưa đồng bộ xong.' }],
+])('Story 7.11: a delete whose write check %o finds a restore without the notebook says why above the list', async (check) => {
+  const request = vi.spyOn(notebooksApi, 'deleteNotebook').mockReturnValue(new Promise(() => {}))
+  const view = await setupRestore()
+  await view.click(`delete-notebook-button-${regularNotebook.id}`)
+  restoreDuringWriteCheck(check)
+
+  await view.click('confirm-dialog-confirm')
+  await vi.waitFor(() => expect(view.find('dropped-result-notice').text()).toContain(EPOCH_CHANGED_MESSAGE))
+
+  expect(view.find(`notebook-row-${regularNotebook.id}`).exists()).toBe(false)
+  expect(request).not.toHaveBeenCalled()
+  view.wrapper.unmount()
+})
+
+test('Story 7.11: a name typed before a restore stays readable when the restored data has no such notebook', async () => {
+  const view = await setupRestore()
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  await view.wrapper.get(`[data-testid="rename-notebook-name-input-${regularNotebook.id}"]`).setValue('Tên trước khôi phục')
+
+  await restoreTo([noteB], [defaultNotebook])
+
+  expect(view.find('lost-rename-name').text()).toBe('Tên trước khôi phục')
+  view.wrapper.unmount()
+})
+
+test('Story 7.11: a notebook being renamed is not reported as gone while the restored list could not be loaded', async () => {
+  const view = await setupRestore()
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
+  vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...useAccountStore().context!, account_revision: 2, data_epoch: 2 })
+  vi.spyOn(notebooksApi, 'getNotebooks').mockRejectedValue(new Error('Network failure'))
+
+  await sync.reconcile(true)
+  await flushPromises()
+
+  expect(useAccountStore().context?.data_epoch).toBe(2)
+  expect(view.find('notebooks-load-error').exists()).toBe(true)
+  expect(view.find('lost-rename-notice').exists()).toBe(false)
   view.wrapper.unmount()
 })
 

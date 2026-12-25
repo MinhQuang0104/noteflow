@@ -49,6 +49,21 @@ export const OWNER_QUERY_ROOTS = [
 ] as const
 
 /**
+ * A query about one challenge, challenge day or notebook. The restored data may
+ * not have that item, so its 404 is a final answer. A list always exists.
+ */
+function isDetailQuery({ queryKey: [root, item] }: { queryKey: QueryKey }): boolean {
+  if (root === 'challenges') return item !== undefined && item !== 'completions'
+  return root === 'challenge-journal' || root === 'notes'
+}
+
+/** Every error but a 404 keeps the epoch reset open and the writes locked. */
+function ignoreNotFound(error: unknown): void {
+  if (typeof error === 'object' && error !== null && 'status' in error && error.status === 404) return
+  throw error
+}
+
+/**
  * The lists that another device can change without this one knowing. They are
  * refreshed beside the reconcile: a failure here is no sync error and never
  * refuses a write.
@@ -100,6 +115,8 @@ export const WRITE_FENCE_MESSAGE = 'Tài khoản đang khôi phục dữ liệu 
 const EPOCH_RESET_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế. Đang tải lại dữ liệu mới trước khi cho phép ghi.'
 /** A write started in an older data epoch is refused: it was based on data that a restore has replaced. */
 export const EPOCH_CHANGED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên thao tác này không được gửi. Hãy kiểm tra dữ liệu mới rồi thử lại.'
+/** Follows EPOCH_CHANGED_MESSAGE in a form: it belongs to the replaced data and stays only to be read and copied. */
+export const EPOCH_FORM_HINT = 'Nội dung đã nhập vẫn còn để sao chép; hãy đóng rồi mở lại form.'
 /** A write was sent, but its answer belongs to a data epoch that a restore has replaced meanwhile. */
 export const EPOCH_RESULT_DROPPED_MESSAGE = 'Dữ liệu tài khoản vừa được thay thế nên kết quả của thao tác này không còn áp dụng. Hãy kiểm tra dữ liệu mới rồi thử lại.'
 
@@ -445,9 +462,16 @@ export const useSyncStore = defineStore('sync', () => {
           if (epochChanged || epochResetPending.value) {
             // S14-F03, S14-F04: resetQueries preserves active query listeners; throwOnError ensures failures reject.
             // A new epoch resets every owner cache, not only challenges and journals.
-            await Promise.all(OWNER_QUERY_ROOTS.map((queryKey) =>
-              currentQueryClient.resetQueries({ queryKey: [...queryKey] }, { throwOnError: true }),
-            ))
+            // A detail query is reset on its own, so that its 404 hides no other error.
+            const details = currentQueryClient.getQueryCache().findAll({ predicate: isDetailQuery })
+            await Promise.all([
+              ...OWNER_QUERY_ROOTS.map((queryKey) => currentQueryClient.resetQueries(
+                { queryKey: [...queryKey], predicate: (query) => !isDetailQuery(query) },
+                { throwOnError: true },
+              )),
+              ...details.map(({ queryKey }) =>
+                currentQueryClient.resetQueries({ queryKey, exact: true }, { throwOnError: true }).catch(ignoreNotFound)),
+            ])
           } else {
             // S14-F04: throwOnError ensures refetch rejection is not swallowed by TanStack Query.
             // Every query becomes stale, but only the shown ones are read now.

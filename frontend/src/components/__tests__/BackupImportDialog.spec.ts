@@ -224,6 +224,23 @@ function deferred<T>() {
 
 const confirmButton = (wrapper: ReturnType<typeof mountDialog>['wrapper']) => wrapper.get('[data-testid="backup-import-confirm"]')
 
+test('Story 7.11: a journal typed back to its saved text does not block the restore', async () => {
+  const confirm = vi.spyOn(useBackupImportStore(), 'confirm').mockResolvedValue(true)
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-09-21', journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText('challenge-a', '2026-09-21', 'đang gõ')
+  const { wrapper } = mountDialog()
+  await confirmButton(wrapper).trigger('click')
+  expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(true)
+  expect(confirm).not.toHaveBeenCalled()
+
+  drafts.setDraftText('challenge-a', '2026-09-21', 'đã lưu')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(false)
+  await confirmButton(wrapper).trigger('click')
+  expect(confirm).toHaveBeenCalledOnce()
+})
+
 describe('restore confirmation', () => {
   beforeEach(() => {
     vi.spyOn(useSyncStore(), 'reconcile').mockResolvedValue(true)

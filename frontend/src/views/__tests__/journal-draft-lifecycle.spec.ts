@@ -396,7 +396,45 @@ test('shows a resolution error and retries the same pending command after the di
   wrapper.unmount()
 })
 
-test('shows epoch rebase action when a dirty draft is remounted after the account epoch changes', async () => {
+test('Story 7.11: after a 423 either side can be chosen again; after a lost answer only the same one, with the reason', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+    .mockRejectedValueOnce(conflictError(challengeId, localDate, 'Bản lưu trên máy chủ', 2))
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Tài khoản đang tạm khóa ghi.', 423))
+    .mockRejectedValueOnce(new TypeError('network timeout'))
+  const wrapper = await mountEditor()
+  const disabled = (id: string) => (wrapper.get(id).element as HTMLInputElement).disabled
+  const choose = async (id: string) => {
+    await wrapper.get('#journal-conflict-open').trigger('click')
+    await wrapper.get(id).setValue()
+    await wrapper.get('#content-conflict-confirm').trigger('click')
+    await flushPromises()
+  }
+  await wrapper.get('#journal-editor').setValue('Bản nháp cục bộ')
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+
+  await choose('#conflict-local')
+  expect(wrapper.get('#content-conflict-dialog [role="alert"]').text()).toContain('tạm khóa ghi')
+  await wrapper.get('#content-conflict-close').trigger('click')
+  await wrapper.get('#journal-conflict-open').trigger('click')
+  expect(disabled('#conflict-local')).toBe(false)
+  expect(disabled('#conflict-server')).toBe(false)
+  expect(wrapper.find('#content-conflict-locked').exists()).toBe(false)
+
+  await choose('#conflict-server')
+  expect(save).toHaveBeenCalledTimes(3)
+  expect(save.mock.calls[2]?.[2].command_id).not.toBe(save.mock.calls[1]?.[2].command_id)
+  await wrapper.get('#content-conflict-close').trigger('click')
+  await wrapper.get('#journal-conflict-open').trigger('click')
+  expect(disabled('#conflict-local')).toBe(true)
+  expect(disabled('#conflict-server')).toBe(false)
+  expect(wrapper.get('#content-conflict-locked').text()).toContain('Chưa rõ kết quả')
+  // Dropping the draft would settle the conflict another way while the answer is still open.
+  expect(wrapper.find('#journal-discard-btn').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.11: a dirty draft remounted after the account epoch changed is read-only and the restored journal is shown', async () => {
   const drafts = useJournalDraftsStore()
   const wrapper = await mountEditor()
   await wrapper.get('#journal-editor').setValue('Bản nháp epoch cũ')
@@ -408,20 +446,10 @@ test('shows epoch rebase action when a dirty draft is remounted after the accoun
   account.context = { ...account.context!, account_revision: 2, data_epoch: 2 }
 
   const remounted = await mountEditor()
-  expect((remounted.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('Bản nháp epoch cũ')
-  expect(remounted.find('#journal-epoch-alert').exists()).toBe(true)
-  expect(remounted.find('#journal-epoch-rebase-btn').exists()).toBe(true)
-
-  await remounted.get('#journal-epoch-rebase-btn').trigger('click')
-  await flushPromises()
-
+  expect((remounted.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('')
   expect(remounted.find('#journal-epoch-alert').exists()).toBe(false)
-  expect(drafts.getDraft(challengeId, localDate)).toMatchObject({
-    dataEpoch: 2,
-    text: 'Bản nháp epoch cũ',
-    acknowledgedText: '',
-    status: 'dirty',
-  })
+  expect(remounted.get('[data-testid="quarantined-draft-text"]').text()).toBe('Bản nháp epoch cũ')
+  expect(drafts.getDraft(challengeId, localDate)).toMatchObject({ dataEpoch: 2, text: '', status: 'saved' })
   remounted.unmount()
 })
 

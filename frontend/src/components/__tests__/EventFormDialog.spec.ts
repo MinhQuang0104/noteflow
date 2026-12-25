@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as eventsApi from '../../api/events'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
 import EventFormDialog from '../EventFormDialog.vue'
 
 const savedEvent: eventsApi.CalendarEvent = {
@@ -125,6 +125,32 @@ test('Lưu sends nothing when the write check finds the fence closed on the serv
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+test.each([['create', null], ['edit', savedEvent]] as const)('Story 7.11: %s sends nothing when the data was restored while the form was open, and keeps the input', async (_action, event) => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockResolvedValue(mutationResult(savedEvent))
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(savedEvent))
+  const wrapper = mountForm(event)
+  await fill(wrapper, { name: 'Họp trước khôi phục' })
+  // The write check itself finds the restore: writes are open again, but in a new data epoch.
+  const account = useAccountStore()
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementation(async () => {
+    account.context = { ...account.context!, data_epoch: 3 }
+    return { allowed: true }
+  })
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await wrapper.get('[data-testid="event-form"]').trigger('submit')
+    await flushPromises()
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="event-form-error"]').text()).toContain(EPOCH_CHANGED_MESSAGE)
+  }
+
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  expect(wrapper.get('[data-testid="event-form-name"]').element).toHaveProperty('value', 'Họp trước khôi phục')
+  expect(wrapper.get('[data-testid="event-form-cancel"]').attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
 })
 
 test('it shows labelled fields and states the account timezone', () => {

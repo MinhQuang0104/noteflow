@@ -14,7 +14,7 @@ import {
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_FORM_HINT, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 type FieldKey = 'name' | 'start' | 'end' | 'description'
 
@@ -61,6 +61,8 @@ const serverErrors = ref<Partial<Record<FieldKey, string>>>({})
 const generalError = ref<string | null>(null)
 const conflict = ref<CalendarEvent | null>(null)
 let commandId: string | null = null
+/** The form belongs to the data it was opened on: after a restore it is never sent. */
+const openedEpoch = account.context?.data_epoch
 
 const dialogRef = ref<HTMLElement | null>(null)
 const nameRef = ref<HTMLInputElement | null>(null)
@@ -173,6 +175,11 @@ async function submit(): Promise<void> {
   if (!writeCheck.allowed) {
     busy.value = false
     generalError.value = `Chưa lưu được sự kiện. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
+  if (account.context?.data_epoch !== openedEpoch) {
+    busy.value = false
+    generalError.value = `Chưa lưu được sự kiện. ${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`
     return
   }
   commandId ??= generateCommandId()

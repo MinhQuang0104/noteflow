@@ -97,7 +97,7 @@ development_status:
   7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang: review
   7-9-hủy-và-back-không-làm-sai-ý-người-dùng: review
   7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: review
-  7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: ready-for-dev
+  7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: review
   7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: ready-for-dev
   7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do: ready-for-dev
   7-14-tìm-thấy-từ-đứng-cạnh-dấu-câu: ready-for-dev

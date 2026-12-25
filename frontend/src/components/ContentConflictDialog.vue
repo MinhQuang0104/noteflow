@@ -12,6 +12,8 @@ const props = defineProps<{
   clientRevision: number
   busy: boolean
   error: string | null
+  /** The choice already sent whose outcome is unknown: only it can be sent again. */
+  lockedChoice?: ConflictChoice | null
 }>()
 
 const emit = defineEmits<{
@@ -150,6 +152,9 @@ watch(() => [props.serverVersion, props.clientRevision], () => {
   recoverDisabledFocus()
   selectedChoice.value = null
 })
+watch(() => props.lockedChoice, (locked) => {
+  if (locked && selectedChoice.value !== locked) selectedChoice.value = null
+})
 
 onMounted(() => {
   if (props.open) syncDialog(true)
@@ -211,15 +216,37 @@ onBeforeUnmount(() => {
 
       <fieldset :disabled="busy" class="space-y-3">
         <legend class="font-medium">Chọn phiên bản nhật ký sẽ giữ lại</legend>
-        <label for="conflict-local" class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-3 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
-          <input id="conflict-local" v-model="selectedChoice" type="radio" name="conflict-choice" value="local" class="mt-1 accent-indigo-700">
+        <p v-if="lockedChoice" id="content-conflict-locked" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          Chưa rõ kết quả của lựa chọn “{{ lockedChoice === 'local' ? 'Giữ bản đang nhập trên thiết bị này' : 'Dùng bản đã lưu trên máy chủ' }}”
+          vừa gửi, vì máy chủ có thể đã áp dụng. Chỉ có thể gửi lại đúng lựa chọn đó; lựa chọn còn lại mở lại khi máy chủ trả lời.
+        </p>
+        <label for="conflict-local" class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-3 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed">
+          <input
+            id="conflict-local"
+            v-model="selectedChoice"
+            type="radio"
+            name="conflict-choice"
+            value="local"
+            :disabled="lockedChoice === 'server'"
+            :aria-describedby="lockedChoice === 'server' ? 'content-conflict-locked' : undefined"
+            class="mt-1 accent-indigo-700"
+          >
           <span>
             <span class="block font-medium">Giữ bản đang nhập trên thiết bị này</span>
             <span class="mt-1 block text-sm text-slate-600">Bản đã lưu trên máy chủ sẽ được thay bằng bản đang nhập sau khi xác nhận.</span>
           </span>
         </label>
-        <label for="conflict-server" class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-3 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
-          <input id="conflict-server" v-model="selectedChoice" type="radio" name="conflict-choice" value="server" class="mt-1 accent-indigo-700">
+        <label for="conflict-server" class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-3 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:disabled]:cursor-not-allowed">
+          <input
+            id="conflict-server"
+            v-model="selectedChoice"
+            type="radio"
+            name="conflict-choice"
+            value="server"
+            :disabled="lockedChoice === 'local'"
+            :aria-describedby="lockedChoice === 'local' ? 'content-conflict-locked' : undefined"
+            class="mt-1 accent-indigo-700"
+          >
           <span>
             <span class="block font-medium">Dùng bản đã lưu trên máy chủ</span>
             <span class="mt-1 block text-sm text-slate-600">Bản đang nhập trên thiết bị này sẽ được thay bằng bản máy chủ sau khi xác nhận.</span>

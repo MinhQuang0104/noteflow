@@ -1,7 +1,7 @@
 ---
 story_id: "7.11"
 title: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.11: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
@@ -71,3 +71,73 @@ As a chủ tài khoản, I want nhật ký chưa lưu và form đang mở không
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-14--client-navigation-and-private-cache-lifecycle-proposed
 - ux: docs/ux/ux-spec.md#pf-10-xuất-và-nhập-bản-sao-lưu
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-11/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-11/A-verification-attempt-2.json (sha256:f3be9066a2c6b0159f630b72247b4350061bad28ae9fa251e47e8ec3e5be8eba)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** thiết bị giữ nháp nhật ký của dữ liệu trước khôi phục, kể cả khi phải đăng nhập lại **When** người dùng mở lại ngày đó **Then** client hiện nhật ký đã khôi phục, và nháp cũ chỉ đọc, sao chép hoặc bỏ được.
+- Evidenced behavior: **Given** nháp nhật ký bị cách ly thuộc challenge không còn trong dữ liệu **When** người dùng mở trang Challenge **Then** client liệt kê nháp đó để đọc, sao chép hoặc bỏ.
+- Evidenced behavior: **Given** form tạo, sửa hoặc xóa sự kiện hay cuốn vở đang mở khi dữ liệu được khôi phục **When** người dùng gửi form **Then** client không gửi yêu cầu và báo dữ liệu đã được khôi phục.
+- Evidenced behavior: **Given** màn hình đang mở một challenge hoặc cuốn vở không còn trong dữ liệu khôi phục **When** client tải lại **Then** client rời mục đó và cho ghi lại ngay, không kẹt ở lỗi đồng bộ.
+- Evidenced behavior: **Given** nháp nhật ký có nội dung giống bản đã lưu **When** client kiểm tra nháp chưa lưu **Then** nháp đó không bị tính là chưa lưu và không chặn khôi phục.
+- Evidenced behavior: **Given** người dùng đã chọn một phía của xung đột nhật ký nhưng server từ chối vì khóa ghi hoặc chưa rõ kết quả **When** người dùng mở lại dialog **Then** client cho chọn lại sau khi bị khóa ghi, hoặc nói rõ vì sao chưa chọn được phía khác
+
+### File List
+
+- frontend/src/components/BackupImportDialog.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/ContentConflictDialog.vue
+- frontend/src/components/EventDeleteDialog.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/QuarantinedDraftNotice.vue
+- frontend/src/components/__tests__/BackupImportDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/ContentConflictDialog.spec.ts
+- frontend/src/components/__tests__/EventDeleteDialog.spec.ts
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts
+- frontend/src/stores/__tests__/journalDrafts.spec.ts
+- frontend/src/stores/__tests__/sync.spec.ts
+- frontend/src/stores/journalDrafts.ts
+- frontend/src/stores/sync.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/backup-restore.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
