@@ -1,7 +1,7 @@
 ---
 story_id: "7.7"
 title: Đồng bộ đúng ngay khi mở ứng dụng
-status: review
+status: done
 ---
 
 # Story 7.7: Đồng bộ đúng ngay khi mở ứng dụng
@@ -112,4 +112,5 @@ As a chủ tài khoản, I want ứng dụng đồng bộ đúng ngay từ lần
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
