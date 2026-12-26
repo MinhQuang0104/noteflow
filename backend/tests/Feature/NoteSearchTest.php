@@ -215,6 +215,114 @@ test('a query without lexemes matches nothing', function () {
     expect(noteSearchIds($owner, '!!! ...'))->toBe([]);
 });
 
+test('words next to punctuation are found by each part and by the whole text', function (string $text, array $parts) {
+    $owner = noteSearchOwner();
+    $byTitle = noteSearchNote($owner, $text, '');
+    $byBody = noteSearchNote($owner, '', "Dòng đầu\n{$text}\ndòng cuối");
+    noteSearchNote($owner, 'Không liên quan', 'Ghi chú khác');
+
+    foreach ([...$parts, $text] as $query) {
+        expect(noteSearchIds($owner, $query))->toEqualCanonicalizing([$byTitle, $byBody], "query: {$query}");
+    }
+})->with([
+    'AC-1: slash' => ['Hiệp ước Anh/Pháp', ['pháp', 'PHAP', 'anh', 'anh pháp']],
+    'AC-1: full stop without a space' => ['Đã xong.Tiếp theo', ['tiếp', 'xong', 'xong tiep']],
+    'AC-1: date' => ['họp 24/12', ['24', '12', 'hop 24']],
+    'AC-2: email address' => ['lan.nguyen@example.com', ['lan', 'nguyen', 'example', 'example.com', 'nguyen@example']],
+    'AC-2: web address' => ['https://www.example.com/bai-viet/tim_kiem?trang=2#muc', ['example', 'example.com', 'viet', 'bai-viet', 'kiem', 'trang', 'muc']],
+    'hyphenated word' => ['Covid-19', ['covid', '19']],
+    'decimal point' => ['3.14', ['3', '14']],
+]);
+
+test('AC-3: a part of a word next to punctuation still does not match', function () {
+    $owner = noteSearchOwner();
+    noteSearchNote($owner, 'Hiệp ước Anh/Pháp', 'lan.nguyen@example.com họp 24/12');
+
+    foreach (['pha', 'hap', 'nguy', 'exam', '2', 'anh/pha'] as $query) {
+        expect(noteSearchIds($owner, $query))->toBe([], "query: {$query}");
+    }
+});
+
+test('AC-4: a query of any ASCII punctuation only matches nothing', function () {
+    $owner = noteSearchOwner();
+    $punctuation = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+    noteSearchNote($owner, 'Anh/Pháp', $punctuation);
+
+    foreach ([$punctuation, ...str_split($punctuation), '/ . @'] as $query) {
+        expect(noteSearchIds($owner, $query))->toBe([], "query: {$query}");
+    }
+});
+
+test('the version 2 routine is version 1 with each of the 32 ASCII punctuation characters as a space', function () {
+    $punctuation = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+    expect(strlen($punctuation))->toBe(32);
+
+    $row = DB::selectOne(
+        'SELECT public.noteflow_search_normalize_v2(?) AS punctuation, public.noteflow_search_normalize_v2(?) AS words, public.noteflow_search_normalize_v2(?) AS plain, public.noteflow_search_normalize_v1(?) AS plain_v1',
+        [$punctuation, 'Anh/PHÁP…Đi', "Học TIẾNG Anh 2026 ho\u{0323}c\n\tđường", "Học TIẾNG Anh 2026 ho\u{0323}c\n\tđường"],
+    );
+
+    expect($row->punctuation)->toBe(str_repeat(' ', 32))
+        ->and($row->words)->toBe('anh phap   di')
+        ->and($row->plain)->toBe($row->plain_v1);
+});
+
+test('AC-5: the version 2 migration runs up, down and up again with notes present and changes no note', function () {
+    $owner = noteSearchOwner();
+    $id = noteSearchNote($owner, 'Hiệp ước Anh/Pháp', 'họp 24/12');
+    $before = DB::table('notes')->get()->toArray();
+    $indexes = fn (): array => DB::table('pg_indexes')->where('tablename', 'notes')
+        ->where('indexname', 'like', 'notes_search_vector%')->pluck('indexname')->all();
+    $routines = fn (): array => DB::table('pg_proc')->where('proname', 'like', 'noteflow_search_normalize%')
+        ->orderBy('proname')->pluck('proname')->all();
+    $migration = require database_path('migrations/2026_12_25_010000_add_search_normalizer_v2.php');
+
+    expect($indexes())->toBe(['notes_search_vector_v2_gin']);
+
+    $migration->down();
+    expect($indexes())->toBe(['notes_search_vector_gin'])
+        ->and($routines())->toBe(['noteflow_search_normalize_v1'])
+        ->and(DB::table('notes')->get()->toArray())->toEqual($before);
+    $restored = DB::selectOne("SELECT indexdef FROM pg_indexes WHERE indexname = 'notes_search_vector_gin'");
+    expect($restored->indexdef)->toContain('noteflow_search_normalize_v1((title)::text)')
+        ->and($restored->indexdef)->toContain('noteflow_search_normalize_v1(body)');
+    $between = noteSearchNote($owner, 'Đức/Pháp', '');
+
+    $migration->up();
+    expect($indexes())->toBe(['notes_search_vector_v2_gin'])
+        ->and($routines())->toBe(['noteflow_search_normalize_v1', 'noteflow_search_normalize_v2'])
+        ->and(DB::table('notes')->where('id', $id)->get()->toArray())->toEqual($before)
+        ->and(noteSearchIds($owner, 'phap'))->toEqualCanonicalizing([$id, $between]);
+});
+
+test('AC-5: with 5,000 notes the search uses the index and stays within the one-second target', function () {
+    $owner = noteSearchOwner();
+    DB::insert(
+        "INSERT INTO notes (id, owner_id, notebook_id, title, body, row_version, created_at, updated_at)
+         SELECT gen_random_uuid(), ?, ?, 'Ghi chú ' || n, 'Việc cần làm/đã làm trong ngày ' || n || CASE WHEN n % 1000 = 0 THEN ' Anh/Pháp' ELSE '' END, 1, now(), now()
+         FROM generate_series(1, 5000) AS n",
+        [$owner->id, noteSearchNotebook($owner)],
+    );
+    DB::statement('ANALYZE notes');
+
+    // The complete search statement, with no planner setting changed.
+    $statement = app(SearchNotesQuery::class)->matching($owner->id, 'phap');
+    $plan = implode("\n", array_map(
+        fn (object $row): string => (string) $row->{'QUERY PLAN'},
+        DB::select('EXPLAIN '.$statement->toSql(), $statement->getBindings()),
+    ));
+    expect($plan)->toContain('notes_search_vector_v2_gin');
+
+    foreach (['phap' => 5, 'ghi chu' => SearchNotesQuery::MAX_RESULTS] as $query => $count) {
+        $start = hrtime(true);
+        $ids = noteSearchIds($owner, $query);
+        $milliseconds = (hrtime(true) - $start) / 1_000_000;
+
+        expect($ids)->toHaveCount($count)
+            ->and($milliseconds)->toBeLessThan(1000);
+    }
+});
+
 test('the migration keeps existing notes searchable without a backfill step', function () {
     $owner = noteSearchOwner();
     $migration = require database_path('migrations/2026_11_28_010000_add_search_to_notes_table.php');
@@ -244,8 +352,9 @@ test('the normalization routine is immutable and used by both the index and the 
     $normalized = DB::selectOne('SELECT public.noteflow_search_normalize_v1(?) AS value', ["Học TIẾNG Anh ĐI đường ho\u{0323}c"]);
     expect($normalized->value)->toBe('hoc tieng anh di duong hoc');
 
-    $index = DB::selectOne("SELECT indexdef FROM pg_indexes WHERE tablename = 'notes' AND indexname = 'notes_search_vector_gin'");
-    expect($index->indexdef)->toContain(SearchNotesQuery::NORMALIZER.'((title)::text)')
+    $index = DB::selectOne("SELECT indexdef FROM pg_indexes WHERE tablename = 'notes' AND indexname = 'notes_search_vector_v2_gin'");
+    expect($index)->not->toBeNull()
+        ->and($index->indexdef)->toContain(SearchNotesQuery::NORMALIZER.'((title)::text)')
         ->and($index->indexdef)->toContain(SearchNotesQuery::NORMALIZER.'(body)')
         ->and($index->indexdef)->toContain("to_tsvector('simple'::regconfig");
 
@@ -255,7 +364,7 @@ test('the normalization routine is immutable and used by both the index and the 
 });
 
 test('the GIN index exists on the search vector and the search query uses it', function () {
-    $index = DB::selectOne("SELECT indexdef FROM pg_indexes WHERE tablename = 'notes' AND indexname = 'notes_search_vector_gin'");
+    $index = DB::selectOne("SELECT indexdef FROM pg_indexes WHERE tablename = 'notes' AND indexname = 'notes_search_vector_v2_gin'");
     expect($index)->not->toBeNull()
         ->and($index->indexdef)->toContain('USING gin (to_tsvector(');
 
@@ -272,5 +381,5 @@ test('the GIN index exists on the search vector and the search query uses it', f
         DB::select('EXPLAIN SELECT notes.id FROM notes WHERE ('.SearchNotesQuery::SEARCH_VECTOR.') @@ '.SearchNotesQuery::TS_QUERY, ['hoc anh']),
     ));
 
-    expect($plan)->toContain('notes_search_vector_gin');
+    expect($plan)->toContain('notes_search_vector_v2_gin');
 });

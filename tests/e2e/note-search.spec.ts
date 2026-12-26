@@ -80,6 +80,22 @@ test.describe('Story 4.6 — Tìm và mở note đã lưu', () => {
     await expect(searchResults(page)).toHaveCount(0)
   })
 
+  test('Story 7.14: a word after a slash is found and punctuation only finds nothing', async ({ page }) => {
+    seedNote('Hiệp ước Anh/Pháp', 'Gửi lan.nguyen@example.com', 4)
+    await loginAsOwner(page)
+    await page.getByTestId('search-button').click()
+
+    await searchInput(page).fill('pháp')
+    await expect(page.getByTestId('note-search-label')).toHaveText(['Hiệp ước Anh/Pháp'])
+
+    await searchInput(page).fill('/.')
+    await expect(page.getByTestId('note-search-empty')).toBeVisible()
+    await expect(searchResults(page)).toHaveCount(0)
+
+    await searchInput(page).fill('nguyen')
+    await expect(page.getByTestId('note-search-label')).toHaveText(['Hiệp ước Anh/Pháp'])
+  })
+
   test('AC-2: a slower earlier response does not replace the latest results', async ({ page }) => {
     await loginAsOwner(page)
 

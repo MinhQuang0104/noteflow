@@ -1,0 +1,194 @@
+{
+  "schema_version": 2,
+  "story_id": "7.14",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "baseline_commit": "613b98cdefc20472fa117e4c4c8722220d080434",
+  "subject_digest": "sha256:7258260b8da107aa53aea5fed2c59ff116016ecf348e3ab61996de8bc7fc7768",
+  "created_from_head": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "scripts/local.ps1",
+      "environment": "story-7-14 worktree, Windows 11, per-worktree Docker test runtime, PostgreSQL 17, HEAD a149ee14: 827 passed (5400 assertions), no warnings found in the output"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-14 worktree, Windows 11, HEAD a149ee14 (after the slice checkpoint db710168): 220 passed, 30 skipped, 0 failed; note-search.spec.ts Story 7.14 slash test passed on laptop and phone"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 613b98cdefc20472fa117e4c4c8722220d080434 --head db710168995c446b86e1c40f498587c0ea61a5c5 --path backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php --path backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php --path backend/tests/Feature/NoteSearchApiTest.php --path backend/tests/Feature/NoteSearchTest.php --path tests/e2e/note-search.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-14, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped path. git diff --name-status between baseline 613b98cd and checkpoint db710168 lists exactly five files, all in the slice scope: the v2 migration (T-1, T-2), SearchNotesQuery.php (T-3), and NoteSearchTest.php, NoteSearchApiTest.php and note-search.spec.ts (T-4)."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "unit_index": 0,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+      "unit_index": 1,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/tests/Feature/NoteSearchApiTest.php",
+      "unit_index": 2,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/tests/Feature/NoteSearchTest.php",
+      "unit_index": 3,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/tests/Feature/NoteSearchTest.php",
+      "unit_index": 4,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/tests/Feature/NoteSearchTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "backend/tests/Feature/NoteSearchTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    },
+    {
+      "path": "tests/e2e/note-search.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "4e7a93641d36354f7da69c705f446837e6c61e3a91047dd60518ec8f7e4eab96"
+    }
+  ],
+  "scope_digest": "sha256:95aa8227a718e68372e5ef79b70dc567ce294767c3e879b540b57d57452c541d",
+  "risk_context_digest": "sha256:3c96278dd52e35fb3a3a340c6787db34340c3b364037030c6f645466cddc429c",
+  "reviewed_commit": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "26881ec9-6d98-4e58-816e-54e89f94f376",
+    "prompt_digest": "sha256:7868699da3e377c462b02647b1797fd2747ee0fe0a3971501c1554bd992698c5"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "AC-3 and the plan speak of a title priority order that stays as before, but neither the old nor the new search gives titles a priority: ts_rank is called on an unweighted vector, and note-search.spec.ts states that a title match and a body match rank alike. No test compares a title match with a body match.",
+      "paths": [
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/tests/Feature/NoteSearchTest.php"
+      ],
+      "resolution": {
+        "decision": "Read 'thứ tự ưu tiên tiêu đề vẫn như trước' as: the present result order (ts_rank, then updated_at descending, then id) is unchanged. Do not add title weighting in this Story. The unchanged test 'ordering is rank, then updated_at descending, then id' is the evidence.",
+        "rationale": "The criterion requires the order to stay as before. Adding a title weight would change the present order and so break the criterion. The ranking formula differs only in the normalizer version, and the ordering test passes unchanged."
+      }
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "The plan calls the 5,000-note time limit 'existing', but before this slice the only timing check used 1,000 notes in the browser and reported a miss without failing. This is not a coverage gap, because the slice adds a backend test that enforces the one-second target with 5,000 notes.",
+      "paths": [
+        "backend/tests/Feature/NoteSearchTest.php",
+        "tests/e2e/note-search.spec.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "phpstan"
+        }
+      ]
+    },
+    {
+      "obligation": "NoteSearchTest proves the words around a slash, a full stop without a space, a date, an email address, a web address, a hyphenated word and a number with a decimal point are found, both by a part and by the whole text",
+      "evidence": [
+        {
+          "check": "note-search-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "NoteSearchTest proves the present cases for accents, upper case, several words, title ranking and owner scope pass unchanged, that a part of a word does not match, and that a query of punctuation only returns an empty list",
+      "evidence": [
+        {
+          "check": "note-search-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "NoteSearchTest proves with EXPLAIN that the query uses notes_search_vector_v2_gin and that the existing time limit with 5,000 notes holds",
+      "evidence": [
+        {
+          "check": "note-search-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "a migration test or recorded run proves up, down and up again on PostgreSQL 17 with notes present",
+      "evidence": [
+        {
+          "check": "note-search-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts with a word after a slash",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}
