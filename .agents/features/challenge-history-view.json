@@ -30,9 +30,9 @@
   "anchor_blobs": {
     "frontend/src/components/ChallengeWeekHistory.vue": "acbc629cb07da93eeca1057b81e5246d48e6c9cc",
     "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts": "5242c75ab6cbc23b51d735fc7679e509c704c8d5",
-    "frontend/src/views/ChallengesView.vue": "4c5ae529c77c61e47a51f76defb32926999d6495",
+    "frontend/src/views/ChallengesView.vue": "59badb33195cccdfb9b546e78a292c194a29b2e8",
     "frontend/src/components/ChallengeJournalEditor.vue": "9ece0124f6fc6fb8f97c9c0985fb17f7046e904d",
-    "frontend/src/views/__tests__/challenges.spec.ts": "87c8ff6923ef7633aba29278f660838348e8995f",
+    "frontend/src/views/__tests__/challenges.spec.ts": "e60421d642b8334b176cc4f164c656fa48cb345d",
     "frontend/src/views/__tests__/journal.spec.ts": "281e347c80f0763231696c39567976c9b931316d",
     "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts": "96a15dea5f8f6aa5313c45ca2cabfc1b562bb5ea",
     "tests/e2e/challenge-history.spec.ts": "712f258d9b796bec0db9cc115b5e8e5bb982f77f",

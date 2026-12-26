@@ -11,6 +11,6 @@
   ],
   "anchor_blobs": {
     "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8",
-    "contracts/openapi.yaml": "bb2bf0d5fb1a5861ae5d7eba9454451f0837f768"
+    "contracts/openapi.yaml": "be7bbd7a3e6bccd88fb6600b5af0f8d5f901447f"
   }
 }

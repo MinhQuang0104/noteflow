@@ -19,14 +19,14 @@
   ],
   "anchor_blobs": {
     "frontend/src/components/ChallengeJournalEditor.vue": "9ece0124f6fc6fb8f97c9c0985fb17f7046e904d",
-    "frontend/src/views/ChallengesView.vue": "4c5ae529c77c61e47a51f76defb32926999d6495",
+    "frontend/src/views/ChallengesView.vue": "59badb33195cccdfb9b546e78a292c194a29b2e8",
     "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
     "frontend/src/views/__tests__/journal.spec.ts": "281e347c80f0763231696c39567976c9b931316d",
     "frontend/src/api/__tests__/challenges.spec.ts": "f1d30d9040dd1f120e89b918d6aa2c28ab876592",
     "frontend/src/stores/auth.ts": "1d27354c60ecb33e581af39e06b6f4169aeea247",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
     "frontend/src/stores/sync.ts": "089b0fefe1d104f7b19aa300ba0c9a5573ffbe22",
-    "contracts/openapi.yaml": "bb2bf0d5fb1a5861ae5d7eba9454451f0837f768",
+    "contracts/openapi.yaml": "be7bbd7a3e6bccd88fb6600b5af0f8d5f901447f",
     "frontend/src/api/schema.generated.ts": "91584d4af9ee36cf099abf02720cd5b996ad13d8"
   }
 }
