@@ -1,6 +1,6 @@
 {
   "blocks": {},
-  "commit": "80e89947fdf4b481b80fe485f728c673ce4e6213",
+  "commit": "072a70f0eb441259c797d0cc317073062e714925",
   "managed": {
     ".agents/context/context-routing.md": "3b38c11d72d4d966c929e80b5e46425318e3ec34bc993843070f239bf754c5f2",
     ".agents/context/verification-context.md": "253fbcee9697729d8a9f0ee823f6dde5862eda3a9acf187b87304d5f147c30f8",
@@ -26,7 +26,7 @@
     ".agents/scripts/complete-story.mjs": "e01cc2ce679d95d5eec5192368740f1b25a2bd2098d2690fe6418a823477deb8",
     ".agents/scripts/finalization-contract.mjs": "0dfaf084e9eb28253f401968d30e320b04f04d1f9cb06143d1e1701648bf3910",
     ".agents/scripts/finalize-story.mjs": "00c5f8be862f8a2eab041a2083219046601f8538e61a23d529d60e09765ba8fa",
-    ".agents/scripts/heavy-container.mjs": "b18bbd64078fcd03592f4002dd7d00e12f5d67975c63beaa6b19403ac5ff0eab",
+    ".agents/scripts/heavy-container.mjs": "05dad38266bf07329ca726cc86b9a4da0ee7b0b6a526cde32acbbdd8676d7c2e",
     ".agents/scripts/heavy-reuse.mjs": "fa4d4606970abfb20c09eb559307a135b8e9eefc1a42f4fce280363617b7b1bd",
     ".agents/scripts/heavy-run.mjs": "1753125ed4639218d65752ca4932f203669af5c041093701522bfb99f1a39d92",
     ".agents/scripts/integrate-story.mjs": "94b15420d059bb2eb916f9113b25dbb4245a79dcf0e1cac9ae22fe8228da7078",
