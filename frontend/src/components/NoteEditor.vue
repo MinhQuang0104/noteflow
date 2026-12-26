@@ -89,11 +89,12 @@ const saveError = computed(() => {
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
 })
 
-/** The save can be sent again as it is: it was held back, or its outcome is unknown. */
+/** The save can be sent again as it is: it was held back or refused for now, or its outcome is unknown. */
 const canRetry = computed(() => {
   const record = draft.value
   if (!record || saveError.value === null) return false
-  return record.status === 'blocked' || (record.status === 'error' && record.error?.kind === 'network')
+  const kind = record.error?.kind
+  return record.status === 'blocked' || (record.status === 'error' && (kind === 'network' || kind === 'temporary'))
 })
 
 /** The server refused to create the note because its notebook was deleted. */

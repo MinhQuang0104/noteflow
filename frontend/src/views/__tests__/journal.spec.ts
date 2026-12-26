@@ -538,6 +538,36 @@ test('keeps a network-failed draft and offers an explicit retry of the same comm
   expect(wrapper.get('[role="status"]').text()).toContain('Đã lưu nhật ký')
 })
 
+test.each([
+  [419, 'Phiên bảo mật đã hết hạn'],
+  [429, 'Quá nhiều yêu cầu'],
+])('Story 7.13: the save button sends the journal again after a %i without an edit', async (status, reason) => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Refused', status))
+    .mockResolvedValueOnce({
+      journal: { ...emptyJournal, journal: 'giữ lại', journal_version: 1 },
+      account_revision: 2,
+      data_epoch: 1,
+    })
+  const wrapper = await mountJournalEditor()
+  await wrapper.get('#journal-editor').setValue('giữ lại')
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('giữ lại')
+  expect(wrapper.get('#journal-save-error').text()).toContain(reason)
+  expect(wrapper.get('#journal-save-btn').text()).toBe('Thử lại')
+  expect(wrapper.get('#journal-save-btn').attributes('disabled')).toBeUndefined()
+
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[1]?.[2].command_id).not.toBe(save.mock.calls[0]?.[2].command_id)
+  expect(wrapper.find('#journal-save-error').exists()).toBe(false)
+  expect(wrapper.get('[role="status"]').text()).toContain('Đã lưu nhật ký')
+})
+
 test('keeps journal Saved when challenge query convergence fails after a committed ACK', async () => {
   const sync = useSyncStore()
   let rejectInvalidation!: (error: Error) => void

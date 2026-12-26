@@ -39,6 +39,21 @@ test('the real login response satisfies the OpenAPI contract', function () {
     expect(true)->toBeTrue();
 });
 
+test('Story 7.13: the login response of a signed-in session satisfies the OpenAPI contract', function () {
+    $owner = User::factory()->owner()->create([
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+
+    $response = $this->actingAs($owner)->postJson('/login', [
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+
+    $response->assertOk();
+    authContractValidator()->validate('POST', '/login', authPsrResponse($response));
+});
+
 test('authenticated and unauthenticated session responses satisfy the OpenAPI contract', function () {
     $guestResponse = $this->getJson('/api/v1/session');
     authContractValidator()->validate('GET', '/api/v1/session', authPsrResponse($guestResponse));

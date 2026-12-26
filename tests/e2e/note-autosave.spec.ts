@@ -183,6 +183,57 @@ test.describe('Story 4.3 — Tự lưu và chuyển note không gián đoạn', 
     expect(await page.evaluate(() => document.documentElement.dataset.sameDocument)).toBe('yes')
   })
 
+  test('Story 7.13: after the session of two tabs ended, a login in the first and then in the second keeps and saves the draft of the second', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The three-column layout is checked on laptop')
+    const storedBody = () =>
+      (JSON.parse(runTestPhp(['db-helper.php', 'get-note', noteA.id], 'helpers', testEnv)) as { body: string }).body
+    const signInFromGate = async (tab: Page) => {
+      await tab.locator('#session-expired-gate').getByRole('link', { name: 'Đăng nhập lại' }).click()
+      await tab.locator('input[name="email"]').fill('owner@example.test')
+      await tab.locator('input[name="password"]').fill('secret123')
+      await tab.locator('button[type="submit"]').click()
+    }
+
+    await loginAsOwner(page)
+    const second = await page.context().newPage()
+    await second.goto(`/notes?notebook=${noteA.notebook_id}&note=${noteA.id}`)
+    const body = second.getByTestId('note-body-input')
+    await expect(body).toHaveValue('Nội dung A')
+    await second.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes' })
+
+    // Offline, the text stays unsaved until the session is gone on the server.
+    await page.context().setOffline(true)
+    await body.fill('Nội dung A của tab hai')
+    const token = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN')?.value ?? ''
+    const ended = await page.request.post('/logout', {
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
+    })
+    expect(ended.ok()).toBe(true)
+    await page.context().setOffline(false)
+
+    await expect(page.locator('#session-expired-gate')).toBeVisible()
+    await expect(page.getByTestId('session-expired-unsaved')).toHaveCount(0)
+    await expect(second.locator('#session-expired-gate')).toBeVisible()
+    await expect(second.getByTestId('session-expired-unsaved')).toBeVisible()
+    await expect(second.locator('body')).not.toContainText('tab hai')
+
+    await signInFromGate(page)
+    await expect(page).toHaveURL(/\/today$/)
+    await expect(page.getByTestId('sync-status')).toBeVisible()
+
+    await signInFromGate(second)
+    await expect(second).toHaveURL(new RegExp(`/notes\\?.*note=${noteA.id}`))
+    await expect(body).toHaveValue('Nội dung A của tab hai')
+    await expect(second.getByTestId('note-save-status')).toHaveText('Đã lưu')
+    expect(storedBody()).toBe('Nội dung A của tab hai')
+    expect(await second.evaluate(() => document.documentElement.dataset.sameDocument)).toBe('yes')
+
+    // The first tab goes on with the shared session.
+    await page.reload()
+    await expect(page).toHaveURL(/\/today$/)
+    await expect(page.getByTestId('sync-status')).toBeVisible()
+  })
+
   test('Story 7.6: a page hidden before the autosave stores the text with one save when it is shown again', async ({ page, isMobile }) => {
     test.skip(isMobile, 'The three-column layout is checked on laptop')
     const storedBody = () =>

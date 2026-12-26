@@ -223,6 +223,60 @@ describe('AppShell unsaved drafts', () => {
     expect(logOut).toHaveBeenCalledTimes(1)
   })
 
+  async function expireSession() {
+    vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+    await useAuthStore().refreshSession()
+    await flushPromises()
+  }
+
+  function unsavedJournal(text: string) {
+    journalDrafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-11-28', journal: 'cũ', journal_version: 1 })
+    journalDrafts.setDraftText('challenge-a', '2026-11-28', text)
+  }
+
+  const unsavedLine = () => wrapper!.find('[data-testid="session-expired-unsaved"]')
+
+  it('Story 7.13: the expired gate links to the sign-in page with the current path and its query', async () => {
+    await mountShell('/notes?notebook=nb-1&note=note-9&pane=editor')
+
+    await expireSession()
+
+    await wrapper!.get('#session-expired-gate a').trigger('click')
+    await flushPromises()
+    const route = wrapper!.vm.$router.currentRoute.value
+    expect(route.path).toBe('/sign-in')
+    expect(route.query).toEqual({ redirect: '/notes?notebook=nb-1&note=note-9&pane=editor' })
+  })
+
+  it.each(['note', 'journal'])('Story 7.13: the expired gate says that a %s draft is unsaved without its content, and unload asks', async (kind) => {
+    await mountShell()
+    if (kind === 'note') unsavedNote('nội dung bí mật')
+    else unsavedJournal('nội dung bí mật')
+
+    await expireSession()
+
+    expect(unsavedLine().text()).toBe('Còn thay đổi chưa lưu trong tab này. Hãy đăng nhập lại ở đây, đừng tải lại hoặc đóng trang.')
+    expect(wrapper!.html()).not.toContain('bí mật')
+    expect(wrapper!.html()).not.toContain('owner@example.test')
+    expect(fireBeforeUnload()).toBe(true)
+
+    // The draft is still only in this tab while the owner signs in.
+    await wrapper!.vm.$router.push('/sign-in')
+    expect(fireBeforeUnload()).toBe(true)
+  })
+
+  it('Story 7.13: the expired gate neither speaks of unsaved changes nor asks before unload without a draft to keep', async () => {
+    await mountShell()
+    journalDrafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-11-28', journal: 'đã lưu', journal_version: 1 })
+    noteDrafts.createDraft('notebook-1')
+
+    await expireSession()
+
+    expect(wrapper!.find('#session-expired-gate').exists()).toBe(true)
+    expect(unsavedLine().exists()).toBe(false)
+    expect(fireBeforeUnload()).toBe(false)
+  })
+
   /** Real store saves, stopped at the preflight so that each attempted save is counted once. */
   function watchSaves() {
     return vi.spyOn(sync, 'reconcileBeforeWrite').mockReturnValue(new Promise(() => {}))

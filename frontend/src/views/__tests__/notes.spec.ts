@@ -3166,6 +3166,25 @@ test('Story 7.6: "Thử lại" after a network error repeats the identical reque
   view.wrapper.unmount()
 })
 
+test.each([
+  [419, 'Phiên bảo mật đã hết hạn'],
+  [429, 'Quá nhiều yêu cầu'],
+])('Story 7.13: "Thử lại" sends the note again after a %i without an edit', async (status, reason) => {
+  const view = await setupRefusedSave(() => new notesApi.NoteApiError('Refused', status))
+  expect(view.find('note-save-error').text()).toContain(reason)
+  expect(view.find('note-save-status').text()).toBe('Chưa lưu')
+  expect((view.find('note-body-input').element as HTMLTextAreaElement).value).toBe(LOCAL_BODY)
+
+  await view.click('note-save-retry')
+
+  expect(view.updateSpy).toHaveBeenCalledTimes(2)
+  expect(view.updateSpy.mock.calls[1]?.[1]).toMatchObject({ body: LOCAL_BODY, base_version: 1 })
+  expect(view.updateSpy.mock.calls[1]?.[1].command_id).not.toBe(view.updateSpy.mock.calls[0]?.[1].command_id)
+  expect(view.find('note-save-error').exists()).toBe(false)
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+  view.wrapper.unmount()
+})
+
 test('Story 7.6: "Thử lại" of a blocked draft saves the latest text with one request', async () => {
   vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Ứng dụng đang ở trạng thái ẩn.' })
   const view = await setupRefusedSave(() => new Error('unused'))
