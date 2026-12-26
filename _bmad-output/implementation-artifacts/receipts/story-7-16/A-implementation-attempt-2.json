@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "story_id": "7.16",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "911d59469a328820ba97041ac34048cf31bbde2c",
+  "baseline_commit": "65cb919e5839e497115e4b5d9d0d4ee9969244fd",
+  "subject_digest": "sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51",
+  "created_from_head": "911d59469a328820ba97041ac34048cf31bbde2c",
+  "changed_paths_sha256": "sha256:7c5db7757f7b8ad83a9fd795e517a496ba3d161d603e105a1bf096e3f78e9f81",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree, Windows 11, Node; no type errors; attempt 2 changes no frontend file"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree, Docker Compose, attempt 2 change in place, before the checkpoint; full suite 226 passed, 0 failed, 30 skipped"
+    }
+  ]
+}
