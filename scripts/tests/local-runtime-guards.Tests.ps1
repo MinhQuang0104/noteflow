@@ -199,6 +199,14 @@ Describe 'Focused e2e specs (-Spec)' {
         }
         { Resolve-E2eSpecs @('events.spec.ts') 'test' $e2eDirectory } | Should Throw '-Spec is only allowed with the e2e action.'
     }
+
+    It 'hands -Fresh to the queue for the full e2e run only' {
+        $source = [IO.File]::ReadAllText($localScriptPath)
+        $source.Contains("if (`$Fresh) { `$options = @('--fresh') }") | Should Be $true
+        $source.Contains('& node $heavyRun run @options $profileName') | Should Be $true
+        $refusal = $source.IndexOf("'-Fresh is only allowed with the e2e action.'")
+        ($refusal -gt 0 -and $refusal -lt $source.LastIndexOf('Enter-HeavyTestQueue')) | Should Be $true
+    }
 }
 
 Describe 'Worktree test project cleanup guard (test-down)' {

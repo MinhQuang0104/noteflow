@@ -25,14 +25,15 @@ function git(root, args, env = process.env) {
 }
 
 // The tree a commit of everything in the checkout would have: tracked, changed and new files, not
-// ignored ones. A private index keeps the checkout's own index untouched.
-export function snapshotTree(root) {
+// ignored ones. A private index keeps the checkout's own index untouched. `without` leaves paths out.
+export function snapshotTree(root, without = []) {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'heavy-snapshot-'))
   try {
     const index = path.join(directory, 'index'), source = path.resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
     if (existsSync(source)) copyFileSync(source, index)
     const env = { ...process.env, GIT_INDEX_FILE: index }
     git(root, ['-c', 'core.safecrlf=false', 'add', '-A'], env)
+    if (without.length) git(root, ['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', ...without], env)
     return git(root, ['write-tree'], env)
   } finally {
     rmSync(directory, { recursive: true, force: true })

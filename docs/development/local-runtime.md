@@ -106,6 +106,16 @@ the same queue, appears there as `e2e-focused` and never counts as the full suit
 .\scripts\local.ps1 e2e -Spec events.spec.ts,note-search.spec.ts:108
 ```
 
+A full `e2e` run is not repeated when this checkout's last one was green within the
+last 12 hours, nothing the suite reads has changed and no suite has failed here since.
+The command then prints `HEAVY_RUN {"status":"REUSED",...}` and exits 0. A change
+under `_bmad-output/` does not count; the inputs are listed in the `reuse` setting of
+`.agents/config/heavy-tests.json`. To run it anyway:
+
+```powershell
+.\scripts\local.ps1 e2e -Fresh
+```
+
 Compose E2E mode is selected with `NOTEFLOW_E2E_MODE=compose` by the wrapper.
 It runs PHP inside `backend-test`, points the Vite preview at port `8001`, and
 does not reuse an unrelated preview or API listener. Native/CI mode remains

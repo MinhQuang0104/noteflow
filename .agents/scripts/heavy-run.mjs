@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { CONTAINER_EXIT, removeLeftover, runInContainer, snapshotTree, validContainer } from './heavy-container.mjs'
+import { fingerprint, reusableRun, validReuse } from './heavy-reuse.mjs'
 
 // Machine-wide queue for heavy test suites: one suite at a time across every worktree and
 // repository, in FIFO order, below normal priority and on a share of the CPU threads.
@@ -26,7 +27,8 @@ export function loadConfig(root = ROOT) {
   if (config.schema !== 'heavy-tests-v1' || !(config.cpuShare > 0 && config.cpuShare <= 1) ||
       !(config.queueTimeoutMinutes > 0) || !profiles.length || profiles.some(profile => typeof profile?.cwd !== 'string' ||
         !Array.isArray(profile.argv) || !profile.argv.length || profile.argv.some(arg => typeof arg !== 'string' || !arg) ||
-        (profile.container !== undefined && !validContainer(profile.container))) ||
+        (profile.container !== undefined && !validContainer(profile.container)) ||
+        (profile.reuse !== undefined && !validReuse(profile.reuse))) ||
       !validUnmanaged(config.unmanaged) || !validPatterns(config.entryCommands)) {
     throw new Error('HEAVY_CONFIG_INVALID')
   }
@@ -287,11 +289,11 @@ export function profileCommand(config, name, extra = []) {
   const profile = Object.hasOwn(config.profiles, name) ? config.profiles[name] : null
   if (!profile) throw new Error('HEAVY_PROFILE_UNKNOWN')
   if (extra.length && !profile.argv.includes('{args}')) throw new Error('HEAVY_PROFILE_TAKES_NO_ARGUMENTS')
-  return { cwd: profile.cwd, argv: profile.argv.flatMap(arg => arg === '{args}' ? extra : [arg]), ...(profile.container ? { container: profile.container } : {}) }
+  return { cwd: profile.cwd, argv: profile.argv.flatMap(arg => arg === '{args}' ? extra : [arg]), ...(profile.container ? { container: profile.container } : {}), ...(profile.reuse ? { reuse: profile.reuse } : {}) }
 }
 
 // `command` is injectable so a test can run a probe instead of a real suite.
-export async function runQueued({ profile, command, config = loadConfig(), env: outer = process.env, scan = scanUnmanaged, root = ROOT, docker = ['docker'] }) {
+export async function runQueued({ profile, command, config = loadConfig(), env: outer = process.env, scan = scanUnmanaged, root = ROOT, docker = ['docker'], fresh = false }) {
   const where = locations(outer), cwd = path.resolve(root, command.cwd), log = text => process.stderr.write(`heavy-run: ${text}\n`)
   const { [EXEC_TIMEOUT]: execTimeout, ...env } = outer
   const timeoutMs = /^[1-9]\d*$/.test(execTimeout ?? '') ? Number(execTimeout) : null
@@ -313,6 +315,21 @@ export async function runQueued({ profile, command, config = loadConfig(), env: 
     ? runInContainer({ root, tree, container: command.container, name, argv: command.argv, timeoutMs, docker })
     : execute(command.argv, cwd, runEnv, timeoutMs)
   if (await holdsLock(env[TOKEN], where)) return finish(await start(env))
+  // null turns reuse off for this run; the suite then runs as if the profile had none.
+  const readInputs = () => {
+    if (!command.reuse) return null
+    try { return fingerprint(root, command.reuse, env) } catch (error) { log(`inputs not readable, reuse is off: ${error.message}`); return null }
+  }
+  const wanted = fresh ? null : readInputs()
+  const prior = wanted && reusableRun(where.history, { profile, cwd: root, inputs: wanted, maxAgeHours: command.reuse.maxAgeHours })
+  if (prior) {
+    log(`${profile} not run again: it passed here at ${prior.finishedAt} on identical inputs, and nothing failed since. This counts as a pass; report it as reused run ${prior.id}`)
+    process.stderr.write(`HEAVY_RUN ${JSON.stringify({ status: 'REUSED', run: prior.id, finishedAt: prior.finishedAt })}\n`)
+    try {
+      appendFileSync(where.history, `${JSON.stringify({ pid: process.pid, profile, cwd: root, queuedAt: new Date().toISOString(), waitedMs: 0, ranMs: 0, exitCode: 0, reused: prior.id })}\n`)
+    } catch (error) { log(`queue record not written: ${error.message}`) }
+    return 0
+  }
   const lock = await acquire({ profile, cwd: root, timeoutMs: config.queueTimeoutMinutes * 60_000, where, log, scan })
   if (lock.status !== 'ACQUIRED') {
     process.stderr.write(`HEAVY_RUN ${JSON.stringify({ status: lock.status })}\n`)
@@ -323,8 +340,11 @@ export async function runQueued({ profile, command, config = loadConfig(), env: 
     // A container has its own CPU limit.
     const degraded = command.container ? [] : capCpu(config.cpuShare, log)
     log(tree ? `running ${profile} on tree ${tree} in a ${command.container.cpus}-CPU Linux container` : `running ${profile} in ${cwd}`)
+    // Read again after waiting. Files edited during the run leave it without a reusable record.
+    const before = readInputs()
     const outcome = await start({ ...env, [TOKEN]: lock.id })
-    lock.release({ exitCode: outcome.exitCode, timedOut: outcome.timedOut, degraded, ...(tree ? { tree } : {}) })
+    const inputs = before && outcome.exitCode === 0 && !outcome.timedOut && !outcome.unavailable && readInputs() === before ? before : null
+    lock.release({ exitCode: outcome.exitCode, timedOut: outcome.timedOut, degraded, ...(tree ? { tree } : {}), ...(inputs ? { inputs } : {}) })
     return finish(outcome)
   } catch (error) {
     lock.release({ error: error.message })
@@ -333,9 +353,11 @@ export async function runQueued({ profile, command, config = loadConfig(), env: 
 }
 
 async function main([command, ...args]) {
+  const fresh = command === 'run' && args[0] === '--fresh'
+  if (fresh) args.shift()
   if (command === 'run' && args[0]) {
     const config = loadConfig()
-    return runQueued({ profile: args[0], command: profileCommand(config, args[0], args.slice(args[1] === '--' ? 2 : 1)), config })
+    return runQueued({ profile: args[0], command: profileCommand(config, args[0], args.slice(args[1] === '--' ? 2 : 1)), config, fresh })
   }
   if (command === 'status' && !args.length) { process.stdout.write(`${JSON.stringify(await status(), null, 2)}\n`); return 0 }
   if (command === 'cancel' && args.length === 1) {
@@ -345,7 +367,7 @@ async function main([command, ...args]) {
   }
   // Exit 0 only inside a run that holds the lock (or in hosted CI); entry points use it to avoid queueing twice.
   if (command === 'inside' && !args.length) return bypassed() || await holdsLock(process.env[TOKEN]) ? 0 : 1
-  process.stderr.write('usage: heavy-run.mjs run <profile> [-- args] | status | cancel <ticket-id> | inside\n')
+  process.stderr.write('usage: heavy-run.mjs run [--fresh] <profile> [-- args] | status | cancel <ticket-id> | inside\n')
   return 2
 }
 

@@ -8,7 +8,7 @@
     "scripts/tests/local-runtime-guards.Tests.ps1"
   ],
   "anchor_blobs": {
-    "docs/development/local-runtime.md": "f4a22ac2d1bd710817b139b8d5b2ecfa084229c9",
-    "scripts/tests/local-runtime-guards.Tests.ps1": "d4c552a2b2fe96295fe16dd37d2e83cde97c7fce"
+    "docs/development/local-runtime.md": "df4cb52e79e1cc90e5c190ec7948bf7f485a45ac",
+    "scripts/tests/local-runtime-guards.Tests.ps1": "55f711285031f244c872760cf625c69ab7ce3824"
   }
 }
