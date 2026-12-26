@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
@@ -113,6 +113,8 @@ const lastArchivedChallenge = ref<ChallengeListItem | ChallengeSnapshot | Challe
 const {
   data: challengesData,
   isLoading,
+  isFetching,
+  isPaused,
   isError,
   refetch,
 } = useQuery({
@@ -123,6 +125,8 @@ const {
 const {
   data: archivedData,
   isLoading: isArchivedLoading,
+  isFetching: isArchivedFetching,
+  isPaused: isArchivedPaused,
   isError: isArchivedError,
   refetch: refetchArchived,
 } = useQuery({
@@ -154,6 +158,32 @@ const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Chall
   return null
 })
 
+/** Why the selected challenge is not shown. Only two loaded lists without it prove that it does not exist. */
+const missingDetail = computed<'loading' | 'offline' | 'error' | 'not-found' | null>(() => {
+  if (!selectedId.value || selectedChallenge.value) return null
+  if (isFetching.value || isArchivedFetching.value) return 'loading'
+  if (isPaused.value || isArchivedPaused.value) return 'offline'
+  if (isError.value || isArchivedError.value) return 'error'
+  return challengesData.value && archivedData.value ? 'not-found' : 'loading'
+})
+
+function retryDetail() {
+  if (isError.value) void handleSyncRetry()
+  if (isArchivedError.value) void refetchArchived()
+}
+
+/** Below the breakpoint where the list and the detail stand side by side, the detail is under the whole list. */
+const NARROW_MEDIA = '(max-width: 1023px)'
+const detailSection = ref<HTMLElement | null>(null)
+
+/** After the owner opened a challenge or the create form: brings its heading into view and gives it the focus. */
+async function revealDetail(): Promise<void> {
+  if (typeof window.matchMedia !== 'function' || !window.matchMedia(NARROW_MEDIA).matches) return
+  await nextTick()
+  detailSection.value?.scrollIntoView({ block: 'start' })
+  detailSection.value?.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
+}
+
 const weekHistory = ref<InstanceType<typeof ChallengeWeekHistory> | null>(null)
 /** Journals of the data a restore replaced, also of challenges it no longer has. The open day shows its own in the editor. */
 const oldJournals = computed<QuarantinedJournal[]>(() => journalDrafts.quarantinedJournals().filter((record) =>
@@ -184,6 +214,19 @@ watch(
         mode.value = 'detail'
       }
     }
+  },
+  { immediate: true },
+)
+
+// The "Tạo challenge" action of Today asks for the create form; the location drops it, so a reload does not repeat it.
+watch(
+  () => route.query.new,
+  (wanted) => {
+    if (wanted !== '1') return
+    startCreate()
+    const query = { ...route.query }
+    delete query.new
+    router.replace({ path: route.path, query }).catch(() => {})
   },
   { immediate: true },
 )
@@ -320,6 +363,7 @@ function startCreate() {
   leaveEdit()
   resetCreateForm()
   mode.value = 'create'
+  void revealDetail()
 }
 
 function cancelCreate() {
@@ -337,6 +381,7 @@ function selectChallenge(challenge: Challenge | ChallengeListItem | ChallengeSna
   epochChangeBlocked.value = false
   archiveFailure.value = null
   router.replace({ path: `/challenges/${challenge.id}` }).catch(() => {})
+  void revealDetail()
 }
 
 function challengePath(id: string): string {
@@ -790,7 +835,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
               Đã lưu trữ
             </button>
           </div>
-          <span class="text-xs font-medium text-slate-500">
+          <span v-if="listFilter === 'active' ? challengesData : archivedData" class="text-xs font-medium text-slate-500">
             {{ listFilter === 'active' ? `${challenges.length} challenge` : `${archivedChallenges.length} challenge` }}
           </span>
         </div>
@@ -811,6 +856,10 @@ async function submitEditInternal(attempt: number): Promise<void> {
             >
               Thử lại
             </button>
+          </div>
+
+          <div v-else-if="!challengesData" class="py-8 text-center text-sm text-slate-500" role="status">
+            {{ isPaused ? 'Đang mất mạng. Danh sách challenge sẽ được tải khi có mạng lại.' : 'Đang tải danh sách challenge…' }}
           </div>
 
           <div v-else-if="challenges.length === 0" class="py-8 text-center text-sm text-slate-500">
@@ -911,6 +960,10 @@ async function submitEditInternal(attempt: number): Promise<void> {
             </button>
           </div>
 
+          <div v-else-if="!archivedData" class="py-8 text-center text-sm text-slate-500" role="status">
+            {{ isArchivedPaused ? 'Đang mất mạng. Danh sách challenge đã lưu trữ sẽ được tải khi có mạng lại.' : 'Đang tải danh sách challenge đã lưu trữ…' }}
+          </div>
+
           <div v-else-if="archivedChallenges.length === 0" class="py-8 text-center text-sm text-slate-500" data-testid="archived-empty-state">
             <p id="archived-empty-message">Chưa có challenge đã lưu trữ.</p>
             <button
@@ -977,13 +1030,14 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
       <!-- Detail / Form Pane -->
       <section
+        ref="detailSection"
         aria-label="Chi tiết hoặc chỉnh sửa Challenge"
         class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
       >
         <!-- CREATE FORM -->
         <div v-if="mode === 'create'" class="space-y-5">
           <div class="border-b border-slate-100 pb-3">
-            <h3 class="text-lg font-semibold text-slate-900">Tạo challenge mới</h3>
+            <h3 tabindex="-1" class="text-lg font-semibold text-slate-900 focus:outline-none">Tạo challenge mới</h3>
             <p class="text-sm text-slate-500">
               Thiết lập mục tiêu thực hiện N ngày mỗi tuần. Ngày bắt đầu là ngày tài khoản hôm nay.
             </p>
@@ -1277,7 +1331,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
           <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <div class="flex items-center gap-2.5">
-                <h3 class="text-xl font-bold text-slate-900" id="challenge-detail-name">
+                <h3 tabindex="-1" class="text-xl font-bold text-slate-900 focus:outline-none" id="challenge-detail-name">
                   {{ selectedChallenge.name }}
                 </h3>
                 <span
@@ -1379,6 +1433,24 @@ async function submitEditInternal(attempt: number): Promise<void> {
             </template>
           </ChallengeWeekHistory>
         </div>
+
+        <!-- SELECTED, BUT NOT AVAILABLE -->
+        <div v-else-if="missingDetail === 'error'" class="py-16 text-center text-sm text-rose-700" role="alert">
+          <p>Không thể tải challenge này.</p>
+          <button
+            type="button"
+            data-testid="challenge-detail-retry"
+            class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
+            @click="retryDetail"
+          >
+            Thử lại
+          </button>
+        </div>
+        <p v-else-if="missingDetail" class="py-16 text-center text-sm text-slate-500" role="status">
+          <template v-if="missingDetail === 'loading'">Đang tải challenge…</template>
+          <template v-else-if="missingDetail === 'offline'">Đang mất mạng. Challenge sẽ được tải khi có mạng lại.</template>
+          <template v-else>Không tìm thấy challenge này.</template>
+        </p>
 
         <!-- EMPTY STATE (Nothing selected) -->
         <div v-else class="flex flex-col items-center justify-center py-16 text-center">

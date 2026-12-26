@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -69,6 +69,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   vi.useRealTimers()
 })
 
@@ -151,6 +152,38 @@ test('a load error shows retry instead of the empty state, and retry loads the d
   await flushPromises()
 
   expect(calls).toBe(2)
+  expect(wrapper.find('[data-testid="today-events-error"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng')
+})
+
+test('Story 7.12 AC-1: an offline first load says so instead of the empty state, and loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountEvents()
+
+  expect(wrapper.find('[data-testid="today-events-empty"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="today-events-offline"]').text()).toContain('Đang mất mạng')
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(wrapper.find('[data-testid="today-events-offline"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="today-events-empty"]').exists()).toBe(true)
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the events with a message and a retry', async () => {
+  const loaded = range([rangeItem('a', 'Họp sáng', '2026-09-19T09:00', '2026-09-19T10:00', ['2026-09-19'], '2026-09-19T02:00:00Z')])
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(loaded)
+  const wrapper = await mountEvents()
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['events'] })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng')
+  expect(wrapper.get('[data-testid="today-events-error"]').text()).toContain('Không thể tải lại')
+
+  load.mockResolvedValue(loaded)
+  await wrapper.get('[data-testid="today-events-retry"]').trigger('click')
+  await flushPromises()
   expect(wrapper.find('[data-testid="today-events-error"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Họp sáng')
 })

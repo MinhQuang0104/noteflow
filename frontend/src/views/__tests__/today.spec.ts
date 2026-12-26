@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -53,6 +53,7 @@ function createTestRouter() {
 }
 
 beforeEach(() => {
+  onlineManager.setOnline(true)
   setActivePinia(createPinia())
   queryClient = new QueryClient({
     defaultOptions: {
@@ -181,6 +182,56 @@ test('Story 7.8 AC-1, AC-2: a sync reads the events section again only for a hig
   await flushPromises()
 
   expect(load).toHaveBeenCalledTimes(2)
+})
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a %s first load of the challenges shows no empty text and no count', async (state) => {
+  onlineManager.setOnline(state !== 'offline')
+  vi.spyOn(challengesApi, 'getChallenges').mockImplementation(
+    state === 'failed' ? () => Promise.reject(new Error('Network failure')) : () => new Promise<never>(() => {}),
+  )
+  const wrapper = await mountToday()
+
+  const section = wrapper.get('#today-challenges')
+  expect(section.text()).not.toContain('Chưa có challenge')
+  expect(section.text()).not.toContain('0 challenge')
+  expect(wrapper.find('[data-testid="today-create-challenge-button"]').exists()).toBe(false)
+  const shown = { pending: 'Đang tải challenge…', failed: 'Không thể tải danh sách challenge', offline: 'Đang mất mạng' }
+  expect(section.text()).toContain(shown[state])
+  expect(section.find('#today-challenges-retry').exists()).toBe(state === 'failed')
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the challenge rows and Done with a message and a retry', async () => {
+  const load = vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const wrapper = await mountToday()
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="challenge-name"]').text()).toBe('Đọc sách 30 phút')
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+  expect(wrapper.get('#today-challenges-error').text()).toContain('Không thể tải lại')
+
+  load.mockResolvedValue({ challenges: [listItem(challenge)] })
+  await wrapper.get('#today-challenges-retry').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#today-challenges-error').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-done-button"]').exists()).toBe(true)
+})
+
+test('Story 7.12 AC-6: the empty challenge list offers "Tạo challenge", which asks the Challenge page for its create form', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const router = createTestRouter()
+  router.addRoute({ path: '/challenges', component: { template: '<div />' } })
+  await router.push('/today')
+  const wrapper = mount(TodayView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+
+  expect(wrapper.get('#today-challenges').text()).toContain('Chưa có challenge đang theo dõi.')
+  const create = wrapper.get('[data-testid="today-create-challenge-button"]')
+  expect(create.text()).toBe('Tạo challenge')
+  await create.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe('/challenges?new=1')
 })
 
 test('shows the account-day challenge list with an entry point to the optional journal detail', async () => {

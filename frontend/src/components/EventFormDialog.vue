@@ -287,10 +287,11 @@ function borderFor(field: FieldKey): string {
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 px-4 py-6"
+    class="fixed inset-0 z-50 flex overflow-y-auto bg-black/40 px-4 py-6"
     data-testid="event-form-backdrop"
     @keydown="onKeydown"
   >
+    <!-- Centred by its own margins: a centring container would cut its first lines off on a low screen. -->
     <form
       ref="dialogRef"
       role="dialog"
@@ -298,7 +299,7 @@ function borderFor(field: FieldKey): string {
       aria-labelledby="event-form-title"
       novalidate
       data-testid="event-form"
-      class="w-full max-w-lg space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
+      class="m-auto w-full max-w-lg space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
       @submit.prevent="submit"
     >
       <h3 id="event-form-title" class="text-lg font-semibold">{{ isEdit ? 'Sửa sự kiện' : 'Tạo sự kiện' }}</h3>

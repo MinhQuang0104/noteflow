@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -85,6 +85,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   document.body.innerHTML = ''
 })
 
@@ -129,6 +130,48 @@ test('counts events from the server dates: a midnight crossing counts on both da
   expect(count('2026-09-21').exists()).toBe(false)
   expect(cell(wrapper, '2026-09-21').attributes('aria-label')).toContain('không có sự kiện')
   expect(cell(wrapper, '2026-09-19').attributes('aria-label')).toContain('2 sự kiện')
+  wrapper.unmount()
+})
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: with a %s first load a day name says nothing about events or Done', async (state) => {
+  const never = () => new Promise<never>(() => {})
+  const fail = () => Promise.reject(new Error('Network failure'))
+  onlineManager.setOnline(state !== 'offline')
+  vi.spyOn(eventsApi, 'getEventsInRange').mockImplementation(state === 'failed' ? fail : never)
+  loadDone.mockImplementation(state === 'failed' ? fail : never)
+  const wrapper = await mountGrid()
+
+  const name = cell(wrapper, '2026-09-21').attributes('aria-label')
+  expect(name).toBe('21 tháng 9 năm 2026')
+  const shown = { pending: 'calendar-month-loading', failed: 'calendar-month-error', offline: 'calendar-month-offline' }
+  expect(wrapper.find(`[data-testid="${shown[state]}"]`).exists()).toBe(true)
+  expect(wrapper.find('[data-testid="calendar-done-error"]').exists()).toBe(state === 'failed')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: Done records that still load are announced while the events are already shown', async () => {
+  vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  loadDone.mockImplementation(() => new Promise<never>(() => {}))
+  const wrapper = await mountGrid()
+
+  expect(wrapper.find('[data-testid="calendar-done-loading"]').exists()).toBe(true)
+  expect(cell(wrapper, '2026-09-21').attributes('aria-label')).toBe('21 tháng 9 năm 2026, không có sự kiện')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the counts and badges with a message and a retry', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([item('a', ['2026-09-19'])]))
+  doneRecords = [done('2026-09-19', 'c', 'Đọc sách')]
+  const wrapper = await mountGrid()
+
+  load.mockRejectedValue(new Error('Network failure'))
+  loadDone.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries()
+  await flushPromises()
+
+  expect(cell(wrapper, '2026-09-19').attributes('aria-label')).toContain('1 sự kiện, 1 challenge đã Done: Đọc sách')
+  expect(wrapper.find('[data-testid="calendar-month-retry"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="calendar-done-retry"]').exists()).toBe(true)
   wrapper.unmount()
 })
 

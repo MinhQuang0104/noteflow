@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -73,6 +73,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   useNoteDraftsStore().reset()
   vi.useRealTimers()
   delete (window as Partial<Window>).matchMedia
@@ -2387,6 +2388,185 @@ test('Story 7.8 AC-3: a failed refresh keeps the notebooks and notes already sho
   expect(view.wrapper.find(`[data-testid="notebook-item-${regularNotebook.id}"]`).exists()).toBe(true)
   expect(view.wrapper.find(`[data-testid="note-item-${noteB.id}"]`).exists()).toBe(true)
   expect(view.title().value).toBe('Ghi chú A')
+  view.wrapper.unmount()
+})
+
+// Story 7.12: empty texts, focus and the client ID in the location.
+const never = () => new Promise<never>(() => {})
+const failLoad = () => Promise.reject(new Error('Network failure'))
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a %s first load of the notebooks shows no empty text', async (state) => {
+  onlineManager.setOnline(state !== 'offline')
+  vi.spyOn(notebooksApi, 'getNotebooks').mockImplementation(state === 'failed' ? failLoad : never)
+  const wrapper = mount(NotesView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="notebooks-empty"]').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Chọn hoặc tạo một cuốn vở')
+  const shown = { pending: 'Đang tải danh sách vở…', failed: 'Không thể tải danh sách cuốn vở.', offline: 'Đang mất mạng' }
+  expect(wrapper.text()).toContain(shown[state])
+  wrapper.unmount()
+})
+
+/** The notebooks are cached; the notes of the open one load for the first time, with the editor pane in the location. */
+async function mountWithoutNotes(narrow: boolean, load: () => Promise<never>) {
+  mockViewport(narrow)
+  queryClient.setQueryData(['notebooks'], { notebooks: [defaultNotebook, regularNotebook] })
+  queryClient.setQueryDefaults(['notebooks'], { staleTime: Infinity })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/notes', component: NotesView }] })
+  await router.push(`/notes?notebook=${defaultNotebook.id}&note=${noteA.id}&pane=editor`)
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(load)
+  const wrapper = mount(NotesView, { attachTo: document.body, global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  return wrapper
+}
+
+test.each([
+  ['pending', false], ['failed', false], ['offline', false],
+  ['pending', true], ['failed', true], ['offline', true],
+] as const)('Story 7.12 AC-1: a %s first load of the notes shows no empty text in the list or the editor pane (narrow: %s)', async (state, narrow) => {
+  onlineManager.setOnline(state !== 'offline')
+  const wrapper = await mountWithoutNotes(narrow, state === 'failed' ? failLoad : never)
+
+  const shown = { pending: 'Đang tải', failed: 'Không thể tải danh sách ghi chú.', offline: 'Đang mất mạng' }
+  for (const label of [LIST, EDITOR]) {
+    const section = wrapper.get(`[aria-label="${label}"]`)
+    expect(section.text()).toContain(shown[state])
+    expect(section.text()).not.toContain('Ghi lại ý tưởng đầu tiên của bạn.')
+  }
+  expect(wrapper.find('[data-testid="empty-create-note-button"]').exists()).toBe(false)
+
+  expect(wrapper.find('[data-testid="editor-back-button"]').exists()).toBe(narrow)
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: a narrow editor pane without a note leads back to the list, and its retry shows the empty state', async () => {
+  const wrapper = await mountWithoutNotes(true, failLoad)
+  vi.mocked(notesApi.getNotebookNotes).mockResolvedValue({ notes: [] })
+  await wrapper.get('[data-testid="editor-retry-load-notes-button"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="notebook-notes-empty"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="empty-create-note-button"]').exists()).toBe(true)
+  wrapper.unmount()
+
+  queryClient.removeQueries({ queryKey: ['notes'] })
+  const failed = await mountWithoutNotes(true, failLoad)
+  const list = () => failed.get(`[aria-label="${LIST}"]`).element as HTMLElement
+  expect(list().style.display).toBe('none')
+  await failed.get('[data-testid="editor-back-button"]').trigger('click')
+  await flushPromises()
+  expect(list().style.display).toBe('')
+  failed.unmount()
+})
+
+test('Story 7.12 AC-2: a failed refresh says so above the notebooks and notes already shown, with a retry', async () => {
+  const view = await mountWorkspace()
+  vi.mocked(notebooksApi.getNotebooks).mockRejectedValue(new Error('offline'))
+  vi.mocked(notesApi.getNotebookNotes).mockRejectedValue(new Error('offline'))
+  await refetchLists()
+
+  expect(view.wrapper.find(`[data-testid="notebook-item-${regularNotebook.id}"]`).exists()).toBe(true)
+  expect(view.wrapper.find(`[data-testid="note-item-${noteB.id}"]`).exists()).toBe(true)
+  expect(view.wrapper.get('[data-testid="notebooks-load-error"]').text()).toContain('Không thể tải lại')
+  expect(view.wrapper.get('[data-testid="notes-load-error"]').text()).toContain('Không thể tải lại')
+
+  vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook] })
+  vi.mocked(notesApi.getNotebookNotes).mockResolvedValue({ notes: [noteA, noteB] })
+  await view.click('retry-load-button')
+  await view.click('retry-load-notes-button')
+  expect(view.wrapper.find('[data-testid="notebooks-load-error"]').exists()).toBe(false)
+  expect(view.wrapper.find('[data-testid="notes-load-error"]').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: a new note not saved yet stays reachable while its list cannot be loaded', async () => {
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  onlineManager.setOnline(false)
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Viết khi mất mạng')
+  await view.click('create-note-button')
+
+  expect(view.wrapper.get(`[aria-label="${LIST}"]`).text()).toContain('Đang mất mạng')
+  await view.click('pending-note-item')
+  expect(view.body().value).toBe('Viết khi mất mạng')
+  view.wrapper.unmount()
+})
+
+test.each(['cached', 'late'] as const)('Story 7.12 AC-3: a notebook delete leaves the focus on the notebook above, which has notes in a %s list', async (kind) => {
+  vi.spyOn(notebooksApi, 'deleteNotebook').mockResolvedValue({
+    deleted_notebook_id: regularNotebook.id, account_revision: 2, data_epoch: 1,
+  })
+  const updateSpy = vi.spyOn(notesApi, 'updateNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace(`/notes?notebook=${regularNotebook.id}`)
+  let answer = () => {}
+  if (kind === 'cached') {
+    await view.click(`notebook-item-${defaultNotebook.id}`)
+    await view.click(`notebook-item-${regularNotebook.id}`)
+  } else {
+    vi.mocked(notesApi.getNotebookNotes).mockReturnValue(new Promise((resolve) => {
+      answer = () => resolve({ notes: [noteA, noteB] })
+    }))
+  }
+
+  await view.click(`delete-notebook-button-${regularNotebook.id}`)
+  await view.click('confirm-dialog-confirm')
+  const above = view.wrapper.get(`[data-testid="notebook-item-${defaultNotebook.id}"]`).element
+  expect(document.activeElement).toBe(above)
+  answer()
+  await flushPromises()
+
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(document.activeElement).toBe(above)
+  await typeOn('gõ tiếp')
+  expect(view.body().value).toBe(noteA.body)
+  expect(updateSpy).not.toHaveBeenCalled()
+  view.wrapper.unmount()
+})
+
+test('Story 7.12 AC-3: opening the page or a note takes no focus, and a note just created does', async () => {
+  const view = await mountWorkspace()
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(document.activeElement).toBe(document.body)
+
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(document.activeElement).toBe(document.body)
+
+  await view.click('create-note-button')
+  expect(document.activeElement).toBe(view.body())
+  view.wrapper.unmount()
+})
+
+test('Story 7.12 AC-3: a client ID in the location is replaced on the first render, and a delete then opens the neighbour', async () => {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const created: Note = { ...serverNote('note-created', '', 'Vừa tạo'), label: 'Vừa tạo' }
+  vi.spyOn(notesApi, 'createNote').mockResolvedValue({ note: created, account_revision: 2, data_epoch: 1 })
+  vi.spyOn(notesApi, 'deleteNote').mockResolvedValue({
+    deleted_note_id: created.id, notebook_id: defaultNotebook.id, account_revision: 3, data_epoch: 1,
+  })
+  // The note was created and saved while the page was elsewhere; Back returns to its first location.
+  const drafts = useNoteDraftsStore()
+  const clientId = drafts.createDraft(defaultNotebook.id)!
+  drafts.editDraft(clientId, { body: 'Vừa tạo' })
+  drafts.flush(clientId)
+  await flushPromises()
+  expect(drafts.getDraft(clientId)?.noteId).toBe(created.id)
+  queryClient.setQueryData(['notebooks'], { notebooks: [defaultNotebook, regularNotebook] })
+  queryClient.setQueryData(['notes', defaultNotebook.id], { notes: [created, noteA, noteB] })
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } })
+
+  const view = await mountWorkspace(`/notes?notebook=${defaultNotebook.id}&note=${clientId}`)
+  expect(view.router.currentRoute.value.query.note).toBe(created.id)
+  expect(view.body().value).toBe('Vừa tạo')
+
+  await view.click('note-menu-button')
+  await view.click('note-menu-delete')
+  await view.click('note-delete-confirm')
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(document.activeElement).toBe(view.wrapper.get(`[data-testid="note-item-${noteA.id}"]`).element)
   view.wrapper.unmount()
 })
 

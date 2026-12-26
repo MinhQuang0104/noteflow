@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -94,6 +94,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   document.body.innerHTML = ''
 })
@@ -206,6 +207,56 @@ test('a list load error shows retry instead of the empty state, and retry loads 
   expect(dayCalls).toBe(2)
   expect(wrapper.find('[data-testid="calendar-error"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="calendar-event-name"]').text()).toBe('Họp sáng')
+  wrapper.unmount()
+})
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a %s first load shows no empty text for the events or the Done list', async (state) => {
+  const never = () => new Promise<never>(() => {})
+  const fail = () => Promise.reject(new Error('Network failure'))
+  onlineManager.setOnline(state !== 'offline')
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockImplementation(state === 'failed' ? fail : never)
+  vi.mocked(challengesApi.getCompletionsInRange).mockImplementation(state === 'failed' ? fail : never)
+  const wrapper = await mountCalendar()
+
+  expect(wrapper.find('[data-testid="calendar-empty"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="calendar-done-empty"]').exists()).toBe(false)
+  const panel = wrapper.get('[data-testid="calendar-day-panel"]')
+  const shown = {
+    pending: ['Đang tải sự kiện…', 'Đang tải challenge đã Done…'],
+    failed: ['Không thể tải sự kiện của ngày này.', 'Không thể tải challenge đã Done của ngày này.'],
+    offline: ['Đang mất mạng. Sự kiện', 'Đang mất mạng. Challenge đã Done'],
+  }
+  for (const text of shown[state]) expect(panel.text()).toContain(text)
+  expect(panel.find('[data-testid="calendar-retry"]').exists()).toBe(state === 'failed')
+  expect(panel.find('[data-testid="calendar-day-done-retry"]').exists()).toBe(state === 'failed')
+  expect(load.mock.calls.length > 0).toBe(state !== 'offline')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1, AC-2: an empty success shows the empty texts, and a failed refetch keeps the rows with a retry', async () => {
+  const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(range([]))
+  const wrapper = await mountCalendar()
+  const find = (testId: string) => wrapper.find(`[data-testid="${testId}"]`)
+  expect(find('calendar-empty').exists()).toBe(true)
+  expect(find('calendar-done-empty').exists()).toBe(true)
+
+  load.mockResolvedValue(range([
+    rangeItem('a', 'Họp sáng', '2026-09-19T09:00', '2026-09-19T10:00', ['2026-09-19'], '2026-09-19T02:00:00Z'),
+  ]))
+  doneRecords = [done('2026-09-19', 'a', 'Đọc sách')]
+  await queryClient.refetchQueries()
+  await flushPromises()
+  load.mockRejectedValue(new Error('Network failure'))
+  vi.mocked(challengesApi.getCompletionsInRange).mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries()
+  await flushPromises()
+
+  expect(find('calendar-event-name').text()).toBe('Họp sáng')
+  expect(find('calendar-done-name').text()).toBe('Đọc sách')
+  expect(find('calendar-error').text()).toContain('Không thể tải lại')
+  expect(find('calendar-day-done-error').text()).toContain('Không thể tải lại')
+  expect(find('calendar-retry').exists()).toBe(true)
+  expect(find('calendar-day-done-retry').exists()).toBe(true)
   wrapper.unmount()
 })
 
