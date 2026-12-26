@@ -348,8 +348,13 @@ const priorVerdict = (prior, extra = {}) => `AI_REVIEW_VERDICT ${JSON.stringify(
 
 test('the review prompt lists the earlier findings and asks for a status of each', () => {
   const base = { storyId: '9.1', sliceId: 'A', slice: { id: 'A' }, diff: 'D', storyText: 'S', commands: [], pending: priorPending }
-  assert.doesNotMatch(buildReviewPrompt(base), /Earlier findings/)
+  // Without open AI findings the prompt says so: a reviewer once listed a Lead finding from a rework receipt (Story 7.16 A).
+  const none = buildReviewPrompt(base)
+  assert.doesNotMatch(none, /Earlier findings/)
+  assert.match(none, /No finding of an earlier AI review of this Story is open\. Return "prior_findings": \[\]/)
+  assert.match(none, /finding of the Lead or the owner .* raise it as a new finding/)
   const prompt = buildReviewPrompt({ ...base, priorFindings: PRIORS })
+  assert.doesNotMatch(prompt, /No finding of an earlier AI review/)
   assert.match(prompt, /Earlier findings/)
   assert.ok(prompt.includes('R1-F-1') && prompt.includes('X: retry drops the draft'))
   assert.match(prompt, /FIXED\|STILL_PRESENT\|NOT_APPLICABLE/)
