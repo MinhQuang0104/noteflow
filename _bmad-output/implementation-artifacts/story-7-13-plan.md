@@ -33,7 +33,7 @@ slices:
       level: HIGH
       flags: [security, concurrency]
     scope:
-      paths: [backend/routes/web.php, backend/tests/Feature/OwnerAuthenticationTest.php, backend/tests/Contract/AuthResponseContractTest.php, frontend/src/api/auth.ts, frontend/src/api/__tests__/auth.spec.ts, frontend/src/stores/auth.ts, frontend/src/stores/__tests__/auth.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, frontend/src/views/LoginView.vue, frontend/src/views/__tests__/login.spec.ts, frontend/src/__tests__/App.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, docs/deployment/edge-security-checklist.md, tests/e2e/routing.spec.ts, tests/e2e/note-autosave.spec.ts]
+      paths: [backend/routes/web.php, backend/tests/Feature/OwnerAuthenticationTest.php, backend/tests/Contract/AuthResponseContractTest.php, frontend/src/api/auth.ts, frontend/src/api/__tests__/auth.spec.ts, frontend/src/stores/auth.ts, frontend/src/stores/__tests__/auth.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, frontend/src/views/LoginView.vue, frontend/src/views/__tests__/login.spec.ts, frontend/src/__tests__/App.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/stores/journalDrafts.ts, frontend/src/stores/__tests__/journalDrafts.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, docs/deployment/edge-security-checklist.md, tests/e2e/routing.spec.ts, tests/e2e/note-autosave.spec.ts, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/components/NoteEditor.vue, frontend/src/views/__tests__/journal.spec.ts, frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts, frontend/src/views/__tests__/notes.spec.ts]
     verification_obligations:
       - powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings
       - vendor/bin/pint --test and composer analyse inside the worktree backend-test container
@@ -45,6 +45,7 @@ slices:
       - login.spec.ts and router.spec.ts prove a deep link with its query survives the login on wide and narrow screens, and that an absolute address, a double slash, a slash with a backslash, a control character, an encoded form, an unknown path and the sign-in page itself all lead to Hôm nay
       - AppShell.spec.ts and App.spec.ts prove the gate link carries the current path, the line about unsaved changes appears only with a retained draft and contains no content, and beforeunload is prevented in that case
       - journalDrafts.spec.ts and noteDrafts.spec.ts prove a save after 419 and after 429 sends again without an edit and with a new command, and after 408 with the same command
+      - journal.spec.ts and notes.spec.ts prove the save button of the journal and the retry button of the note send again after a 419 and a 429 without an edit
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two tabs of one browser whose session ends, a login in the first and then in the second, where the draft of the second tab is saved
 blockers: []
 unresolved_questions: []
@@ -65,3 +66,7 @@ one owner. A failed attempt does not end the session that is already valid.
 
 The server list of five redirect paths stays as the fallback, so the contract does not
 change (Y1-01).
+
+Scope review of 2026-12-26 at 77481bd2: the two editors decide by the kind of the error whether
+a retry button shows (isRetryable in ChallengeJournalEditor, canRetry in NoteEditor), so AC-5
+needs them and their view specs besides the two stores.

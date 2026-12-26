@@ -33,7 +33,7 @@ slices:
       level: MEDIUM
       flags: []
     scope:
-      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/routing.spec.ts]
+      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/stores/noteDrafts.ts, frontend/src/stores/__tests__/noteDrafts.spec.ts, frontend/src/components/AppShell.vue, frontend/src/components/__tests__/AppShell.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, frontend/src/router/index.ts, frontend/src/router/__tests__/router.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/routing.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/__tests__/journal.spec.ts]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -55,3 +55,10 @@ next_action:
 One Lead slice, the second part of package P14 of the audit fix plan. All findings have
 the severity LOW except AR-04 and AR-08. The causes were taken from the audit and checked
 by reading at 1e7027b1; no trial was made.
+
+Scope review of 2026-12-26 at 77481bd2: these texts are below 4.5:1 today. text-slate-400 in
+CalendarMonthGrid, ChallengeJournalEditor, ChallengeWeekHistory, ChallengesView, NotesView and
+TodayView, and text-emerald-600 in NoteEditor and TodayView. Decorative signs may stay.
+Two parts exist since Stories 7.8 and 7.12 and need at most a test: handleCreateSubmit in
+NotesView loads the notebook list again when none is loaded (T-3), and the challenge lists
+have aria-current (T-4).
