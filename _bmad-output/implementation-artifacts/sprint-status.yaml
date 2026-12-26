@@ -96,7 +96,7 @@ development_status:
   7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng: done
   7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang: done
   7-9-hủy-và-back-không-làm-sai-ý-người-dùng: done
-  7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: review
+  7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: done
   7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: review
   7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: review
   7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do: ready-for-dev

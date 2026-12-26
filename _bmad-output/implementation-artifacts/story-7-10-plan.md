@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:7d04aa04a44bf9b33256c39ca95bc39edfea315fb80a0ba1f358594fe460d38d
 sprint_key: 7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -105,10 +105,24 @@ finalization:
   implementation_commit_set_digest: sha256:3f974fde54f1bd526c5d052a1f657a083055721be1d53289ecb5e9201ab58f66
   final_scoped_tree_digest: sha256:b9f972187db94bd380263566ce032dea3809700f70c67086d2ff9ba9843144a2
   prepared_from_head: 41afacd4fcfd76da3f3e71d2084659e502f75b2b
-human_approval: null
-next_action:
-  kind: complete_story
-  target: story
+human_approval:
+  schema_version: 1
+  story_id: "7.10"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-26T04:03:18.639Z"
+  story_normative_digest: "sha256:f42ea099e7c050ead47d7a1a545324d39d74710c7fc8c4252ad83e506dd97776"
+  finalization_receipt_digest: "sha256:95c24f6abddd3e5c274a2df030f1a11607604b246ea5cdc10ec9bb5b8d48dff7"
+  done_gate_summary_digest: "sha256:7bdba645f23b8816a00aeda92ae0c7ede3306098fcf633584d275208147f29ae"
+  scope_paths_digest: "sha256:5f9e9d19ddb4053c0fdfe2b8d23f1bf11f50d4017cfb3fc49f53108b30d3c805"
+  implementation_commit_set_digest: "sha256:3f974fde54f1bd526c5d052a1f657a083055721be1d53289ecb5e9201ab58f66"
+  final_scope_digest: "sha256:b9f972187db94bd380263566ce032dea3809700f70c67086d2ff9ba9843144a2"
+  final_scoped_tree_digest: "sha256:b9f972187db94bd380263566ce032dea3809700f70c67086d2ff9ba9843144a2"
+  approved_review_head: "dd59615bf6aac575d2483cc6ff01a482115ccb49"
+  approved_commit: "dd59615bf6aac575d2483cc6ff01a482115ccb49"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 7.10 execution plan
