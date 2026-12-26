@@ -1,7 +1,7 @@
 ---
 story_id: "7.14"
 title: Tìm thấy từ đứng cạnh dấu câu
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.14: Tìm thấy từ đứng cạnh dấu câu
