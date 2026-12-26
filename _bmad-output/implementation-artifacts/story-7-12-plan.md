@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8, T-9]
     depends_on: []
     executor: lead
@@ -43,10 +43,18 @@ slices:
       - challenges.spec.ts proves the loading, error and not-found texts for a selected ID
       - notes.spec.ts proves a notebook delete leaves the focus on the notebook above also when that notebook has notes, with a cached and with a late list, that a new note still gets the focus, and that a client ID in the location is replaced on the first render
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including in the phone project a move dialog with 20 notebooks whose confirm button is in the viewport, an event form at 740 by 360 whose title and submit button can be scrolled to, and a challenge chosen from a long list whose heading is visible and focused
+    baseline_commit: 3f98a076620268bc9366900bde7d3d0472e05144
+    checkpoint_commit: 6f189ace1b1497c7909b2fb94c06e1de654fbd02
+    subject_digest: sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760
+    changed_paths_sha256: sha256:bba5fd028491ceee57f63112e0ef4721c2566c6d027f1e8e84eae7541c68ffa9
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation.json
+        digest: sha256:ff35ebbf1ca2c23c9519cbe1b404565514e022463a9dcefb9227d90c0f87eb6c
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
