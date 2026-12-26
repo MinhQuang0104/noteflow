@@ -99,6 +99,13 @@ actions once the test lane is needed:
 .\scripts\local.ps1 test-stop
 ```
 
+To check a few specs, for example after a red full run, name them. The run waits in
+the same queue, appears there as `e2e-focused` and never counts as the full suite:
+
+```powershell
+.\scripts\local.ps1 e2e -Spec events.spec.ts,note-search.spec.ts:108
+```
+
 Compose E2E mode is selected with `NOTEFLOW_E2E_MODE=compose` by the wrapper.
 It runs PHP inside `backend-test`, points the Vite preview at port `8001`, and
 does not reuse an unrelated preview or API listener. Native/CI mode remains

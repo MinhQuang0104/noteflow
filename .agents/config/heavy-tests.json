@@ -15,6 +15,7 @@
     },
     "backend": { "cwd": ".", "argv": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/local.ps1", "test"] },
     "e2e": { "cwd": ".", "argv": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/local.ps1", "e2e"] },
+    "e2e-focused": { "cwd": ".", "argv": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/local.ps1", "e2e", "-Spec", "{args}"] },
     "playwright": { "cwd": "tests/e2e", "argv": ["node", "node_modules/@playwright/test/cli.js", "test", "{args}"] }
   }
 }

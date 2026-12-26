@@ -4,7 +4,9 @@ param(
     [ValidateSet('init', 'up', 'stop', 'status', 'logs', 'doctor', 'migrate', 'owner', 'rebuild', 'test', 'e2e', 'test-stop', 'test-down', 'help')]
     [string] $Action = 'help',
 
-    [string] $OwnerEmail
+    [string] $OwnerEmail,
+
+    [string[]] $Spec
 )
 
 $ErrorActionPreference = 'Stop'
@@ -280,6 +282,19 @@ function Enter-RuntimeLock {
     }
 }
 
+# `powershell -File` hands `-Spec a,b` over as one string, a call from a session as an array.
+function Resolve-E2eSpecs([string[]] $Values, [string] $ActionName, [string] $E2eDirectory) {
+    $specs = @($Values | Where-Object { $_ } | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($specs.Count -eq 0) { return }
+    if ($ActionName -ne 'e2e') { Fail '-Spec is only allowed with the e2e action.' }
+    foreach ($item in $specs) {
+        if ($item -notmatch '^([A-Za-z0-9_-]+\.spec\.ts)(:[1-9][0-9]*)?$' -or -not (Test-Path -LiteralPath (Join-Path $E2eDirectory $Matches[1]))) {
+            Fail ("Unknown e2e spec '{0}'; use a file name from tests/e2e such as events.spec.ts or events.spec.ts:42." -f $item)
+        }
+    }
+    return $specs
+}
+
 # One heavy suite at a time on this machine. Outside the queue this re-runs the same action through
 # it and exits with that result; inside, it returns and the action continues.
 function Enter-HeavyTestQueue {
@@ -291,6 +306,12 @@ function Enter-HeavyTestQueue {
     & node $heavyRun inside
     if ($LASTEXITCODE -eq 0) {
         return
+    }
+
+    # A focused run has its own profile, so the queue history never shows it as the full suite.
+    if ($script:E2eSpecs.Count -gt 0) {
+        & node $heavyRun run e2e-focused -- ($script:E2eSpecs -join ',')
+        exit $LASTEXITCODE
     }
 
     $profileName = if ($Action -eq 'test') { 'backend' } else { 'e2e' }
@@ -428,7 +449,13 @@ function Invoke-ComposeE2e {
         $env:DB_USERNAME = 'noteflow'
         $env:DB_PASSWORD = 'compose-managed'
         $env:DB_URL = ''
-        Invoke-NodeTestCommand @('test')
+        if ($script:E2eSpecs.Count -gt 0) {
+            Write-Host ('FOCUSED e2e run, not the full suite: {0}' -f ($script:E2eSpecs -join ', '))
+            Invoke-NodeTestCommand (@('test', '--') + $script:E2eSpecs)
+        }
+        else {
+            Invoke-NodeTestCommand @('test')
+        }
     }
     finally {
         foreach ($name in $names) {
@@ -455,6 +482,7 @@ Dev actions:
 Test actions:
   test       Start the isolated test profile, migrate test DB, and run backend tests.
   e2e        Start the isolated test profile and run Playwright in Compose mode.
+             -Spec a.spec.ts,b.spec.ts:42 runs only those tests; it never counts as the full suite.
              Both wait for their turn in the machine-wide heavy test queue.
   test-stop  Stop only the isolated test services while retaining their volumes.
   test-down  Remove only the calling linked worktree test project and volumes.
@@ -470,6 +498,7 @@ try {
         exit 0
     }
 
+    $script:E2eSpecs = @(Resolve-E2eSpecs $Spec $Action (Join-Path $script:RepoRoot 'tests/e2e'))
     if ($Action -in @('test', 'e2e')) {
         Enter-HeavyTestQueue
     }
