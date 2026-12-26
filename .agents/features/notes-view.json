@@ -33,6 +33,6 @@
     "tests/e2e/note-autosave.spec.ts": "1fc859ca4775f1e27cf38630a517a2a11b703a92",
     "frontend/src/components/NoteSearchOverlay.vue": "e540e95e190ee6994a96aa7b7632b9d407746248",
     "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts": "cf9aa64b2527975cee8f4badd206d18125e7efde",
-    "tests/e2e/note-search.spec.ts": "3b716a32b2535717e70519a864db6d573ed550b7"
+    "tests/e2e/note-search.spec.ts": "b603315b12fae0d536c30235f63f50d42940dff2"
   }
 }
