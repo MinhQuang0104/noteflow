@@ -1,7 +1,7 @@
 ---
 story_id: "7.8"
 title: Thấy thay đổi của thiết bị khác mà không tải lại trang
-status: review
+status: done
 ---
 
 # Story 7.8: Thấy thay đổi của thiết bị khác mà không tải lại trang
@@ -131,4 +131,5 @@ As a chủ tài khoản, I want ghi chú, cuốn vở, sự kiện và challenge
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->

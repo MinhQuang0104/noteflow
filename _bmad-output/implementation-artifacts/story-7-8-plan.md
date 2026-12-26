@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:a7338127aad0254bc9f6f64ca1bdab7359ab1bf20f318340b838baf8c171e3d6
 sprint_key: 7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -133,9 +133,7 @@ human_approval:
   approved_commit: "5a7ddc437cb05bb806f377f9823f6996312bb5a7"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 7.8 execution plan
