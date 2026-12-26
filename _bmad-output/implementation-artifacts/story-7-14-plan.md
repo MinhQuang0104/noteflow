@@ -25,7 +25,7 @@ risk:
   flags: [migration]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -50,11 +50,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-7-14/A-implementation.json
         digest: sha256:aec1a175079f140b0146ef760ebf2240f45fa587d1cb89f55597e5436a7f005f
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json
+        digest: sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-14/A-review.json
+        digest: sha256:4be3bb6f0ea92ba6fe93d0005ed521e89647129d80988d4e87ade6d68b16045b
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the MEDIUM slice, 5 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: db710168995c446b86e1c40f498587c0ea61a5c5
+      risk_context_digest: sha256:3c96278dd52e35fb3a3a340c6787db34340c3b364037030c6f645466cddc429c
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: finalize_story
+  target: story
 ---
 
 # Story 7.14 execution plan
