@@ -1,7 +1,7 @@
 ---
 story_id: "7.9"
 title: Hủy và Back không làm sai ý người dùng
-status: review
+status: done
 ---
 
 # Story 7.9: Hủy và Back không làm sai ý người dùng
@@ -135,4 +135,5 @@ As a chủ tài khoản, I want nút Hủy, phím Esc và nút Back dừng đún
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
