@@ -3246,6 +3246,363 @@ describe('useNoteDraftsStore', () => {
     })
   })
 
+  describe('Story 7.16: a delete with a lost answer', () => {
+    const lost = () => new TypeError('Failed to fetch')
+    const deletion: NoteDeletionResult = { deleted_note_id: 'note-a', notebook_id: NOTEBOOK, account_revision: 13, data_epoch: 4 }
+    let queryClient: QueryClient
+
+    beforeEach(() => {
+      queryClient = new QueryClient()
+      drafts.setQueryClient(queryClient)
+      queryClient.setQueryData<NoteListResult>(['notes', NOTEBOOK], { notes: [note('note-a', 'A', 'original', 5)] })
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+    })
+
+    const listed = () => queryClient.getQueryData<NoteListResult>(['notes', NOTEBOOK])!.notes.map((n) => n.id)
+
+    it.each([
+      ['a lost answer', lost],
+      ['a server error', () => new notesApi.NoteApiError('Server Error', 500)],
+      ['a timeout', () => new notesApi.NoteApiError('Request Timeout', 408)],
+    ])('reports %s as unknown, repeats the identical command and removes the note on its acknowledgement', async (_label, error) => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(error()).mockResolvedValueOnce(deletion)
+
+      const first = await drafts.deleteNote('note-a')
+      expect(first).toMatchObject({ ok: false, reason: 'unknown', outcomeUnknown: true })
+      expect(first.ok ? '' : first.message).toContain('Chưa xác định được ghi chú đã bị xóa hay chưa')
+      expect(first.ok ? '' : first.message).not.toContain('giữ nguyên')
+      expect(listed()).toEqual(['note-a'])
+
+      expect(await drafts.deleteNote('note-a')).toEqual({ ok: true, deletedNoteId: 'note-a', notebookId: NOTEBOOK })
+      expect(remove).toHaveBeenCalledTimes(2)
+      expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(listed()).toEqual([])
+    })
+
+    it('takes a 404 of the repeated command as deleted', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(new notesApi.NoteApiError('Note not found', 404))
+      await drafts.deleteNote('note-a')
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: true, deletedNoteId: 'note-a' })
+      expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+      expect(listed()).toEqual([])
+    })
+
+    it('stays unknown and keeps the command when the repeat is refused for now', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(new notesApi.NoteApiError('Too Many Attempts.', 429))
+        .mockResolvedValueOnce(deletion)
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, outcomeUnknown: true, message: expect.stringContaining('Quá nhiều yêu cầu') })
+      vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: false, outcomeUnknown: true, message: expect.stringContaining('Không có mạng.') })
+
+      expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+      expect(remove).toHaveBeenCalledTimes(3)
+      expect(remove.mock.calls[2]).toEqual(remove.mock.calls[0])
+    })
+
+    it('ends the command when the repeat is refused as a conflict', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(versionConflict(note('note-a', 'A', 'theirs', 7)))
+        .mockRejectedValueOnce(lost())
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'conflict' })
+      expect(refused).not.toHaveProperty('outcomeUnknown')
+      await drafts.deleteNote('note-a')
+      expect(remove.mock.calls[2]![1].command_id).not.toBe(remove.mock.calls[0]![1].command_id)
+    })
+
+    it('sends a new command once a later save proved that the note still exists', async () => {
+      vi.spyOn(notesApi, 'updateNote').mockResolvedValue(mutation(note('note-a', 'A', 'typed', 6)))
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost()).mockResolvedValueOnce(deletion)
+      drafts.editDraft('note-a', { body: 'typed' })
+      await drafts.deleteNote('note-a')
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+
+      expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+      expect(remove.mock.calls[1]![1]).toMatchObject({ base_content_version: 6 })
+      expect(remove.mock.calls[1]![1].command_id).not.toBe(remove.mock.calls[0]![1].command_id)
+    })
+
+    it('removes the note when a save in between found it deleted', async () => {
+      vi.spyOn(notesApi, 'updateNote').mockRejectedValue(new notesApi.NoteApiError('Note not found', 404))
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost())
+      drafts.editDraft('note-a', { body: 'typed' })
+      await drafts.deleteNote('note-a')
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      await settle()
+      expect(drafts.getDraft('note-a')?.status).toBe('remote_deleted')
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: true, deletedNoteId: 'note-a' })
+      expect(remove).toHaveBeenCalledOnce()
+      expect(drafts.getDraft('note-a')).toBeUndefined()
+    })
+
+    const staleEpoch = () => new notesApi.NoteApiError('Epoch', 409, { message: 'Epoch', code: 'stale_data_epoch' })
+
+    it('stays unknown when the repeat is refused with stale_data_epoch, and sends nothing into the new epoch', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost()).mockRejectedValueOnce(staleEpoch())
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      const message = refused.ok ? '' : refused.message
+      expect(message).toContain('Chưa xác định được ghi chú đã bị xóa hay chưa')
+      expect(message).toContain('Hãy tải lại')
+      expect(message).not.toContain('giữ nguyên')
+      expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+
+      account.context = { ...account.context!, data_epoch: 5 }
+      const held = await drafts.deleteNote('note-a')
+      expect(held).toMatchObject({ ok: false, outcomeUnknown: true })
+      expect(remove).toHaveBeenCalledTimes(2)
+    })
+
+    it('stays unknown when the data epoch changes while the repeat waits for its refusal', async () => {
+      vi.spyOn(notesApi, 'deleteNote')
+        .mockRejectedValueOnce(lost())
+        .mockImplementationOnce(async () => {
+          account.context = { ...account.context!, data_epoch: 5 }
+          throw staleEpoch()
+        })
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      expect(refused.ok ? '' : refused.message).not.toContain('giữ nguyên')
+    })
+
+    it('stays unknown when the preflight of the repeat finds a new data epoch', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost())
+      await drafts.deleteNote('note-a')
+      vi.mocked(sync.reconcileBeforeWrite).mockImplementationOnce(async () => {
+        account.context = { ...account.context!, data_epoch: 5 }
+        await settle()
+        return { allowed: true }
+      })
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      expect(refused.ok ? '' : refused.message).not.toContain('giữ nguyên')
+      expect(remove).toHaveBeenCalledOnce()
+    })
+
+    it('never sends the command into another data epoch', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(lost())
+      await drafts.deleteNote('note-a')
+      account.context = { ...account.context!, data_epoch: 5 }
+
+      expect(await drafts.deleteNote('note-a')).toMatchObject({ ok: false, reason: 'stale_context' })
+      expect(remove).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('Story 7.16: a move with a lost answer', () => {
+    const TARGET = 'notebook-2'
+    const OTHER = 'notebook-3'
+    const UNKNOWN = 'Chưa xác định được ghi chú đã được chuyển hay chưa.'
+    const lost = () => new TypeError('Failed to fetch')
+    const refusal = (status: number, code?: string) =>
+      new notesApi.NoteApiError('Refused by server', status, code ? { message: 'Refused', code } as never : undefined)
+    const at = (notebookId: string, rowVersion: number, membershipVersion: number) =>
+      note('note-a', 'A', 'original', rowVersion, notebookId, 5, membershipVersion)
+
+    beforeEach(() => {
+      drafts.setQueryClient(new QueryClient())
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+    })
+
+    it('stays unknown through every refusal that does not settle it, then repeats the identical command', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(lost())
+      expect(await drafts.moveNote('note-a', TARGET)).toMatchObject({ ok: false, outcomeUnknown: true })
+
+      vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+      expect(await drafts.moveNote('note-a', TARGET)).toEqual({
+        ok: false, reason: 'blocked', outcomeUnknown: true, message: `${UNKNOWN} Không có mạng.`,
+      })
+      for (const [error, reason] of [
+        [refusal(429), 'Quá nhiều yêu cầu'],
+        [refusal(401), 'Hãy đăng nhập lại'],
+        [refusal(419), 'Phiên bảo mật'],
+        [refusal(423), 'tạm khóa ghi'],
+        [refusal(409, 'stale_data_epoch'), 'Hãy tải lại'],
+      ] as const) {
+        move.mockRejectedValueOnce(error)
+        const refused = await drafts.moveNote('note-a', TARGET)
+        expect(refused).toMatchObject({ ok: false, outcomeUnknown: true })
+        const message = refused.ok ? '' : refused.message
+        expect(message.startsWith(UNKNOWN)).toBe(true)
+        expect(message).toContain(reason)
+        expect(message).not.toContain('giữ nguyên')
+      }
+
+      move.mockResolvedValueOnce(mutation(at(TARGET, 6, 2)))
+      expect((await drafts.moveNote('note-a', TARGET)).ok).toBe(true)
+      expect(new Set(move.mock.calls.map((call) => JSON.stringify(call))).size).toBe(1)
+      expect(drafts.getDraft('note-a')?.notebookId).toBe(TARGET)
+    })
+
+    it('repeats the lost move first when the owner picks another notebook, then moves the note on', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote')
+        .mockRejectedValueOnce(lost())
+        .mockResolvedValueOnce(mutation(at(TARGET, 6, 2)))
+        .mockResolvedValueOnce(mutation(at(OTHER, 7, 3)))
+      await drafts.moveNote('note-a', TARGET)
+
+      expect(await drafts.moveNote('note-a', OTHER)).toMatchObject({ ok: true, note: { notebook_id: OTHER } })
+      expect(move.mock.calls[1]).toEqual(move.mock.calls[0])
+      expect(move.mock.calls[2]![1]).toMatchObject({ notebook_id: OTHER, base_membership_version: 2 })
+      expect(move.mock.calls[2]![1].command_id).not.toBe(move.mock.calls[0]![1].command_id)
+      expect(drafts.getDraft('note-a')?.notebookId).toBe(OTHER)
+    })
+
+    it('says that the first move was applied when the move to another notebook is then refused', async () => {
+      vi.spyOn(notesApi, 'moveNote')
+        .mockRejectedValueOnce(lost())
+        .mockResolvedValueOnce(mutation(at(TARGET, 6, 2)))
+        .mockRejectedValueOnce(refusal(429))
+      await drafts.moveNote('note-a', TARGET)
+
+      const refused = await drafts.moveNote('note-a', OTHER)
+      expect(refused).toMatchObject({ ok: false, earlierMoveApplied: true })
+      expect(refused).not.toHaveProperty('outcomeUnknown')
+      expect(refused.ok ? '' : refused.message).toContain('Quá nhiều yêu cầu')
+      expect(drafts.getDraft('note-a')?.notebookId).toBe(TARGET)
+    })
+
+    it('goes on to the chosen notebook when the first target is gone', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(refusal(404))
+        .mockResolvedValueOnce(mutation(at(OTHER, 6, 2)))
+      await drafts.moveNote('note-a', TARGET)
+
+      expect((await drafts.moveNote('note-a', OTHER)).ok).toBe(true)
+      expect(move.mock.calls[2]![1]).toMatchObject({ notebook_id: OTHER, base_membership_version: 1 })
+    })
+
+    it('ends the command when the repeat is refused as a conflict', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote')
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(versionConflict(at(OTHER, 6, 2)))
+        .mockRejectedValueOnce(refusal(429))
+      await drafts.moveNote('note-a', TARGET)
+
+      const conflict = await drafts.moveNote('note-a', TARGET)
+      expect(conflict).toMatchObject({ ok: false, reason: 'conflict' })
+      expect(conflict).not.toHaveProperty('outcomeUnknown')
+      expect(await drafts.moveNote('note-a', TARGET)).not.toHaveProperty('outcomeUnknown')
+      expect(move.mock.calls[2]![1].command_id).not.toBe(move.mock.calls[0]![1].command_id)
+    })
+
+    it('drops the command once a newer membership of the note is known', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(lost()).mockResolvedValueOnce(mutation(at(OTHER, 7, 3)))
+      await drafts.moveNote('note-a', TARGET)
+      drafts.hydrate(at(TARGET, 6, 2))
+
+      vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+      expect(await drafts.moveNote('note-a', OTHER)).not.toHaveProperty('outcomeUnknown')
+      expect((await drafts.moveNote('note-a', OTHER)).ok).toBe(true)
+      expect(move).toHaveBeenCalledTimes(2)
+      expect(move.mock.calls[1]![1]).toMatchObject({ notebook_id: OTHER, base_membership_version: 2 })
+    })
+
+    it('never sends the command into another data epoch and still calls it unknown', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(lost())
+      await drafts.moveNote('note-a', TARGET)
+      vi.mocked(sync.reconcileBeforeWrite).mockImplementationOnce(async () => {
+        account.context = { ...account.context!, data_epoch: 5 }
+        return { allowed: true }
+      })
+      expect(await drafts.moveNote('note-a', TARGET)).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      expect(move).toHaveBeenCalledOnce()
+    })
+
+    it.each(['move', 'delete'] as const)('a lost %s stays unknown when the restore drops the draft during the retry', async (kind) => {
+      vi.spyOn(notesApi, 'moveNote').mockRejectedValue(lost())
+      vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(lost())
+      const run = () => kind === 'move' ? drafts.moveNote('note-a', TARGET) : drafts.deleteNote('note-a')
+      await run()
+      const release = deferred<{ allowed: boolean }>()
+      vi.mocked(sync.reconcileBeforeWrite).mockReturnValueOnce(release.promise)
+      const retry = run()
+      await settle()
+      drafts.reset('logout')
+      release.resolve({ allowed: true })
+
+      expect(await retry).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+    })
+
+    it('a delete settles the lost move first and carries the version it returned', async () => {
+      const move = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(lost()).mockResolvedValueOnce(mutation(at(TARGET, 6, 2)))
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+        .mockResolvedValueOnce({ deleted_note_id: 'note-a', notebook_id: TARGET, account_revision: 13, data_epoch: 4 })
+      await drafts.moveNote('note-a', TARGET)
+
+      expect((await drafts.deleteNote('note-a')).ok).toBe(true)
+      expect(move.mock.calls[1]).toEqual(move.mock.calls[0])
+      expect(remove.mock.calls[0]![1]).toMatchObject({ base_membership_version: 2 })
+    })
+
+    it('a delete is not sent while the move stays unknown', async () => {
+      vi.spyOn(notesApi, 'moveNote').mockRejectedValue(lost())
+      const remove = vi.spyOn(notesApi, 'deleteNote')
+      await drafts.moveNote('note-a', TARGET)
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'unknown', message: expect.stringContaining(UNKNOWN) })
+      expect(refused).not.toHaveProperty('outcomeUnknown')
+      expect(remove).not.toHaveBeenCalled()
+      expect(drafts.getDraft('note-a')).toBeDefined()
+    })
+  })
+
+  describe('Story 7.16: texts of a refused save, move or delete', () => {
+    it.each([
+      [404, 'không còn tồn tại'],
+      [400, 'không được chấp nhận'],
+      [423, 'tạm khóa ghi'],
+      [429, 'Quá nhiều yêu cầu'],
+    ])('a move refused with %i shows no server text', async (status, reason) => {
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      vi.spyOn(notesApi, 'moveNote').mockRejectedValue(new notesApi.NoteApiError('Refused by server', status))
+      const outcome = await drafts.moveNote('note-a', 'notebook-2')
+      const message = outcome.ok ? '' : outcome.message
+      expect(message).toContain(reason)
+      expect(message).not.toContain('Refused')
+    })
+
+    it.each([
+      [400, undefined, 'không được chấp nhận'],
+      [423, undefined, 'tạm khóa ghi'],
+      [422, { title: ['The title field must be a string.'] }, 'Tiêu đề không hợp lệ.'],
+      [422, { title: ['Tiêu đề tối đa 255 ký tự.'] }, 'Tiêu đề tối đa 255 ký tự.'],
+      [422, { command_id: ['The command_id field is required.'] }, 'không hợp lệ'],
+    ])('a save refused with %i shows a Vietnamese reason', async (status, errors, reason) => {
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      vi.spyOn(notesApi, 'updateNote').mockRejectedValue(new notesApi.NoteApiError(
+        'Refused by server', status, undefined, errors ? { message: 'Validation failed', errors } : undefined,
+      ))
+      drafts.editDraft('note-a', { body: 'typed' })
+      await drafts.save('note-a')
+      const message = drafts.getDraft('note-a')?.error?.message
+      expect(message).toContain(reason)
+      expect(message).not.toMatch(/Refused|Validation|The /)
+    })
+  })
+
   describe('Story 7.6: a delete after a save with a lost answer', () => {
     const lost = () => new TypeError('Failed to fetch')
     const deletion: NoteDeletionResult = { deleted_note_id: 'note-a', notebook_id: NOTEBOOK, account_revision: 13, data_epoch: 4 }

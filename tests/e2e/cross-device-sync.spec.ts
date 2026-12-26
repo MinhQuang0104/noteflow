@@ -230,7 +230,7 @@ test.describe('Story 1.4 — Cross-Device Synchronization with PostgreSQL', () =
 
       // Error message indicates write is locked
       await expect(
-        page.locator('[role="alert"]').filter({ hasText: 'locked_for_import' }).first(),
+        page.locator('[role="alert"]').filter({ hasText: 'tạm khóa ghi' }).first(),
       ).toBeVisible()
     } finally {
       setTestAccountWriteState('open')

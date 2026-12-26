@@ -1,7 +1,7 @@
 ---
 story_id: "7.16"
 title: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.16: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
@@ -66,3 +66,79 @@ As a chủ tài khoản, I want mọi lỗi được báo bằng tiếng Việt 
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-6--versioned-idempotent-mutations-adopted
 - ux: docs/ux/ux-spec.md#11-error-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-16/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json (sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** một thao tác ghi thất bại vì mạng, phiên, giới hạn hoặc lỗi server **When** client báo lỗi **Then** câu báo bằng tiếng Việt nói lý do và việc cần làm, không hiện câu tiếng Anh hay mã kỹ thuật.
+- Evidenced behavior: **Given** yêu cầu xóa sự kiện hoặc ghi chú mất phản hồi **When** client báo kết quả **Then** client nói chưa xác định được kết quả, và lần thử lại gửi đúng yêu cầu cũ.
+- Evidenced behavior: **Given** yêu cầu tạo sự kiện hoặc cuốn vở mất phản hồi **When** người dùng gửi lại, có hoặc không sửa nội dung **Then** chỉ có một sự kiện hoặc cuốn vở được tạo.
+- Evidenced behavior: **Given** lựa chọn xung đột ghi chú bị từ chối vì quá dài hoặc chưa rõ kết quả **When** dialog hiện lỗi **Then** dialog nói đúng lý do và ở lại cho người dùng đọc.
+- Evidenced behavior: **Given** mục tiêu chờ đã có hiệu lực trước khi người dùng bấm hủy **When** server xác nhận **Then** client hiện mục tiêu mới và nói mục tiêu đã có hiệu lực.
+- Evidenced behavior: **Given** challenge được lưu trữ trước khi streak bắt đầu tính **When** người dùng xem chi tiết **Then** không có dòng nói streak bắt đầu vào một ngày sau ngày lưu trữ.
+
+### File List
+
+- frontend/src/api/__tests__/errorMessage.spec.ts
+- frontend/src/api/errorMessage.ts
+- frontend/src/components/ChallengeArchiveDialog.vue
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/ChallengeTargetEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/EventDeleteDialog.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/NoteConflictDialog.vue
+- frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/EventDeleteDialog.spec.ts
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/stores/__tests__/completionConflicts.spec.ts
+- frontend/src/stores/__tests__/journalDrafts.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/completionConflicts.ts
+- frontend/src/stores/journalDrafts.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/cross-device-sync.spec.ts
+- tests/e2e/events.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

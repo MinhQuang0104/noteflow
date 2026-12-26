@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.16",
+  "slice_id": "A",
+  "attempt_id": 3,
+  "previous_attempt_id": 2,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "65cb919e5839e497115e4b5d9d0d4ee9969244fd",
+  "checkpoint_commit": "911d59469a328820ba97041ac34048cf31bbde2c",
+  "implementation_receipt_digest": "sha256:eb3036478af0d41cccb5970393ba4f656a65a5cfd3841bede5c2e6263a475a91",
+  "rework_paths": [
+    "tests/e2e/cross-device-sync.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": false
+  },
+  "findings": [
+    {
+      "id": "L-A-2",
+      "class": "VALID",
+      "summary": "ChallengeArchiveDialog reports an unknown archive outcome as not done (raised by the AI review of attempt 2, confirmed by the Lead in the code). After a lost answer pendingCommand is kept, but a retry that is refused by the write fence, the preflight (for example still offline) or the epoch check shows 'Challenge chưa được lưu trữ. ...' although the first command may have been applied. A 401, 419 or 429 on the retry also clears pendingCommand through isRefusal, so the unknown state is lost and the next try sends a new command. This breaks the Story invariant that an unknown outcome is never reported as done or as not done. Fix: while an earlier try is unknown, say that the outcome is unknown and give the reason of the refusal, and keep the command unless the refusal settles the earlier try (settlesEarlierTry); the first try without an unknown outcome keeps its present texts and behaviour. Write the tests first: a lost answer followed by a refused preflight, by a held write fence, by an epoch change and by a 429, each showing the unknown text, and the next allowed retry in the same epoch sending the identical command.",
+      "paths": [
+        "frontend/src/components/ChallengeArchiveDialog.vue",
+        "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts"
+      ]
+    },
+    {
+      "id": "L-A-3",
+      "class": "VALID",
+      "summary": "settlesEarlierTry treats 409 stale_data_epoch as settling an earlier try (raised by the AI review of attempt 2, confirmed by the Lead in the code). Its comment says the server replays an applied command first, but DeleteEventUseCase, DeleteNoteUseCase, CreateEventUseCase and CreateNotebookUseCase check data_epoch before they read the command ledger. If a restore completes between the preflight and the repeat, the client drops the unknown command and says 'Sự kiện chưa bị xóa và được giữ nguyên', 'Ghi chú chưa bị xóa' or 'Chưa lưu được sự kiện', although the first try may have been applied. Fix: exclude stale_data_epoch from settlesEarlierTry and correct its comment; the callers then keep the unknown text with the reason, tell the user to reload, and never send the command or a new one into another epoch from that state. Check every caller: EventDeleteDialog, EventFormDialog, noteDrafts and NotesView. Write the tests first: in the helper spec and, for each caller, a lost answer followed by a stale_data_epoch refusal. Then run the frontend unit suite and the full e2e suite (scripts/local.ps1 e2e) before the checkpoint and confirm 0 failed.",
+      "paths": [
+        "frontend/src/api/errorMessage.ts",
+        "frontend/src/api/__tests__/errorMessage.spec.ts",
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:b3cde1ec5cfeca707abf9becd0f5198ea272fcdc495fd08d84a688fc807242e1"
+}

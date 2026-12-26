@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -370,7 +370,7 @@ test('a server notebook_is_default or notebook_not_empty rejection is shown at t
 
   // Server error is shown at the action
   const errorEl = wrapper.get(`[data-testid="delete-error-${regularNotebook.id}"]`)
-  expect(errorEl.text()).toContain('Cuốn vở vẫn còn ghi chú trên máy chủ.')
+  expect(errorEl.text()).toContain('Không thể xóa cuốn vở còn chứa ghi chú.')
 
   // Mock server returning notebook_is_default rejection
   vi.spyOn(notebooksApi, 'deleteNotebook').mockRejectedValueOnce(
@@ -384,7 +384,7 @@ test('a server notebook_is_default or notebook_not_empty rejection is shown at t
   await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
   await flushPromises()
 
-  expect(wrapper.get(`[data-testid="delete-error-${regularNotebook.id}"]`).text()).toContain('Cuốn vở mặc định không thể xóa.')
+  expect(wrapper.get(`[data-testid="delete-error-${regularNotebook.id}"]`).text()).toContain('Không thể xóa cuốn vở mặc định.')
 })
 
 test('the confirm dialog focuses Hủy', async () => {
@@ -1776,7 +1776,8 @@ test('a failed or stale move keeps the note in its notebook with its draft and s
 
   expect(moveSpy).toHaveBeenCalledTimes(1)
   expect(view.find('note-move-dialog').exists()).toBe(true)
-  expect(view.find('note-move-error').text()).toContain('Ghi chú chưa được chuyển')
+  expect(view.find('note-move-error').text()).toContain('Chưa xác định được ghi chú đã được chuyển hay chưa')
+  expect(view.find('note-move-error').text()).not.toContain('Ghi chú chưa được chuyển')
   expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Ghi chú nhanh')
   expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
   expect(view.body().value).toBe('Bản nháp chưa lưu')
@@ -1795,6 +1796,103 @@ test('a failed or stale move keeps the note in its notebook with its draft and s
   expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Ghi chú nhanh')
   expect(view.body().value).toBe('Bản nháp chưa lưu')
 
+  view.wrapper.unmount()
+})
+
+test.each([
+  ['a refused preflight', null, 'Không có mạng.'],
+  ['a 429', () => new notesApi.NoteApiError('Too Many Attempts.', 429), 'Quá nhiều yêu cầu'],
+  ['stale_data_epoch', () => new notesApi.NoteApiError('Epoch', 409, { message: 'Epoch', code: 'stale_data_epoch' }), 'Hãy tải lại'],
+] as const)('Story 7.16: a lost move followed by %s is still shown as unknown, and the retry repeats it', async (_label, error, reason) => {
+  const moved: Note = { ...noteA, notebook_id: regularNotebook.id, row_version: 2, membership_version: 2 }
+  const moveSpy = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const view = await setupManage()
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  if (error) moveSpy.mockRejectedValueOnce(error())
+  else vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValueOnce({ allowed: false, reason })
+  await view.click('note-move-confirm')
+  const text = view.find('note-move-error').text()
+  expect(text).toContain('Chưa xác định được ghi chú đã được chuyển hay chưa')
+  expect(text).toContain(reason)
+  expect(text).not.toContain('Ghi chú chưa được chuyển')
+
+  moveSpy.mockResolvedValueOnce({ note: moved, account_revision: 2, data_epoch: 1 })
+  await view.click('note-move-confirm')
+  expect(moveSpy.mock.calls[moveSpy.mock.calls.length - 1]).toEqual(moveSpy.mock.calls[0])
+  expect(view.find('note-move-dialog').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+const thirdNotebook: Notebook = { ...regularNotebook, id: 'nb-third', name: 'Dự án Beta' }
+
+/** The server holds a third notebook and lists note A wherever `home()` says that it is. */
+async function serveThirdNotebook(home: () => Note) {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, thirdNotebook] })
+  vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async (notebookId) => ({
+    notes: [home(), noteB].filter((item) => item.notebook_id === notebookId),
+  }))
+  await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+  await flushPromises()
+}
+
+test('Story 7.16: a lost move followed by a move to another notebook ends in the chosen notebook', async () => {
+  const third = thirdNotebook
+  const inNotebook = (id: string, version: number): Note =>
+    ({ ...noteA, notebook_id: id, row_version: version, membership_version: version })
+  let home = noteA
+  const applied = (moved: Note) => async () => {
+    home = moved
+    return { note: moved, account_revision: moved.row_version, data_epoch: 1 }
+  }
+  const moveSpy = vi.spyOn(notesApi, 'moveNote')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockImplementationOnce(applied(inNotebook(regularNotebook.id, 2)))
+    .mockImplementationOnce(applied(inNotebook(third.id, 3)))
+  const view = await setupManage()
+  await serveThirdNotebook(() => home)
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+  await view.wrapper.get(`[data-testid="note-move-option-${third.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(moveSpy.mock.calls[1]).toEqual(moveSpy.mock.calls[0])
+  expect(moveSpy.mock.calls[2]![1]).toMatchObject({ notebook_id: third.id, base_membership_version: 2 })
+  expect(useNoteDraftsStore().getDraft(noteA.id)?.notebookId).toBe(third.id)
+  view.wrapper.unmount()
+})
+
+test('Story 7.16: when only the earlier lost move was applied, the dialog names that and not the old notebook', async () => {
+  const third = thirdNotebook
+  const moved: Note = { ...noteA, notebook_id: regularNotebook.id, row_version: 2, membership_version: 2 }
+  let home = noteA
+  vi.spyOn(notesApi, 'moveNote')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockImplementationOnce(async () => {
+      home = moved
+      return { note: moved, account_revision: 2, data_epoch: 1 }
+    })
+    .mockRejectedValueOnce(new notesApi.NoteApiError('Changed', 409, {
+      message: 'Changed', code: 'version_conflict', resource_id: noteA.id, current_version: 3,
+      current_snapshot: { ...moved, row_version: 3, membership_version: 3 },
+    }))
+  const view = await setupManage()
+  await serveThirdNotebook(() => home)
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+  await view.wrapper.get(`[data-testid="note-move-option-${third.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  const text = view.find('note-move-error').text()
+  expect(text).toContain('Lần chuyển trước đã được ghi nhận')
+  expect(text).not.toContain('vẫn ở cuốn vở cũ')
+  // The view follows the note to the notebook the earlier move brought it to.
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(view.title().value).toBe('Ghi chú A')
   view.wrapper.unmount()
 })
 
@@ -1864,11 +1962,217 @@ test('cancelling a delete changes nothing and a failed delete keeps the note, it
   await view.openAction('note-menu-delete')
   await view.click('note-delete-confirm')
   expect(deleteSpy).toHaveBeenCalledTimes(1)
-  expect(view.find('note-delete-error').text()).toContain('Ghi chú chưa bị xóa')
+  expect(view.find('note-delete-error').text()).toContain('Chưa xác định được ghi chú đã bị xóa hay chưa')
+  expect(view.find('note-delete-error').text()).not.toContain('Ghi chú chưa bị xóa')
   expect(view.find(`note-row-${noteA.id}`).exists()).toBe(true)
   expect(view.title().value).toBe('Ghi chú A')
   expect(view.body().value).toBe('Bản nháp giữ lại')
 
+  view.wrapper.unmount()
+})
+
+test('Story 7.16 AC-2: a repeated note delete that finds the note gone removes it like an acknowledged one', async () => {
+  const deleteSpy = vi.spyOn(notesApi, 'deleteNote')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new notesApi.NoteApiError('Note not found', 404))
+  const view = await setupManage()
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-confirm')
+  expect(view.find('note-delete-dialog').exists()).toBe(true)
+
+  await view.click('note-delete-confirm')
+  expect(deleteSpy.mock.calls[1]).toEqual(deleteSpy.mock.calls[0])
+  expect(view.find('note-delete-dialog').exists()).toBe(false)
+  expect(view.title().value).toBe('Ghi chú B')
+
+  view.wrapper.unmount()
+})
+
+test('Story 7.16 AC-1: a refused note delete says that the note was not deleted, with a Vietnamese reason', async () => {
+  vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(new notesApi.NoteApiError('Too Many Attempts.', 429))
+  const view = await setupManage()
+  await view.openAction('note-menu-delete')
+  await view.click('note-delete-confirm')
+
+  const text = view.find('note-delete-error').text()
+  expect(text).toContain('Ghi chú chưa bị xóa')
+  expect(text).toContain('Quá nhiều yêu cầu')
+  expect(text).not.toContain('Too Many')
+  view.wrapper.unmount()
+})
+
+describe('Story 7.16: notebook create with a lost answer', () => {
+  const created = (name: string, rowVersion = 1): Notebook => ({ ...regularNotebook, id: 'nb-new', name, row_version: rowVersion })
+  const answer = (notebook: Notebook): notebooksApi.NotebookMutationResult => ({ notebook, account_revision: 2, data_epoch: 1 })
+
+  async function setupCreate(name: string) {
+    vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+    const view = await mountWorkspace()
+    const find = (testId: string) => view.wrapper.find(`[data-testid="${testId}"]`)
+    const type = (value: string) => view.wrapper.get('[data-testid="create-notebook-name-input"]').setValue(value)
+    const submit = async () => {
+      await view.wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+      await flushPromises()
+    }
+    await view.click('create-notebook-button')
+    await type(name)
+    return { ...view, find, type, submit }
+  }
+
+  test.each([
+    ['a lost answer', () => new TypeError('Failed to fetch')],
+    ['a server error', () => new NotebookApiError('Server Error', 500)],
+  ])('AC-3: after %s the same name repeats the identical command, also from a form opened again', async (_label, error) => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(error())
+      .mockRejectedValueOnce(error())
+      .mockResolvedValueOnce(answer(created('Vở mới')))
+    const view = await setupCreate('Vở mới')
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    await view.submit()
+    expect(view.find('create-notebook-error').text()).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notebooks'] })
+    await view.submit()
+    await view.click('create-notebook-cancel')
+    await view.click('create-notebook-button')
+    await view.type(' Vở mới ')
+    await view.submit()
+
+    expect(create).toHaveBeenCalledTimes(3)
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+    expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+    expect(view.find('create-notebook-form').exists()).toBe(false)
+    view.wrapper.unmount()
+  })
+
+  test('AC-3: a name edited after the lost answer renames the one notebook the first command created', async () => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(answer(created('Vở mới')))
+    const rename = vi.spyOn(notebooksApi, 'renameNotebook').mockResolvedValue(answer(created('Vở đã sửa', 2)))
+    const view = await setupCreate('Vở mới')
+    await view.submit()
+    await view.type('Vở đã sửa')
+    await view.submit()
+
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+    expect(rename).toHaveBeenCalledExactlyOnceWith('nb-new', expect.objectContaining({ base_version: 1, name: 'Vở đã sửa', data_epoch: 1 }))
+    expect(view.find('notebook-name-nb-new').text()).toBe('Vở đã sửa')
+    expect(view.find('create-notebook-form').exists()).toBe(false)
+    view.wrapper.unmount()
+  })
+
+  test('AC-3: a refused rename after the repeat keeps the typed name in the rename form of the created notebook', async () => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(answer(created('Vở mới')))
+    vi.spyOn(notebooksApi, 'renameNotebook').mockRejectedValue(new NotebookApiError('Too Many Attempts.', 429))
+    const view = await setupCreate('Vở mới')
+    await view.submit()
+    await view.type('Vở đã sửa')
+    await view.submit()
+
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(view.find('create-notebook-form').exists()).toBe(false)
+    expect((view.find('rename-notebook-name-input-nb-new').element as HTMLInputElement).value).toBe('Vở đã sửa')
+    expect(view.find('rename-notebook-error-nb-new').text()).toContain('Quá nhiều yêu cầu')
+    view.wrapper.unmount()
+  })
+
+  test('a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new NotebookApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+    const view = await setupCreate('Vở mới')
+    await view.submit()
+    await view.submit()
+    const refused = view.find('create-notebook-error').text()
+    expect(refused).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(refused).toContain('Hãy tải lại')
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+
+    vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockImplementation(async () => {
+      useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+      return { allowed: true }
+    })
+    await view.submit()
+    const held = view.find('create-notebook-error').text()
+    expect(held).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+    expect(create).toHaveBeenCalledTimes(2)
+    view.wrapper.unmount()
+  })
+
+  test('a refused repeat leaves the outcome unknown, and a refused first try ends its command', async () => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(new NotebookApiError('Too Many Attempts.', 429))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new NotebookApiError('Too Many Attempts.', 429))
+      .mockResolvedValueOnce(answer(created('Vở mới')))
+    const view = await setupCreate('Vở mới')
+    await view.submit()
+    expect(view.find('create-notebook-error').text()).toContain('Quá nhiều yêu cầu')
+    expect(view.find('create-notebook-error').text()).not.toContain('Chưa xác định')
+    await view.submit()
+    await view.submit()
+    expect(view.find('create-notebook-error').text()).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(view.find('create-notebook-error').text()).toContain('Quá nhiều yêu cầu')
+    await view.submit()
+
+    const ids = create.mock.calls.map(([payload]) => payload.command_id)
+    expect(ids[1]).not.toBe(ids[0])
+    expect(ids.slice(1)).toEqual([ids[1], ids[1], ids[1]])
+    view.wrapper.unmount()
+  })
+})
+
+test('Story 7.16 AC-4: notebook names are counted in characters, not in UTF-16 units', async () => {
+  const create = vi.spyOn(notebooksApi, 'createNotebook').mockRejectedValue(new NotebookApiError('x', 429))
+  const rename = vi.spyOn(notebooksApi, 'renameNotebook').mockRejectedValue(new NotebookApiError('x', 429))
+  const view = await mountWorkspace()
+  const run = async (form: string, input: string, name: string) => {
+    await view.wrapper.get(`[data-testid="${input}"]`).setValue(name)
+    await view.wrapper.get(`[data-testid="${form}"]`).trigger('submit')
+    await flushPromises()
+  }
+  await view.click('create-notebook-button')
+  await run('create-notebook-form', 'create-notebook-name-input', '📓'.repeat(256))
+  expect(create).not.toHaveBeenCalled()
+  await run('create-notebook-form', 'create-notebook-name-input', '📓'.repeat(255))
+  expect(create).toHaveBeenCalledOnce()
+
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  await run(`rename-notebook-form-${regularNotebook.id}`, `rename-notebook-name-input-${regularNotebook.id}`, '📓'.repeat(256))
+  expect(rename).not.toHaveBeenCalled()
+  await run(`rename-notebook-form-${regularNotebook.id}`, `rename-notebook-name-input-${regularNotebook.id}`, '📓'.repeat(255))
+  expect(rename).toHaveBeenCalledOnce()
+  view.wrapper.unmount()
+})
+
+test.each([
+  ['a conflict', () => new NotebookApiError('The notebook has changed.', 409, {
+    code: 'version_conflict',
+    message: 'The notebook has changed.',
+    resource_id: regularNotebook.id,
+    current_version: 2,
+    current_snapshot: { ...regularNotebook, row_version: 2 },
+  }), 'Cuốn vở đã thay đổi ở nơi khác'],
+  ['a missing notebook', () => new NotebookApiError('Notebook not found', 404), 'Cuốn vở không còn tồn tại'],
+])('Story 7.16 AC-4: %s is explained in Vietnamese on rename and delete', async (_label, error, reason) => {
+  vi.spyOn(notebooksApi, 'renameNotebook').mockRejectedValue(error())
+  vi.spyOn(notebooksApi, 'deleteNotebook').mockRejectedValue(error())
+  const view = await mountWorkspace()
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+  await view.wrapper.get(`[data-testid="rename-notebook-form-${regularNotebook.id}"]`).trigger('submit')
+  await flushPromises()
+  expect(view.wrapper.get(`[data-testid="rename-notebook-error-${regularNotebook.id}"]`).text()).toContain(reason)
+
+  await view.click(`delete-notebook-button-${regularNotebook.id}`)
+  await view.click('confirm-dialog-confirm')
+  expect(view.wrapper.get(`[data-testid="delete-error-${regularNotebook.id}"]`).text()).toContain(reason)
+  expect(view.wrapper.text()).not.toMatch(/not found|has changed/)
   view.wrapper.unmount()
 })
 
@@ -1889,7 +2193,7 @@ test('Story 7.9: the note delete dialog stays open while its request runs', asyn
 
   fail(new notesApi.NoteApiError('Lỗi máy chủ.', 500))
   await flushPromises()
-  expect(view.find('note-delete-error').text()).toContain('Ghi chú chưa bị xóa')
+  expect(view.find('note-delete-error').text()).toContain('Chưa xác định được ghi chú đã bị xóa hay chưa')
   await view.click('note-delete-cancel')
   expect(view.find('note-delete-dialog').exists()).toBe(false)
 
@@ -2097,6 +2401,46 @@ test('a server change after the choice shows a new conflict with the newer saved
   expect(view.find('note-conflict-saved-body').text()).toBe('Bản lưu mới hơn nữa')
   expect((view.find('note-conflict-confirm').element as HTMLButtonElement).disabled).toBe(true)
 
+  view.wrapper.unmount()
+})
+
+test('Story 7.16 AC-4: the dialog shows why the server refused the chosen local version', async () => {
+  const view = await setupConflict()
+  view.updateSpy.mockRejectedValueOnce(new notesApi.NoteApiError('Validation failed', 422, undefined, {
+    message: 'Validation failed', errors: { title: ['Tiêu đề tối đa 255 ký tự.'] },
+  }))
+
+  await view.click('note-conflict-open')
+  await view.find('note-conflict-choice-local').setValue()
+  await view.click('note-conflict-confirm')
+
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  expect(view.find('note-conflict-error').text()).toContain('Tiêu đề tối đa 255 ký tự.')
+  view.wrapper.unmount()
+})
+
+test('Story 7.16 AC-4: after an unknown outcome the dialog stays open with its text and repeats the identical choice', async () => {
+  const view = await setupConflict()
+  view.updateSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({
+    note: { ...savedSnapshot, title: noteA.title, body: LOCAL_BODY, row_version: 3, content_version: 3 },
+    account_revision: 3,
+    data_epoch: 1,
+  })
+
+  await view.click('note-conflict-open')
+  await view.find('note-conflict-choice-local').setValue()
+  await view.click('note-conflict-confirm')
+
+  expect(view.find('note-conflict-dialog').exists()).toBe(true)
+  expect(view.find('note-conflict-error').text()).toContain('Chưa xác định được kết quả lưu')
+  expect(view.find('note-conflict-local-body').text()).toBe(LOCAL_BODY)
+  // The sent choice waits for its answer, so the other one cannot be taken instead.
+  expect(view.find('note-conflict-choice-saved').attributes('disabled')).toBeDefined()
+
+  await view.click('note-conflict-confirm')
+  expect(view.updateSpy).toHaveBeenCalledTimes(3)
+  expect(view.updateSpy.mock.calls[2]).toEqual(view.updateSpy.mock.calls[1])
+  expect(view.find('note-conflict-dialog').exists()).toBe(false)
   view.wrapper.unmount()
 })
 

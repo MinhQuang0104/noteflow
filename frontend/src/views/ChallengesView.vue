@@ -15,6 +15,14 @@ import {
   type ChallengeSnapshot,
   type ChallengeMutationResult,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  fieldErrorMessage,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeProgressSummary from '../components/ChallengeProgressSummary.vue'
@@ -49,6 +57,15 @@ const lastCreateCanonicalPayload = ref<string | null>(null)
 
 const activeEditCommandId = ref<string | null>(null)
 const lastEditCanonicalPayload = ref<string | null>(null)
+
+const CREATE_UNKNOWN_MESSAGE = 'Chưa xác định được challenge đã được tạo hay chưa.'
+const EDIT_UNKNOWN_MESSAGE = 'Chưa xác định được thay đổi đã được lưu hay chưa.'
+/**
+ * The content of the open form that was sent without a known outcome. It outlives the command,
+ * which an epoch change clears: the earlier try may have been applied all the same.
+ */
+let unknownCreate: string | null = null
+let unknownEdit: string | null = null
 const editSubmitInFlight = ref(false)
 /** The challenge the edit form was opened for; the route may name another one meanwhile. */
 const editTargetId = ref<string | null>(null)
@@ -90,7 +107,7 @@ const mutationBlockedReason = computed(() => {
     return 'Chưa thể ghi nhận dữ liệu: Ngữ cảnh tài khoản chưa sẵn sàng.'
   }
   if (account.context.write_state !== 'open') {
-    return `Tài khoản đang trong trạng thái tạm khóa ghi (${account.context.write_state}). Vui lòng chờ hoàn tất.`
+    return 'Tài khoản đang trong trạng thái tạm khóa ghi. Vui lòng chờ hoàn tất.'
   }
   if (sync.writeFenceHeld) return sync.writeFenceReason
   return null
@@ -254,9 +271,13 @@ watch(
       // The dialog shows a challenge of the replaced data; a request already sent still brings its result.
       if (archiveTarget.value) {
         const challengeId = archiveTarget.value.id
+        // A lost answer stays unknown: the archive may have been applied before the data was replaced.
+        const outcome = archiveDialog.value?.hasUnknownOutcome()
+          ? 'Chưa xác định được challenge đã được lưu trữ hay chưa.'
+          : 'Challenge chưa được lưu trữ.'
         archiveDialog.value?.requestClose()
         if (!archiveTarget.value) {
-          archiveFailure.value = { challengeId, message: `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}` }
+          archiveFailure.value = { challengeId, message: `${outcome} ${EPOCH_CHANGED_MESSAGE}` }
         }
       }
       activeCreateCommandId.value = null
@@ -362,6 +383,7 @@ function resetCreateForm() {
   }
   createErrors.value = {}
   createGeneralError.value = null
+  unknownCreate = null
   activeCreateCommandId.value = null
   lastCreateCanonicalPayload.value = null
   epochChangeBlocked.value = false
@@ -504,6 +526,7 @@ function startEdit() {
   editErrors.value = {}
   editGeneralError.value = null
   editConflictSnapshot.value = null
+  unknownEdit = null
   activeEditCommandId.value = null
   lastEditCanonicalPayload.value = null
   epochChangeBlocked.value = false
@@ -522,6 +545,7 @@ function leaveEdit() {
   editErrors.value = {}
   editGeneralError.value = null
   editConflictSnapshot.value = null
+  unknownEdit = null
   activeEditCommandId.value = null
   lastEditCanonicalPayload.value = null
   epochChangeBlocked.value = false
@@ -545,14 +569,18 @@ async function submitCreate(): Promise<void> {
 async function submitCreateInternal(attempt: number): Promise<void> {
   createErrors.value = {}
   createGeneralError.value = null
+  const trimmedName = createForm.value.name.trim()
+  const content = JSON.stringify([trimmedName, createForm.value.description.trim(), Number(createForm.value.target_days)])
+  /** Why nothing is created now; an earlier try without an answer may have created the challenge all the same. */
+  const notCreated = (reason: string, refused = reason) =>
+    unknownCreate === content ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, reason) : refused
 
   // S14-F03: Block submit if epoch changed on dirty draft until rebase
   if (epochChangeBlocked.value) {
-    createGeneralError.value = 'Dữ liệu máy chủ đã chuyển chu kỳ mới (epoch). Vui lòng bấm Tải lại dữ liệu mới nhất trước khi tiếp tục.'
+    createGeneralError.value = notCreated('Dữ liệu máy chủ đã chuyển chu kỳ mới (epoch). Vui lòng bấm Tải lại dữ liệu mới nhất trước khi tiếp tục.')
     return
   }
 
-  const trimmedName = createForm.value.name.trim()
   if (!trimmedName) {
     createErrors.value.name = 'Tên challenge không được để trống.'
   }
@@ -580,20 +608,20 @@ async function submitCreateInternal(attempt: number): Promise<void> {
   // Cancelled or left during the preflight: nothing is sent.
   if (attempt !== createAttempt) return
   if (!writeCheck.allowed) {
-    createGeneralError.value = writeCheck.reason ?? 'Chưa thể tạo challenge: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
+    createGeneralError.value = notCreated(writeCheck.reason ?? 'Chưa thể tạo challenge: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.')
     return
   }
 
   if (account.status !== 'ready' || !account.context) {
-    createGeneralError.value = 'Chưa thể tạo challenge: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
+    createGeneralError.value = notCreated('Chưa thể tạo challenge: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.')
     return
   }
   if (account.context.write_state !== 'open') {
-    createGeneralError.value = `Chưa thể tạo challenge: Tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+    createGeneralError.value = notCreated('Chưa thể tạo challenge: Tài khoản đang tạm khóa ghi.')
     return
   }
   if (submittedEpoch !== undefined && account.context.data_epoch !== submittedEpoch) {
-    createGeneralError.value = `Challenge chưa được tạo. ${EPOCH_CHANGED_MESSAGE}`
+    createGeneralError.value = notCreated(EPOCH_CHANGED_MESSAGE, `Challenge chưa được tạo. ${EPOCH_CHANGED_MESSAGE}`)
     return
   }
 
@@ -629,18 +657,31 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     })
   } catch (error) {
     if (attempt !== createAttempt) return
-    if (error instanceof ChallengeApiError) {
-      if (error.status === 422 && error.validation?.errors) {
-        for (const [key, msgs] of Object.entries(error.validation.errors)) {
-          createErrors.value[key] = msgs[0] ?? 'Dữ liệu không hợp lệ.'
-        }
-      } else {
-        createGeneralError.value = error.message
-      }
-    } else {
-      createGeneralError.value = 'Không thể tạo challenge. Vui lòng thử lại.'
+    if (unknownCreate === content && settlesEarlierTry(error)) unknownCreate = null
+    createErrors.value = refusedFields(error, ['name', 'description', 'target_days'])
+    if (Object.keys(createErrors.value).length === 0) {
+      const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+      createGeneralError.value = isUnknownOutcome(error) ? reason : notCreated(reason)
     }
+    if (isUnknownOutcome(error)) unknownCreate = content
   }
+}
+
+const FIELD_FALLBACKS = {
+  name: 'Tên challenge không hợp lệ: tên phải có từ 1 đến 255 ký tự.',
+  description: 'Mô tả không hợp lệ.',
+  target_days: 'Mục tiêu số ngày phải là số nguyên từ 1 đến 7.',
+} as const
+
+/** The reasons of the refused fields that the form shows; empty when the form has no place for the refusal. */
+function refusedFields(error: unknown, fields: ReadonlyArray<keyof typeof FIELD_FALLBACKS>): Record<string, string> {
+  const refused: Record<string, string> = {}
+  if (!(error instanceof ChallengeApiError) || error.status !== 422) return refused
+  for (const field of fields) {
+    const messages = error.validation?.errors?.[field]
+    if (messages) refused[field] = fieldErrorMessage(messages, FIELD_FALLBACKS[field])
+  }
+  return refused
 }
 
 async function submitEdit(): Promise<void> {
@@ -664,10 +705,14 @@ async function submitEditInternal(attempt: number): Promise<void> {
   if (!targetId || selectedId.value !== targetId) return
   editErrors.value = {}
   editGeneralError.value = null
+  const content = JSON.stringify([editForm.value.name.trim(), editForm.value.description.trim()])
+  /** Why nothing is saved now; an earlier try without an answer may have been saved all the same. */
+  const notSaved = (reason: string) =>
+    unknownEdit === content ? unknownEarlierTry(EDIT_UNKNOWN_MESSAGE, reason) : reason
 
   // S14-F03: Block submit if epoch changed on dirty draft until rebase
   if (epochChangeBlocked.value) {
-    editGeneralError.value = 'Dữ liệu máy chủ đã chuyển chu kỳ mới (epoch). Vui lòng bấm Tải lại dữ liệu mới nhất trước khi tiếp tục.'
+    editGeneralError.value = notSaved('Dữ liệu máy chủ đã chuyển chu kỳ mới (epoch). Vui lòng bấm Tải lại dữ liệu mới nhất trước khi tiếp tục.')
     return
   }
 
@@ -693,11 +738,11 @@ async function submitEditInternal(attempt: number): Promise<void> {
   const baseVersion = editBaseVersion.value
   const context = account.context
   if (account.status !== 'ready' || !context) {
-    editGeneralError.value = 'Chưa thể lưu thay đổi: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
+    editGeneralError.value = notSaved('Chưa thể lưu thay đổi: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.')
     return
   }
   if (context.write_state !== 'open') {
-    editGeneralError.value = `Chưa thể lưu thay đổi: Tài khoản đang tạm khóa ghi (${context.write_state}).`
+    editGeneralError.value = notSaved('Chưa thể lưu thay đổi: Tài khoản đang tạm khóa ghi.')
     return
   }
 
@@ -735,7 +780,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
   // Cancelled or left during the preflight: nothing is sent.
   if (attempt !== editAttempt) return
   if (!writeCheck.allowed) {
-    editGeneralError.value = writeCheck.reason ?? 'Chưa thể lưu thay đổi: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.'
+    editGeneralError.value = notSaved(writeCheck.reason ?? 'Chưa thể lưu thay đổi: Ngữ cảnh tài khoản chưa sẵn sàng. Vui lòng thử lại sau.')
     return
   }
 
@@ -750,7 +795,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
     selectedChallenge.value?.id === targetId
 
   if (!targetStillCurrent) {
-    editGeneralError.value = 'Dữ liệu challenge đã thay đổi trong lúc chuẩn bị lưu. Vui lòng mở lại rồi thử lại.'
+    editGeneralError.value = notSaved('Dữ liệu challenge đã thay đổi trong lúc chuẩn bị lưu. Vui lòng mở lại rồi thử lại.')
     return
   }
 
@@ -763,22 +808,20 @@ async function submitEditInternal(attempt: number): Promise<void> {
     })
   } catch (error) {
     if (attempt !== editAttempt) return
-    if (error instanceof ChallengeApiError) {
-      if (error.status === 409 && error.problem?.code === 'version_conflict') {
-        // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
-        editConflictSnapshot.value = error.problem.current_snapshot ?? null
-        // Invalidate in background so challenge list reflects latest server data
-        queryClient.invalidateQueries({ queryKey: ['challenges'] })
-      } else if (error.status === 422 && error.validation?.errors) {
-        for (const [key, msgs] of Object.entries(error.validation.errors)) {
-          editErrors.value[key] = msgs[0] ?? 'Dữ liệu không hợp lệ.'
-        }
-      } else {
-        editGeneralError.value = error.message
-      }
-    } else {
-      editGeneralError.value = 'Không thể lưu thay đổi. Vui lòng thử lại.'
+    if (unknownEdit === content && settlesEarlierTry(error)) unknownEdit = null
+    if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict') {
+      // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
+      editConflictSnapshot.value = error.problem.current_snapshot ?? null
+      // Invalidate in background so challenge list reflects latest server data
+      queryClient.invalidateQueries({ queryKey: ['challenges'] })
+      return
     }
+    editErrors.value = refusedFields(error, ['name', 'description'])
+    if (Object.keys(editErrors.value).length === 0) {
+      const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+      editGeneralError.value = isUnknownOutcome(error) ? reason : notSaved(reason)
+    }
+    if (isUnknownOutcome(error)) unknownEdit = content
   }
 }
 </script>

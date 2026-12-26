@@ -13,13 +13,20 @@ import {
   type CompletionSnapshot,
   type WeekEvaluation,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
-import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   challengeId: string
@@ -59,7 +66,11 @@ interface DayActionState {
   message?: string
   /** A read showed the intended state while the change was still being saved. */
   seenSaved?: boolean
+  /** A sent try of this command has no known outcome: the server may have applied it. */
+  outcomeUnknown?: boolean
 }
+
+const DAY_UNKNOWN_MESSAGE = 'Chưa xác định được ngày này đã được ghi hay chưa.'
 
 const weekStart = ref(props.initialWeekStart)
 const selectedDate = ref<string | null>(props.accountDate)
@@ -228,7 +239,7 @@ const mutationBlockedReason = computed<string | null>(() => {
     return 'Chưa thể ghi nhận: ngữ cảnh tài khoản chưa sẵn sàng.'
   }
   if (account.context.write_state !== 'open') {
-    return `Chưa thể ghi nhận: tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+    return 'Chưa thể ghi nhận: tài khoản đang tạm khóa ghi.'
   }
   // An unknown restore outcome or an epoch reset still loading holds the write as well.
   if (sync.writeFenceHeld) {
@@ -296,9 +307,18 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
   const current = actionStates.value[key]
   if (current?.status === 'saving') return
 
+  /** The same change was sent before without a known outcome; a refusal that sends nothing keeps that command. */
+  const unknownTry = current?.status === 'failed' && current.outcomeUnknown && current.isDone === isDone ? current : null
+  const keepUnknown = (state: DayActionState, reason: string) =>
+    setFailed(challengeId, date, start, { ...state, message: unknownEarlierTry(DAY_UNKNOWN_MESSAGE, reason) })
+
   const context = account.context
   if (mutationBlockedReason.value || !context) {
     const message = mutationBlockedReason.value ?? 'Chưa thể ghi nhận.'
+    if (unknownTry) {
+      keepUnknown(unknownTry, message)
+      return
+    }
     // Nothing was sent. A refused retry stays the same command; any other change never takes over an earlier ID.
     setFailed(challengeId, date, start, retry?.status === 'failed'
       ? { ...retry, message }
@@ -337,6 +357,12 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     return
   }
   if (!writeCheck.allowed || account.context?.data_epoch !== context.data_epoch) {
+    if (unknownTry) {
+      keepUnknown(unknownTry, writeCheck.allowed
+        ? EPOCH_CHANGED_MESSAGE
+        : writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
+      return
+    }
     setFailed(challengeId, date, start, {
       ...command,
       message: `Chưa thể ghi nhận. ${writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
@@ -407,8 +433,15 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     }
     const message = error instanceof ChallengeApiError && error.status === 422
       ? 'Ngày này không thể ghi Done. Đang tải lại trạng thái mới nhất.'
-      : error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
-    setFailed(challengeId, date, start, { ...command, message })
+      : apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+    const unknown = isUnknownOutcome(error)
+    // A refused repeat that does not settle the earlier try leaves it unknown.
+    const staysUnknown = !unknown && unknownTry?.commandId === commandId && !settlesEarlierTry(error)
+    setFailed(challengeId, date, start, {
+      ...command,
+      message: staysUnknown ? unknownEarlierTry(DAY_UNKNOWN_MESSAGE, message) : message,
+      outcomeUnknown: unknown || staysUnknown,
+    })
     if (error instanceof ChallengeApiError && error.status === 422) {
       void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
     }

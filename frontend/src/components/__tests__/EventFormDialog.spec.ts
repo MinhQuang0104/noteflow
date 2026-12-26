@@ -367,6 +367,185 @@ test('a stale-version response keeps the input, shows the saved values and the n
   wrapper.unmount()
 })
 
+async function save(wrapper: Wrapper): Promise<string> {
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+  const error = wrapper.find('[data-testid="event-form-error"]')
+  return error.exists() ? error.text() : ''
+}
+
+const UNKNOWN = 'Chưa xác định được sự kiện đã được lưu hay chưa.'
+
+test.each([
+  [401, 'đăng nhập lại'],
+  [419, 'Phiên bảo mật đã hết hạn'],
+  [429, 'Quá nhiều yêu cầu'],
+])('Story 7.16 AC-1: a %i is explained in Vietnamese without the server text, and the next save is a new command', async (status, reason) => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockRejectedValue(new eventsApi.EventApiError('Refused by server', status))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp' })
+
+  const text = await save(wrapper)
+  expect(text).toContain('Chưa lưu được sự kiện.')
+  expect(text).toContain(reason)
+  expect(text).not.toContain('Refused')
+
+  await save(wrapper)
+  expect(create.mock.calls[1]![0].command_id).not.toBe(create.mock.calls[0]![0].command_id)
+  wrapper.unmount()
+})
+
+test('Story 7.16 AC-1: an English field error of the server is replaced by a Vietnamese one at the same field', async () => {
+  vi.spyOn(eventsApi, 'createEvent').mockRejectedValue(new eventsApi.EventApiError('Validation failed', 422, undefined, {
+    message: 'Validation failed',
+    errors: { name: ['The name field must be a string.'], command_id: ['The command_id field is required.'] },
+  }))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp' })
+
+  const text = await save(wrapper)
+  expect(wrapper.get('[data-testid="event-form-name-error"]').text()).toBe('Tên sự kiện không hợp lệ.')
+  expect(text).not.toContain('The command_id')
+  wrapper.unmount()
+})
+
+test.each([
+  ['a lost answer', () => new TypeError('Failed to fetch')],
+  ['a server error', () => new eventsApi.EventApiError('Server Error', 503)],
+])('Story 7.16 AC-2: %s to a create is shown as unknown, the events are loaded again and the same form repeats the command', async (_label, error) => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(error())
+    .mockResolvedValueOnce(mutationResult(savedEvent))
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp nhóm', description: 'Phòng A' })
+
+  const text = await save(wrapper)
+  expect(text).toContain(UNKNOWN)
+  expect(text).not.toContain('Chưa lưu được')
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] })
+  expect(wrapper.emitted('saved')).toBeUndefined()
+
+  await save(wrapper)
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.emitted('saved')).toEqual([[savedEvent]])
+  wrapper.unmount()
+})
+
+test('Story 7.16 AC-3: after a lost create answer an edited form first repeats the first command and then updates the returned event', async () => {
+  const created = { ...savedEvent, name: 'Họp nhóm', row_version: 1 }
+  const updated = { ...created, name: 'Họp nhóm tuần', row_version: 2 }
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(mutationResult(created))
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(updated))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp nhóm' })
+  await save(wrapper)
+
+  await fill(wrapper, { name: 'Họp nhóm tuần', description: 'Phòng B' })
+  await save(wrapper)
+
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+  expect(update).toHaveBeenCalledExactlyOnceWith(created.id, expect.objectContaining({
+    base_version: 1, name: 'Họp nhóm tuần', description: 'Phòng B', data_epoch: 2,
+  }))
+  expect(update.mock.calls[0]![1].command_id).not.toBe(create.mock.calls[0]![0].command_id)
+  expect(create.mock.invocationCallOrder[1]).toBeLessThan(update.mock.invocationCallOrder[0]!)
+  expect(wrapper.emitted('saved')).toEqual([[updated]])
+  wrapper.unmount()
+})
+
+test('Story 7.16 AC-3: a refused repeat keeps the first command, and a failed update never creates a second event', async () => {
+  const created = { ...savedEvent, row_version: 1 }
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Too Many Attempts.', 429))
+    .mockResolvedValueOnce(mutationResult(created))
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Too Many Attempts.', 429))
+    .mockResolvedValueOnce(mutationResult({ ...created, row_version: 2 }))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Bản đầu' })
+  await save(wrapper)
+  await fill(wrapper, { name: 'Bản sửa' })
+
+  const refused = await save(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Quá nhiều yêu cầu')
+  expect(update).not.toHaveBeenCalled()
+
+  // The create is acknowledged now, but its edits are refused.
+  expect(await save(wrapper)).toContain('Quá nhiều yêu cầu')
+  expect(create).toHaveBeenCalledTimes(3)
+  expect(new Set(create.mock.calls.map(([payload]) => payload.command_id)).size).toBe(1)
+  expect(wrapper.emitted('saved')).toBeUndefined()
+
+  await save(wrapper)
+  expect(create).toHaveBeenCalledTimes(3)
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(update).toHaveBeenLastCalledWith(created.id, expect.objectContaining({ base_version: 1, name: 'Bản sửa' }))
+  expect(wrapper.emitted('saved')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+test('Story 7.16: an edited form repeats an update with a lost answer before it sends the newer values', async () => {
+  const first = { ...savedEvent, name: 'Lần một', row_version: 4 }
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(mutationResult(first))
+    .mockResolvedValueOnce(mutationResult({ ...first, name: 'Lần hai', row_version: 5 }))
+  const wrapper = mountForm(savedEvent)
+  await fill(wrapper, { name: 'Lần một' })
+  await save(wrapper)
+  await fill(wrapper, { name: 'Lần hai' })
+  await save(wrapper)
+
+  expect(update).toHaveBeenCalledTimes(3)
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+  expect(update).toHaveBeenLastCalledWith(savedEvent.id, expect.objectContaining({ base_version: 4, name: 'Lần hai' }))
+  expect(wrapper.emitted('saved')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp' })
+  await save(wrapper)
+
+  const refused = await save(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Hãy tải lại')
+  expect(refused).not.toContain('Chưa lưu được')
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  const held = await save(wrapper)
+  expect(held).toContain(UNKNOWN)
+  expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+  expect(create).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a create with a lost answer is never repeated in another data epoch', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent').mockRejectedValue(new TypeError('Failed to fetch'))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp' })
+  await save(wrapper)
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+
+  expect(await save(wrapper)).toContain(EPOCH_CHANGED_MESSAGE)
+  expect(create).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+})
+
 test('the focus starts on the name, is trapped and returns to the trigger on close', async () => {
   const wrapper = mountForm()
   const name = wrapper.get<HTMLElement>('[data-testid="event-form-name"]').element

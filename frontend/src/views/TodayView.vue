@@ -11,6 +11,13 @@ import {
   type ChallengeListResult,
   type CompletionMutationResult,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import CompletionConflictDialog from '../components/CompletionConflictDialog.vue'
 import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
@@ -50,6 +57,7 @@ async function retryChallengesLoad(): Promise<void> {
 }
 
 const NEW_DAY_MESSAGE = 'Đã sang ngày mới nên Done chưa được ghi. Hãy kiểm tra danh sách rồi bấm lại.'
+const DONE_UNKNOWN_MESSAGE = 'Chưa xác định được Done đã được ghi hay chưa.'
 
 export interface RowActionState {
   /** 'new-day': the click crossed the account day change, so nothing was sent. */
@@ -60,6 +68,8 @@ export interface RowActionState {
   dataEpoch?: number
   localDate?: string
   baseVersion?: number
+  /** A sent try of this command has no known outcome: the server may have applied it. */
+  outcomeUnknown?: boolean
 }
 
 const actionStates = ref<Record<string, RowActionState>>({})
@@ -279,6 +289,16 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     baseVersion,
   }
 
+  /** This day's Done was sent before without a known outcome, in this data epoch or in the one a restore replaced. */
+  const unknownTry = currentState.status === 'failed' && currentState.outcomeUnknown &&
+    currentState.localDate === targetDate && (isRetry || currentState.dataEpoch !== clickEpoch)
+    ? currentState
+    : null
+  /** Nothing is sent now. An earlier try without an answer stays the command of this row, and stays unknown. */
+  const refuse = (reason: string) => setFailed(challenge.id, unknownTry
+    ? { ...unknownTry, error: unknownEarlierTry(DONE_UNKNOWN_MESSAGE, reason) }
+    : { ...command, error: `Chưa ghi nhận Done. ${reason}` })
+
   /** The answer belongs to replaced data or to another session: it changes nothing but this row's own state. */
   const dropAnswer = () => {
     if (auth.status === 'authenticated' && auth.generation === authGeneration) {
@@ -290,7 +310,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
 
   // The write fence (write_state not open, an unknown restore outcome or an epoch reset) holds the change: nothing is sent.
   if (sync.writeFenceHeld) {
-    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}` })
+    refuse(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
     return
   }
 
@@ -302,19 +322,21 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
     return
   }
   if (!writeCheck.allowed) {
-    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}` })
+    refuse(writeCheck.reason ?? WRITE_FENCE_MESSAGE)
     return
   }
   // The preflight may have detected a new epoch and refetched everything: the click and its base belong to the old one.
   if (account.context?.data_epoch !== clickEpoch) {
-    setFailed(challenge.id, { ...command, error: `Chưa ghi nhận Done. ${EPOCH_CHANGED_MESSAGE}` })
+    refuse(EPOCH_CHANGED_MESSAGE)
     return
   }
   // The preflight may also have moved the account to a new day: a Done of the clicked day is no longer "today".
   const rowDate = cachedRow(challenge.id)?.today.local_date ?? targetDate
   if (account.context?.account_date !== targetDate || rowDate !== targetDate) {
-    if (isRetry) {
+    if (unknownTry) {
       // The earlier attempt may have been applied: keep it as the unconfirmed Done of its own day.
+      refuse('Đã sang ngày mới nên lần thử lại không được gửi. Hãy kiểm tra danh sách.')
+    } else if (isRetry) {
       setFailed(challenge.id, { ...command, error: NEW_DAY_MESSAGE })
     } else {
       actionStates.value[challenge.id] = { status: 'new-day', error: NEW_DAY_MESSAGE }
@@ -370,7 +392,15 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       void refetchChallenges()
       return
     }
-    setFailed(challenge.id, { ...command, error: err instanceof Error ? err.message : 'Lưu thất bại.' })
+    const reason = apiErrorMessage(err, CHALLENGE_ERROR_TEXTS)
+    const unknown = isUnknownOutcome(err)
+    // A refused repeat that does not settle the earlier try leaves it unknown.
+    const staysUnknown = !unknown && unknownTry?.commandId === command.commandId && !settlesEarlierTry(err)
+    setFailed(challenge.id, {
+      ...command,
+      error: staysUnknown ? unknownEarlierTry(DONE_UNKNOWN_MESSAGE, reason) : reason,
+      outcomeUnknown: unknown || staysUnknown,
+    })
   }
 }
 </script>

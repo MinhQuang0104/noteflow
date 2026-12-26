@@ -538,6 +538,19 @@ test('keeps a network-failed draft and offers an explicit retry of the same comm
   expect(wrapper.get('[role="status"]').text()).toContain('Đã lưu nhật ký')
 })
 
+test('Story 7.16 AC-1: a journal refused with a 404 shows a Vietnamese reason, not the server text', async () => {
+  vi.spyOn(challengesApi, 'saveChallengeJournal')
+    .mockRejectedValue(new challengesApi.ChallengeApiError('Challenge not found', 404))
+  const wrapper = await mountJournalEditor()
+  await wrapper.get('#journal-editor').setValue('giữ lại')
+  await wrapper.get('#journal-form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect(wrapper.get('#journal-save-error').text()).toContain('Challenge này không còn tồn tại')
+  expect(wrapper.text()).not.toContain('not found')
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('giữ lại')
+})
+
 test.each([
   [419, 'Phiên bảo mật đã hết hạn'],
   [429, 'Quá nhiều yêu cầu'],

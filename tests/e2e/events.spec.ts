@@ -183,6 +183,36 @@ test.describe('Story 5.1 — Tạo và quản lý event có giờ', () => {
     expect(events[0]?.row_version).toBe(2)
   })
 
+  test('Story 7.16 AC-3: a create whose answer was lost and an edited retry leave exactly one event', async ({ page }) => {
+    await loginAsOwner(page)
+    await openCalendar(page)
+
+    // The server stores the event, but its answer never reaches the page.
+    let lost = 0
+    await page.route('**/api/v1/events', async (route) => {
+      if (route.request().method() !== 'POST' || lost > 0) return route.fallback()
+      lost += 1
+      await route.fetch()
+      await route.abort('connectionreset')
+    })
+
+    await page.getByTestId('calendar-create-event').click()
+    await fillEvent(page, { name: 'Họp nhóm', startTime: '09:00', endTime: '10:00' })
+    await page.getByTestId('event-form-save').click()
+    await expect(page.getByTestId('event-form-error')).toContainText('Chưa xác định được sự kiện đã được lưu hay chưa')
+    expect(lost).toBe(1)
+    expect(storedEvents().map((event) => event.name)).toEqual(['Họp nhóm'])
+
+    await page.getByTestId('event-form-name').fill('Họp nhóm tuần')
+    await page.getByTestId('event-form-save').click()
+    await expect(page.getByTestId('event-form')).toHaveCount(0)
+    await expect(page.getByTestId('calendar-event-name')).toHaveText('Họp nhóm tuần')
+
+    const events = storedEvents()
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ name: 'Họp nhóm tuần', row_version: 2 })
+  })
+
   test('AC-4: cancelling a delete changes nothing and confirming hard-deletes the event', async ({ page }) => {
     await loginAsOwner(page)
     await openCalendar(page)

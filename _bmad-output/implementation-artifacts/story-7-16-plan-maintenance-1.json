@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "story_id": "7.16",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "Finding L-A-1: the e2e spec cross-device-sync.spec.ts expects a raw code that AC-1 removes, and the file was missing in the slice A scope",
+  "before_plan_sha256": "92ee8154e356457445de407ae9e7bab565f1dfa0ee4875a9f2000b27a925e889",
+  "after_plan_sha256": "bc40c2d34f959927a00598a76a5d260848d4381c0c9ef095217e97649e2999e1",
+  "paths_added": [
+    "tests/e2e/cross-device-sync.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-26T09:24:26.694Z"
+}

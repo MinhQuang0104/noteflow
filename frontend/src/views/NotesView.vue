@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import {
   createNotebook,
   deleteNotebook,
@@ -10,6 +11,7 @@ import {
   getNotebooks,
   NotebookApiError,
   renameNotebook,
+  type CreateNotebookRequest,
   type Notebook,
   type NotebookListResult,
 } from '../api/notebooks'
@@ -655,7 +657,9 @@ async function handleMoveNote(targetNotebookId: string) {
   try {
     const outcome = await drafts.moveNote(key, targetNotebookId)
     if (!outcome.ok) {
-      noteDialogError.value = outcome.reason === 'conflict'
+      // An unknown move, or one applied before a refused second move, explains itself.
+      if (outcome.outcomeUnknown || outcome.earlierMoveApplied) noteDialogError.value = outcome.message
+      else noteDialogError.value = outcome.reason === 'conflict'
         ? 'Ghi chú đã thay đổi ở nơi khác nên chưa được chuyển. Ghi chú và bản nháp vẫn ở cuốn vở cũ.'
         : `Ghi chú chưa được chuyển. ${outcome.message}`
       return
@@ -685,7 +689,7 @@ async function handleDeleteNote() {
     if (!outcome.ok) {
       noteDialogError.value = outcome.reason === 'conflict'
         ? 'Ghi chú đã thay đổi ở nơi khác nên chưa bị xóa. Ghi chú và bản nháp vẫn còn.'
-        : `Ghi chú chưa bị xóa. ${outcome.message}`
+        : outcome.outcomeUnknown ? outcome.message : `Ghi chú chưa bị xóa. ${outcome.message}`
       return
     }
     closeNoteDialog()
@@ -716,6 +720,11 @@ const conflictDraft = computed<NoteDraftRecord | null>(() =>
   conflictKey.value ? drafts.getDraft(conflictKey.value) ?? null : null,
 )
 const conflictSnapshot = computed(() => conflictDraft.value?.conflictSnapshot ?? null)
+/** The choice that was sent and still has no answer: only this one can be confirmed again. */
+const conflictLockedChoice = computed(() => {
+  const pending = conflictDraft.value?.pendingCommand
+  return !conflictBusy.value && pending?.kind === 'update' ? pending.resolution?.choice ?? null : null
+})
 const conflictOpen = computed(() =>
   conflictKey.value !== null && conflictKey.value === noteKey.value && conflictSnapshot.value !== null,
 )
@@ -772,22 +781,27 @@ async function handleConflictConfirm(payload: {
       payload.expectedClientRevision,
     )
     if (opening !== conflictOpening) return
+    const reason = drafts.getDraft(key)?.error
     if (outcome === 'resolved') {
       closeConflictDialog()
     } else if (outcome === 'conflict') {
       conflictError.value = 'Ghi chú lại thay đổi ở nơi khác. Hãy xem bản đã lưu mới và chọn lại.'
     } else if (outcome === 'pending') {
-      conflictError.value = 'Chưa xác định được kết quả lưu. Xác nhận lại sẽ gửi lại đúng yêu cầu cũ.'
+      // Held before or refused for now: the reason says so, and nothing is claimed about an earlier try.
+      conflictError.value = reason && reason.kind !== 'network'
+        ? `${reason.message} Xác nhận lại sẽ gửi lại đúng lựa chọn này.`
+        : 'Chưa xác định được kết quả lưu. Xác nhận lại sẽ gửi lại đúng yêu cầu cũ.'
     } else if (outcome === 'failed') {
-      conflictError.value = 'Chưa lưu được lựa chọn. Bản nháp và bản đã lưu vẫn được giữ.'
+      conflictError.value = `Chưa lưu được lựa chọn. ${reason && reason.kind !== 'conflict' ? `${reason.message} ` : ''}Bản nháp và bản đã lưu vẫn được giữ.`
     } else {
       conflictError.value = 'Bản xung đột không còn khớp. Chưa có gì được lưu; hãy chọn lại.'
     }
   } finally {
     if (opening === conflictOpening) {
       conflictBusy.value = false
-      // A resolved or vanished conflict leaves nothing to show.
-      if (!hasConflict(drafts.getDraft(key))) closeConflictDialog()
+      // A resolved or vanished conflict leaves nothing to show; a choice without an answer keeps both versions open.
+      const record = drafts.getDraft(key)
+      if (!record?.conflictSnapshot || record.status === 'quarantined') closeConflictDialog()
     }
   }
 }
@@ -908,8 +922,34 @@ const createError = ref<string | null>(null)
 const isCreateSubmitting = ref(false)
 const createInputRef = ref<HTMLInputElement | null>(null)
 let createEpoch: number | undefined
+/** Creates whose outcome is unknown, by name: the same name in the same data epoch sends exactly that request again. */
+const unknownCreates = new Map<string, Readonly<CreateNotebookRequest>>()
+/** The one of them sent from the form as it is open now: an edited name renames its notebook instead of creating another. */
+let unknownCreateHere: Readonly<CreateNotebookRequest> | null = null
+
+const CREATE_UNKNOWN_MESSAGE = 'Chưa xác định được cuốn vở đã được tạo hay chưa.'
+
+const NOTEBOOK_ERROR_TEXTS = {
+  notFound: 'Cuốn vở không còn tồn tại. Hãy tải lại danh sách.',
+  conflict: 'Cuốn vở đã thay đổi ở nơi khác. Hãy xem lại cuốn vở rồi thử lại.',
+}
+
+/** The Vietnamese reason of a failed notebook change. */
+function notebookErrorMessage(error: unknown): string {
+  const nameErrors = error instanceof NotebookApiError ? error.validation?.errors?.name : undefined
+  return nameErrors
+    ? fieldErrorMessage(nameErrors, 'Tên cuốn vở không hợp lệ: tên phải có từ 1 đến 255 ký tự.')
+    : apiErrorMessage(error, NOTEBOOK_ERROR_TEXTS)
+}
+
+/** Why a trimmed name cannot be sent; the server counts characters, not UTF-16 units. */
+function notebookNameProblem(trimmed: string): string | null {
+  if (!trimmed) return 'Tên cuốn vở không được để trống.'
+  return [...trimmed].length > 255 ? 'Tên cuốn vở không được vượt quá 255 ký tự.' : null
+}
 
 function openCreateForm() {
+  unknownCreateHere = null
   createEpoch = account.context?.data_epoch
   showCreateForm.value = true
   createName.value = ''
@@ -956,32 +996,52 @@ function droppedResultMessage(authGeneration: number): string | null {
 async function handleCreateSubmit() {
   if (isCreateSubmitting.value) return
   const trimmed = createName.value.trim()
-  if (!trimmed) {
-    createError.value = 'Tên cuốn vở không được để trống.'
-    return
-  }
-  if (trimmed.length > 255) {
-    createError.value = 'Tên cuốn vở không được vượt quá 255 ký tự.'
-    return
-  }
-  createError.value = null
+  createError.value = notebookNameProblem(trimmed)
+  if (createError.value) return
   isCreateSubmitting.value = true
 
+  let request: Readonly<CreateNotebookRequest> | null = null
+  let repeats = false
   try {
     const held = await notebookFormHeld(createEpoch)
+    const earlier = unknownCreateHere ?? unknownCreates.get(trimmed)
     if (held) {
-      createError.value = held
+      // Nothing is sent now, but an earlier try without an answer may have created the notebook.
+      createError.value = earlier && earlier.data_epoch === (createEpoch ?? 1) ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, held) : held
       return
     }
     const authGeneration = auth.generation
-    const result = await createNotebook({
-      command_id: generateCommandId(),
-      data_epoch: account.context?.data_epoch ?? 1,
-      name: trimmed,
-    })
+    const dataEpoch = account.context?.data_epoch ?? 1
+    repeats = earlier !== undefined && earlier.data_epoch === dataEpoch
+    request = earlier && repeats
+      ? earlier
+      : Object.freeze({ command_id: generateCommandId(), data_epoch: dataEpoch, name: trimmed })
+    const result = await createNotebook(request)
+    settleCreate(request)
     if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
       createError.value = droppedResultMessage(authGeneration)
       return
+    }
+
+    let notebook = result.notebook
+    let renameProblem: string | null = null
+    if (request.name !== trimmed) {
+      // The name was edited after the create without an answer: that one notebook takes the new name.
+      try {
+        const renamed = await renameNotebook(notebook.id, {
+          command_id: generateCommandId(),
+          data_epoch: dataEpoch,
+          base_version: notebook.row_version,
+          name: trimmed,
+        })
+        if (!(await sync.recordMutationAck(renamed.account_revision, renamed.data_epoch, authGeneration))) {
+          createError.value = droppedResultMessage(authGeneration)
+          return
+        }
+        notebook = renamed.notebook
+      } catch (error) {
+        renameProblem = notebookErrorMessage(error)
+      }
     }
 
     if (queryClient.getQueryData(['notebooks']) === undefined) {
@@ -989,24 +1049,41 @@ async function handleCreateSubmit() {
       await restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
     } else {
       editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
-        notebooks: [...old.notebooks.filter((nb) => nb.id !== result.notebook.id), result.notebook],
+        notebooks: [...old.notebooks.filter((nb) => nb.id !== notebook.id), notebook],
       }))
     }
 
-    selectNotebook(result.notebook)
     createName.value = ''
     showCreateForm.value = false
+    if (renameProblem === null) {
+      selectNotebook(notebook)
+      return
+    }
+    // The notebook exists under its first name: the typed one waits, with the reason, in its rename form.
+    startRename(notebook)
+    renameName.value = trimmed
+    renameError.value = renameProblem
   } catch (error) {
-    if (error instanceof NotebookApiError && error.validation?.errors?.name?.[0]) {
-      createError.value = error.validation.errors.name[0]
-    } else if (error instanceof Error) {
-      createError.value = error.message
+    if (request && isUnknownOutcome(error)) {
+      unknownCreates.set(request.name, request)
+      unknownCreateHere = request
+      createError.value = `${CREATE_UNKNOWN_MESSAGE} Hãy kiểm tra kết nối rồi thử lại; lần thử lại không tạo thêm cuốn vở.`
+      void queryClient.invalidateQueries({ queryKey: ['notebooks'] })
+    } else if (repeats && !settlesEarlierTry(error)) {
+      createError.value = `${CREATE_UNKNOWN_MESSAGE} ${notebookErrorMessage(error)}`
     } else {
-      createError.value = 'Tạo cuốn vở thất bại.'
+      if (request) settleCreate(request)
+      createError.value = notebookErrorMessage(error)
     }
   } finally {
     isCreateSubmitting.value = false
   }
+}
+
+/** The create has a final answer: the same name typed again is a new notebook. */
+function settleCreate(request: Readonly<CreateNotebookRequest>) {
+  if (unknownCreates.get(request.name) === request) unknownCreates.delete(request.name)
+  if (unknownCreateHere === request) unknownCreateHere = null
 }
 
 // Rename notebook state
@@ -1059,15 +1136,8 @@ function cancelRename() {
 async function handleRenameSubmit(notebook: Notebook) {
   if (isRenameSubmitting.value) return
   const trimmed = renameName.value.trim()
-  if (!trimmed) {
-    renameError.value = 'Tên cuốn vở không được để trống.'
-    return
-  }
-  if (trimmed.length > 255) {
-    renameError.value = 'Tên cuốn vở không được vượt quá 255 ký tự.'
-    return
-  }
-  renameError.value = null
+  renameError.value = notebookNameProblem(trimmed)
+  if (renameError.value) return
   droppedResultNotice.value = null
   isRenameSubmitting.value = true
 
@@ -1096,13 +1166,7 @@ async function handleRenameSubmit(notebook: Notebook) {
     renamingId.value = null
     renameName.value = ''
   } catch (error) {
-    if (error instanceof NotebookApiError && error.validation?.errors?.name?.[0]) {
-      renameError.value = error.validation.errors.name[0]
-    } else if (error instanceof Error) {
-      renameError.value = error.message
-    } else {
-      renameError.value = 'Đổi tên cuốn vở thất bại.'
-    }
+    renameError.value = notebookErrorMessage(error)
   } finally {
     isRenameSubmitting.value = false
   }
@@ -1266,13 +1330,7 @@ async function handleConfirmDelete() {
       el?.focus()
     }
   } catch (error) {
-    if (error instanceof NotebookApiError) {
-      actionErrors.value[target.id] = error.problem?.message ?? error.message
-    } else if (error instanceof Error) {
-      actionErrors.value[target.id] = error.message
-    } else {
-      actionErrors.value[target.id] = 'Xóa cuốn vở thất bại.'
-    }
+    actionErrors.value[target.id] = notebookErrorMessage(error)
     isConfirmDialogOpen.value = false
     notebookToDelete.value = null
   } finally {
@@ -1855,6 +1913,7 @@ async function retryLoad() {
       :client-revision="conflictDraft.clientRevision"
       :busy="conflictBusy"
       :error="conflictError"
+      :locked-choice="conflictLockedChoice"
       @confirm="handleConflictConfirm"
       @close="closeConflictDialog"
     />
