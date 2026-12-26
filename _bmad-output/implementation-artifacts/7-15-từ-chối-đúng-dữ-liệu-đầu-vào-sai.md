@@ -1,7 +1,7 @@
 ---
 story_id: "7.15"
 title: Từ chối đúng dữ liệu đầu vào sai
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.15: Từ chối đúng dữ liệu đầu vào sai
