@@ -1,7 +1,7 @@
 ---
 story_id: "7.11"
 title: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
-status: review
+status: done
 ---
 
 # Story 7.11: Bản nháp nhật ký và form đang mở an toàn sau khôi phục
@@ -140,4 +140,5 @@ As a chủ tài khoản, I want nhật ký chưa lưu và form đang mở không
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
