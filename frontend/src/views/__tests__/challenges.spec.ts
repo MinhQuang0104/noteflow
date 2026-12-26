@@ -797,13 +797,37 @@ test('finding 5: fail-closed and disable mutation when account context is not re
   })
   await flushPromises()
 
-  expect(wrapper.get('#account-status-alert').text()).toContain('tạm khóa ghi (locked_for_import)')
+  expect(wrapper.get('#account-status-alert').text()).toContain('tạm khóa ghi')
   expect(submitBtn.attributes('disabled')).toBeDefined()
 
   await wrapper.get('form').trigger('submit.prevent')
   await flushPromises()
   expect(createSpy).not.toHaveBeenCalled()
-  expect(wrapper.text()).toContain('tạm khóa ghi (locked_for_import)')
+  expect(wrapper.text()).toContain('tạm khóa ghi')
+  // Story 7.16 AC-1: the state of the account is never printed as a code.
+  expect(wrapper.text()).not.toContain('locked_for_import')
+})
+
+test.each([
+  ['a lost answer', () => new TypeError('Failed to fetch'), '[role="alert"]','Chưa xác định được kết quả'],
+  ['a 429', () => new challengesApi.ChallengeApiError('Too Many Attempts.', 429), '[role="alert"]','Quá nhiều yêu cầu'],
+  ['an English field error', () => new challengesApi.ChallengeApiError('Validation failed', 422, undefined, {
+    message: 'Validation failed', errors: { name: ['Challenge name must be non-empty and less than 255 characters.'] },
+  }), '#create-name-error', 'Tên challenge'],
+] as const)('Story 7.16 AC-1: a create that ends with %s is explained in Vietnamese', async (_label, error, target, reason) => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(error())
+  const router = createTestRouter()
+  await router.push('/challenges')
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect(wrapper.get(target).text()).toContain(reason)
+  expect(wrapper.text()).not.toMatch(/Failed to fetch|Too Many|must be non-empty|Validation failed/)
 })
 
 test('AC4 — failed background refetch does not destroy existing challenge list and shows actionable retry banner', async () => {
@@ -1218,7 +1242,7 @@ test('after a version_conflict during archive, the list is refetched, challenge 
   }))
 
   // Message displayed
-  expect(wrapper.text()).toContain('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.text()).toContain('Challenge đã thay đổi ở nơi khác nên chưa được lưu trữ.')
 
   // Challenge remains active in the list
   expect(wrapper.text()).toContain('1 challenge')
@@ -1757,7 +1781,7 @@ test('Story 7.9: Back to another challenge does not show the archive failure of 
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
   await wrapper.get('#archive-dialog-cancel').trigger('click')
-  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được B')
+  expect(wrapper.get('#archive-general-error').text()).toContain('Chưa xác định được kết quả')
 
   router.back()
   await flushPromises()
@@ -1778,7 +1802,7 @@ test('Story 7.9: a challenge created after a failed archive does not show the ar
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
   await wrapper.get('#archive-dialog-cancel').trigger('click')
-  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được A')
+  expect(wrapper.get('#archive-general-error').text()).toContain('Chưa xác định được kết quả')
 
   await wrapper.get('#create-challenge-btn').trigger('click')
   await wrapper.get('#create-name').setValue('Challenge C')
@@ -1938,7 +1962,7 @@ test('when archive fails with challenge_archived, refetches both active and arch
   expect(getArchivedSpy).toHaveBeenCalledTimes(2)
 
   // Message displayed
-  expect(wrapper.text()).toContain('Challenge đã được lưu trữ trên thiết bị khác.')
+  expect(wrapper.text()).toContain('Challenge đã được lưu trữ nên không thể thay đổi.')
 
   // Detail now reflects archived state: shows archived label, no edit/archive buttons
   expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)

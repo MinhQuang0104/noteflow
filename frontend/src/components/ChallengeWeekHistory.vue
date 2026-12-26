@@ -13,6 +13,7 @@ import {
   type CompletionSnapshot,
   type WeekEvaluation,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS } from '../api/errorMessage'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
@@ -228,7 +229,7 @@ const mutationBlockedReason = computed<string | null>(() => {
     return 'Chưa thể ghi nhận: ngữ cảnh tài khoản chưa sẵn sàng.'
   }
   if (account.context.write_state !== 'open') {
-    return `Chưa thể ghi nhận: tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+    return 'Chưa thể ghi nhận: tài khoản đang tạm khóa ghi.'
   }
   // An unknown restore outcome or an epoch reset still loading holds the write as well.
   if (sync.writeFenceHeld) {
@@ -407,7 +408,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     }
     const message = error instanceof ChallengeApiError && error.status === 422
       ? 'Ngày này không thể ghi Done. Đang tải lại trạng thái mới nhất.'
-      : error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
+      : apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
     setFailed(challengeId, date, start, { ...command, message })
     if (error instanceof ChallengeApiError && error.status === 422) {
       void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })

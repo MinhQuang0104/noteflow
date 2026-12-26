@@ -553,7 +553,7 @@ test('a failed request keeps previous state and offers retry', async () => {
   expect(wrapper.find('[data-testid="challenge-saved-status"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
   expect(wrapper.get('[data-testid="challenge-progress"]').text()).toContain('0/5 ngày tuần này')
-  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Mất kết nối máy chủ.')
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Chưa xác định được kết quả')
 
   // Retry is offered
   const retryBtn = wrapper.get('[data-testid="challenge-retry-button"]')
@@ -815,7 +815,7 @@ test('clicking confirm in conflict dialog calls completionConflicts.resolve exac
 
   // Proves dialog stays open with error message (F-26B-1)
   expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(true)
-  expect(wrapper.get('[data-testid="completion-conflict-error"]').text()).toContain('Lỗi kết nối khi gửi resolution')
+  expect(wrapper.get('[data-testid="completion-conflict-error"]').text()).toContain('Chưa xác định được kết quả')
 })
 
 test('a second 409 conflict keeps the dialog open and updates the shown saved state', async () => {

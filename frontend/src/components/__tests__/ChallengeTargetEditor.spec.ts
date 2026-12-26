@@ -191,9 +191,42 @@ test('a failed cancel keeps the pending target with a message and a retry reuses
     await flushPromises()
   }
 
-  expect(mounted.get('#challenge-target-error').text()).toBe('Mất kết nối.')
+  expect(mounted.get('#challenge-target-error').text()).toContain('Chưa xác định được kết quả')
   expect(mounted.get('#challenge-target-pending').text()).toContain('5 ngày/tuần')
   expect(cancel.mock.calls[1]![1].command_id).toBe(cancel.mock.calls[0]![1].command_id)
+})
+
+test('Story 7.16 AC-5: a pending target that took effect before the cancel is shown as the current one, with a notice', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  const answer = ack(null, 2)
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  vi.spyOn(challengesApi, 'cancelPendingTarget')
+    .mockResolvedValue({ ...answer, challenge: { ...answer.challenge, target_days: 5 } })
+  // The refetch after the acknowledgement does not land: the answer itself brings the new target.
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const mounted = await mountEditor()
+  expect(mounted.get('#challenge-target-current').text()).toContain('3 ngày/tuần')
+
+  await mounted.get('#challenge-target-cancel').trigger('click')
+  await flushPromises()
+
+  expect(mounted.get('#challenge-target-current').text()).toBe('Mục tiêu hiện tại: 5 ngày/tuần')
+  expect(mounted.find('#challenge-target-pending').exists()).toBe(false)
+  const notice = mounted.get('#challenge-target-applied')
+  expect(notice.attributes('role')).toBe('status')
+  expect(notice.text()).toContain('5 ngày/tuần đã có hiệu lực')
+})
+
+test('Story 7.16 AC-5: a cancel in time says nothing about a target that took effect', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  vi.spyOn(challengesApi, 'cancelPendingTarget').mockImplementation(async () => ack(null, 2))
+  const mounted = await mountEditor()
+
+  await mounted.get('#challenge-target-cancel').trigger('click')
+  await flushPromises()
+
+  expect(mounted.get('#challenge-target-current').text()).toContain('3 ngày/tuần')
+  expect(mounted.find('#challenge-target-applied').exists()).toBe(false)
 })
 
 test('sends nothing when the write preflight refuses', async () => {

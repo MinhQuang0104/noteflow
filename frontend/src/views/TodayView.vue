@@ -11,6 +11,7 @@ import {
   type ChallengeListResult,
   type CompletionMutationResult,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS } from '../api/errorMessage'
 import CompletionConflictDialog from '../components/CompletionConflictDialog.vue'
 import TodayEvents from '../components/TodayEvents.vue'
 import { useAccountStore } from '../stores/account'
@@ -370,7 +371,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
       void refetchChallenges()
       return
     }
-    setFailed(challenge.id, { ...command, error: err instanceof Error ? err.message : 'Lưu thất bại.' })
+    setFailed(challenge.id, { ...command, error: apiErrorMessage(err, CHALLENGE_ERROR_TEXTS) })
   }
 }
 </script>

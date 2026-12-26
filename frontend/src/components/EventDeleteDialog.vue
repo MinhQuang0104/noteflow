@@ -2,11 +2,13 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import { apiErrorMessage, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
 import {
   deleteEvent,
   generateCommandId,
   isEventVersionConflict,
   type CalendarEvent,
+  type DeleteEventRequest,
   EventApiError,
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
@@ -32,7 +34,8 @@ const dialogRef = ref<HTMLElement | null>(null)
 const cancelRef = ref<HTMLButtonElement | null>(null)
 const busy = ref(false)
 const error = ref<string | null>(null)
-let commandId: string | null = null
+/** A delete whose outcome is unknown; until that is settled every retry sends exactly this request again. */
+let unknownDelete: Readonly<DeleteEventRequest> | null = null
 /** The question is about the data it was opened on: after a restore the delete is never sent. */
 const openedEpoch = account.context?.data_epoch
 
@@ -50,6 +53,13 @@ function cancel(): void {
   emit('cancel')
 }
 
+/** Why nothing was deleted now; an earlier try without an answer may have deleted the event all the same. */
+function notDeleted(reason: string): string {
+  return unknownDelete
+    ? `Chưa xác định được sự kiện đã bị xóa hay chưa. ${reason}`
+    : `Sự kiện chưa bị xóa và được giữ nguyên. ${reason}`
+}
+
 async function confirm(): Promise<void> {
   if (busy.value) return
   busy.value = true
@@ -57,30 +67,29 @@ async function confirm(): Promise<void> {
   // The account write fence holds the delete: nothing is sent and the event stays.
   if (sync.writeFenceHeld) {
     busy.value = false
-    error.value = `Sự kiện chưa bị xóa và được giữ nguyên. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    error.value = notDeleted(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
     return
   }
   const writeCheck = await sync.reconcileBeforeWrite()
   if (!writeCheck.allowed) {
     busy.value = false
-    error.value = `Sự kiện chưa bị xóa và được giữ nguyên. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    error.value = notDeleted(writeCheck.reason ?? WRITE_FENCE_MESSAGE)
     return
   }
   if (account.context?.data_epoch !== openedEpoch) {
     busy.value = false
-    error.value = `Sự kiện chưa bị xóa. ${EPOCH_CHANGED_MESSAGE}`
+    error.value = notDeleted(EPOCH_CHANGED_MESSAGE)
     return
   }
-  // One command per confirmation; a retry after a lost answer reuses it so the server replays instead of repeating.
-  commandId ??= generateCommandId()
+  const request = unknownDelete ?? Object.freeze({
+    command_id: generateCommandId(),
+    data_epoch: account.context?.data_epoch ?? 1,
+    base_version: props.event.row_version,
+  })
 
   try {
-    const result = await deleteEvent(props.event.id, {
-      command_id: commandId,
-      data_epoch: account.context?.data_epoch ?? 1,
-      base_version: props.event.row_version,
-    })
-    commandId = null
+    const result = await deleteEvent(props.event.id, request)
+    unknownDelete = null
     await queryClient.invalidateQueries({ queryKey: ['events'] })
     if (auth.status === 'authenticated') {
       await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
@@ -89,21 +98,24 @@ async function confirm(): Promise<void> {
     emit('deleted', result.deleted_event_id)
   } catch (err: unknown) {
     busy.value = false
+    if (isUnknownOutcome(err)) {
+      unknownDelete = request
+      error.value = notDeleted('Hãy kiểm tra kết nối rồi thử lại; lần thử lại gửi đúng yêu cầu xóa này.')
+      await queryClient.invalidateQueries({ queryKey: ['events'] })
+      return
+    }
+    if (settlesEarlierTry(err)) unknownDelete = null
     if (isEventVersionConflict(err)) {
-      commandId = null
       error.value = 'Sự kiện đã thay đổi trên thiết bị khác nên chưa bị xóa. Sự kiện được giữ nguyên; hãy đóng hộp thoại và xem lại.'
       await queryClient.invalidateQueries({ queryKey: ['events'] })
       return
     }
     if (err instanceof EventApiError && err.status === 404) {
-      commandId = null
       error.value = 'Sự kiện không còn tồn tại.'
       await queryClient.invalidateQueries({ queryKey: ['events'] })
       return
     }
-    error.value = err instanceof EventApiError
-      ? `Sự kiện chưa bị xóa và được giữ nguyên. ${err.message}`
-      : 'Sự kiện chưa bị xóa và được giữ nguyên. Hãy thử lại.'
+    error.value = notDeleted(apiErrorMessage(err))
   }
 }
 

@@ -130,8 +130,9 @@ async function retryLoad(): Promise<void> {
         </li>
       </ul>
 
+      <!-- A final summary counts nothing more, so it names no day from which the streak counts. -->
       <div
-        v-if="summary.warm_up_active"
+        v-if="summary.warm_up_active && !summary.final"
         id="challenge-warm-up-notice"
         data-testid="challenge-warm-up-notice"
         class="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-950"
@@ -143,7 +144,7 @@ async function retryLoad(): Promise<void> {
         </p>
       </div>
       <p
-        v-else
+        v-else-if="!summary.final"
         id="challenge-streak-anchor"
         data-testid="challenge-streak-anchor"
         class="text-sm text-slate-700"

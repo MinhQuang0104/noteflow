@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 
 import * as challengesApi from '../api/challenges'
 import type { JournalMutationResult, JournalSnapshot, SaveJournalRequest } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, fieldErrorMessage } from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore, type PrivateStateResetReason } from './auth'
 import { useSyncStore } from './sync'
@@ -438,14 +439,14 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     if (status === 422) {
       record.pendingCommand = null
-      const message = apiError?.validation?.errors?.journal?.[0] ?? 'Dữ liệu nhật ký không hợp lệ.'
+      const message = fieldErrorMessage(apiError?.validation?.errors?.journal, 'Dữ liệu nhật ký không hợp lệ.')
       record.error = { kind: 'validation', message }
       record.status = 'error'
       return
     }
 
     if (status === 423) {
-      const message = apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Hãy đồng bộ rồi thử lại.'
+      const message = apiErrorMessage(error)
       const pending = record.pendingCommand
       if (pending?.resolution && !pending.outcomeUnknown) {
         // Refused and never applied: either side can be chosen again, with a new command.
@@ -478,7 +479,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
         }
         record.pendingCommand = null
       }
-      record.error = { kind: 'temporary', message }
+      record.error = {
+        kind: 'temporary',
+        message: record.pendingCommand ? `Chưa xác định được kết quả của lần lưu trước. ${apiErrorMessage(error)}` : message,
+      }
       record.status = 'error'
       return
     }
@@ -486,10 +490,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     // A 408 leaves the outcome unknown, like a lost answer.
     if (status !== null && status >= 400 && status < 500 && status !== 408) {
       record.pendingCommand = null
-      record.error = {
-        kind: 'unexpected',
-        message: apiError?.message ?? 'Không thể lưu nhật ký. Hãy kiểm tra nội dung rồi thử lại.',
-      }
+      record.error = { kind: 'unexpected', message: apiErrorMessage(error, CHALLENGE_ERROR_TEXTS) }
       record.status = 'error'
       return
     }

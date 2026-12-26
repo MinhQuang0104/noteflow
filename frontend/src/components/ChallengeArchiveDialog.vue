@@ -7,6 +7,7 @@ import {
   generateCommandId,
   type ChallengeMutationResult,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS } from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
@@ -227,7 +228,10 @@ async function confirmArchive(): Promise<void> {
     close()
   } catch (error: unknown) {
     if (attempt !== currentAttempt) return
-    const message = error instanceof Error && error.message ? error.message : 'Lưu trữ challenge thất bại.'
+    const message = apiErrorMessage(error, {
+      ...CHALLENGE_ERROR_TEXTS,
+      conflict: 'Challenge đã thay đổi ở nơi khác nên chưa được lưu trữ.',
+    })
     errorMessage.value = message
     if (isRefusal(error)) pendingCommand = null
     if (error instanceof ChallengeApiError && error.problem?.code === 'version_conflict') {

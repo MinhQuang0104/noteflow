@@ -15,6 +15,7 @@ import {
   type ChallengeSnapshot,
   type ChallengeMutationResult,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, fieldErrorMessage } from '../api/errorMessage'
 import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
 import ChallengeJournalEditor from '../components/ChallengeJournalEditor.vue'
 import ChallengeProgressSummary from '../components/ChallengeProgressSummary.vue'
@@ -90,7 +91,7 @@ const mutationBlockedReason = computed(() => {
     return 'Chưa thể ghi nhận dữ liệu: Ngữ cảnh tài khoản chưa sẵn sàng.'
   }
   if (account.context.write_state !== 'open') {
-    return `Tài khoản đang trong trạng thái tạm khóa ghi (${account.context.write_state}). Vui lòng chờ hoàn tất.`
+    return 'Tài khoản đang trong trạng thái tạm khóa ghi. Vui lòng chờ hoàn tất.'
   }
   if (sync.writeFenceHeld) return sync.writeFenceReason
   return null
@@ -589,7 +590,7 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     return
   }
   if (account.context.write_state !== 'open') {
-    createGeneralError.value = `Chưa thể tạo challenge: Tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+    createGeneralError.value = 'Chưa thể tạo challenge: Tài khoản đang tạm khóa ghi.'
     return
   }
   if (submittedEpoch !== undefined && account.context.data_epoch !== submittedEpoch) {
@@ -629,18 +630,28 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     })
   } catch (error) {
     if (attempt !== createAttempt) return
-    if (error instanceof ChallengeApiError) {
-      if (error.status === 422 && error.validation?.errors) {
-        for (const [key, msgs] of Object.entries(error.validation.errors)) {
-          createErrors.value[key] = msgs[0] ?? 'Dữ liệu không hợp lệ.'
-        }
-      } else {
-        createGeneralError.value = error.message
-      }
-    } else {
-      createGeneralError.value = 'Không thể tạo challenge. Vui lòng thử lại.'
+    createErrors.value = refusedFields(error, ['name', 'description', 'target_days'])
+    if (Object.keys(createErrors.value).length === 0) {
+      createGeneralError.value = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
     }
   }
+}
+
+const FIELD_FALLBACKS = {
+  name: 'Tên challenge không hợp lệ: tên phải có từ 1 đến 255 ký tự.',
+  description: 'Mô tả không hợp lệ.',
+  target_days: 'Mục tiêu số ngày phải là số nguyên từ 1 đến 7.',
+} as const
+
+/** The reasons of the refused fields that the form shows; empty when the form has no place for the refusal. */
+function refusedFields(error: unknown, fields: ReadonlyArray<keyof typeof FIELD_FALLBACKS>): Record<string, string> {
+  const refused: Record<string, string> = {}
+  if (!(error instanceof ChallengeApiError) || error.status !== 422) return refused
+  for (const field of fields) {
+    const messages = error.validation?.errors?.[field]
+    if (messages) refused[field] = fieldErrorMessage(messages, FIELD_FALLBACKS[field])
+  }
+  return refused
 }
 
 async function submitEdit(): Promise<void> {
@@ -697,7 +708,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
     return
   }
   if (context.write_state !== 'open') {
-    editGeneralError.value = `Chưa thể lưu thay đổi: Tài khoản đang tạm khóa ghi (${context.write_state}).`
+    editGeneralError.value = 'Chưa thể lưu thay đổi: Tài khoản đang tạm khóa ghi.'
     return
   }
 
@@ -763,21 +774,16 @@ async function submitEditInternal(attempt: number): Promise<void> {
     })
   } catch (error) {
     if (attempt !== editAttempt) return
-    if (error instanceof ChallengeApiError) {
-      if (error.status === 409 && error.problem?.code === 'version_conflict') {
-        // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
-        editConflictSnapshot.value = error.problem.current_snapshot ?? null
-        // Invalidate in background so challenge list reflects latest server data
-        queryClient.invalidateQueries({ queryKey: ['challenges'] })
-      } else if (error.status === 422 && error.validation?.errors) {
-        for (const [key, msgs] of Object.entries(error.validation.errors)) {
-          editErrors.value[key] = msgs[0] ?? 'Dữ liệu không hợp lệ.'
-        }
-      } else {
-        editGeneralError.value = error.message
-      }
-    } else {
-      editGeneralError.value = 'Không thể lưu thay đổi. Vui lòng thử lại.'
+    if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict') {
+      // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
+      editConflictSnapshot.value = error.problem.current_snapshot ?? null
+      // Invalidate in background so challenge list reflects latest server data
+      queryClient.invalidateQueries({ queryKey: ['challenges'] })
+      return
+    }
+    editErrors.value = refusedFields(error, ['name', 'description'])
+    if (Object.keys(editErrors.value).length === 0) {
+      editGeneralError.value = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
     }
   }
 }

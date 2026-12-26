@@ -355,7 +355,7 @@ describe('useCompletionConflictsStore', () => {
 
     const failed = await conflicts.resolve('challenge-a', DATE, true)
 
-    expect(failed).toEqual({ status: 'failed', error: 'Failed to fetch' })
+    expect(failed).toEqual({ status: 'failed', error: expect.stringContaining('Chưa xác định được kết quả') })
     expect(conflicts.getConflict('challenge-a', DATE)).toMatchObject({ status: 'failed', snapshot: saved('challenge-a', false, 2) })
 
     mark.mockResolvedValueOnce(mutation(saved('challenge-a', true, 3)))

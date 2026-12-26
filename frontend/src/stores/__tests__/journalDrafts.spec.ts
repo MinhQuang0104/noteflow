@@ -245,6 +245,27 @@ describe('useJournalDraftsStore', () => {
     })
   })
 
+  it.each([
+    [404, undefined, 'không còn tồn tại'],
+    [400, undefined, 'không được chấp nhận'],
+    [423, undefined, 'tạm khóa ghi'],
+    [422, { journal: ['The journal field must be a string.'] }, 'Dữ liệu nhật ký không hợp lệ.'],
+    [422, { local_date: ['The day must be from the challenge start date to the account-today date.'] }, 'Dữ liệu nhật ký không hợp lệ.'],
+  ])('Story 7.16 AC-1: a save refused with %i keeps the text and gives a Vietnamese reason', async (status, errors, reason) => {
+    vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValue(new challengesApi.ChallengeApiError(
+      'Challenge not found', status, undefined, errors ? { message: 'Validation failed', errors } : undefined,
+    ))
+    drafts.hydrate(snapshot('challenge-a', 'original', 1))
+    drafts.setDraftText('challenge-a', DATE, 'mine')
+
+    await drafts.save('challenge-a', DATE)
+
+    const record = drafts.getDraft('challenge-a', DATE)
+    expect(record?.text).toBe('mine')
+    expect(record?.error?.message).toContain(reason)
+    expect(record?.error?.message).not.toMatch(/Challenge not found|Validation|The /)
+  })
+
   describe('Story 7.13: a save refused for now', () => {
     const refusal = (status: number) => new challengesApi.ChallengeApiError('Refused', status)
 
@@ -1091,7 +1112,7 @@ describe('useJournalDraftsStore', () => {
         status: 'conflict',
         pendingCommand: null,
         conflictSnapshot: { journal_version: 2 },
-        error: { message: 'Tài khoản đang tạm khóa ghi.' },
+        error: { message: expect.stringContaining('Tài khoản đang tạm khóa ghi.') },
       })
 
       save.mockResolvedValueOnce(mutation('challenge-a', 'server text', 3))

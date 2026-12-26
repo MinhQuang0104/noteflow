@@ -9,6 +9,7 @@ import type {
   CompletionProblemDetails,
   CompletionSnapshot,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, UNKNOWN_OUTCOME_MESSAGE } from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore } from './auth'
 import { useSyncStore } from './sync'
@@ -66,10 +67,6 @@ function conflictKey(ownerId: number, challengeId: string, localDate: string): s
   return JSON.stringify([ownerId, challengeId, localDate])
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
-}
-
 /** The current saved snapshot from a completion version_conflict for exactly this day, if any. */
 export function completionConflictSnapshot(
   error: unknown,
@@ -95,7 +92,7 @@ function problemCode(error: unknown): string | undefined {
 
 /** A definite rejection never applied the command, so the next attempt is a new command. */
 function isDefiniteRejection(error: unknown): boolean {
-  return error instanceof challengesApi.ChallengeApiError && error.status >= 400 && error.status < 500
+  return !isUnknownOutcome(error)
 }
 
 export const useCompletionConflictsStore = defineStore('completionConflicts', () => {
@@ -353,13 +350,13 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
         return { status: 'kept', snapshot: { ...current.snapshot } }
       }
       current.status = 'failed'
-      current.error = errorMessage(error)
+      current.error = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
       return { status: 'failed', error: current.error }
     }
 
     if (result.completion.challenge_id !== challengeId || result.completion.local_date !== localDate) {
       record.status = 'failed'
-      record.error = 'Completion acknowledgement did not match the contract.'
+      record.error = UNKNOWN_OUTCOME_MESSAGE
       return { status: 'failed', error: record.error }
     }
 

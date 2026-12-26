@@ -432,7 +432,7 @@ test('Story 7.9: a version changed while the dialog is open sends the version it
 
   expect(archiveSpy).toHaveBeenCalledTimes(1)
   expect(archiveSpy).toHaveBeenCalledWith(challengeId, expect.objectContaining({ base_version: baseVersion }))
-  expect(wrapper.get('#archive-dialog-error').text()).toContain('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('đã thay đổi ở nơi khác')
   expect(wrapper.emitted('success')).toBeUndefined()
   // The version the owner saw is gone: only a dialog opened again can archive.
   expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeDefined()
@@ -449,6 +449,9 @@ test('Story 7.9: a retry after a lost answer sends the identical command and rep
 
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
+  // Story 7.16 AC-1: neither done nor failed, and no English text.
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('Chưa xác định được kết quả')
+  expect(wrapper.text()).not.toContain('Failed to fetch')
   await wrapper.setProps({ baseVersion: 4 })
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
@@ -515,7 +518,7 @@ test('shows error message and keeps dialog open when archive fails', async () =>
 
   expect(archiveSpy).toHaveBeenCalledTimes(1)
   expect(wrapper.find('[role="alert"]').exists()).toBe(true)
-  expect(wrapper.get('#archive-dialog-error').text()).toBe('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('đã thay đổi ở nơi khác')
   expect(wrapper.emitted('success')).toBeUndefined()
   expect(wrapper.emitted('close')).toBeUndefined()
 })

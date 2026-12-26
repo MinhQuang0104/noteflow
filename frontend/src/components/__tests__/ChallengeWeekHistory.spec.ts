@@ -527,7 +527,7 @@ test('clicking confirm in history conflict dialog calls completionConflicts.reso
 
   // Dialog stays open with error (F-26B-1)
   expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
-  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Chưa xác định được kết quả')
 })
 
 test('Story 7.9: the late result of one day changes nothing in the conflict dialog of another day', async () => {
@@ -701,7 +701,8 @@ test('a failed change keeps the latest saved state and retries the same command'
   await w.get('#history-action-btn').trigger('click')
   await flushPromises()
 
-  expect(w.get('#history-error-status').text()).toBe('Failed to fetch')
+  expect(w.get('#history-error-status').text()).toContain('Chưa xác định được kết quả')
+  expect(w.text()).not.toContain('Failed to fetch')
   expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
 
   await w.get('#history-retry-btn').trigger('click')
@@ -724,6 +725,8 @@ test('does not send a change while account writes are blocked', async () => {
   await w.get('#history-action-btn').trigger('click')
   await flushPromises()
   expect(mark).not.toHaveBeenCalled()
+  expect(w.text()).toContain('tạm khóa ghi')
+  expect(w.text()).not.toContain('locked_for_import')
 })
 
 test('does not send a change while the local restore outcome is unknown, and sends it once released', async () => {
