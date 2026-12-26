@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -8,6 +8,7 @@ import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
 import ChallengeWeekHistory from '../ChallengeWeekHistory.vue'
 
@@ -129,6 +130,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  onlineManager.setOnline(true)
 })
 
 async function mountHistory() {
@@ -150,6 +152,31 @@ async function select(w: VueWrapper, date: string) {
   await dayButton(w, date).trigger('click')
   await flushPromises()
 }
+
+test('Story 7.11: an unsaved journal of a day that no longer accepts writes is read-only text that can be discarded', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ challenge_id: challengeId, local_date: '2026-09-19', journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText(challengeId, '2026-09-19', 'chưa lưu trước khi lưu trữ')
+  const w = await mountHistory()
+  expect(w.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+
+  // Another device archived the challenge the day before.
+  serverWeek.days = serverWeek.days.map((d) => d.local_date === '2026-09-19'
+    ? { ...d, editable: false, not_editable_reason: 'after_archive' as const }
+    : d)
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+
+  expect(w.find('#slot-journal').exists()).toBe(false)
+  expect(w.get('[data-testid="quarantined-draft-text"]').text()).toBe('chưa lưu trước khi lưu trữ')
+  expect(w.get('[data-testid="quarantined-draft-message"]').text()).toContain('không còn nhận thay đổi')
+
+  await w.get('[data-testid="quarantined-draft-discard"]').trigger('click')
+  expect(w.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(drafts.hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
+})
 
 test('shows seven labelled day buttons that distinguish today, Done, journal and not editable with a readable reason', async () => {
   const w = await mountHistory()
@@ -501,6 +528,39 @@ test('clicking confirm in history conflict dialog calls completionConflicts.reso
   // Dialog stays open with error (F-26B-1)
   expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
   expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
+})
+
+test('Story 7.9: the late result of one day changes nothing in the conflict dialog of another day', async () => {
+  const store = useCompletionConflictsStore()
+  for (const date of ['2026-09-17', '2026-09-18']) {
+    store.recordConflict(challengeId, date, true, { challenge_id: challengeId, local_date: date, is_done: false, completion_version: 2 })
+  }
+  serverWeek.days[3] = day('2026-09-17', { is_done: false, completion_version: 2 })
+  serverWeek.days[4] = day('2026-09-18', { is_done: false, completion_version: 2 })
+  const answers: Array<(outcome: Awaited<ReturnType<typeof store.resolve>>) => void> = []
+  vi.spyOn(store, 'resolve').mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+  const w = await mountHistory()
+  const choose = async (date: string) => {
+    await select(w, date)
+    await w.get('#history-action-btn').trigger('click')
+    await w.get('[data-testid="choice-done"]').setValue()
+    await w.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  }
+
+  await choose('2026-09-17')
+  await w.get('#completion-conflict-cancel').trigger('click')
+  expect(w.get('[data-testid="completion-conflict-date"]').text()).toBe('2026-09-17')
+
+  await choose('2026-09-18')
+  answers[0]!({ status: 'failed', error: 'Lỗi của ngày 17' })
+  await flushPromises()
+  expect(w.get('[data-testid="completion-conflict-date"]').text()).toBe('2026-09-18')
+  expect(w.find('[data-testid="completion-conflict-error"]').exists()).toBe(false)
+  expect(w.get('[data-testid="completion-conflict-confirm"]').attributes('aria-busy')).toBe('true')
+
+  answers[1]!({ status: 'failed', error: 'Lỗi của ngày 18' })
+  await flushPromises()
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toBe('Lỗi của ngày 18')
 })
 
 test('a second 409 conflict keeps the history conflict dialog open with updated saved state', async () => {
@@ -863,6 +923,44 @@ test('proves an error shows retry and never renders the empty state', async () =
   // Boundary: an error never renders as empty
   expect(w.find('#week-history-empty').exists()).toBe(false)
   expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(0)
+})
+
+test('Story 7.12 AC-1: an offline first load says so instead of a blank or empty week, and loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  const w = await mountHistory()
+
+  expect(challengesApi.getChallengeWeekDays).not.toHaveBeenCalled()
+  expect(w.get('[data-testid="week-history-offline"]').text())
+    .toBe('Đang mất mạng. Lịch sử tuần sẽ được tải khi có mạng lại.')
+  expect(w.find('#week-history-loading').exists()).toBe(false)
+  expect(w.find('#week-history-error').exists()).toBe(false)
+  expect(w.find('#week-history-empty').exists()).toBe(false)
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(w.find('[data-testid="week-history-offline"]').exists()).toBe(false)
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the days and the Done button with a message and a retry', async () => {
+  const w = await mountHistory()
+  expect(w.find('[data-testid="week-history-stale"]').exists()).toBe(false)
+
+  vi.mocked(challengesApi.getChallengeWeekDays).mockRejectedValueOnce(new Error('network error'))
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  const stale = w.get('[data-testid="week-history-stale"]')
+  expect(stale.attributes('role')).toBe('alert')
+  expect(stale.text()).toContain('Không thể tải lại lịch sử tuần.')
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+  expect(dayButton(w, '2026-09-16').attributes('aria-label')).toContain('đã Done')
+  expect(w.get('#history-action-btn').text()).toBe('Đánh dấu Done')
+
+  serverWeek.days[3] = day('2026-09-17', { is_done: true, completion_version: 1 })
+  await stale.get('button').trigger('click')
+  await flushPromises()
+  expect(w.find('[data-testid="week-history-stale"]').exists()).toBe(false)
+  expect(dayButton(w, '2026-09-17').attributes('aria-label')).toContain('đã Done')
 })
 
 test('proves a loaded seven-day week with no Done day shows the no-data state while keeping the seven days and no error', async () => {

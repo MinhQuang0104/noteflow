@@ -199,6 +199,44 @@ test.describe('Story 1.6 — real journal conflict persistence', () => {
     }
   })
 
+  test('Story 7.9 AC-3 — browser Back over the open dialog and a native close keep dialog and screen in step', async ({ browser, page: pageB, baseURL }) => {
+    const { contextA, pageA, id, date } = await twoDevices(browser, pageB, baseURL)
+    try {
+      const before = await conflict(pageA, pageB, id, date)
+      const dialog = pageB.locator('#content-conflict-dialog')
+      await dialog.getByRole('button', { name: 'Để sau', exact: true }).last().click()
+
+      // Move inside the app, so that Back stays in the same document and keeps the draft.
+      await pageB.getByRole('link', { name: 'NoteFlow' }).click()
+      await expect(pageB).toHaveURL(/\/today$/)
+      await pageB.getByTestId('today-journal-link').click()
+      await pageB.locator('#journal-conflict-open').click()
+      await expect(dialog).toBeVisible()
+
+      await pageB.goBack()
+      await expect(pageB).toHaveURL(/\/today$/)
+      await expect(dialog).toHaveCount(0)
+      await expect(pageB.getByTestId('today-journal-link')).toBeVisible()
+
+      await pageB.goForward()
+      await pageB.locator('#journal-conflict-open').click()
+      await expect(dialog).toBeVisible()
+
+      // A repeated system Back closes a dialog without a cancel event; it still opens again.
+      for (let round = 0; round < 2; round++) {
+        await dialog.evaluate((element: HTMLDialogElement) => element.close())
+        await expect(dialog).not.toBeVisible()
+        await expect(pageB.locator('#journal-conflict-open')).toHaveAttribute('aria-expanded', 'false')
+        await pageB.locator('#journal-conflict-open').click()
+        await expect(dialog).toBeVisible()
+      }
+      await expect(pageB.locator('#journal-editor')).toHaveValue('Device B private draft')
+      expect(getTestJournalState(id, date)).toEqual(before)
+    } finally {
+      await contextA.close()
+    }
+  })
+
   test('AC4 — real modal keyboard/touch, literal long text, scroll, 200% text zoom/reflow and focus return', async ({ browser, page: pageB, baseURL, isMobile }) => {
     const { contextA, pageA, id, date } = await twoDevices(browser, pageB, baseURL)
     const local = `<img src=x onerror=alert(1)>\n${'local readable line '.repeat(10)}\n`.repeat(35)

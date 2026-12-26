@@ -29,10 +29,14 @@ function goToNewNote() {
   void router?.push('/notes?new=1')
 }
 
+function goToNewChallenge() {
+  void router?.push('/challenges?new=1')
+}
+
 const {
   data: challengesData,
-  isLoading: isChallengesLoading,
   isError: isChallengesError,
+  isPaused: isChallengesPaused,
   refetch: refetchChallenges,
 } = useQuery({
   queryKey: ['challenges'],
@@ -202,6 +206,9 @@ async function handleResolveConflict(chosenIsDone: boolean) {
   conflictDialogState.value.error = null
 
   const outcome = await completionConflicts.resolve(challenge.id, date, chosenIsDone)
+  // The dialog may show another conflict by now: the result belongs only to the one it was chosen in.
+  const shown = conflictDialogState.value
+  const isStillShown = shown.open && shown.challenge?.id === challenge.id && shown.date === date
 
   if (outcome.status === 'applied') {
     writeCompletion(outcome.result)
@@ -209,30 +216,32 @@ async function handleResolveConflict(chosenIsDone: boolean) {
       status: 'saved',
       localDate: date,
     }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetchChallenges()
     return
   }
 
   if (outcome.status === 'kept') {
     actionStates.value[challenge.id] = { status: 'idle' }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetchChallenges()
     return
   }
 
   if (outcome.status === 'conflict') {
-    conflictDialogState.value.busy = false
+    if (isStillShown) shown.busy = false
     return
   }
 
   if (outcome.status === 'failed') {
-    conflictDialogState.value.busy = false
-    conflictDialogState.value.error = outcome.error
+    if (isStillShown) {
+      shown.busy = false
+      shown.error = outcome.error
+    }
     return
   }
 
-  closeConflictDialog()
+  if (isStillShown) closeConflictDialog()
   await refetchChallenges()
 }
 
@@ -401,14 +410,11 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
           <h2 id="today-challenges-heading" class="text-lg font-semibold text-slate-900">Challenge hôm nay</h2>
           <p class="mt-1 text-xs text-slate-500">Mở chi tiết để xem và ghi nhật ký tùy chọn theo ngày tài khoản.</p>
         </div>
-        <span class="text-xs font-medium text-slate-500">{{ challenges.length }} challenge</span>
+        <span v-if="challengesData" class="text-xs font-medium text-slate-500">{{ challenges.length }} challenge</span>
       </div>
 
-      <p v-if="isChallengesLoading" class="py-6 text-sm text-slate-500" role="status">
-        Đang tải challenge…
-      </p>
-      <div v-else-if="isChallengesError" id="today-challenges-error" class="py-6 text-sm text-rose-800" role="alert">
-        <p>Không thể tải danh sách challenge.</p>
+      <div v-if="isChallengesError" id="today-challenges-error" class="py-6 text-sm text-rose-800" role="alert">
+        <p>{{ challengesData ? 'Không thể tải lại danh sách challenge. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải danh sách challenge.' }}</p>
         <button
           id="today-challenges-retry"
           type="button"
@@ -418,10 +424,25 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
           Thử lại
         </button>
       </div>
-      <p v-else-if="challenges.length === 0" class="py-6 text-sm text-slate-500">
-        Chưa có challenge đang theo dõi.
+      <p v-else-if="!challengesData && isChallengesPaused" class="py-6 text-sm text-slate-500" role="status">
+        Đang mất mạng. Danh sách challenge sẽ được tải khi có mạng lại.
       </p>
-      <ul v-else class="mt-3 divide-y divide-slate-100" role="list">
+      <p v-else-if="!challengesData" class="py-6 text-sm text-slate-500" role="status">
+        Đang tải challenge…
+      </p>
+
+      <div v-if="challengesData && challenges.length === 0" class="py-6 text-sm text-slate-500">
+        <p>Chưa có challenge đang theo dõi.</p>
+        <button
+          type="button"
+          data-testid="today-create-challenge-button"
+          class="mt-3 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          @click="goToNewChallenge"
+        >
+          Tạo challenge
+        </button>
+      </div>
+      <ul v-else-if="challengesData" class="mt-3 divide-y divide-slate-100" role="list">
         <li
           v-for="challenge in challenges"
           :key="challenge.id"

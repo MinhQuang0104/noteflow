@@ -99,6 +99,36 @@ test('a success saves exactly one file and shows its name and time', async () =>
   expect(wrapper.find('#backup-retry-btn').exists()).toBe(false)
 })
 
+/** Exports a file of the given size and proves it was handed over as one download. */
+async function exportFileOfSize(size: number) {
+  const file = new Blob([new Uint8Array(size)], { type: 'application/json' })
+  vi.spyOn(backupApi, 'exportBackup').mockResolvedValue({ ...exported, file })
+  const wrapper = mount(BackupExportPanel)
+
+  await exportButton(wrapper).trigger('click')
+  await flushPromises()
+
+  expect(createObjectURL).toHaveBeenCalledTimes(1)
+  expect(createObjectURL.mock.calls[0]![0]).toBe(file)
+  expect(clickedDownloads).toEqual([exported.fileName])
+  expect(wrapper.get('[data-testid="backup-status"]').text()).toContain('Đã lưu tệp')
+  return wrapper
+}
+
+test('a file one byte over the import limit is saved with a warning that it cannot be imported', async () => {
+  const wrapper = await exportFileOfSize(backupApi.BACKUP_IMPORT_MAX_BYTES + 1)
+
+  const warning = wrapper.get('[data-testid="backup-too-large-warning"]')
+  expect(warning.text()).toContain('5 MB')
+  expect(warning.text()).toContain('không nhập lại được tệp này')
+})
+
+test('a file exactly at the import limit is saved without a warning', async () => {
+  const wrapper = await exportFileOfSize(backupApi.BACKUP_IMPORT_MAX_BYTES)
+
+  expect(wrapper.find('[data-testid="backup-too-large-warning"]').exists()).toBe(false)
+})
+
 test('a failure shows the reason and Thử lại and saves no file', async () => {
   vi.spyOn(backupApi, 'exportBackup').mockRejectedValue(
     new backupApi.BackupExportError('Không tạo được bản sao lưu. Chưa có tệp nào được tạo, hãy thử lại.', 'backup_export_failed', 500),

@@ -1,7 +1,7 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as accountApi from '../../api/account'
@@ -140,6 +140,37 @@ beforeEach(() => {
   vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => historyWeek())
 })
 
+afterEach(() => {
+  onlineManager.setOnline(true)
+})
+
+test('Story 7.12 AC-1: a journal opened offline says so instead of a blank or empty panel, and loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  const wrapper = await mountJournalEditor()
+
+  expect(challengesApi.getChallengeJournal).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="journal-offline"]').text())
+    .toBe('Đang mất mạng. Nhật ký sẽ được tải khi có mạng lại.')
+  expect(wrapper.find('#journal-form').exists()).toBe(false)
+  expect(wrapper.find('#journal-empty-state').exists()).toBe(false)
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(wrapper.find('[data-testid="journal-offline"]').exists()).toBe(false)
+  expect(wrapper.get('#journal-empty-state').text()).toContain('Chưa có nhật ký')
+})
+
+test('Story 7.12 AC-1: a draft kept in memory stays editable offline without its journal loaded', async () => {
+  onlineManager.setOnline(false)
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ ...emptyJournal, journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText(challenge.id, '2026-09-19', 'chưa lưu')
+  const wrapper = await mountJournalEditor()
+
+  expect(wrapper.find('[data-testid="journal-offline"]').exists()).toBe(false)
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('chưa lưu')
+})
+
 test('renders an optional account-day journal editor for the selected challenge', async () => {
   const getJournalSpy = vi.mocked(challengesApi.getChallengeJournal)
 
@@ -255,9 +286,33 @@ test('a restore shows the old unsaved journal read-only with copy and discard, k
 
   await wrapper.get('[data-testid="quarantined-draft-discard"]').trigger('click')
   expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
-  expect(useJournalDraftsStore().getQuarantined(challenge.id, '2026-09-19')).toBeUndefined()
+  expect(useJournalDraftsStore().getQuarantined(challenge.id, '2026-09-19')).toEqual([])
   expect(saveSpy).not.toHaveBeenCalled()
   Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('Story 7.11: "Bỏ thay đổi chưa lưu" returns to the newest saved journal and sends nothing', async () => {
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: { ...emptyJournal, journal: 'Đã lưu', journal_version: 1 } })
+  const wrapper = await mountJournalEditor()
+  const text = () => (wrapper.get('#journal-editor').element as HTMLTextAreaElement).value
+  expect(wrapper.find('#journal-discard-btn').exists()).toBe(false)
+  await wrapper.get('#journal-editor').setValue('Đang gõ dở')
+
+  // A newer version arrived meanwhile; the draft kept its own base.
+  vi.mocked(challengesApi.getChallengeJournal).mockResolvedValue({ journal: { ...emptyJournal, journal: 'Mới hơn', journal_version: 2 } })
+  await queryClient.refetchQueries({ queryKey: ['challenge-journal'] })
+  await flushPromises()
+  expect(text()).toBe('Đang gõ dở')
+
+  await wrapper.get('#journal-discard-btn').trigger('click')
+  await flushPromises()
+
+  expect(text()).toBe('Mới hơn')
+  expect(wrapper.find('#journal-discard-btn').exists()).toBe(false)
+  expect(wrapper.find('#journal-save-status').exists()).toBe(false)
+  expect(useJournalDraftsStore().hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
 })
 
 test('the journal save is disabled while the restore lock holds writes', async () => {

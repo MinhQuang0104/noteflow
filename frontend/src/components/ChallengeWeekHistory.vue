@@ -14,9 +14,11 @@ import {
   type WeekEvaluation,
 } from '../api/challenges'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
+import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
+import { useJournalDraftsStore } from '../stores/journalDrafts'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
@@ -34,6 +36,7 @@ const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
 const completionConflicts = useCompletionConflictsStore()
+const journalDrafts = useJournalDraftsStore()
 const queryClient = useQueryClient()
 
 const weekdayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const
@@ -91,8 +94,8 @@ function weekQueryKey(challengeId: string, start: string) {
 
 const {
   data: weekData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: computed(() => weekQueryKey(props.challengeId, weekStart.value)),
@@ -208,6 +211,17 @@ const journalDate = computed<string | null>(() => {
   if (!weekData.value && selectedDate.value === props.accountDate) return props.accountDate
   return null
 })
+/** The day whose journal editor is open, for the view around it. */
+defineExpose({ journalDate })
+
+/** The selected day no longer accepts writes, for example after an archive, but its journal was not saved. */
+const closedJournal = computed(() => {
+  const day = selectedDay.value
+  return day && !day.editable ? journalDrafts.getUnsaved(props.challengeId, day.local_date) : undefined
+})
+function discardClosedJournal(): void {
+  if (closedJournal.value) journalDrafts.discardChanges(props.challengeId, closedJournal.value.localDate)
+}
 
 const mutationBlockedReason = computed<string | null>(() => {
   if (account.status !== 'ready' || !account.context) {
@@ -417,20 +431,24 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
   const day = conflictDialogDay.value
   if (!day) return
 
+  const challengeId = props.challengeId
+  const start = weekStart.value
   conflictDialogBusy.value = true
   conflictDialogError.value = null
 
-  const outcome = await completionConflicts.resolve(props.challengeId, day.local_date, chosenIsDone)
+  const outcome = await completionConflicts.resolve(challengeId, day.local_date, chosenIsDone)
+  // The dialog may show another day by now: the result belongs only to the one it was chosen in.
+  const isStillShown = props.challengeId === challengeId && conflictDialogDay.value?.local_date === day.local_date
 
   if (outcome.status === 'applied') {
     const result = outcome.result
-    writeWeekDay(props.challengeId, weekStart.value, result.completion)
+    writeWeekDay(challengeId, start, result.completion)
     queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
       if (!old) return old
       return {
         ...old,
         challenges: old.challenges.map((item) =>
-          item.id === props.challengeId
+          item.id === challengeId
             ? {
                 ...item,
                 week_progress: result.week_progress,
@@ -446,7 +464,7 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
         ),
       }
     })
-    const key = stateKey(props.challengeId, day.local_date)
+    const key = stateKey(challengeId, day.local_date)
     actionStates.value[key] = {
       status: 'saved',
       isDone: result.completion.is_done,
@@ -454,33 +472,35 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
       dataEpoch: result.data_epoch,
       commandId: '',
     }
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetch()
     await queryClient.invalidateQueries({ queryKey: ['challenges'] })
     return
   }
 
   if (outcome.status === 'kept') {
-    const key = stateKey(props.challengeId, day.local_date)
+    const key = stateKey(challengeId, day.local_date)
     delete actionStates.value[key]
-    closeConflictDialog()
+    if (isStillShown) closeConflictDialog()
     await refetch()
     await queryClient.invalidateQueries({ queryKey: ['challenges'] })
     return
   }
 
   if (outcome.status === 'conflict') {
-    conflictDialogBusy.value = false
+    if (isStillShown) conflictDialogBusy.value = false
     return
   }
 
   if (outcome.status === 'failed') {
-    conflictDialogBusy.value = false
-    conflictDialogError.value = outcome.error
+    if (isStillShown) {
+      conflictDialogBusy.value = false
+      conflictDialogError.value = outcome.error
+    }
     return
   }
 
-  closeConflictDialog()
+  if (isStillShown) closeConflictDialog()
   await refetch()
 }
 
@@ -576,11 +596,7 @@ async function retryLoad(): Promise<void> {
       </div>
     </div>
 
-    <p v-if="isLoading && !weekData" id="week-history-loading" class="mt-4 text-sm text-slate-500" role="status">
-      Đang tải lịch sử tuần…
-    </p>
-
-    <div v-else-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
+    <div v-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
       <p>Không thể tải lịch sử tuần.</p>
       <button
         id="week-history-load-retry"
@@ -592,7 +608,26 @@ async function retryLoad(): Promise<void> {
       </button>
     </div>
 
-    <template v-else-if="weekData">
+    <p v-else-if="!weekData && isPaused" class="mt-4 text-sm text-slate-500" role="status" data-testid="week-history-offline">
+      Đang mất mạng. Lịch sử tuần sẽ được tải khi có mạng lại.
+    </p>
+
+    <p v-else-if="!weekData" id="week-history-loading" class="mt-4 text-sm text-slate-500" role="status">
+      Đang tải lịch sử tuần…
+    </p>
+
+    <template v-else>
+      <div v-if="isError" class="mt-4 space-y-2 text-sm text-rose-800" role="alert" data-testid="week-history-stale">
+        <p>Không thể tải lại lịch sử tuần. Dữ liệu bên dưới có thể chưa cập nhật.</p>
+        <button
+          type="button"
+          class="font-semibold text-indigo-700 underline hover:text-indigo-900"
+          @click="retryLoad"
+        >
+          Thử lại
+        </button>
+      </div>
+
       <div v-if="evaluation" id="week-history-result" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span id="week-history-progress" class="font-semibold text-slate-700">{{ evaluation.done_days }}/{{ evaluation.target_days }} ngày</span>
         <span
@@ -700,6 +735,15 @@ async function retryLoad(): Promise<void> {
     <div v-if="journalDate" class="mt-4">
       <slot name="journal" :date="journalDate" />
     </div>
+    <QuarantinedDraftNotice
+      v-else-if="closedJournal"
+      class="mt-4"
+      kind="journal"
+      reason="closed"
+      :label="`ngày ${closedJournal.localDate}`"
+      :text="closedJournal.text"
+      @discard="discardClosedJournal"
+    />
 
     <!-- Undo confirmation dialog -->
     <div

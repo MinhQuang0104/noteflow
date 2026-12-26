@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
 import { getEventsInRange, type EventRangeItem } from '../api/events'
 import { useAccountStore } from '../stores/account'
@@ -16,11 +16,12 @@ function shiftDate(date: string, days: number): string {
 /** The account's own today; the device date never decides which events appear. */
 const today = computed(() => account.context?.account_date ?? null)
 
-// Same ['events', 'day', date] key as the Calendar day panel: one event mutation invalidates both.
+// Same ['events', 'day', date] key as the Calendar day panel: one event mutation invalidates both. The
+// sync store reads every ['events'] query again when another device changed the account.
 const {
   data: rangeData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: computed(() => ['events', 'day', today.value]),
@@ -31,15 +32,6 @@ const {
   },
   enabled: computed(() => today.value !== null),
 })
-
-// A mutation from another device moves the account revision: read the day again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    if (today.value !== null) void refetch()
-  },
-)
 
 const events = computed<EventRangeItem[]>(() => {
   const list = rangeData.value?.events ?? []
@@ -85,33 +77,38 @@ const calendarLink = computed(() => (today.value ? `/calendar?date=${today.value
     <p v-if="today === null" class="py-6 text-sm text-slate-500" data-testid="today-events-no-date">
       Chưa có ngày tài khoản để hiển thị sự kiện.
     </p>
-    <p v-else-if="isLoading" class="py-6 text-sm text-slate-500" role="status" data-testid="today-events-loading">
-      Đang tải sự kiện…
-    </p>
-    <div v-else-if="isError" class="py-6 text-sm text-rose-800" role="alert" data-testid="today-events-error">
-      <p>Không thể tải sự kiện hôm nay.</p>
-      <button
-        type="button"
-        data-testid="today-events-retry"
-        class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
-        @click="() => refetch()"
-      >
-        Thử lại
-      </button>
-    </div>
-    <p v-else-if="events.length === 0" class="py-6 text-sm text-slate-500" data-testid="today-events-empty">
-      Không có sự kiện hôm nay
-    </p>
-    <ul v-else class="mt-3 divide-y divide-slate-100" role="list" data-testid="today-events-list">
-      <li
-        v-for="event in events"
-        :key="event.id"
-        :data-testid="'today-event-' + event.id"
-        class="py-3"
-      >
-        <h3 class="font-medium text-slate-900" data-testid="today-event-name">{{ event.name }}</h3>
-        <p class="mt-1 text-sm text-slate-600" data-testid="today-event-when">{{ whenLabel(event) }}</p>
-      </li>
-    </ul>
+    <template v-else>
+      <div v-if="isError" class="py-6 text-sm text-rose-800" role="alert" data-testid="today-events-error">
+        <p>{{ rangeData ? 'Không thể tải lại sự kiện hôm nay. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải sự kiện hôm nay.' }}</p>
+        <button
+          type="button"
+          data-testid="today-events-retry"
+          class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
+          @click="() => refetch()"
+        >
+          Thử lại
+        </button>
+      </div>
+      <p v-else-if="!rangeData && isPaused" class="py-6 text-sm text-slate-500" role="status" data-testid="today-events-offline">
+        Đang mất mạng. Sự kiện sẽ được tải khi có mạng lại.
+      </p>
+      <p v-else-if="!rangeData" class="py-6 text-sm text-slate-500" role="status" data-testid="today-events-loading">
+        Đang tải sự kiện…
+      </p>
+      <p v-if="rangeData && events.length === 0" class="py-6 text-sm text-slate-500" data-testid="today-events-empty">
+        Không có sự kiện hôm nay
+      </p>
+      <ul v-else-if="rangeData" class="mt-3 divide-y divide-slate-100" role="list" data-testid="today-events-list">
+        <li
+          v-for="event in events"
+          :key="event.id"
+          :data-testid="'today-event-' + event.id"
+          class="py-3"
+        >
+          <h3 class="font-medium text-slate-900" data-testid="today-event-name">{{ event.name }}</h3>
+          <p class="mt-1 text-sm text-slate-600" data-testid="today-event-when">{{ whenLabel(event) }}</p>
+        </li>
+      </ul>
+    </template>
   </section>
 </template>

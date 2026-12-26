@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -9,6 +9,7 @@ import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
+import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { useSyncStore } from '../../stores/sync'
 import ChallengesView from '../ChallengesView.vue'
 
@@ -42,6 +43,7 @@ function historyWeek(): challengesApi.ChallengeWeekDaysResult {
 }
 
 beforeEach(() => {
+  onlineManager.setOnline(true)
   setActivePinia(createPinia())
   queryClient = new QueryClient({
     defaultOptions: {
@@ -1074,7 +1076,7 @@ test('a confirmed archive removes the challenge from the active list at once and
   expect(wrapper.text()).not.toContain('Mở lại')
 })
 
-test('after a version_conflict during archive, the list is refetched, challenge remains active, and a second confirm sends the refreshed base_version', async () => {
+test('after a version_conflict during archive, the list is refetched, challenge remains active, and a dialog opened again sends the refreshed base_version', async () => {
   const challengeV1 = {
     id: 'c2000000-0000-4000-8000-000000000002',
     name: 'Uống đủ 2 lít nước',
@@ -1157,8 +1159,14 @@ test('after a version_conflict during archive, the list is refetched, challenge 
   // getChallenges was refetched
   expect(getChallengesSpy).toHaveBeenCalledTimes(2)
 
-  // Dialog is still open and base_version was refreshed to 2
-  // Second confirm sends refreshed base_version 2 -> succeeds
+  // Story 7.9: the dialog keeps the version it was opened with, so it never archives the newer one
+  expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeDefined()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  await flushPromises()
+
+  // Opened again, it shows the refreshed challenge and sends base_version 2 -> succeeds
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await flushPromises()
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
 
@@ -1172,6 +1180,633 @@ test('after a version_conflict during archive, the list is refetched, challenge 
   expect(wrapper.get('[data-testid="challenge-archived-label"]').text()).toContain('Đã lưu trữ ngày 2026-09-19')
   expect(wrapper.find('#edit-challenge-btn').exists()).toBe(false)
   expect(wrapper.find('#archive-challenge-btn').exists()).toBe(false)
+})
+
+// Story 7.9: a cancel, a Back or another route never changes what is written, or where.
+const storyA: challengesApi.Challenge = {
+  id: 'c7900000-0000-4000-8000-000000000001',
+  name: 'Challenge A',
+  description: 'Mô tả A',
+  start_date: '2026-09-15',
+  target_days: 4,
+  row_version: 1,
+  created_at: '2026-09-15T00:00:00Z',
+  updated_at: '2026-09-15T00:00:00Z',
+}
+const storyB: challengesApi.Challenge = {
+  ...storyA,
+  id: 'c7900000-0000-4000-8000-000000000002',
+  name: 'Challenge B',
+  description: 'Mô tả B',
+  row_version: 5,
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve
+    reject = onReject
+  })
+  return { promise, resolve, reject }
+}
+
+async function mountStory(path: string) {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [storyA, storyB].map(listItem) })
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({ challenges: [] })
+  vi.spyOn(challengesApi, 'getChallengeJournal').mockImplementation(async (challengeId, localDate) => ({
+    journal: { challenge_id: challengeId, local_date: localDate, journal: null, journal_version: 0 },
+  }))
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const router = createTestRouter()
+  await router.push(path)
+  const wrapper = mount(ChallengesView, {
+    attachTo: document.body,
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+  })
+  await flushPromises()
+  return { router, wrapper }
+}
+
+/** A restore on another device: the account moves to a new data epoch that holds only these challenges. */
+async function restoreChallenges(list: challengesApi.Challenge[]): Promise<boolean> {
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: list.map(listItem) })
+  vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 1, data_epoch: 2 })
+  const completed = await useSyncStore().reconcile(true)
+  await flushPromises()
+  return completed
+}
+
+test('Story 7.11: an unsaved journal of a challenge the restored data does not have is listed, copied and discarded', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  const drafts = useJournalDraftsStore()
+  await wrapper.get('#journal-editor').setValue('Nhật ký của challenge đã mất')
+
+  expect(await restoreChallenges([storyB])).toBe(true)
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  const notice = wrapper.get('[data-testid="quarantined-draft"]')
+  expect(notice.text()).toContain('2026-09-19')
+  expect(notice.get('[data-testid="quarantined-draft-text"]').text()).toBe('Nhật ký của challenge đã mất')
+  expect(notice.find('textarea, input').exists()).toBe(false)
+  await notice.get('[data-testid="quarantined-draft-copy"]').trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenCalledWith('Nhật ký của challenge đã mất')
+
+  expect(drafts.hasUnsavedDrafts()).toBe(true)
+  await notice.get('[data-testid="quarantined-draft-discard"]').trigger('click')
+  expect(wrapper.find('[data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(drafts.hasUnsavedDrafts()).toBe(false)
+  expect(save).not.toHaveBeenCalled()
+  wrapper.unmount()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+test('Story 7.11: the old journal of the open day is shown once in its editor, and in the list from another challenge', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#journal-editor').setValue('Nháp cũ của A')
+
+  await restoreChallenges([storyA, storyB])
+  expect(wrapper.findAll('[data-testid="quarantined-draft"]')).toHaveLength(1)
+  expect(wrapper.find('#challenge-journal [data-testid="quarantined-draft"]').exists()).toBe(true)
+
+  await wrapper.get(`a[href="/challenges/${storyB.id}"]`).trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('[data-testid="quarantined-draft"]')).toHaveLength(1)
+  expect(wrapper.find('#challenge-journal [data-testid="quarantined-draft"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="quarantined-draft"]').text()).toContain('Challenge A')
+  wrapper.unmount()
+})
+
+test('Story 7.11: a challenge archived just before a restore that does not have it is left, and writes are open again', async () => {
+  const sync = useSyncStore()
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  vi.spyOn(challengesApi, 'archiveChallenge').mockResolvedValue({
+    challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 1, data_epoch: 1,
+  })
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: [listItem(storyB)] })
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+
+  const missing = () => Promise.reject(new challengesApi.ChallengeApiError('Không tìm thấy challenge.', 404))
+  vi.mocked(challengesApi.getChallengeWeekDays).mockImplementation(missing)
+  vi.mocked(challengesApi.getChallengeProgressSummary).mockImplementation(missing)
+  vi.mocked(challengesApi.getChallengeJournal).mockImplementation(missing)
+
+  expect(await restoreChallenges([storyB])).toBe(true)
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Không tìm thấy challenge này.')
+  expect(sync.writeFenceHeld).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.11: an archive answered after a restore does not bring the old challenge back', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(request.promise)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(archive).toHaveBeenCalledOnce()
+
+  await restoreChallenges([storyB])
+  request.resolve({ challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+
+  expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Không tìm thấy challenge này.')
+  wrapper.unmount()
+})
+
+const DETAIL = '[aria-label="Chi tiết hoặc chỉnh sửa Challenge"]'
+
+async function mountChallenges(path: string) {
+  const router = createTestRouter()
+  await router.push(path)
+  const wrapper = mount(ChallengesView, {
+    attachTo: document.body,
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+  })
+  await flushPromises()
+  return { wrapper, router, detail: () => wrapper.get(DETAIL).text() }
+}
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a selected challenge with a %s first load says so', async (state) => {
+  onlineManager.setOnline(state !== 'offline')
+  const load = state === 'failed' ? () => Promise.reject(new Error('Network failure')) : () => new Promise<never>(() => {})
+  vi.spyOn(challengesApi, 'getChallenges').mockImplementation(load)
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockImplementation(load)
+  const { wrapper, detail } = await mountChallenges(`/challenges/${storyA.id}`)
+
+  const shown = { pending: 'Đang tải challenge…', failed: 'Không thể tải challenge này.', offline: 'Đang mất mạng' }
+  expect(detail()).toContain(shown[state])
+  expect(detail()).not.toContain('Không tìm thấy')
+  expect(wrapper.text()).not.toContain('Chưa chọn challenge')
+  expect(wrapper.text()).not.toContain('Chưa có challenge')
+  expect(wrapper.text()).not.toContain('0 challenge')
+  expect(wrapper.find('[data-testid="challenge-detail-retry"]').exists()).toBe(state === 'failed')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: the retry of a selected challenge that failed to load opens it', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockRejectedValue(new Error('Network failure'))
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockRejectedValue(new Error('Network failure'))
+  const { wrapper } = await mountChallenges(`/challenges/${storyA.id}`)
+
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: [listItem(storyA)] })
+  await wrapper.get('[data-testid="challenge-detail-retry"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('#challenge-detail-name').text()).toBe(storyA.name)
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: a selected ID in neither list is reported as not found only when both lists are loaded', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  const archived = deferred<challengesApi.ChallengeListResult>()
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockReturnValue(archived.promise)
+  const { wrapper, detail } = await mountChallenges(`/challenges/${storyA.id}`)
+  expect(detail()).toContain('Đang tải challenge…')
+
+  archived.resolve({ challenges: [] })
+  await flushPromises()
+  expect(detail()).toBe('Không tìm thấy challenge này.')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-2: archived rows stay after a failed refetch, together with a message and a retry', async () => {
+  const archivedA = listItem({ ...storyA, archived_on: '2026-09-19' })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  const load = vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({ challenges: [archivedA] })
+  const { wrapper } = await mountChallenges('/challenges')
+  await wrapper.get('#archived-challenges-tab').trigger('click')
+  await flushPromises()
+  const rows = () => wrapper.get('[data-testid="archived-challenge-list"]').text()
+  expect(rows()).toContain(storyA.name)
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['archived-challenges'] })
+  await flushPromises()
+  expect(rows()).toContain(storyA.name)
+  const alert = wrapper.get('[data-testid="archived-stale-alert"]')
+  expect(alert.attributes('role')).toBe('alert')
+  expect(alert.text()).toContain('Dữ liệu hiển thị có thể chưa cập nhật.')
+
+  load.mockResolvedValue({ challenges: [{ ...archivedA, name: 'Challenge A mới' }] })
+  await alert.get('button').trigger('click')
+  await flushPromises()
+  expect(rows()).toContain('Challenge A mới')
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test.each([['narrow', true], ['wide', false]] as const)('Story 7.12 AC-5: on a %s screen only an action of the owner may move to the detail heading', async (_label, narrow) => {
+  window.matchMedia = () => ({ matches: narrow }) as unknown as MediaQueryList
+  const scroll = vi.fn<() => void>()
+  Element.prototype.scrollIntoView = scroll
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyA), listItem(storyB)] })
+  try {
+    const { wrapper } = await mountChallenges(`/challenges/${storyA.id}`)
+    expect(wrapper.get('#challenge-detail-name').text()).toBe(storyA.name)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+
+    await wrapper.get(`a[href="/challenges/${storyB.id}"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#challenge-detail-name').text()).toBe(storyB.name)
+    expect(scroll).toHaveBeenCalledTimes(narrow ? 1 : 0)
+    expect(document.activeElement).toBe(narrow ? wrapper.get('#challenge-detail-name').element : document.body)
+
+    await wrapper.get('#create-challenge-btn').trigger('click')
+    await flushPromises()
+    expect(scroll).toHaveBeenCalledTimes(narrow ? 2 : 0)
+    expect(document.activeElement).toBe(narrow ? wrapper.get(`${DETAIL} h3`).element : document.body)
+    wrapper.unmount()
+  } finally {
+    Reflect.deleteProperty(window, 'matchMedia')
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
+})
+
+test('Story 7.12 AC-6: ?new=1 opens the create form once and leaves the location', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const { wrapper, router } = await mountChallenges('/challenges?new=1')
+  expect(wrapper.find('#create-name').exists()).toBe(true)
+  expect(router.currentRoute.value.fullPath).toBe('/challenges')
+
+  await wrapper.get('#create-cancel-btn').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#create-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test.each(['cancel', 'other challenge', 'unmount'])('Story 7.9: a create left by %s during the preflight sends nothing',async (how) => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Không được tạo')
+  await wrapper.get('form').trigger('submit')
+
+  if (how === 'cancel') await wrapper.get('#create-cancel-btn').trigger('click')
+  else if (how === 'other challenge') await wrapper.findAll('li a')[1]!.trigger('click')
+  else wrapper.unmount()
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(create).not.toHaveBeenCalled()
+  if (how !== 'unmount') wrapper.unmount()
+})
+
+test.each(['a challenge', 'the list'])('Story 7.9: Back to %s during the create preflight leaves the form and sends nothing', async (backTo) => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))
+  const pathA = `/challenges/${storyA.id}`
+  const [first, second] = backTo === 'a challenge' ? [pathA, '/challenges'] : ['/challenges', pathA]
+  const { router, wrapper } = await mountStory(first)
+  await router.push(second)
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Không được tạo')
+  await wrapper.get('form').trigger('submit')
+
+  router.back()
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe(first)
+  expect(wrapper.find('#create-name').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+  expect(create).not.toHaveBeenCalled()
+
+  // A form opened again starts empty.
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  expect((wrapper.get('#create-name').element as HTMLInputElement).value).toBe('')
+  wrapper.unmount()
+})
+
+test('Story 7.9: a create form opened again after a cancel is not submitted by the old preflight', async () => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đã hủy')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('#create-cancel-btn').trigger('click')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đang nhập')
+
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(create).not.toHaveBeenCalled()
+  expect((wrapper.get('#create-name').element as HTMLInputElement).value).toBe('Đang nhập')
+  wrapper.unmount()
+})
+
+test('Story 7.9: a create sends the fields as they were at the submit', async () => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Chạy bộ')
+  await wrapper.get('#create-description').setValue('Trước khi gửi')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('#create-description').setValue('Gõ thêm sau khi gửi')
+
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(create).toHaveBeenCalledTimes(1)
+  expect(create.mock.calls[0]![0]).toMatchObject({ name: 'Chạy bộ', description: 'Trước khi gửi', target_days: 1 })
+  wrapper.unmount()
+})
+
+test('Story 7.9: a sent create cannot be cancelled, and its late result does not take over another challenge', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  vi.spyOn(challengesApi, 'createChallenge').mockReturnValue(request.promise)
+  const { router, wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Mới')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  await wrapper.get('#create-cancel-btn').trigger('click')
+  expect(wrapper.find('#create-name').exists()).toBe(true)
+
+  await wrapper.findAll('li a')[1]!.trigger('click')
+  await flushPromises()
+  request.resolve({ challenge: { ...storyA, id: 'c7900000-0000-4000-8000-000000000003' }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyB.id}`)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge B')
+  wrapper.unmount()
+})
+
+test.each(['before the submit', 'during the preflight'])('Story 7.9: a route change %s never sends the edit to the other challenge', async (when) => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockReturnValue(new Promise(() => {}))
+  const { router, wrapper } = await mountStory(`/challenges/${storyB.id}`)
+  await router.push(`/challenges/${storyA.id}`)
+  await flushPromises()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('Chỉ dành cho A')
+  if (when === 'during the preflight') await wrapper.get('form').trigger('submit')
+
+  router.back()
+  await flushPromises()
+
+  // The edit form is left: it never stays open over the other challenge.
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyB.id}`)
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge B')
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+  expect(update).not.toHaveBeenCalled()
+
+  // An edit started for B is sent to B with its own version.
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('Challenge B')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenCalledWith(storyB.id, expect.objectContaining({ name: 'Challenge B', base_version: 5 }))
+  wrapper.unmount()
+})
+
+test('Story 7.9: an edit cancelled during the preflight closes the form and sends nothing', async () => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('Không được lưu')
+  await wrapper.get('form').trigger('submit')
+
+  await wrapper.get('#edit-cancel-btn').trigger('click')
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+  wrapper.unmount()
+})
+
+test('Story 7.9: a sent edit cannot be cancelled and stays open until its result', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockReturnValue(request.promise)
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledTimes(1)
+
+  const cancel = wrapper.get('#edit-cancel-btn')
+  expect(cancel.attributes('disabled')).toBeDefined()
+  // A native event also reaches the handler's own guard, which trigger() skips on a disabled button.
+  ;(cancel.element as HTMLButtonElement).disabled = false
+  cancel.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await flushPromises()
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('A đổi tên')
+
+  request.resolve({ challenge: { ...storyA, name: 'A đổi tên', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a route change closes the archive dialog during the preflight and nothing is archived', async () => {
+  const preflight = deferred<{ allowed: boolean }>()
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockReturnValue(preflight.promise)
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(new Promise(() => {}))
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+
+  await router.push(`/challenges/${storyB.id}`)
+  await flushPromises()
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  preflight.resolve({ allowed: true })
+  await flushPromises()
+
+  expect(archive).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('Story 7.9: a sent archive keeps its dialog and its challenge over a route change', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(request.promise)
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  await router.push(`/challenges/${storyB.id}`)
+  await flushPromises()
+  expect(wrapper.get('#challenge-archive-dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[data-testid="archive-dialog-challenge-name"]').text()).toBe('Challenge A')
+
+  request.resolve({ challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  await flushPromises()
+
+  expect(archive).toHaveBeenCalledTimes(1)
+  expect(archive).toHaveBeenCalledWith(storyA.id, expect.objectContaining({ base_version: 1 }))
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge B')
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: Back to another challenge does not show the archive failure of the one left', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new Error('Không lưu trữ được B'))
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await router.push('/challenges')
+  await flushPromises()
+  await wrapper.findAll('li a')[1]!.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyB.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được B')
+
+  router.back()
+  await flushPromises()
+
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyA.id}`)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge A')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a challenge created after a failed archive does not show the archive failure of the other one', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new Error('Không lưu trữ được A'))
+  const storyC = { ...storyA, id: 'c7900000-0000-4000-8000-000000000003', name: 'Challenge C' }
+  vi.spyOn(challengesApi, 'createChallenge').mockResolvedValue({ challenge: storyC, account_revision: 2, data_epoch: 1 })
+  const { router, wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được A')
+
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Challenge C')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  queryClient.setQueryData(['challenges'], { challenges: [storyA, storyB, storyC].map(listItem) })
+  await flushPromises()
+
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyC.id}`)
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Challenge C')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a list refresh while the archive dialog is open does not raise the version it sends', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(new Promise(() => {}))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+
+  queryClient.setQueryData(['challenges'], { challenges: [listItem({ ...storyA, name: 'A đổi tên', row_version: 2 })] })
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archive).toHaveBeenCalledWith(storyA.id, expect.objectContaining({ base_version: 1 }))
+  wrapper.unmount()
+})
+
+/** The server archived A: every later list read shows it, as the next poll does. */
+async function refreshWithArchivedA() {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({
+    challenges: [listItem({ ...storyA, archived_on: '2026-09-19', row_version: 2 })],
+  })
+  await queryClient.invalidateQueries({ queryKey: ['challenges'] })
+  await queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
+  await flushPromises()
+}
+
+test.each(['after', 'before'])('Story 7.9: a list refresh %s a lost archive answer keeps the retry, which sends the same command and succeeds', async (when) => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  const archive = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockReturnValueOnce(request.promise)
+    .mockResolvedValueOnce({ challenge: { ...storyA, archived_on: '2026-09-19', row_version: 2 }, account_revision: 2, data_epoch: 1 })
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  if (when === 'before') await refreshWithArchivedA()
+  request.reject(new TypeError('Failed to fetch'))
+  await flushPromises()
+  if (when === 'after') await refreshWithArchivedA()
+
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  expect(wrapper.get('#challenge-archive-dialog').attributes('open')).toBeDefined()
+
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  expect(archive).toHaveBeenCalledTimes(2)
+  expect(archive.mock.calls[1]).toEqual(archive.mock.calls[0])
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  wrapper.unmount()
+})
+
+test('Story 7.9: a lost archive answer is no longer shown as a failure once the list shows the challenge archived', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  expect(wrapper.find('#archive-general-error').exists()).toBe(true)
+
+  await refreshWithArchivedA()
+
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  expect(wrapper.find('#archive-general-error').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+
+  await refreshWithArchivedA()
+
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)
+  wrapper.unmount()
 })
 
 test('when archive fails with challenge_archived, refetches both active and archived lists and updates detail', async () => {

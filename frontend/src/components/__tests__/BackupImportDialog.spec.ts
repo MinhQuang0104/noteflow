@@ -82,6 +82,16 @@ test('shows the export time in the account timezone and the timezone', () => {
   expect(wrapper.get('[data-testid="backup-import-timezone"]').text()).toBe('Asia/Ho_Chi_Minh')
 })
 
+test('shows the timezone of the file when it differs from the account, and the export time in the account timezone', () => {
+  const wrapper = mount(BackupImportDialog, {
+    props: { summary: { ...summary, timezone: 'Europe/Paris' }, fileName: 'paris.json', file: backupBlob },
+    attachTo: document.body,
+  })
+
+  expect(wrapper.get('[data-testid="backup-import-timezone"]').text()).toBe('Europe/Paris')
+  expect(wrapper.get('[data-testid="backup-import-exported-at"]').text()).toContain('03:30:00')
+})
+
 test('shows the counts of notebooks, notes, challenges, Done days, journals and events, each labelled', () => {
   const { wrapper } = mountDialog()
 
@@ -214,6 +224,23 @@ function deferred<T>() {
 
 const confirmButton = (wrapper: ReturnType<typeof mountDialog>['wrapper']) => wrapper.get('[data-testid="backup-import-confirm"]')
 
+test('Story 7.11: a journal typed back to its saved text does not block the restore', async () => {
+  const confirm = vi.spyOn(useBackupImportStore(), 'confirm').mockResolvedValue(true)
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-09-21', journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText('challenge-a', '2026-09-21', 'đang gõ')
+  const { wrapper } = mountDialog()
+  await confirmButton(wrapper).trigger('click')
+  expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(true)
+  expect(confirm).not.toHaveBeenCalled()
+
+  drafts.setDraftText('challenge-a', '2026-09-21', 'đã lưu')
+  await flushPromises()
+  expect(wrapper.find('[data-testid="backup-import-guard"]').exists()).toBe(false)
+  await confirmButton(wrapper).trigger('click')
+  expect(confirm).toHaveBeenCalledOnce()
+})
+
 describe('restore confirmation', () => {
   beforeEach(() => {
     vi.spyOn(useSyncStore(), 'reconcile').mockResolvedValue(true)
@@ -270,6 +297,18 @@ describe('restore confirmation', () => {
     await wrapper.get('[data-testid="backup-import-close"]').trigger('click')
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(useBackupImportStore().status).toBe('idle')
+  })
+
+  test('a dialog opened with another file never shows the result of an earlier import', async () => {
+    vi.spyOn(backupApi, 'importBackup').mockImplementation(async (request) => operation('succeeded', request.operationId))
+    await useBackupImportStore().confirm({ file: new Blob(['other']), fingerprint: 'd'.repeat(64) })
+    expect(useBackupImportStore().status).toBe('succeeded')
+
+    const { wrapper } = mountDialog()
+
+    expect(wrapper.get('[data-testid="backup-import-dialog"]').attributes('data-phase')).toBe('review')
+    expect(wrapper.find('[data-testid="backup-import-success"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="backup-import-warning"]').exists()).toBe(true)
   })
 
   test('a failure says the previous data is kept and "Thử lại" sends a new import', async () => {

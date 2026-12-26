@@ -31,12 +31,12 @@ const guardShown = ref(false)
 const savingDrafts = ref(false)
 const startError = ref<string | null>(null)
 
-const timezone = computed(() => account.context?.timezone ?? props.summary.timezone)
-
+/** The export time reads in the account timezone; the timezone row shows the one of the file. */
 const exportedAt = computed(() => {
   const date = new Date(props.summary.exported_at)
+  const timeZone = account.context?.timezone ?? props.summary.timezone
   try {
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'medium', timeZone: timezone.value }).format(date)
+    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'medium', timeZone }).format(date)
   } catch {
     return date.toISOString()
   }
@@ -52,7 +52,12 @@ const rows = computed(() => [
 ])
 
 type Phase = 'review' | 'importing' | 'unknown' | 'succeeded' | 'failed' | 'refused'
-const phase = computed<Phase>(() => (restore.status === 'idle' ? 'review' : restore.status))
+/** The operation this dialog started for its own file; the result of any other import is not shown here. */
+const ownOperationId = ref<string | null>(null)
+const phase = computed<Phase>(() => {
+  if (restore.status === 'idle' || ownOperationId.value === null || restore.operationId !== ownOperationId.value) return 'review'
+  return restore.status
+})
 
 /** A note or journal draft that holds anything the server has not saved: dirty, failed, saving, conflicting or held. */
 const unsavedNotes = computed(() => Object.values(noteDrafts.drafts).filter((record) => {
@@ -62,10 +67,7 @@ const unsavedNotes = computed(() => Object.values(noteDrafts.drafts).filter((rec
   return record.clientRevision !== record.acknowledgedClientRevision || record.pendingCommand !== null ||
     ['saving', 'error', 'conflict', 'blocked', 'quarantined', 'remote_deleted'].includes(record.status)
 }))
-const unsavedJournals = computed(() => Object.values(journalDrafts.drafts).filter((record) =>
-  record.clientRevision !== record.acknowledgedClientRevision || record.pendingCommand !== null ||
-  ['saving', 'error', 'conflict', 'blocked', 'quarantined'].includes(record.status),
-))
+const unsavedJournals = computed(() => journalDrafts.unsavedJournals())
 const unsavedCount = computed(() => unsavedNotes.value.length + unsavedJournals.value.length)
 const guardActive = computed(() => guardShown.value && unsavedCount.value > 0)
 
@@ -93,7 +95,11 @@ async function confirmRestore(): Promise<void> {
     return
   }
   guardShown.value = false
-  const sent = await restore.confirm({ file: props.file, fingerprint: props.summary.fingerprint })
+  const previousId = restore.operationId
+  const sending = restore.confirm({ file: props.file, fingerprint: props.summary.fingerprint })
+  // The store sets a fresh operation ID at once when it sends, and keeps the old one when it refuses to.
+  if (restore.operationId !== previousId) ownOperationId.value = restore.operationId
+  const sent = await sending
   if (!sent) startError.value = 'Chưa thể bắt đầu khôi phục lúc này. Dữ liệu hiện tại không thay đổi; hãy thử lại sau giây lát.'
 }
 
@@ -221,7 +227,7 @@ onBeforeUnmount(() => {
           <dt class="text-slate-600">Thời điểm xuất</dt>
           <dd class="text-right font-medium" data-testid="backup-import-exported-at">{{ exportedAt }}</dd>
           <dt class="text-slate-600">Múi giờ</dt>
-          <dd class="text-right font-mono" data-testid="backup-import-timezone">{{ timezone }}</dd>
+          <dd class="text-right font-mono" data-testid="backup-import-timezone">{{ summary.timezone }}</dd>
           <template v-for="row in rows" :key="row.key">
             <dt class="text-slate-600">{{ row.label }}</dt>
             <dd class="text-right font-medium" :data-testid="`backup-import-count-${row.key}`">{{ row.value }}</dd>

@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -53,6 +53,7 @@ function createTestRouter() {
 }
 
 beforeEach(() => {
+  onlineManager.setOnline(true)
   setActivePinia(createPinia())
   queryClient = new QueryClient({
     defaultOptions: {
@@ -166,16 +167,71 @@ test('a successful event mutation invalidating the events prefix refreshes the s
   expect(wrapper.get('[data-testid="today-event-name"]').text()).toBe('Mới tạo')
 })
 
-test('an account revision change refetches the events section', async () => {
+test('Story 7.8 AC-1, AC-2: a sync reads the events section again only for a higher account revision', async () => {
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
   const load = vi.spyOn(eventsApi, 'getEventsInRange').mockResolvedValue(emptyRange)
+  const sync = useSyncStore()
+  sync.setQueryClient(queryClient)
   await mountToday()
+  expect(await sync.reconcile()).toBe(true)
+  await flushPromises()
   expect(load).toHaveBeenCalledTimes(1)
 
-  useAccountStore().context = { ...useAccountStore().context!, account_revision: 2 }
+  vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 2 })
+  expect(await sync.reconcile()).toBe(true)
   await flushPromises()
 
   expect(load).toHaveBeenCalledTimes(2)
+})
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a %s first load of the challenges shows no empty text and no count', async (state) => {
+  onlineManager.setOnline(state !== 'offline')
+  vi.spyOn(challengesApi, 'getChallenges').mockImplementation(
+    state === 'failed' ? () => Promise.reject(new Error('Network failure')) : () => new Promise<never>(() => {}),
+  )
+  const wrapper = await mountToday()
+
+  const section = wrapper.get('#today-challenges')
+  expect(section.text()).not.toContain('Chưa có challenge')
+  expect(section.text()).not.toContain('0 challenge')
+  expect(wrapper.find('[data-testid="today-create-challenge-button"]').exists()).toBe(false)
+  const shown = { pending: 'Đang tải challenge…', failed: 'Không thể tải danh sách challenge', offline: 'Đang mất mạng' }
+  expect(section.text()).toContain(shown[state])
+  expect(section.find('#today-challenges-retry').exists()).toBe(state === 'failed')
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the challenge rows and Done with a message and a retry', async () => {
+  const load = vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const wrapper = await mountToday()
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="challenge-name"]').text()).toBe('Đọc sách 30 phút')
+  expect(wrapper.get('[data-testid="challenge-done-button"]').text()).toBe('Done')
+  expect(wrapper.get('#today-challenges-error').text()).toContain('Không thể tải lại')
+
+  load.mockResolvedValue({ challenges: [listItem(challenge)] })
+  await wrapper.get('#today-challenges-retry').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#today-challenges-error').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="challenge-done-button"]').exists()).toBe(true)
+})
+
+test('Story 7.12 AC-6: the empty challenge list offers "Tạo challenge", which asks the Challenge page for its create form', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const router = createTestRouter()
+  router.addRoute({ path: '/challenges', component: { template: '<div />' } })
+  await router.push('/today')
+  const wrapper = mount(TodayView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+
+  expect(wrapper.get('#today-challenges').text()).toContain('Chưa có challenge đang theo dõi.')
+  const create = wrapper.get('[data-testid="today-create-challenge-button"]')
+  expect(create.text()).toBe('Tạo challenge')
+  await create.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe('/challenges?new=1')
 })
 
 test('shows the account-day challenge list with an entry point to the optional journal detail', async () => {
@@ -888,6 +944,82 @@ test('a newer snapshot from refetch updates the shown saved state or closes when
 
   // Conflict disappeared -> dialog automatically closes (F-26B-2)
   expect(wrapper.find('#completion-conflict-dialog').exists()).toBe(false)
+})
+
+test('Story 7.9: the late result of one Done conflict changes nothing in the dialog of another challenge', async () => {
+  const other = { ...challenge, id: 'c1111111-2026-4444-9999-000000000002', name: 'Chạy bộ' }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge), listItem(other)] })
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockImplementation(async (id) => {
+    throw new challengesApi.ChallengeApiError<challengesApi.CompletionProblemDetails>('Conflict', 409, {
+      message: 'Conflict',
+      code: 'version_conflict',
+      resource_id: id,
+      current_version: 2,
+      current_snapshot: { challenge_id: id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+    })
+  })
+  const wrapper = await mountToday()
+  for (const button of wrapper.findAll('[data-testid="challenge-done-button"]')) {
+    await button.trigger('click')
+    await flushPromises()
+  }
+  const choose = (id: string) =>
+    wrapper.get(`[data-testid="today-challenge-${id}"] [data-testid="challenge-conflict-choose-button"]`).trigger('click')
+  type Outcome = Awaited<ReturnType<ReturnType<typeof useCompletionConflictsStore>['resolve']>>
+  const answers: Array<(outcome: Outcome) => void> = []
+  vi.spyOn(useCompletionConflictsStore(), 'resolve')
+    .mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+
+  await choose(challenge.id)
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+
+  // The dialog stays with its request.
+  await wrapper.get('#completion-conflict-cancel').trigger('click')
+  await wrapper.get('#completion-conflict-dialog').trigger('keydown', { key: 'Escape' })
+  expect(wrapper.get('#completion-conflict-dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe(challenge.name)
+
+  // The dialog of another challenge takes its place and sends its own choice.
+  await choose(other.id)
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  const busy = () => wrapper.get('[data-testid="completion-conflict-confirm"]').attributes('aria-busy')
+  expect(busy()).toBe('true')
+
+  answers[0]!({ status: 'failed', error: 'Lỗi của challenge đầu tiên' })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe('Chạy bộ')
+  expect(wrapper.find('[data-testid="completion-conflict-error"]').exists()).toBe(false)
+  expect(busy()).toBe('true')
+
+  answers[1]!({ status: 'failed', error: 'Lỗi của Chạy bộ' })
+  await flushPromises()
+  expect(wrapper.get('[data-testid="completion-conflict-error"]').text()).toBe('Lỗi của Chạy bộ')
+  expect(busy()).toBe('false')
+})
+
+test('Story 7.9: a late applied result does not close the dialog of another challenge', async () => {
+  const other = { ...challenge, id: 'c1111111-2026-4444-9999-000000000002', name: 'Chạy bộ' }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge), listItem(other)] })
+  const store = useCompletionConflictsStore()
+  for (const id of [challenge.id, other.id]) {
+    store.recordConflict(id, '2026-09-19', true, { challenge_id: id, local_date: '2026-09-19', is_done: false, completion_version: 2 })
+  }
+  const wrapper = await mountToday()
+  let answer!: (outcome: Awaited<ReturnType<typeof store.resolve>>) => void
+  vi.spyOn(store, 'resolve').mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+
+  const buttons = wrapper.findAll('[data-testid="challenge-conflict-choose-button"]')
+  await buttons[0]!.trigger('click')
+  await wrapper.get('[data-testid="choice-done"]').setValue()
+  await wrapper.get('[data-testid="completion-conflict-confirm"]').trigger('click')
+  await buttons[1]!.trigger('click')
+  answer({ status: 'applied', result: doneAck('2026-09-19', 3) })
+  await flushPromises()
+
+  expect(wrapper.get('#completion-conflict-dialog').attributes('open')).toBeDefined()
+  expect(wrapper.get('[data-testid="completion-conflict-challenge-name"]').text()).toBe('Chạy bộ')
 })
 
 test('an already-done day shows Done without a second request', async () => {

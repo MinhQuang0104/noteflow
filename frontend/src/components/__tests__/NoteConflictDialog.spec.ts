@@ -180,6 +180,53 @@ test('keeps focus in the dialog when busy disables the focused control', async (
   expect(wrapper.emitted('confirm')).toBeUndefined()
 })
 
+/** What the browser does on a repeated system Back: it closes the dialog without a cancel event. */
+async function closeNatively(wrapper: ReturnType<typeof mount>) {
+  const dialog = wrapper.get('dialog').element as HTMLDialogElement
+  dialog.removeAttribute('open')
+  dialog.dispatchEvent(new Event('close'))
+  await flushPromises()
+}
+
+test('Story 7.9: a native close without a cancel event tells the parent once, and a new dialog opens', async () => {
+  const wrapper = mountAttached()
+  await flushPromises()
+
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  // The parent answers by removing the dialog, and mounts it again to open it.
+  wrapper.unmount()
+  attachedWrappers.length = 0
+  const again = mountAttached()
+  await flushPromises()
+  expect(again.get('dialog').attributes('open')).toBeDefined()
+  await closeNatively(again)
+  expect(again.emitted('close')).toHaveLength(1)
+})
+
+test('Story 7.9: while busy neither Escape, "Để sau" nor a native close closes the dialog', async () => {
+  const wrapper = mountAttached({ busy: true })
+
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+  await wrapper.get('[data-testid="note-conflict-close"]').trigger('click')
+  await wrapper.get('[data-testid="note-conflict-later"]').trigger('click')
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.setProps({ busy: false })
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape', isComposing: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.get('dialog').trigger('keyup', { key: 'Escape' })
+  await wrapper.get('[data-testid="note-conflict-later"]').trigger('click')
+  expect(wrapper.emitted('close')).toHaveLength(1)
+})
+
 test('shows a failed resolution as an alert', () => {
   const wrapper = mount(NoteConflictDialog, { props: { ...baseProps, error: 'Chưa lưu được lựa chọn.' } })
 

@@ -310,6 +310,198 @@ test('an epoch change detected by the preflight refuses the archive confirmed in
   expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeUndefined()
 })
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve
+    reject = onReject
+  })
+  return { promise, resolve, reject }
+}
+
+const archivedResult: challengesApi.ChallengeMutationResult = {
+  challenge: {
+    id: challengeId,
+    name: challengeName,
+    description: null,
+    start_date: '2026-09-01',
+    archived_on: accountDate,
+    target_days: 3,
+    row_version: baseVersion + 1,
+    created_at: '2026-09-01T00:00:00Z',
+    updated_at: '2026-09-19T00:00:00Z',
+  },
+  account_revision: 6,
+  data_epoch: 2,
+}
+
+/** What the browser does on a repeated system Back: it closes the dialog without a cancel event. */
+async function closeNatively(wrapper: VueWrapper) {
+  const dialog = wrapper.get('dialog').element as HTMLDialogElement
+  dialog.removeAttribute('open')
+  dialog.dispatchEvent(new Event('close'))
+  await flushPromises()
+}
+
+test.each(['button', 'Escape', 'native close', 'parent', 'unmount'])(
+  'Story 7.9: a cancel during the preflight sends nothing (%s)', async (how) => {
+    const preflight = deferred<{ allowed: boolean }>()
+    vi.mocked(useSyncStore().reconcileBeforeWrite).mockReturnValue(preflight.promise)
+    const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockResolvedValue(archivedResult)
+    const wrapper = mountAttached()
+    await flushPromises()
+    await wrapper.get('#archive-dialog-confirm').trigger('click')
+
+    if (how === 'button') await wrapper.get('#archive-dialog-cancel').trigger('click')
+    else if (how === 'Escape') await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+    else if (how === 'native close') await closeNatively(wrapper)
+    else if (how === 'parent') await wrapper.setProps({ open: false })
+    else {
+      attachedWrappers.length = 0
+      wrapper.unmount()
+    }
+    preflight.resolve({ allowed: true })
+    await flushPromises()
+
+    expect(archiveSpy).not.toHaveBeenCalled()
+    expect(wrapper.emitted('success')).toBeUndefined()
+  },
+)
+
+test('Story 7.9: the preflight of a cancelled attempt never sends or unlocks a newer one', async () => {
+  const first = deferred<{ allowed: boolean }>()
+  const second = deferred<{ allowed: boolean }>()
+  vi.mocked(useSyncStore().reconcileBeforeWrite)
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockResolvedValue(archivedResult)
+  const wrapper = mountAttached()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  await wrapper.setProps({ open: false })
+  await wrapper.setProps({ open: true })
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+
+  first.resolve({ allowed: true })
+  await flushPromises()
+  expect(archiveSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeDefined()
+
+  second.resolve({ allowed: true })
+  await flushPromises()
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+})
+
+test('Story 7.9: a cancel during the request does not close the dialog', async () => {
+  const request = deferred<challengesApi.ChallengeMutationResult>()
+  vi.spyOn(challengesApi, 'archiveChallenge').mockReturnValue(request.promise)
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const wrapper = mountAttached()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  await wrapper.get('#archive-dialog-cancel').trigger('click')
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  request.resolve(archivedResult)
+  await flushPromises()
+  expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+  expect(wrapper.emitted('close')).toHaveLength(1)
+})
+
+test('Story 7.9: a version changed while the dialog is open sends the version it was opened with and shows the conflict', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Xung đột phiên bản dữ liệu.', 409, {
+      code: 'version_conflict',
+      message: 'Xung đột phiên bản dữ liệu.',
+      resource_id: challengeId,
+      current_version: 4,
+      current_snapshot: { ...archivedResult.challenge, archived_on: null },
+    }),
+  )
+  const wrapper = mountAttached()
+  await wrapper.setProps({ baseVersion: 4, challengeId: 'c1000000-0000-4000-8000-000000000002' })
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+  expect(archiveSpy).toHaveBeenCalledWith(challengeId, expect.objectContaining({ base_version: baseVersion }))
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.emitted('success')).toBeUndefined()
+  // The version the owner saw is gone: only a dialog opened again can archive.
+  expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeDefined()
+  expect(document.activeElement).toBe(wrapper.get('#archive-dialog-cancel').element)
+})
+
+test('Story 7.9: a retry after a lost answer sends the identical command and reports the success', async () => {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Lỗi máy chủ.', 503))
+    .mockResolvedValueOnce(archivedResult)
+  const wrapper = mountAttached()
+
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.setProps({ baseVersion: 4 })
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(archiveSpy).toHaveBeenCalledTimes(3)
+  expect(archiveSpy.mock.calls[1]).toEqual(archiveSpy.mock.calls[0])
+  expect(archiveSpy.mock.calls[2]).toEqual(archiveSpy.mock.calls[0])
+  expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+})
+
+test('Story 7.9: a definitive refusal ends the command, so the next confirm is a new one', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValue(new challengesApi.ChallengeApiError('Dữ liệu không hợp lệ.', 422))
+  const wrapper = mountAttached()
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await wrapper.get('#archive-dialog-confirm').trigger('click')
+    await flushPromises()
+  }
+
+  expect(archiveSpy).toHaveBeenCalledTimes(2)
+  expect(archiveSpy.mock.calls[1]![1].command_id).not.toBe(archiveSpy.mock.calls[0]![1].command_id)
+})
+
+test('Story 7.9: a native close without a cancel event tells the parent once, and the dialog opens again', async () => {
+  const wrapper = mountAttached()
+  await flushPromises()
+
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: false })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: true })
+  await flushPromises()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+
+  // An IME composition is never a request to close.
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape', isComposing: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.get('dialog').trigger('keyup', { key: 'Escape' })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(2)
+})
+
 test('shows error message and keeps dialog open when archive fails', async () => {
   const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(
     new challengesApi.ChallengeApiError('Xung đột phiên bản dữ liệu.', 409),

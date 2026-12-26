@@ -4,7 +4,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { completionRangeQueryKey, getCompletionsInRange } from '../api/challenges'
 import { getEventsInRange } from '../api/events'
-import { useAccountStore } from '../stores/account'
 import ChallengeDoneBadge from './ChallengeDoneBadge.vue'
 
 const props = defineProps<{
@@ -20,8 +19,6 @@ const emit = defineEmits<{
   select: [date: string]
   'month-change': [monthStart: string]
 }>()
-
-const account = useAccountStore()
 
 const GRID_DAYS = 42
 const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -66,7 +63,7 @@ const weeks = computed(() =>
 
 const dayList = computed(() => weeks.value.flat())
 
-const { data, isLoading, isError, refetch } = useQuery({
+const { data, isError, isPaused, refetch } = useQuery({
   queryKey: computed(() => ['events', 'month', gridStart.value]),
   // The key, not the month shown: a cached month can be reloaded after another one is shown.
   queryFn: ({ queryKey }) => {
@@ -74,15 +71,6 @@ const { data, isLoading, isError, refetch } = useQuery({
     return getEventsInRange(from, shiftDate(from, GRID_DAYS))
   },
 })
-
-// A mutation from another device moves the account revision: read the six weeks again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (_next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    void refetch()
-  },
-)
 
 /** Counts come only from the server's account-local dates of each event. */
 const counts = computed(() => {
@@ -98,11 +86,15 @@ const counts = computed(() => {
 const {
   data: doneData,
   isError: isDoneError,
+  isPaused: isDonePaused,
   refetch: refetchDone,
 } = useQuery({
   queryKey: computed(() => completionRangeQueryKey(gridStart.value, gridEnd.value)),
   queryFn: ({ queryKey: [, , from, to] }) => getCompletionsInRange(from, to),
 })
+
+/** A part of the month has never been loaded and waits for the network. */
+const isOffline = computed(() => (!data.value && isPaused.value) || (!doneData.value && isDonePaused.value))
 
 interface DoneChallenge {
   id: string
@@ -227,8 +219,8 @@ function dayName(date: string): string {
   const parts = [`${day} tháng ${month} năm ${year}`]
   if (date === props.today) parts.push('hôm nay')
   if (date === props.selectedDate) parts.push('đã chọn')
-  const count = counts.value[date] ?? 0
-  parts.push(count === 0 ? 'không có sự kiện' : `${count} sự kiện`)
+  // Counts that were never loaded are unknown, not zero: the name leaves them out.
+  if (data.value) parts.push(countLabel(date) || 'không có sự kiện')
   const done = doneOf(date)
   if (done.length > 0) parts.push(`${done.length} challenge đã Done: ${done.map((entry) => entry.name).join(', ')}`)
   return parts.join(', ')
@@ -242,7 +234,7 @@ function dayNumber(date: string): number {
 <template>
   <div ref="root" data-testid="calendar-month-grid" @focusin="gridFocused = true" @focusout="onFocusOut">
     <div v-if="isDoneError" class="mb-3 text-sm text-rose-800" role="alert" data-testid="calendar-done-error">
-      <p>Không thể tải challenge đã Done của tháng này.</p>
+      <p>{{ doneData ? 'Không thể tải lại challenge đã Done của tháng này. Lịch có thể chưa cập nhật.' : 'Không thể tải challenge đã Done của tháng này.' }}</p>
       <button
         type="button"
         data-testid="calendar-done-retry"
@@ -253,7 +245,7 @@ function dayNumber(date: string): number {
       </button>
     </div>
     <div v-if="isError" class="mb-3 text-sm text-rose-800" role="alert" data-testid="calendar-month-error">
-      <p>Không thể tải sự kiện của tháng này.</p>
+      <p>{{ data ? 'Không thể tải lại sự kiện của tháng này. Lịch có thể chưa cập nhật.' : 'Không thể tải sự kiện của tháng này.' }}</p>
       <button
         type="button"
         data-testid="calendar-month-retry"
@@ -263,8 +255,14 @@ function dayNumber(date: string): number {
         Thử lại
       </button>
     </div>
-    <p v-else-if="isLoading" class="mb-3 text-sm text-slate-500" role="status" data-testid="calendar-month-loading">
+    <p v-if="isOffline" class="mb-3 text-sm text-slate-500" role="status" data-testid="calendar-month-offline">
+      Đang mất mạng. Dữ liệu của tháng sẽ được tải khi có mạng lại.
+    </p>
+    <p v-else-if="!data && !isError" class="mb-3 text-sm text-slate-500" role="status" data-testid="calendar-month-loading">
       Đang tải sự kiện của tháng…
+    </p>
+    <p v-else-if="!doneData && !isDoneError" class="mb-3 text-sm text-slate-500" role="status" data-testid="calendar-done-loading">
+      Đang tải challenge đã Done của tháng…
     </p>
 
     <table role="grid" aria-label="Lịch tháng" class="w-full table-fixed border-collapse">

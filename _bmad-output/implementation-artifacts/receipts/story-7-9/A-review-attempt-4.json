@@ -1,0 +1,186 @@
+{
+  "schema_version": 2,
+  "story_id": "7.9",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 4,
+  "checkpoint_commit": "46f068bfb3d44cbaf3405ff25dda39a3006ef636",
+  "baseline_commit": "6122733ad92ebf30314885e9eaed848733878688",
+  "subject_digest": "sha256:fd258c310405db20913399272bb68a138e1fe89fdd019b1d6363fdc271e6cb96",
+  "created_from_head": "46f068bfb3d44cbaf3405ff25dda39a3006ef636",
+  "changed_paths_sha256": "sha256:f5a7b02104b8a4db920eeec3bac9c2164a979647b2bbeec8976954484c9f4f99",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Story worktree story-7-9, Windows 11, HEAD 7a6b3aff after the slice checkpoint 46f068bf; laptop and phone projects, 201 passed, 25 skipped; includes [phone] content-conflict.spec.ts Story 7.9 AC-3 browser Back over the open dialog"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 6122733ad92ebf30314885e9eaed848733878688 --head 46f068bfb3d44cbaf3405ff25dda39a3006ef636 --path frontend/src/views/ChallengesView.vue --path frontend/src/views/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-9, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The bounded diff changes only ChallengesView.vue and challenges.spec.ts and resolves both earlier findings. The archive failure is bound to its challenge ID, and edit cancel is tested both during the preflight and after sending. By reading the code and tests, every acceptance criterion has a test that asserts its outcome. The type-check, lint, unit and e2e results are reported by the Lead; this read-only review did not run them again. HEAD 7a6b3aff differs from checkpoint 46f068bf only in the implementation receipt and the plan file, so the reported e2e run covers the checkpointed code."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "3fb0107ca7d2533506aebda424e6f21c9fcd7884676607b1f773e038c63fc652"
+    }
+  ],
+  "scope_digest": "sha256:6f918bb48390d070f5cd4473cc4548bb46d82a83b2e852bde7739f5e9b2b0f67",
+  "risk_context_digest": "sha256:9697d79e7f74b74c96c08ea7684da28e444e27e590d0b29c6a11e8a8af5a1fe1",
+  "reviewed_commit": "46f068bfb3d44cbaf3405ff25dda39a3006ef636",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "cfe14046-46f5-4724-befa-cf6e0acc1b38",
+    "prompt_digest": "sha256:bb1a4e23e7eec5e68d8420ace0a03102b9a85173a1a7f8f87a4a0d96bf891757"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "An edit or archive of A in preflight is not stopped when the route moves between /challenges and /challenges/A. This looked like a breach of AC-1, but the resolution recorded in A-rework-attempt-3.json says this is not leaving the screen: the same view keeps showing the same challenge with its form or dialog open and cancellable, and the write goes only to that challenge. The current code matches that resolution.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeArchiveDialog.spec.ts proves a cancel during the preflight sends nothing, a cancel during the request does not close, a changed version while the dialog is open sends the version it was opened with and shows the conflict, and a retry after a lost answer sends the identical command",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "the specs of the four native dialogs prove a native close without a cancel event tells the parent once in effect, a native close while busy opens the dialog again, and that it can be opened again afterwards",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts proves a create cancelled during the preflight sends nothing, a create sends the description typed before the submit, and that a route change during an edit never sends the edit to the other challenge",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves the late result of one Done conflict changes nothing in the dialog of another challenge",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the delete dialog stays open while its request runs, and AppShell.spec.ts proves the shortcut is ignored over an alertdialog",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including browser Back over an open conflict dialog in the phone project",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

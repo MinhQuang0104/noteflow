@@ -148,6 +148,54 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
     }
   })
 
+  test('Story 7.11: B\'s unsaved journal of a challenge the backup does not have is listed, copied and discarded, and B can write again', async ({ browser }) => {
+    test.setTimeout(90_000)
+    const contextA = await browser.newContext()
+    const contextB = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await loginAsOwner(pageA)
+      await openSettings(pageA)
+      const backup = await exportBackupText(pageA)
+
+      // Created after the backup, so the restore removes it.
+      const startDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)
+      const challenge = seed<{ id: string }>('seed-challenge', 'Challenge sau bản sao lưu', startDate, '3')
+
+      await loginAsOwner(pageB)
+      await pageB.goto(`/challenges/${challenge.id}`)
+      const journalWrites: string[] = []
+      pageB.on('request', (request) => {
+        if (request.method() === 'PUT' && request.url().includes('/journal')) journalWrites.push(request.url())
+      })
+      await pageB.locator('#journal-editor').fill('Nhật ký của B chưa lưu')
+      await expect(pageB.locator('#journal-save-status')).toHaveText('Chưa lưu thay đổi.')
+
+      const dialog = await chooseBackup(pageA, backup)
+      await dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+      await expect(dialog).toContainText('Đã khôi phục dữ liệu')
+
+      // The open challenge answers 404 now; that ends the reset instead of keeping the write lock.
+      await syncNow(pageB)
+      await expect(pageB.getByTestId('quarantined-draft-text')).toHaveText('Nhật ký của B chưa lưu')
+      await expect(pageB.getByTestId('restore-status-banner')).toHaveCount(0)
+      await expect(pageB.locator('#challenge-detail-name')).toHaveCount(0)
+      await expect(pageB.locator('#account-status-alert')).toHaveCount(0)
+
+      await pageB.getByTestId('quarantined-draft-copy').click()
+      await expect(pageB.getByTestId('quarantined-draft-copy-status')).toContainText('Đã sao chép')
+      expect(await pageB.evaluate(() => navigator.clipboard.readText())).toContain('Nhật ký của B chưa lưu')
+
+      await pageB.getByTestId('quarantined-draft-discard').click()
+      await expect(pageB.getByTestId('quarantined-draft')).toHaveCount(0)
+      expect(journalWrites).toEqual([])
+    } finally {
+      await Promise.allSettled([contextA.close(), contextB.close()])
+    }
+  })
+
   test('a lost import response shows the unknown state, blocks a new import and resolves to the real result', async ({ page }) => {
     seed('seed-note', ORIGINAL, 'Nội dung gốc', '5')
     await loginAsOwner(page)
@@ -180,6 +228,52 @@ test.describe('Story 6.4 — Khóa ghi và phục hồi sau kết quả import',
     expect(posts).toHaveLength(1)
     await dialog.getByRole('button', { name: 'Đóng' }).click()
     await expect(page.getByTestId('restore-status-banner')).toHaveCount(0)
+  })
+
+  test('Back after a finished restore, then a second file: its own summary and warning show before anything is sent', async ({ page, isMobile }) => {
+    seed('seed-note', ORIGINAL, 'Nội dung gốc', '5')
+    await loginAsOwner(page)
+    await openSettings(page)
+    const firstBackup = await exportBackupText(page)
+    seed('seed-note', EXTRA, 'Nội dung thêm', '1')
+    // The first export is over once the button is free again, so this is a second download.
+    const secondBackup = await exportBackupText(page)
+
+    // Settings is entered inside the app, so Back leaves the screen without a page load.
+    await page.goto('/today')
+    // The links show before the first navigation ends; a click that early replaces the /today entry.
+    await expect(page.getByRole('heading', { name: 'Challenge hôm nay' })).toBeVisible()
+    if (isMobile) await page.getByRole('button', { name: 'Mở điều hướng' }).click()
+    await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Cài đặt' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+
+    const posts: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && IMPORT_POST.test(request.url())) posts.push(request.url())
+    })
+    const dialog = await chooseBackup(page, firstBackup)
+    await expect(dialog.getByTestId('backup-import-count-notes')).toHaveText('1')
+    await dialog.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+    await expect(dialog).toContainText('Đã khôi phục dữ liệu')
+    await expect(page.getByTestId('restore-status-banner')).toHaveCount(0)
+
+    await page.goBack()
+    await expect(page).toHaveURL(/\/today$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: 'Nhập bản sao lưu' })).toBeVisible()
+
+    const second = await chooseBackup(page, secondBackup)
+    await expect(second.getByTestId('backup-import-count-notes')).toHaveText('2')
+    await expect(second.getByTestId('backup-import-warning')).toContainText('thay toàn bộ dữ liệu hiện tại')
+    await expect(second.getByTestId('backup-import-success')).toHaveCount(0)
+    expect(posts).toHaveLength(1)
+    expect(noteTitles()).toEqual([ORIGINAL])
+
+    await second.getByRole('button', { name: 'Thay thế toàn bộ dữ liệu' }).click()
+    await expect(second).toContainText('Đã khôi phục dữ liệu')
+    await expect.poll(() => noteTitles().length).toBe(2)
+    expect(posts).toHaveLength(2)
   })
 
   test('a failed restore keeps the data, then "Thử lại" restores once the cause is gone', async ({ page }) => {

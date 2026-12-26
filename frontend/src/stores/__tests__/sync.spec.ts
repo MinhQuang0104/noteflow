@@ -35,6 +35,9 @@ const APP_OWNER_QUERY_KEYS = [
   ['events', 'month', '2026-08-31'], // CalendarMonthGrid
 ] as const
 
+/** True for a refetch or invalidation whose caller waits for its failure. */
+const asksForFailures = (options: unknown) => (options as { throwOnError?: boolean } | undefined)?.throwOnError === true
+
 describe('OWNER_QUERY_ROOTS', () => {
   it('names exactly the roots of the owner queries the app registers, with no key that matches nothing', () => {
     const appRoots = [...new Set(APP_OWNER_QUERY_KEYS.map((key) => key[0]))].sort()
@@ -267,8 +270,11 @@ describe('useSyncStore', () => {
     const refetch = createDeferredInvalidation()
     const invalidation = createDeferredInvalidation()
     vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision: 2 })
-    vi.spyOn(queryClient, 'refetchQueries').mockReturnValue(refetch.promise)
-    vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(invalidation.promise)
+    // Only calls that ask for it report a failure, as the real client does.
+    vi.spyOn(queryClient, 'refetchQueries').mockImplementation((_filters, options) =>
+      asksForFailures(options) ? refetch.promise : Promise.resolve())
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation((_filters, options) =>
+      asksForFailures(options) ? invalidation.promise : Promise.resolve())
 
     const pending = sync.start()
     await flushPendingConvergence()
@@ -430,8 +436,8 @@ describe('useSyncStore', () => {
     await vi.advanceTimersByTimeAsync(5000)
 
     expect(sync.lastRevision).toBe(2)
-    expect(refetchSpy).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
-    expect(refetchSpy).toHaveBeenCalledWith({ queryKey: ['challenge-journal'] }, { throwOnError: true })
+    expect(refetchSpy).toHaveBeenCalledWith({ queryKey: ['challenges'], type: 'active' }, { throwOnError: true })
+    expect(refetchSpy).toHaveBeenCalledWith({ queryKey: ['challenge-journal'], type: 'active' }, { throwOnError: true })
 
     // Third poll returns revision 2 (same): does not refetch again
     refetchSpy.mockClear()
@@ -523,8 +529,8 @@ describe('useSyncStore', () => {
     await vi.advanceTimersByTimeAsync(5000)
 
     expect(sync.lastEpoch).toBe(2)
-    expect(resetSpy).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
-    expect(resetSpy).toHaveBeenCalledWith({ queryKey: ['challenge-journal'] }, { throwOnError: true })
+    expect(resetSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['challenges'] }), { throwOnError: true })
+    expect(resetSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['challenge-journal'] }), { throwOnError: true })
 
     sync.stop()
   })
@@ -889,9 +895,8 @@ describe('useSyncStore', () => {
     })
 
     const pollPromise = sync.reconcile()
-    await vi.waitFor(() => expect(refetch).toHaveBeenCalledTimes(2))
-    expect(refetch).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
-    expect(refetch).toHaveBeenCalledWith({ queryKey: ['challenge-journal'] }, { throwOnError: true })
+    await vi.waitFor(() => expect(refetch).toHaveBeenCalledWith({ queryKey: ['challenges'], type: 'active' }, { throwOnError: true }))
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ['challenge-journal'], type: 'active' }, { throwOnError: true })
 
     // While refetch is pending, user logs out / rotates generation
     auth.generation = 2
@@ -914,7 +919,9 @@ describe('useSyncStore', () => {
     expect(sync.syncStatus).toBe('synced')
 
     // Refetch fails with network error
-    vi.spyOn(queryClient, 'refetchQueries').mockRejectedValueOnce(new Error('Refetch failed'))
+    const refetchSpy = vi.spyOn(queryClient, 'refetchQueries').mockImplementation(async (filters) => {
+      if (filters?.queryKey?.[0] === 'challenges') throw new Error('Refetch failed')
+    })
 
     vi.spyOn(accountApi, 'getAccountContext').mockResolvedValueOnce({
       timezone: 'Asia/Ho_Chi_Minh',
@@ -932,7 +939,8 @@ describe('useSyncStore', () => {
 
     // Next poll: server still returns revision 2 (no new mutations)
     // Because pendingConvergence is true, coordinator MUST retry refetch!
-    const refetchSpy = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValueOnce()
+    refetchSpy.mockReset()
+    refetchSpy.mockResolvedValue()
     vi.spyOn(accountApi, 'getAccountContext').mockResolvedValueOnce({
       timezone: 'Asia/Ho_Chi_Minh',
       account_date: '2026-09-19',
@@ -945,7 +953,8 @@ describe('useSyncStore', () => {
     // Advance through backoff delay
     await vi.advanceTimersByTimeAsync(10000)
 
-    expect(refetchSpy).toHaveBeenCalledWith({ queryKey: ['challenges'] }, { throwOnError: true })
+    // The lists were already read for revision 2: only the failed block is read again.
+    expect(refetchSpy.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['challenges'], ['challenge-journal']])
     expect(sync.pendingConvergence).toBe(false)
     expect(sync.syncStatus).toBe('synced')
 
@@ -1495,6 +1504,7 @@ describe('useSyncStore', () => {
 
   it('ignores a lower same-epoch ACK that arrives after a newer revision has converged', async () => {
     const sync = prepareAuthenticatedSync()
+    sync.lastRevision = 2
     const newerInvalidation = createDeferredInvalidation()
     const olderInvalidation = createDeferredInvalidation()
     let invalidationCallCount = 0
@@ -1826,12 +1836,73 @@ describe('useSyncStore', () => {
       expect(sync.epochResetPending).toBe(true)
       // The next try resets the caches again before anything is written.
       expect(await sync.reconcileBeforeWrite()).toMatchObject({ allowed: false, fenced: true })
-      expect(queryClient.resetQueries).toHaveBeenCalledWith({ queryKey: ['notes'] }, { throwOnError: true })
+      expect(queryClient.resetQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['notes'] }), { throwOnError: true })
 
       vi.mocked(queryClient.resetQueries).mockResolvedValue()
       expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
       expect(sync.epochResetPending).toBe(false)
       sync.stop()
+    })
+
+    describe('Story 7.11: a query that the restored data answers with an error', () => {
+      /** Moves the account to epoch 2 while these active queries answer with a status, or with data for null. */
+      async function resetWith(answers: Array<{ queryKey: readonly unknown[]; status: number | null }>) {
+        const sync = prepareOwner()
+        const loads = answers.map(({ queryKey, status }, index) => {
+          const load = vi.fn<() => Promise<unknown>>(async () => {
+            // Later queries answer later, so a 404 arrives before the other error.
+            for (let tick = 0; tick < index * 3; tick++) await Promise.resolve()
+            if (status !== null) throw Object.assign(new Error('refused'), { status })
+            return { epoch: 2 }
+          })
+          new QueryObserver(queryClient, {
+            queryKey: [...queryKey], initialData: { epoch: 1 }, staleTime: Infinity, retry: false, queryFn: load,
+          }).subscribe(() => {})
+          return load
+        })
+        vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, data_epoch: 2 })
+        const completed = await sync.reconcile(true)
+        for (const load of loads) expect(load).toHaveBeenCalledTimes(1)
+        sync.stop()
+        return { completed, sync }
+      }
+      const details: Array<readonly unknown[]> = [
+        ['challenges', 'challenge-a', 'progress'],
+        ['challenges', 'challenge-a', 'week-days', '2026-09-15'],
+        ['challenge-journal', 'challenge-a', '2026-09-19'],
+        ['notes', 'nb'],
+      ]
+      const lists: Array<readonly unknown[]> = [
+        ['challenges'],
+        completionRangeQueryKey('2026-09-01', '2026-10-13'),
+        ['archived-challenges'],
+        ['notebooks'],
+        ['events', 'day', '2026-09-19'],
+      ]
+
+      it('AC-4: a 404 of every active detail query completes the epoch reset and opens writes', async () => {
+        const { completed, sync } = await resetWith([
+          { queryKey: ['challenges'], status: null },
+          ...details.map((queryKey) => ({ queryKey, status: 404 })),
+        ])
+        expect(completed).toBe(true)
+        expect(sync.epochResetPending).toBe(false)
+        expect(sync.writeFenceHeld).toBe(false)
+      })
+
+      it.each(details.map((queryKey) => ({ queryKey })))('AC-4: a 500 of $queryKey keeps the write lock, also after a 404 of another one', async ({ queryKey }) => {
+        const missing = details.find((key) => key !== queryKey)!
+        const { completed, sync } = await resetWith([{ queryKey: missing, status: 404 }, { queryKey, status: 500 }])
+        expect(completed).toBe(false)
+        expect(sync.epochResetPending).toBe(true)
+        expect(sync.writeFenceHeld).toBe(true)
+      })
+
+      it.each(lists.map((queryKey) => ({ queryKey })))('AC-4: a 404 of the list $queryKey is no final answer and keeps the write lock', async ({ queryKey }) => {
+        const { completed, sync } = await resetWith([{ queryKey, status: 404 }])
+        expect(completed).toBe(false)
+        expect(sync.writeFenceHeld).toBe(true)
+      })
     })
 
     it('drops late account responses and ACKs of the old epoch', async () => {
@@ -1870,6 +1941,276 @@ describe('useSyncStore', () => {
       expect(sync.writeFenceHeld).toBe(false)
       expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
       sync.stop()
+    })
+  })
+
+  describe('Story 7.8: the lists follow the changes of another device', () => {
+    const LIST_KEYS = {
+      notebooks: ['notebooks'],
+      notes: ['notes', 'nb'],
+      events: ['events', 'day', '2026-09-19'],
+      archived: ['archived-challenges'],
+    } as const
+    type ListName = keyof typeof LIST_KEYS
+    const names = Object.keys(LIST_KEYS) as ListName[]
+    const subscriptions: Array<() => void> = []
+
+    afterEach(() => {
+      useSyncStore().stop()
+      subscriptions.splice(0).forEach((unsubscribe) => unsubscribe())
+    })
+
+    function observe(queryKey: readonly unknown[], queryFn: () => Promise<unknown>, initialData: unknown = { from: 'cache' }) {
+      const observer = new QueryObserver(queryClient, {
+        queryKey, queryFn, staleTime: Infinity, retry: false, ...(initialData === null ? {} : { initialData }),
+      })
+      const unsubscribe = observer.subscribe(() => {})
+      subscriptions.push(unsubscribe)
+      return unsubscribe
+    }
+
+    function observeLists() {
+      const loads = Object.fromEntries(names.map((name) =>
+        [name, vi.fn<() => Promise<unknown>>(async () => ({ from: 'server' }))],
+      )) as Record<ListName, ReturnType<typeof vi.fn<() => Promise<unknown>>>>
+      for (const name of names) observe(LIST_KEYS[name], loads[name])
+      return loads
+    }
+
+    const calls = (loads: ReturnType<typeof observeLists>) => names.map((name) => loads[name].mock.calls.length)
+
+    function serverRevision(account_revision: number) {
+      vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...useAccountStore().context!, account_revision })
+    }
+
+    it('AC-1, AC-2: a higher revision reads the four lists once and an equal one requests nothing', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      expect(await sync.reconcile()).toBe(true)
+      expect(calls(loads)).toEqual([0, 0, 0, 0])
+
+      serverRevision(2)
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+      for (const name of names) expect(queryClient.getQueryData(LIST_KEYS[name])).toEqual({ from: 'server' })
+
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+    })
+
+    it('AC-1: a list that is not shown is marked stale, not fetched', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      subscriptions.splice(0).forEach((unsubscribe) => unsubscribe())
+      serverRevision(2)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(calls(loads)).toEqual([0, 0, 0, 0])
+      for (const name of names) expect(queryClient.getQueryState(LIST_KEYS[name])?.isInvalidated).toBe(true)
+    })
+
+    it('AC-1: a first load that was requested before the change is requested again', async () => {
+      const sync = prepareAuthenticatedSync()
+      const older = createDeferredInvalidation()
+      const load = vi.fn<() => Promise<unknown>>()
+        .mockImplementationOnce(async () => { await older.promise; return { from: 'before the change' } })
+        .mockResolvedValue({ from: 'after the change' })
+      observe(LIST_KEYS.notes, load, null)
+      expect(load).toHaveBeenCalledTimes(1)
+
+      serverRevision(2)
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+      older.resolve()
+      await flushPromises()
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(queryClient.getQueryData(LIST_KEYS.notes)).toEqual({ from: 'after the change' })
+    })
+
+    it('AC-3: a failed list leaves the sync synced and writes allowed, and only it is read again after the next reconcile', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      loads.events.mockRejectedValueOnce(new Error('offline'))
+      serverRevision(2)
+
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      await flushPromises()
+      expect(queryClient.getQueryState(LIST_KEYS.events)?.status).toBe('error')
+      expect(sync.syncStatus).toBe('synced')
+      expect(sync.syncError).toBeNull()
+      expect(sync.pendingConvergence).toBe(false)
+      expect(sync.consecutiveFailures).toBe(0)
+
+      // A reconcile that fails reads nothing again.
+      vi.mocked(accountApi.getAccountContext).mockRejectedValueOnce(new Error('offline'))
+      expect(await sync.reconcile()).toBe(false)
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 2, 1])
+      expect(queryClient.getQueryData(LIST_KEYS.events)).toEqual({ from: 'server' })
+
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 2, 1])
+    })
+
+    it('AC-3: a list that never answers does not hold a write back', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      loads.notes.mockReturnValue(new Promise(() => {}))
+      serverRevision(2)
+      expect(await sync.reconcileBeforeWrite()).toEqual({ allowed: true })
+      expect(loads.notes).toHaveBeenCalledTimes(1)
+    })
+
+    it('AC-3: a failed list of an ended session is not read again in the next one', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      loads.events.mockRejectedValueOnce(new Error('offline'))
+      serverRevision(2)
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+
+      sync.reset()
+      expect(await sync.reconcile()).toBe(true)
+      await flushPromises()
+      expect(loads.events).toHaveBeenCalledTimes(1)
+    })
+
+    it('AC-4: an acknowledgement two revisions ahead reads the four lists, one that is one ahead none of them', async () => {
+      const sync = prepareAuthenticatedSync()
+      const loads = observeLists()
+      expect(await sync.recordMutationAck(2, 1, 1)).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([0, 0, 0, 0])
+
+      expect(await sync.recordMutationAck(4, 1, 1)).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+
+      // An older acknowledgement brings nothing new.
+      expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+    })
+
+    it('AC-4: the first acknowledgement of a session compares with the loaded account context', async () => {
+      const sync = prepareAuthenticatedSync()
+      sync.lastRevision = null
+      sync.lastEpoch = null
+      const loads = observeLists()
+      expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
+      await flushPromises()
+      expect(calls(loads)).toEqual([1, 1, 1, 1])
+    })
+
+    it('AC-1: challenge queries that are not shown are stale but not fetched, and cannot fail the reconcile', async () => {
+      const sync = prepareAuthenticatedSync()
+      const active = vi.fn<() => Promise<unknown>>(async () => ({ from: 'server' }))
+      const inactive = vi.fn<() => Promise<unknown>>().mockRejectedValue(new Error('gone'))
+      const journalKey = ['challenge-journal', 'challenge-a', '2026-09-19']
+      const progressKey = ['challenges', 'challenge-a', 'progress']
+      observe(['challenges'], active)
+      observe(progressKey, inactive)()
+      observe(journalKey, inactive)()
+      serverRevision(2)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(active).toHaveBeenCalledTimes(1)
+      expect(inactive).not.toHaveBeenCalled()
+      expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(journalKey)?.isInvalidated).toBe(true)
+    })
+
+    const CHALLENGE_KEYS = [['challenges'], ['challenge-journal', 'challenge-a', '2026-09-19']]
+
+    /** Another device's change reaches this one by a poll, or by an acknowledgement that shows a gap. */
+    const arrivals = {
+      poll: async (sync: ReturnType<typeof useSyncStore>) => {
+        serverRevision(3)
+        expect(await sync.reconcile()).toBe(true)
+      },
+      acknowledgement: async (sync: ReturnType<typeof useSyncStore>) => {
+        expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
+      },
+    }
+
+    /** The first answer is held back until resolve() and is older than the change; the next ones are newer. */
+    function loadAcrossChange() {
+      const older = createDeferredInvalidation()
+      const load = vi.fn<() => Promise<unknown>>()
+        .mockImplementationOnce(async () => { await older.promise; return { from: 'before the change' } })
+        .mockResolvedValue({ from: 'after the change' })
+      return { load, resolve: older.resolve }
+    }
+
+    it.each(['poll', 'acknowledgement'] as const)('AC-1, AC-4: a first challenge or journal load requested before the change is requested again (%s)', async (arrival) => {
+      const sync = prepareAuthenticatedSync()
+      const loads = CHALLENGE_KEYS.map((queryKey) => {
+        const running = loadAcrossChange()
+        observe(queryKey, running.load, null)
+        expect(running.load).toHaveBeenCalledTimes(1)
+        return running
+      })
+
+      const arrived = arrivals[arrival](sync)
+      await flushPromises()
+      loads.forEach((running) => running.resolve())
+      await arrived
+      await flushPromises()
+
+      loads.forEach((running) => expect(running.load).toHaveBeenCalledTimes(2))
+      for (const queryKey of CHALLENGE_KEYS) {
+        expect(queryClient.getQueryData(queryKey)).toEqual({ from: 'after the change' })
+      }
+      expect(sync.syncStatus).toBe('synced')
+      expect(sync.pendingConvergence).toBe(false)
+    })
+
+    it.each(['poll', 'acknowledgement'] as const)('AC-1, AC-4: a challenge or journal view closed during its refetch stays stale after the old answer (%s)', async (arrival) => {
+      const sync = prepareAuthenticatedSync()
+      const loads = CHALLENGE_KEYS.map((queryKey) => {
+        const running = loadAcrossChange()
+        const close = observe(queryKey, running.load)
+        void queryClient.refetchQueries({ queryKey, exact: true })
+        expect(running.load).toHaveBeenCalledTimes(1)
+        close()
+        return running
+      })
+
+      const arrived = arrivals[arrival](sync)
+      await flushPromises()
+      loads.forEach((running) => running.resolve())
+      await arrived
+      await flushPromises()
+
+      loads.forEach((running) => expect(running.load).toHaveBeenCalledTimes(1))
+      for (const queryKey of CHALLENGE_KEYS) {
+        expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
+        expect(queryClient.getQueryData(queryKey)).toEqual({ from: 'cache' })
+      }
+      expect(sync.syncStatus).not.toBe('error')
+    })
+
+    it('AC-1: a restarted first challenge load that fails still fails the reconcile and is retried', async () => {
+      const sync = prepareAuthenticatedSync()
+      const load = vi.fn<() => Promise<unknown>>()
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ from: 'after the change' })
+      observe(['challenges'], load, null)
+      serverRevision(2)
+
+      expect(await sync.reconcile()).toBe(false)
+      expect(sync.syncStatus).toBe('error')
+      expect(sync.pendingConvergence).toBe(true)
+
+      expect(await sync.reconcile()).toBe(true)
+      expect(queryClient.getQueryData(['challenges'])).toEqual({ from: 'after the change' })
     })
   })
 
@@ -1966,11 +2307,13 @@ describe('useSyncStore', () => {
       vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 2 })
 
       expect(await sync.start()).toBe(true)
-      expect(refetch.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['challenges'], ['challenge-journal']])
+      // Every owner query is read once: the lists of Story 7.8 beside the challenges and journals.
+      expect(refetch.mock.calls.map(([filters]) => String(filters?.queryKey?.[0])).sort())
+        .toEqual(OWNER_QUERY_ROOTS.map(([root]) => root).sort())
       expect(sync.lastRevision).toBe(2)
 
       expect(await sync.reconcile()).toBe(true)
-      expect(refetch).toHaveBeenCalledTimes(2)
+      expect(refetch).toHaveBeenCalledTimes(OWNER_QUERY_ROOTS.length)
       sync.stop()
     })
 
@@ -2031,18 +2374,28 @@ describe('useSyncStore', () => {
       sync.stop()
     })
 
+    /** The refetches a reconcile waits for ask for their failures; the lists beside it do not. */
+    const convergenceCalls = () =>
+      vi.mocked(queryClient.refetchQueries).mock.calls.filter(([, options]) => asksForFailures(options)).length
+
+    function holdConvergence(promise: Promise<void>, calls = Infinity) {
+      let held = 0
+      vi.mocked(queryClient.refetchQueries).mockImplementation((_filters, options) =>
+        asksForFailures(options) && held++ < calls ? promise : Promise.resolve())
+    }
+
     /** Preflights whose refetch for revision 2 is still running when the acknowledgement of revision 3 arrives. */
     async function overtakePreflights(sync: ReturnType<typeof useSyncStore>, count = 1) {
       const refetch = createDeferredInvalidation()
       vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
-        .mockReturnValueOnce(refetch.promise).mockReturnValueOnce(refetch.promise)
+      holdConvergence(refetch.promise, 2)
       vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
       vi.mocked(accountApi.getAccountContext)
         .mockResolvedValueOnce({ ...baseContext, account_revision: 2 })
         .mockResolvedValue({ ...baseContext, account_revision: 3 })
       const preflights = Array.from({ length: count }, () => sync.reconcileBeforeWrite())
       await flushPendingConvergence()
-      expect(queryClient.refetchQueries).toHaveBeenCalledTimes(2)
+      expect(convergenceCalls()).toBe(2)
       expect(await sync.recordMutationAck(3, 1, 1)).toBe(true)
       return { preflights, refetch }
     }
@@ -2085,10 +2438,10 @@ describe('useSyncStore', () => {
       const sync = prepareAuthenticatedSync()
       const { preflights, refetch } = await overtakePreflights(sync)
       const second = createDeferredInvalidation()
-      vi.mocked(queryClient.refetchQueries).mockReturnValue(second.promise)
+      holdConvergence(second.promise)
       vi.mocked(accountApi.getAccountContext).mockResolvedValue({ ...baseContext, account_revision: 4 })
       refetch.resolve()
-      await vi.waitFor(() => expect(queryClient.refetchQueries).toHaveBeenCalledTimes(4))
+      await vi.waitFor(() => expect(convergenceCalls()).toBe(4))
       expect(await sync.recordMutationAck(5, 1, 1)).toBe(true)
       second.resolve()
 

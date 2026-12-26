@@ -8,8 +8,8 @@ const props = defineProps<{
   label: string
   title?: string
   text: string
-  /** Why only a copy is left: a restore replaced the data (default), or the session ended before the save. */
-  reason?: 'restore' | 'session'
+  /** Why only a copy is left: a restore replaced the data (default), the session ended before the save, or the day accepts no more writes. */
+  reason?: 'restore' | 'session' | 'closed'
 }>()
 
 const emit = defineEmits<{
@@ -40,6 +40,10 @@ async function copyText(): Promise<void> {
       Phiên đăng nhập đã kết thúc trước khi {{ kind === 'note' ? 'bản nháp ghi chú' : 'bản nháp nhật ký' }}
       “{{ label }}” được lưu. Bản này chỉ được giữ để đọc và sao chép; nó không tự gửi lên máy chủ.
       Nếu lần lưu cuối chưa có phản hồi, nội dung này có thể đã có trong danh sách.
+    </p>
+    <p v-else-if="reason === 'closed'" data-testid="quarantined-draft-message">
+      {{ kind === 'note' ? 'Bản nháp ghi chú' : 'Bản nháp nhật ký' }} “{{ label }}” chưa được lưu và ngày này không còn nhận thay đổi.
+      Bản này chỉ được giữ để đọc và sao chép; nó không được gửi lên máy chủ.
     </p>
     <p v-else data-testid="quarantined-draft-message">
       Dữ liệu đã được thay bằng bản khôi phục. {{ kind === 'note' ? 'Bản nháp ghi chú' : 'Bản nháp nhật ký' }}

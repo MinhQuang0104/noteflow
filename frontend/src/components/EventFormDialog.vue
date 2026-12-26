@@ -14,7 +14,7 @@ import {
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_FORM_HINT, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 type FieldKey = 'name' | 'start' | 'end' | 'description'
 
@@ -61,6 +61,8 @@ const serverErrors = ref<Partial<Record<FieldKey, string>>>({})
 const generalError = ref<string | null>(null)
 const conflict = ref<CalendarEvent | null>(null)
 let commandId: string | null = null
+/** The form belongs to the data it was opened on: after a restore it is never sent. */
+const openedEpoch = account.context?.data_epoch
 
 const dialogRef = ref<HTMLElement | null>(null)
 const nameRef = ref<HTMLInputElement | null>(null)
@@ -175,6 +177,11 @@ async function submit(): Promise<void> {
     generalError.value = `Chưa lưu được sự kiện. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
     return
   }
+  if (account.context?.data_epoch !== openedEpoch) {
+    busy.value = false
+    generalError.value = `Chưa lưu được sự kiện. ${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`
+    return
+  }
   commandId ??= generateCommandId()
   const common = {
     command_id: commandId,
@@ -280,10 +287,11 @@ function borderFor(field: FieldKey): string {
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 px-4 py-6"
+    class="fixed inset-0 z-50 flex overflow-y-auto bg-black/40 px-4 py-6"
     data-testid="event-form-backdrop"
     @keydown="onKeydown"
   >
+    <!-- Centred by its own margins: a centring container would cut its first lines off on a low screen. -->
     <form
       ref="dialogRef"
       role="dialog"
@@ -291,7 +299,7 @@ function borderFor(field: FieldKey): string {
       aria-labelledby="event-form-title"
       novalidate
       data-testid="event-form"
-      class="w-full max-w-lg space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
+      class="m-auto w-full max-w-lg space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
       @submit.prevent="submit"
     >
       <h3 id="event-form-title" class="text-lg font-semibold">{{ isEdit ? 'Sửa sự kiện' : 'Tạo sự kiện' }}</h3>

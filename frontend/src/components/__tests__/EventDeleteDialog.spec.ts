@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as eventsApi from '../../api/events'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
-import { useSyncStore } from '../../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
 import EventDeleteDialog from '../EventDeleteDialog.vue'
 
 const savedEvent: eventsApi.CalendarEvent = {
@@ -106,6 +106,20 @@ test('confirming sends no delete when the write check finds the fence closed on 
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+test('Story 7.11: confirming sends no delete when the data was restored while the dialog was open', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+  const wrapper = mountDialog()
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+
+  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+
+  expect(remove).not.toHaveBeenCalled()
+  expect(wrapper.emitted('deleted')).toBeUndefined()
+  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain(EPOCH_CHANGED_MESSAGE)
+  wrapper.unmount()
 })
 
 test('it names the event and says there is no restore', () => {

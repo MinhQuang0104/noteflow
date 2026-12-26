@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.12",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "3f98a076620268bc9366900bde7d3d0472e05144",
+  "checkpoint_commit": "6f189ace1b1497c7909b2fb94c06e1de654fbd02",
+  "implementation_receipt_digest": "sha256:ff35ebbf1ca2c23c9519cbe1b404565514e022463a9dcefb9227d90c0f87eb6c",
+  "rework_paths": [
+    "frontend/src/components/CalendarMonthGrid.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/NoteEditor.vue",
+    "frontend/src/components/NoteMoveDialog.vue",
+    "frontend/src/components/TodayEvents.vue",
+    "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+    "frontend/src/components/__tests__/TodayEvents.spec.ts",
+    "frontend/src/views/CalendarView.vue",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/calendar.spec.ts",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/responsive.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "f9a8b17f-1323-4265-9be5-2d09f2c50e5f",
+    "prompt_digest": "sha256:993545795c3e7d4ee612977d06bed935835476490c1708529862a7d6ca264038"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-2 is not met for the archived challenge list. ChallengesView.vue:952 shows the archived error only when archivedChallenges.length === 0; when rows are already loaded and a refetch fails, the v-else branch shows the stale rows with no message and no retry, unlike the active list banner at line 872. The failure of this query does not itself set the sync status, so the shell can still say 'Đã đồng bộ'. No test covers a failed refetch of loaded archived rows. Fix: show a stale-data alert with a retry above the archived rows when isArchivedError is true, and add a test in challenges.spec.ts that asserts the rows, the message and the retry.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "missed_reason": "The branch predates this slice and T-4 names only TodayView, TodayEvents and CalendarView, so the archived list was not checked against the wider text of AC-2."
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "With a cached challenge list and no network, opening a challenge whose details were never loaded shows only the headings of ChallengeWeekHistory, ChallengeProgressSummary and ChallengeJournalEditor: isLoading is false for a paused query, so no loading, offline or error text appears. AC-1 names challenge data, but the tasks and the slice scope do not include these components.",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue"
+      ],
+      "resolution": {
+        "decision": "Keep the three detail sub-panels out of slice A and record a follow-up to give each an offline text for a paused first load.",
+        "rationale": "AC-1 stays unchanged: the panels never claim that the data is empty, the shell shows 'Ngoại tuyến' while the browser is offline, and no retry is possible until the network is back. T-1 and T-3 list the places this Story changes, and these components are not among them."
+      }
+    }
+  ],
+  "findings_digest": "sha256:b2c5e20819b6dc970a3603e09c88da11ce51febd496ca86308d2b9514f9b67f7"
+}

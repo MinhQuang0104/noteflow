@@ -23,7 +23,15 @@ import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteS
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
-import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import {
+  editCachedList,
+  EPOCH_CHANGED_MESSAGE,
+  EPOCH_FORM_HINT,
+  EPOCH_RESULT_DROPPED_MESSAGE,
+  restartQueries,
+  useSyncStore,
+  WRITE_FENCE_MESSAGE,
+} from '../stores/sync'
 
 type Pane = 'notebooks' | 'list' | 'editor'
 
@@ -45,7 +53,9 @@ const router = inject(routerKey, null)
 const {
   data: notebooksData,
   isLoading,
+  // A failed refresh keeps the list already shown and says so above it.
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: ['notebooks'],
@@ -70,6 +80,50 @@ const pane = ref<Pane>('notebooks')
 /** Bumped when the location asks for a note, so the selection is checked again. */
 const locationTick = ref(0)
 let newEntryHandled = false
+
+const editorSectionRef = ref<HTMLElement | null>(null)
+const listSectionRef = ref<HTMLElement | null>(null)
+/** Move and delete of the open note, from the editor's note menu. */
+const noteDialog = ref<'move' | 'delete' | null>(null)
+/** The note the open dialog is about; the dialog is modal, so it stays the open note. */
+const noteDialogKey = ref<string | null>(null)
+const noteDialogBusy = ref(false)
+/** True while this device deletes a notebook. */
+const isDeleting = ref(false)
+/** Set from a data epoch change until the restored lists are shown. */
+let selectionBeforeRestore: { notebookId: string | null; noteKey: string | null } | null = null
+
+/** The last key whose saved note was open here. */
+let openedKey: string | null = null
+/** The notebook in which no note opens by itself: the open one disappeared, or there was none to open. */
+const closedIn = ref<string | null>(null)
+/** Says why the open note closed. */
+const goneNotice = ref<string | null>(null)
+
+watch(noteKey, (key) => {
+  if (key === null) return
+  closedIn.value = null
+  goneNotice.value = null
+})
+
+/**
+ * The open note or its notebook disappeared on another device. No other note
+ * takes its place: the owner may still be typing, and that text must not reach
+ * a note they did not open. The list section takes the focus from the editor,
+ * not a row, because Space or Enter on a row would open it.
+ */
+function closeGoneNote(notebookId: string, notice: string): void {
+  const active = document.activeElement
+  const leavesEditor = noteDialog.value !== null || (active !== null && editorSectionRef.value?.contains(active) === true)
+  openedKey = null
+  selectedId.value = notebookId
+  noteKey.value = null
+  closedIn.value = notebookId
+  if (!isNarrow.value || pane.value !== 'notebooks') goneNotice.value = notice
+  if (isNarrow.value && pane.value === 'editor') pane.value = 'list'
+  writeLocation('replace')
+  if (leavesEditor) void nextTick(() => listSectionRef.value?.focus())
+}
 
 const media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia(NARROW_MEDIA)
@@ -102,6 +156,11 @@ const observersTold = () => new Promise<void>((resolve) => setTimeout(resolve, 0
 
 function isListedNotebook(id: string | null): id is string {
   return orderedNotebooks.value.some((nb) => nb.id === id)
+}
+
+/** A notebook just created here is in the cache a moment before the shown list holds it. */
+function isCachedNotebook(id: string): boolean {
+  return queryClient.getQueryData<NotebookListResult>(['notebooks'])?.notebooks.some((nb) => nb.id === id) ?? false
 }
 
 /** The notebook that shows a draft: its own, or the default one when its own is gone. */
@@ -237,6 +296,8 @@ function applyLocation(navigated: boolean): void {
   }
 
   if (navigated) {
+    // The location written when the note closed keeps it closed; any other one is the owner's choice.
+    if (queryNote !== null || queryNotebook !== closedIn.value) closedIn.value = null
     pane.value = queryPane(route?.query.pane) ?? (queryNote ? 'editor' : queryNotebook ? 'list' : 'notebooks')
   }
   if (list.length === 0) {
@@ -253,15 +314,26 @@ function applyLocation(navigated: boolean): void {
       selectFollowed(homeOf(open))
       return
     }
+    const selected = selectedId.value
+    if (selected !== null && !known(selected) && !isCachedNotebook(selected) && !isDeleting.value && !selectionBeforeRestore) {
+      flushOpen()
+      closeGoneNote(
+        known(queryNotebook) ? queryNotebook : list[0]!.id,
+        'Cuốn vở bạn đang mở không còn: nó đã bị xóa trên thiết bị khác.',
+      )
+      return
+    }
   }
   const firstSelection = selectedId.value === null
+  // The epoch reset empties the lists and with them the selection: what was open before comes back when the restored lists hold it.
+  const before = navigated ? null : selectionBeforeRestore
   const current = known(selectedId.value) ? selectedId.value : null
   const requested = known(queryNotebook) ? queryNotebook : null
   // The location may name a just-created notebook before the list holds it: that is our own selection.
   const ownSelection = queryNotebook !== null && queryNotebook === selectedId.value
   const notebookId = navigated
     ? (ownSelection ? queryNotebook : requested ?? (isNarrow.value ? current : null) ?? list[0]!.id)
-    : current ?? requested ?? list[0]!.id
+    : current ?? (known(before?.notebookId ?? null) ? before!.notebookId! : null) ?? requested ?? list[0]!.id
 
   if (notebookId !== selectedId.value) {
     flushOpen()
@@ -270,7 +342,9 @@ function applyLocation(navigated: boolean): void {
   }
   if (navigated || firstSelection) {
     // A narrow viewport keeps the note behind the list; a wide one returns to the newest note.
-    const next = queryNote ?? (isNarrow.value && !firstSelection ? noteKey.value : null)
+    const next = queryNote ??
+      (before?.notebookId === notebookId ? before.noteKey : null) ??
+      (isNarrow.value && !firstSelection ? noteKey.value : null)
     if (next !== noteKey.value) {
       flushOpen()
       noteKey.value = next
@@ -296,11 +370,17 @@ const selectedNotebook = computed<Notebook | null>(() => {
   return orderedNotebooks.value.find((nb) => nb.id === selectedId.value) ?? null
 })
 
+// Declared before the query: with a cached notebook list its first request starts right here in setup.
+/** Set when a list response arrives and consumed once, so cached data never proves a deletion. */
+let pendingListing: { notebookId: string; fence: number } | null = null
+/** Number of list requests per notebook; the last one is the one whose answer counts. */
+const listingRequests = new Map<string, number>()
+
 // Query notes for selected notebook
 const {
   data: notesData,
-  isLoading: isNotesLoading,
   isError: isNotesError,
+  isPaused: isNotesPaused,
   isFetching: isNotesFetching,
   refetch: refetchNotes,
 } = useQuery({
@@ -310,17 +390,19 @@ const {
     const listedNotebookId = queryKey[1] as string
     // The fence is taken before the request starts; the pair is kept for this response only.
     const fence = drafts.listFence()
+    const request = (listingRequests.get(listedNotebookId) ?? 0) + 1
+    listingRequests.set(listedNotebookId, request)
     const result = await getNotebookNotes(listedNotebookId)
-    pendingListing = { notebookId: listedNotebookId, fence }
+    // The answer of a request that was dropped or replaced is not shown, so it proves nothing.
+    const shown = listingRequests.get(listedNotebookId) === request &&
+      queryClient.getQueryState(queryKey)?.fetchStatus === 'fetching'
+    if (shown) pendingListing = { notebookId: listedNotebookId, fence }
     return result
   },
   enabled: computed(() => Boolean(selectedId.value)),
 })
 
 const notes = computed<Note[]>(() => notesData.value?.notes ?? [])
-
-/** Set when a list response arrives and consumed once, so cached data never proves a deletion. */
-let pendingListing: { notebookId: string; fence: number } | null = null
 
 /** Keeps the open note valid for the loaded list and seeds the drafts of the listed notes. */
 function reconcileSelection(): void {
@@ -330,9 +412,11 @@ function reconcileSelection(): void {
   if (data.notes.some((n) => n.notebook_id !== notebookId)) return
   const listing = pendingListing
   pendingListing = null
+  const key = noteKey.value
+  // Asked before the list is applied, which drops a clean draft that the list no longer holds.
+  if (key && drafts.getDraft(key)?.noteId) openedKey = key
   drafts.hydrateList(data.notes, listing && listing.notebookId === notebookId ? listing : undefined)
 
-  const key = noteKey.value
   if (key) {
     const record = drafts.getDraft(key)
     if (record && followingId.value === record.localId) return
@@ -346,18 +430,27 @@ function reconcileSelection(): void {
       selectFollowed(home)
       return
     }
+    // This device is moving or deleting the note: its answer decides what opens next.
+    if (noteDialogBusy.value && noteDialogKey.value === key) return
+    if (openedKey === key && (!isNarrow.value || pane.value === 'editor') && !selectionBeforeRestore) {
+      closeGoneNote(notebookId, 'Ghi chú bạn đang mở đã bị xóa hoặc chuyển sang cuốn vở khác trên thiết bị khác.')
+      return
+    }
     // Unknown or foreign note: fall back to the list.
     noteKey.value = null
     if (isNarrow.value && pane.value === 'editor') pane.value = 'list'
     writeLocation('replace')
   }
 
+  if (closedIn.value === notebookId) return
   noteKey.value = data.notes[0]?.id ?? null
+  // A note that another device adds here later does not open by itself and take the focus.
+  if (!noteKey.value && !isNotesFetching.value) closedIn.value = notebookId
   if (!noteKey.value && isNarrow.value && pane.value === 'editor') pane.value = 'list'
 }
 
 watch(
-  [selectedId, locationTick, notesData, isNotesFetching, listReloads, () => account.status],
+  [selectedId, locationTick, notesData, isNotesFetching, listReloads, noteDialogBusy, () => account.status],
   reconcileSelection,
   { immediate: true },
 )
@@ -368,14 +461,16 @@ const openDraft = computed<NoteDraftRecord | null>(() => {
   return homeOf(record) === selectedId.value || followingId.value === record.localId ? record : null
 })
 
-// A new note gets its server ID: keep the same draft open and put the ID in the location.
+// A new note gets its server ID: keep the same draft open and put the ID in the location. A location
+// written before that can come back later (Back, a remount), so the open key is checked as well.
 watch(
-  () => openDraft.value?.noteId,
-  (noteId) => {
-    if (!noteId || !noteKey.value || noteKey.value === noteId) return
+  [() => openDraft.value?.noteId, noteKey],
+  ([noteId, key]) => {
+    if (!noteId || !key || key === noteId) return
     noteKey.value = noteId
     writeLocation('replace')
   },
+  { immediate: true },
 )
 
 const ownDrafts = computed<NoteDraftRecord[]>(() =>
@@ -383,40 +478,20 @@ const ownDrafts = computed<NoteDraftRecord[]>(() =>
 )
 
 // An acknowledgement changes only its own note's list row and cache, never the open editor.
-const countedCreates = new Set<string>()
+// The draft store itself adds a created note and changes the counts.
 watch(
-  () => ownDrafts.value.flatMap((record) =>
-    record.acknowledgedNote ? [{ note: record.acknowledgedNote, isNew: record.clientId !== null }] : [],
-  ),
-  (acknowledged, previous) => {
-    for (const { note, isNew } of acknowledged) {
-      const firstAck = isNew && !countedCreates.has(note.id)
-      if (firstAck) countedCreates.add(note.id)
-      // On mount the queries refetch, so only rows that are already cached are brought up to date.
-      const created = firstAck && previous !== undefined
-
+  () => ownDrafts.value.flatMap((record) => (record.acknowledgedNote ? [record.acknowledgedNote] : [])),
+  (acknowledged) => {
+    for (const note of acknowledged) {
       const key = ['notes', note.notebook_id]
-      const cached = queryClient.getQueryData<NoteListResult>(key)
-      const row = cached?.notes.find((n) => n.id === note.id)
+      const row = queryClient.getQueryData<NoteListResult>(key)?.notes.find((n) => n.id === note.id)
       // A draft that followed its note keeps an older text at the same row_version until it is saved.
       const outdated = row && (row.row_version < note.row_version ||
         (row.row_version === note.row_version && row.content_version < note.content_version))
-      if (cached && (row ? outdated : created)) {
-        queryClient.setQueryData<NoteListResult>(key, {
-          notes: [note, ...cached.notes.filter((n) => n.id !== note.id)],
-        })
-      }
-
-      if (created) {
-        queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-          if (!old) return old
-          return {
-            notebooks: old.notebooks.map((nb) =>
-              nb.id === note.notebook_id ? { ...nb, note_count: nb.note_count + 1 } : nb,
-            ),
-          }
-        })
-      }
+      if (!outdated) continue
+      editCachedList<NoteListResult>(queryClient, key, (old) => ({
+        notes: [note, ...old.notes.filter((n) => n.id !== note.id)],
+      }))
     }
   },
   { immediate: true },
@@ -508,8 +583,6 @@ function handleSelectNote(note: Note) {
   openNote(note.id)
 }
 
-const editorSectionRef = ref<HTMLElement | null>(null)
-
 /** From the announcement, whose button disappears: the focus goes to the text of the opened draft. */
 async function openFailedDraft(record: NoteDraftRecord) {
   openNote(record.noteId ?? record.clientId!)
@@ -526,11 +599,6 @@ function showPane(target: 'notebooks' | 'list') {
   writeLocation('push')
 }
 
-// Move and delete of the open note, from the editor's note menu.
-const noteDialog = ref<'move' | 'delete' | null>(null)
-/** The note the open dialog is about; the dialog is modal, so it stays the open note. */
-const noteDialogKey = ref<string | null>(null)
-const noteDialogBusy = ref(false)
 const noteDialogError = ref<string | null>(null)
 const noteItemRefs = new Map<string, HTMLElement>()
 const emptyCreateRef = ref<HTMLButtonElement | null>(null)
@@ -567,6 +635,11 @@ function closeNoteDialog() {
   noteDialog.value = null
   noteDialogKey.value = null
   noteDialogError.value = null
+}
+
+/** The dialog stays with its request until the result is known. */
+function cancelNoteDialog() {
+  if (!noteDialogBusy.value) closeNoteDialog()
 }
 
 // A dialog never outlives the note it is about.
@@ -621,6 +694,7 @@ async function handleDeleteNote() {
     // whatever the list fallback selected while the note was being dropped.
     if (adjacent) drafts.hydrate(adjacent)
     noteKey.value = adjacent ? adjacent.id : null
+    if (!adjacent) closedIn.value = selectedId.value
     if (isNarrow.value) pane.value = 'list'
     writeLocation('replace')
     await nextTick()
@@ -635,6 +709,8 @@ async function handleDeleteNote() {
 const conflictKey = ref<string | null>(null)
 const conflictBusy = ref(false)
 const conflictError = ref<string | null>(null)
+/** Bumped whenever the dialog opens or closes: a late result only reaches the opening it was chosen in. */
+let conflictOpening = 0
 
 const conflictDraft = computed<NoteDraftRecord | null>(() =>
   conflictKey.value ? drafts.getDraft(conflictKey.value) ?? null : null,
@@ -651,14 +727,17 @@ function hasConflict(record: NoteDraftRecord | undefined): boolean {
 function openConflictDialog() {
   const key = noteKey.value
   if (!key || !hasConflict(drafts.getDraft(key))) return
+  conflictOpening += 1
   conflictKey.value = key
   conflictError.value = null
   conflictBusy.value = false
 }
 
 function closeConflictDialog() {
+  conflictOpening += 1
   conflictKey.value = null
   conflictError.value = null
+  conflictBusy.value = false
 }
 
 /** From the list marker: the note opens in the editor first, then its own dialog. */
@@ -682,6 +761,7 @@ async function handleConflictConfirm(payload: {
 }) {
   const key = conflictKey.value
   if (!key || conflictBusy.value) return
+  const opening = conflictOpening
   conflictBusy.value = true
   conflictError.value = null
   try {
@@ -691,6 +771,7 @@ async function handleConflictConfirm(payload: {
       payload.expectedContentVersion,
       payload.expectedClientRevision,
     )
+    if (opening !== conflictOpening) return
     if (outcome === 'resolved') {
       closeConflictDialog()
     } else if (outcome === 'conflict') {
@@ -703,9 +784,11 @@ async function handleConflictConfirm(payload: {
       conflictError.value = 'Bản xung đột không còn khớp. Chưa có gì được lưu; hãy chọn lại.'
     }
   } finally {
-    conflictBusy.value = false
-    // A resolved or vanished conflict leaves nothing to show.
-    if (conflictKey.value !== null && !hasConflict(drafts.getDraft(conflictKey.value))) closeConflictDialog()
+    if (opening === conflictOpening) {
+      conflictBusy.value = false
+      // A resolved or vanished conflict leaves nothing to show.
+      if (!hasConflict(drafts.getDraft(key))) closeConflictDialog()
+    }
   }
 }
 
@@ -717,6 +800,7 @@ async function handleDiscardRemoteDeleted() {
   const next = remaining[0] ?? null
   if (next) drafts.hydrate(next)
   noteKey.value = next ? next.id : null
+  if (!next) closedIn.value = selectedId.value
   if (isNarrow.value) pane.value = 'list'
   writeLocation('replace')
   await nextTick()
@@ -741,7 +825,6 @@ function quarantinedLabel(record: NoteDraftRecord): string {
 }
 
 // After a restore the open notebook or note may be gone: the view returns to what still exists, with a notice.
-let selectionBeforeRestore: { notebookId: string | null; noteKey: string | null } | null = null
 const restoreNotice = ref<string | null>(null)
 
 const stopEpochListener = sync.onDataEpochChange(() => {
@@ -812,6 +895,8 @@ function selectNotebook(notebook: Notebook) {
   } else if (!isNarrow.value) {
     return
   }
+  closedIn.value = null
+  goneNotice.value = null
   pane.value = 'list'
   writeLocation('push')
 }
@@ -822,8 +907,10 @@ const createName = ref('')
 const createError = ref<string | null>(null)
 const isCreateSubmitting = ref(false)
 const createInputRef = ref<HTMLInputElement | null>(null)
+let createEpoch: number | undefined
 
 function openCreateForm() {
+  createEpoch = account.context?.data_epoch
   showCreateForm.value = true
   createName.value = ''
   createError.value = null
@@ -849,6 +936,15 @@ async function notebookWriteHeld(): Promise<string | null> {
   return check.allowed ? null : (check.reason ?? WRITE_FENCE_MESSAGE)
 }
 
+/**
+ * The write check of a form, which belongs to the data it was opened on: after a
+ * restore it is never sent, and what was typed stays to be read and copied.
+ */
+async function notebookFormHeld(openedEpoch: number | undefined): Promise<string | null> {
+  return await notebookWriteHeld() ??
+    (account.context?.data_epoch === openedEpoch ? null : `${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`)
+}
+
 /** Shown above the list, because the restored data may no longer have the notebook the change was about. */
 const droppedResultNotice = ref<string | null>(null)
 
@@ -872,7 +968,7 @@ async function handleCreateSubmit() {
   isCreateSubmitting.value = true
 
   try {
-    const held = await notebookWriteHeld()
+    const held = await notebookFormHeld(createEpoch)
     if (held) {
       createError.value = held
       return
@@ -888,12 +984,14 @@ async function handleCreateSubmit() {
       return
     }
 
-    queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-      if (!old) return { notebooks: [result.notebook] }
-      return {
-        notebooks: [...old.notebooks, result.notebook],
-      }
-    })
+    if (queryClient.getQueryData(['notebooks']) === undefined) {
+      // No list to add it to: the list is loaded with the new notebook in it.
+      await restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
+    } else {
+      editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
+        notebooks: [...old.notebooks.filter((nb) => nb.id !== result.notebook.id), result.notebook],
+      }))
+    }
 
     selectNotebook(result.notebook)
     createName.value = ''
@@ -928,7 +1026,21 @@ function setRenameInputRef(el: unknown) {
   }
 }
 
+const renameEpoch = ref<number>()
+
+/** A rename form whose notebook the restored data no longer has: its row is gone, so its name and refusal are shown above the list. */
+const lostRename = computed(() => {
+  const id = renamingId.value
+  // Without a loaded list nothing is known about the notebook yet.
+  if (id === null || !notebooksData.value) return null
+  if (!account.context || account.context.data_epoch === renameEpoch.value) return null
+  if (orderedNotebooks.value.some((nb) => nb.id === id)) return null
+  // There is no form to open again.
+  return { name: renameName.value, refusal: renameError.value?.replace(EPOCH_FORM_HINT, '').trim() }
+})
+
 function startRename(notebook: Notebook) {
+  renameEpoch.value = account.context?.data_epoch
   renamingId.value = notebook.id
   renameBaseVersion.value = notebook.row_version
   renameName.value = notebook.name
@@ -960,7 +1072,7 @@ async function handleRenameSubmit(notebook: Notebook) {
   isRenameSubmitting.value = true
 
   try {
-    const held = await notebookWriteHeld()
+    const held = await notebookFormHeld(renameEpoch.value)
     if (held) {
       renameError.value = held
       return
@@ -977,12 +1089,9 @@ async function handleRenameSubmit(notebook: Notebook) {
       return
     }
 
-    queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-      if (!old) return old
-      return {
-        notebooks: old.notebooks.map((nb) => (nb.id === result.notebook.id ? result.notebook : nb)),
-      }
-    })
+    editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
+      notebooks: old.notebooks.map((nb) => (nb.id === result.notebook.id ? result.notebook : nb)),
+    }))
 
     renamingId.value = null
     renameName.value = ''
@@ -1003,7 +1112,6 @@ async function handleRenameSubmit(notebook: Notebook) {
 const actionErrors = ref<Record<string, string>>({})
 const isConfirmDialogOpen = ref(false)
 const notebookToDelete = ref<Notebook | null>(null)
-const isDeleting = ref(false)
 const cancelButtonRef = ref<HTMLButtonElement | null>(null)
 const confirmDialogRef = ref<HTMLDialogElement | null>(null)
 
@@ -1055,6 +1163,8 @@ onBeforeUnmount(() => {
 
 const UNSAVED_NEW_NOTES_MESSAGE = 'Cuốn vở này có ghi chú mới chưa lưu trên thiết bị này nên chưa thể xóa. Hãy lưu ghi chú đó rồi thử lại.'
 
+let deleteEpoch: number | undefined
+
 function handleDeleteClick(notebook: Notebook) {
   delete actionErrors.value[notebook.id]
 
@@ -1071,6 +1181,7 @@ function handleDeleteClick(notebook: Notebook) {
     return
   }
 
+  deleteEpoch = account.context?.data_epoch
   notebookToDelete.value = notebook
   isConfirmDialogOpen.value = true
   void nextTick(() => {
@@ -1078,9 +1189,18 @@ function handleDeleteClick(notebook: Notebook) {
   })
 }
 
+/** The dialog stays with its request until the result is known. */
 function handleCancelDelete() {
+  if (isDeleting.value) return
   isConfirmDialogOpen.value = false
   notebookToDelete.value = null
+}
+
+/** The browser can close the dialog without a cancel event, for example on a repeated system Back. */
+function handleNativeDialogClose() {
+  if (!isConfirmDialogOpen.value || confirmDialogRef.value?.open) return
+  if (isDeleting.value) syncDialog(true)
+  else handleCancelDelete()
 }
 
 async function handleConfirmDelete() {
@@ -1095,6 +1215,13 @@ async function handleConfirmDelete() {
     droppedResultNotice.value = null
     const held = await notebookWriteHeld() ??
       (drafts.hasUnsavedNewNotes(target.id) ? UNSAVED_NEW_NOTES_MESSAGE : null)
+    // First, also when the check held the write: the restored list may not have this notebook, so the reason is shown above the list.
+    if (account.context?.data_epoch !== deleteEpoch) {
+      droppedResultNotice.value = EPOCH_CHANGED_MESSAGE
+      isConfirmDialogOpen.value = false
+      notebookToDelete.value = null
+      return
+    }
     if (held) {
       actionErrors.value[target.id] = held
       isConfirmDialogOpen.value = false
@@ -1115,12 +1242,9 @@ async function handleConfirmDelete() {
     }
 
     flushOpen()
-    queryClient.setQueryData<NotebookListResult>(['notebooks'], (old) => {
-      if (!old) return old
-      return {
-        notebooks: old.notebooks.filter((nb) => nb.id !== target.id),
-      }
-    })
+    editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
+      notebooks: old.notebooks.filter((nb) => nb.id !== target.id),
+    }))
 
     if (notebookAbove) {
       selectedId.value = notebookAbove.id
@@ -1185,6 +1309,25 @@ async function retryLoad() {
       </p>
     </div>
 
+    <!-- Always present, so that the notice is announced when it appears. -->
+    <div role="status" aria-live="polite">
+      <div
+        v-if="goneNotice"
+        data-testid="note-gone-notice"
+        class="flex items-center justify-between gap-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+      >
+        <p>{{ goneNotice }}</p>
+        <button
+          type="button"
+          data-testid="note-gone-notice-dismiss"
+          class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
+          @click="goneNotice = null"
+        >
+          Đóng
+        </button>
+      </div>
+    </div>
+
     <div
       v-if="restoreNotice"
       role="status"
@@ -1214,6 +1357,30 @@ async function retryLoad() {
         data-testid="dropped-result-notice-dismiss"
         class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
         @click="droppedResultNotice = null"
+      >
+        Đóng
+      </button>
+    </div>
+
+    <div
+      v-if="lostRename"
+      role="alert"
+      data-testid="lost-rename-notice"
+      class="flex items-center justify-between gap-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      <div class="min-w-0 space-y-1">
+        <p v-if="lostRename.refusal">{{ lostRename.refusal }}</p>
+        <p>
+          Cuốn vở bạn đang đổi tên không còn trong dữ liệu đã khôi phục. Tên đã nhập chỉ còn để đọc và sao chép:
+          <strong data-testid="lost-rename-name" class="select-all break-words">{{ lostRename.name }}</strong>
+        </p>
+      </div>
+      <button
+        type="button"
+        :disabled="isRenameSubmitting"
+        data-testid="lost-rename-dismiss"
+        class="shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-amber-100"
+        @click="cancelRename"
       >
         Đóng
       </button>
@@ -1302,17 +1469,13 @@ async function retryLoad() {
 
           <!-- Notebook List States -->
           <div class="mt-3">
-            <p v-if="isLoading" role="status" class="py-4 text-center text-sm text-slate-500">
-              Đang tải danh sách vở…
-            </p>
-
             <div
-              v-else-if="isError"
+              v-if="isError"
               role="alert"
               data-testid="notebooks-load-error"
               class="py-4 text-center text-sm text-rose-800"
             >
-              <p>Không thể tải danh sách cuốn vở.</p>
+              <p>{{ notebooksData ? 'Không thể tải lại danh sách cuốn vở. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải danh sách cuốn vở.' }}</p>
               <button
                 type="button"
                 data-testid="retry-load-button"
@@ -1323,8 +1486,15 @@ async function retryLoad() {
               </button>
             </div>
 
+            <p v-else-if="!notebooksData && isPaused" role="status" data-testid="notebooks-offline" class="py-4 text-center text-sm text-slate-500">
+              Đang mất mạng. Danh sách cuốn vở sẽ được tải khi có mạng lại.
+            </p>
+            <p v-else-if="!notebooksData" role="status" class="py-4 text-center text-sm text-slate-500">
+              Đang tải danh sách vở…
+            </p>
+
             <p
-              v-else-if="orderedNotebooks.length === 0"
+              v-if="notebooksData && orderedNotebooks.length === 0"
               data-testid="notebooks-empty"
               class="py-4 text-center text-sm text-slate-500"
             >
@@ -1333,7 +1503,7 @@ async function retryLoad() {
 
             <!-- One-level notebook list -->
             <ul
-              v-else
+              v-else-if="notebooksData"
               role="list"
               data-testid="notebook-list"
               class="space-y-1"
@@ -1453,7 +1623,9 @@ async function retryLoad() {
       <section
         v-if="selectedNotebook"
         v-show="showList"
-        class="w-full shrink-0 lg:w-80"
+        ref="listSectionRef"
+        tabindex="-1"
+        class="w-full shrink-0 rounded-xl focus:outline-none focus-visible:outline-2 focus-visible:outline-indigo-600 lg:w-80"
         aria-label="Danh sách ghi chú"
         @focusin="pane = 'list'"
       >
@@ -1494,17 +1666,13 @@ async function retryLoad() {
 
           <!-- Note list states -->
           <div class="mt-3 flex-1 flex flex-col">
-            <p v-if="isNotesLoading" role="status" class="py-4 text-center text-sm text-slate-500">
-              Đang tải danh sách ghi chú…
-            </p>
-
             <div
-              v-else-if="isNotesError"
+              v-if="isNotesError"
               role="alert"
               data-testid="notes-load-error"
               class="py-4 text-center text-sm text-rose-800"
             >
-              <p>Không thể tải danh sách ghi chú.</p>
+              <p>{{ notesData ? 'Không thể tải lại danh sách ghi chú. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải danh sách ghi chú.' }}</p>
               <button
                 type="button"
                 data-testid="retry-load-notes-button"
@@ -1515,16 +1683,16 @@ async function retryLoad() {
               </button>
             </div>
 
-            <div
-              v-else-if="listRows.length === 0 && pendingDrafts.length === 0"
-              data-testid="notebook-notes-empty"
-              class="py-12 text-center text-sm text-slate-500"
-            >
-              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
-            </div>
+            <p v-else-if="!notesData && isNotesPaused" role="status" data-testid="notes-offline" class="py-4 text-center text-sm text-slate-500">
+              Đang mất mạng. Danh sách ghi chú sẽ được tải khi có mạng lại.
+            </p>
+            <p v-else-if="!notesData" role="status" class="py-4 text-center text-sm text-slate-500">
+              Đang tải danh sách ghi chú…
+            </p>
 
+            <!-- New notes not saved yet stay reachable while the list itself is not there. -->
             <ul
-              v-else
+              v-if="listRows.length > 0 || pendingDrafts.length > 0"
               ref="noteListRef"
               role="list"
               data-testid="note-list"
@@ -1599,6 +1767,9 @@ async function retryLoad() {
                 </div>
               </li>
             </ul>
+            <div v-else-if="notesData" data-testid="notebook-notes-empty" class="py-12 text-center text-sm text-slate-500">
+              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+            </div>
           </div>
         </div>
       </section>
@@ -1625,24 +1796,50 @@ async function retryLoad() {
             @discard-request="handleDiscardRemoteDeleted"
             @save-to-default-request="handleSaveToDefault"
           />
-          <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
-            <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+          <template v-else>
+            <!-- The editor brings its own way back; without a note the pane still needs one. -->
             <button
-              ref="emptyCreateRef"
+              v-if="isNarrow"
               type="button"
-              data-testid="empty-create-note-button"
-              :disabled="sync.writeFenceHeld"
-              class="mt-3 disabled:opacity-50 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
-              @click="handleCreateNote"
+              data-testid="editor-back-button"
+              class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+              @click="showPane('list')"
             >
-              + Ghi chú mới
+              ← Danh sách
             </button>
-          </div>
-          <div v-else class="py-16 text-center text-slate-400">
-            <p>Chọn một ghi chú để xem và chỉnh sửa.</p>
-          </div>
+            <div v-if="!notesData && isNotesError" role="alert" class="py-16 text-center text-sm text-rose-800">
+              <p>Không thể tải danh sách ghi chú.</p>
+              <button
+                type="button"
+                data-testid="editor-retry-load-notes-button"
+                class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
+                @click="() => refetchNotes()"
+              >
+                Thử lại
+              </button>
+            </div>
+            <p v-else-if="!notesData" role="status" class="py-16 text-center text-sm text-slate-500">
+              {{ isNotesPaused ? 'Đang mất mạng. Ghi chú sẽ được tải khi có mạng lại.' : 'Đang tải ghi chú…' }}
+            </p>
+            <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
+              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+              <button
+                ref="emptyCreateRef"
+                type="button"
+                data-testid="empty-create-note-button"
+                :disabled="sync.writeFenceHeld"
+                class="mt-3 disabled:opacity-50 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                @click="handleCreateNote"
+              >
+                + Ghi chú mới
+              </button>
+            </div>
+            <div v-else class="py-16 text-center text-slate-400">
+              <p>Chọn một ghi chú để xem và chỉnh sửa.</p>
+            </div>
+          </template>
         </div>
-        <div v-else-if="!isLoading && !isError" class="py-16 text-center text-slate-400">
+        <div v-else-if="notebooksData" class="py-16 text-center text-slate-400">
           <p>Chọn hoặc tạo một cuốn vở để bắt đầu.</p>
         </div>
       </section>
@@ -1679,7 +1876,7 @@ async function retryLoad() {
       :busy="noteDialogBusy"
       :error="noteDialogError"
       @confirm="handleDeleteNote"
-      @cancel="closeNoteDialog"
+      @cancel="cancelNoteDialog"
     />
 
     <!-- Confirm Delete Dialog -->
@@ -1690,6 +1887,7 @@ async function retryLoad() {
       aria-labelledby="confirm-delete-title"
       class="w-[min(28rem,calc(100vw-2rem))] max-w-md rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/40"
       @cancel.prevent="handleCancelDelete"
+      @close="handleNativeDialogClose"
     >
       <h3 id="confirm-delete-title" class="text-lg font-semibold text-slate-900">
         Xác nhận xóa cuốn vở

@@ -119,6 +119,24 @@ describe('AppShell unsaved drafts', () => {
     expect(wrapper!.get('[data-testid="note-search-input"]').element).toBe(field)
   })
 
+  it('Story 7.9: ignores the search shortcut over an alertdialog', async () => {
+    await mountShell('/notes')
+    const alertDialog = document.createElement('div')
+    alertDialog.setAttribute('role', 'alertdialog')
+    document.body.append(alertDialog)
+    try {
+      pressShortcut()
+      await flushPromises()
+      expect(overlay().exists()).toBe(false)
+    } finally {
+      alertDialog.remove()
+    }
+
+    pressShortcut()
+    await flushPromises()
+    expect(overlay().exists()).toBe(true)
+  })
+
   it('has no search on a public page', async () => {
     useAuthStore().status = 'guest'
     await mountShell('/sign-in')

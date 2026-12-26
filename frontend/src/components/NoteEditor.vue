@@ -249,6 +249,7 @@ function restoreView(): void {
   restoreSelection(bodyField, bodySelection)
 }
 
+/** Only a note the owner just created takes the focus; any other one opens without it, so typing goes on where it was. */
 function focusIfNew(): void {
   const record = draft.value
   if (props.autoFocus && props.visible && record && record.noteId === null && record.clientRevision === 0) {
@@ -267,7 +268,7 @@ watch([draft, () => props.visible], () => {
 onMounted(() => {
   void nextTick(() => {
     restoreView()
-    if (props.autoFocus && props.visible) bodyInputRef.value?.focus()
+    focusIfNew()
   })
 })
 </script>

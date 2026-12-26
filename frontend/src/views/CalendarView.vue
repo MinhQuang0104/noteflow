@@ -92,8 +92,8 @@ function goToday(): void {
 
 const {
   data: rangeData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: computed(() => ['events', 'day', selectedDate.value]),
@@ -105,21 +105,12 @@ const {
   enabled: computed(() => selectedDate.value !== null),
 })
 
-// A mutation from another device moves the account revision: read the day again.
-watch(
-  () => [account.context?.account_revision, account.context?.data_epoch] as const,
-  (next, previous) => {
-    if (previous[0] === undefined && previous[1] === undefined) return
-    if (selectedDate.value !== null) void refetch()
-  },
-)
-
 // Done challenges of the selected day. Under ['challenges'], so a completion acknowledgement or a
 // revision change refreshes the list together with the month badges.
 const {
   data: doneData,
-  isLoading: isDoneLoading,
   isError: isDoneError,
+  isPaused: isDonePaused,
   refetch: refetchDone,
 } = useQuery({
   queryKey: computed(() => completionRangeQueryKey(selectedDate.value as string, shiftDate(selectedDate.value as string, 1))),
@@ -288,9 +279,8 @@ async function onDeleted(): Promise<void> {
       </p>
 
       <p v-if="selectedDate === null" class="py-6 text-sm text-slate-500">Chưa có ngày tài khoản để hiển thị sự kiện.</p>
-      <p v-else-if="isLoading" class="py-6 text-sm text-slate-500" role="status">Đang tải sự kiện…</p>
       <div v-else-if="isError" class="py-6 text-sm text-rose-800" role="alert" data-testid="calendar-error">
-        <p>Không thể tải sự kiện của ngày này.</p>
+        <p>{{ rangeData ? 'Không thể tải lại sự kiện của ngày này. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải sự kiện của ngày này.' }}</p>
         <button
           type="button"
           data-testid="calendar-retry"
@@ -300,10 +290,15 @@ async function onDeleted(): Promise<void> {
           Thử lại
         </button>
       </div>
-      <p v-else-if="events.length === 0" class="py-6 text-sm text-slate-500" data-testid="calendar-empty">
+      <p v-else-if="!rangeData && isPaused" class="py-6 text-sm text-slate-500" role="status" data-testid="calendar-offline">
+        Đang mất mạng. Sự kiện sẽ được tải khi có mạng lại.
+      </p>
+      <p v-else-if="!rangeData" class="py-6 text-sm text-slate-500" role="status">Đang tải sự kiện…</p>
+
+      <p v-if="rangeData && events.length === 0" class="py-6 text-sm text-slate-500" data-testid="calendar-empty">
         Không có sự kiện nào trong ngày này.
       </p>
-      <ul v-else class="mt-3 divide-y divide-slate-100" role="list" data-testid="calendar-event-list">
+      <ul v-else-if="rangeData" class="mt-3 divide-y divide-slate-100" role="list" data-testid="calendar-event-list">
         <li
           v-for="event in events"
           :key="event.id"
@@ -340,9 +335,8 @@ async function onDeleted(): Promise<void> {
 
       <section v-if="selectedDate !== null" aria-labelledby="calendar-done-heading" class="mt-4 border-t border-slate-100 pt-4" data-testid="calendar-done-section">
         <h3 id="calendar-done-heading" class="text-base font-semibold text-slate-900">Challenge đã Done</h3>
-        <p v-if="isDoneLoading" class="py-3 text-sm text-slate-500" role="status">Đang tải challenge đã Done…</p>
-        <div v-else-if="isDoneError" class="py-3 text-sm text-rose-800" role="alert" data-testid="calendar-day-done-error">
-          <p>Không thể tải challenge đã Done của ngày này.</p>
+        <div v-if="isDoneError" class="py-3 text-sm text-rose-800" role="alert" data-testid="calendar-day-done-error">
+          <p>{{ doneData ? 'Không thể tải lại challenge đã Done của ngày này. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải challenge đã Done của ngày này.' }}</p>
           <button
             type="button"
             data-testid="calendar-day-done-retry"
@@ -352,10 +346,15 @@ async function onDeleted(): Promise<void> {
             Thử lại
           </button>
         </div>
-        <p v-else-if="doneChallenges.length === 0" class="py-3 text-sm text-slate-500" data-testid="calendar-done-empty">
+        <p v-else-if="!doneData && isDonePaused" class="py-3 text-sm text-slate-500" role="status" data-testid="calendar-day-done-offline">
+          Đang mất mạng. Challenge đã Done sẽ được tải khi có mạng lại.
+        </p>
+        <p v-else-if="!doneData" class="py-3 text-sm text-slate-500" role="status">Đang tải challenge đã Done…</p>
+
+        <p v-if="doneData && doneChallenges.length === 0" class="py-3 text-sm text-slate-500" data-testid="calendar-done-empty">
           Không có challenge nào Done trong ngày này.
         </p>
-        <ul v-else class="mt-2 space-y-2" role="list" data-testid="calendar-done-list">
+        <ul v-else-if="doneData" class="mt-2 space-y-2" role="list" data-testid="calendar-done-list">
           <li
             v-for="entry in doneChallenges"
             :key="entry.challenge_id"

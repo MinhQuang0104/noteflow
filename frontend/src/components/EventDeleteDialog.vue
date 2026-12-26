@@ -11,7 +11,7 @@ import {
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   /** The saved event the owner is about to delete; its name is shown in the question. */
@@ -33,6 +33,8 @@ const cancelRef = ref<HTMLButtonElement | null>(null)
 const busy = ref(false)
 const error = ref<string | null>(null)
 let commandId: string | null = null
+/** The question is about the data it was opened on: after a restore the delete is never sent. */
+const openedEpoch = account.context?.data_epoch
 
 /** The control that had focus when the dialog opened: the delete button of the event. */
 const opener = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
@@ -62,6 +64,11 @@ async function confirm(): Promise<void> {
   if (!writeCheck.allowed) {
     busy.value = false
     error.value = `Sự kiện chưa bị xóa và được giữ nguyên. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    return
+  }
+  if (account.context?.data_epoch !== openedEpoch) {
+    busy.value = false
+    error.value = `Sự kiện chưa bị xóa. ${EPOCH_CHANGED_MESSAGE}`
     return
   }
   // One command per confirmation; a retry after a lost answer reuses it so the server replays instead of repeating.
