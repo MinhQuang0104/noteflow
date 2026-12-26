@@ -3630,6 +3630,282 @@ test('Story 7.6: a notebook with a new note that this device has not saved is no
   view.wrapper.unmount()
 })
 
+// Story 7.17: the last note of a notebook, a note that is gone, the keyboard and the form errors.
+const NOT_FOUND = 'Không tìm thấy ghi chú'
+
+test('Story 7.17 AC-1: the note open last in a notebook opens again, also after leaving the screen, and only while it exists', async () => {
+  const view = await mountWorkspace()
+  await view.click(`note-item-${noteB.id}`)
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  expect(view.wrapper.find('[data-testid="note-title-input"]').exists()).toBe(false)
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+  view.wrapper.unmount()
+
+  const again = await mountWorkspace()
+  expect(again.title().value).toBe('Ghi chú B')
+
+  await again.click(`notebook-item-${regularNotebook.id}`)
+  queryClient.removeQueries({ queryKey: ['notes', defaultNotebook.id] })
+  vi.mocked(notesApi.getNotebookNotes).mockImplementation(async (id) => ({ notes: id === defaultNotebook.id ? [noteA] : [] }))
+  await again.click(`notebook-item-${defaultNotebook.id}`)
+  expect(again.title().value).toBe('Ghi chú A')
+  expect(again.wrapper.find('[data-testid="note-gone-notice"]').exists()).toBe(false)
+  again.wrapper.unmount()
+})
+
+test('Story 7.17 AC-1: a new note not saved yet opens again, a blank one is forgotten', async () => {
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  await view.click('create-note-button')
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.title().value).toBe('Ghi chú A')
+
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Đang viết dở')
+  await view.click(`notebook-item-${regularNotebook.id}`)
+  await view.click(`notebook-item-${defaultNotebook.id}`)
+  expect(view.body().value).toBe('Đang viết dở')
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-1: Back to the location before a note was chosen still shows the newest note', async () => {
+  const view = await mountWorkspace(`/notes?notebook=${defaultNotebook.id}`)
+  await view.click(`note-item-${noteB.id}`)
+  await view.history('back')
+  expect(view.title().value).toBe('Ghi chú A')
+  view.wrapper.unmount()
+})
+
+test.each([['wide', false], ['narrow', true]] as const)('Story 7.17 AC-2: a link to a note that is gone says so and opens no other note on a %s screen', async (_label, narrow) => {
+  mockViewport(narrow)
+  const view = await mountWorkspace(`/notes?notebook=${defaultNotebook.id}&note=note-gone&pane=editor`)
+
+  const expectNotFound = () => {
+    expect(view.wrapper.get('[data-testid="note-gone-notice"]').text()).toContain(NOT_FOUND)
+    expect(view.wrapper.find('[data-testid="note-title-input"]').exists()).toBe(false)
+    expect(view.router.currentRoute.value.query.note).toBeUndefined()
+    expect(view.hidden(LIST)).toBe(false)
+  }
+  expectNotFound()
+  await refetchLists()
+  expectNotFound()
+
+  await view.click(`note-item-${noteB.id}`)
+  expect(view.title().value).toBe('Ghi chú B')
+  expect(view.wrapper.find('[data-testid="note-gone-notice"]').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+test.each(['another device', 'this device'])('Story 7.17 AC-2: Back to a note deleted on %s says so and opens no other note', async (where) => {
+  const view = await setupManage()
+  await view.click(`note-item-${noteA.id}`)
+  await view.click(`note-item-${noteB.id}`)
+  if (where === 'this device') {
+    vi.spyOn(notesApi, 'deleteNote').mockResolvedValue({
+      deleted_note_id: noteB.id, notebook_id: defaultNotebook.id, account_revision: 2, data_epoch: 1,
+    })
+    await view.openAction('note-menu-delete')
+    vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteA] }))
+    await view.click('note-delete-confirm')
+    await settleReloads()
+    // The entry of the deleted note was replaced; an older one still names it.
+    await view.router.push({ path: '/notes', query: { notebook: defaultNotebook.id, note: noteB.id } })
+    await flushPromises()
+  } else {
+    vi.mocked(notesApi.getNotebookNotes).mockImplementation(async () => ({ notes: [noteB] }))
+    await refetchLists()
+    await view.history('back')
+  }
+
+  expect(view.find('note-gone-notice').text()).toContain(NOT_FOUND)
+  expect(view.find('note-title-input').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+const rowKey = (view: Awaited<ReturnType<typeof mountWorkspace>>, key: string) =>
+  view.wrapper.get('[data-testid="note-list"]').element.querySelector<HTMLElement>(`[data-testid="note-item-${key}"]`)!
+
+async function pressOnFocus(key: string): Promise<boolean> {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  document.activeElement!.dispatchEvent(event)
+  await flushPromises()
+  return event.defaultPrevented
+}
+
+test('Story 7.17 AC-3: the arrow keys move between the rows, stop at both ends and open nothing; one row is in the tab order', async () => {
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Chưa lưu')
+  await view.click(`note-item-${noteB.id}`)
+  const tabbable = () => [...view.wrapper.get('[data-testid="note-list"]').element.querySelectorAll('button')].filter((button) => button.tabIndex === 0)
+  expect(tabbable()).toEqual([rowKey(view, noteB.id)])
+
+  rowKey(view, noteB.id).focus()
+  expect(await pressOnFocus('ArrowDown')).toBe(true)
+  expect(document.activeElement).toBe(rowKey(view, noteB.id))
+  await pressOnFocus('ArrowUp')
+  expect(document.activeElement).toBe(rowKey(view, noteA.id))
+  expect(tabbable()).toEqual([rowKey(view, noteA.id)])
+  await pressOnFocus('ArrowUp')
+  const pending = view.wrapper.get('[data-testid="pending-note-item"]').element
+  expect(document.activeElement).toBe(pending)
+  await pressOnFocus('ArrowUp')
+  expect(document.activeElement).toBe(pending)
+  expect(await pressOnFocus('ArrowLeft')).toBe(false)
+
+  expect(view.title().value).toBe('Ghi chú B')
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-3: a focused row that moves after a save keeps the focus, and a row that is gone leaves it on the list', async () => {
+  const view = await mountWorkspace()
+  rowKey(view, noteB.id).focus()
+  const order = () => view.wrapper.findAll('[data-testid^="note-item-"]').map((row) => row.attributes('data-testid'))
+
+  queryClient.setQueryData(['notes', defaultNotebook.id], { notes: [serverNote(noteB.id, noteB.title, 'Vừa lưu', 2), noteA] })
+  await settleReloads()
+  expect(order()).toEqual([`note-item-${noteB.id}`, `note-item-${noteA.id}`])
+  expect(document.activeElement).toBe(rowKey(view, noteB.id))
+
+  queryClient.setQueryData(['notes', defaultNotebook.id], { notes: [noteA] })
+  await settleReloads()
+  expect(document.activeElement).toBe(view.wrapper.get(`[aria-label="${LIST}"]`).element)
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-3: the focused row of a new note keeps the focus when the server creates the note', async () => {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  let answer!: () => void
+  const created: Note = { ...serverNote('note-made', '', 'Vừa viết'), label: 'Vừa viết' }
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise((resolve) => {
+    answer = () => resolve({ note: created, account_revision: 2, data_epoch: 1 })
+  }))
+  const view = await mountWorkspace()
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Vừa viết')
+  await view.click(`note-item-${noteA.id}`)
+  ;(view.wrapper.get('[data-testid="pending-note-item"]').element as HTMLElement).focus()
+
+  answer()
+  await settleReloads()
+  expect(view.wrapper.find('[data-testid="pending-note-item"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(rowKey(view, created.id))
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-3: a list change never takes the focus from the editor', async () => {
+  const view = await mountWorkspace()
+  view.body().focus()
+  queryClient.setQueryData(['notes', defaultNotebook.id], { notes: [noteB, noteA] })
+  await settleReloads()
+  expect(document.activeElement).toBe(view.body())
+  expect(view.title().value).toBe('Ghi chú A')
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-4: a notebook created after a failed list asks for the list and hides no other notebook', async () => {
+  const created: Notebook = { ...regularNotebook, id: 'nb-made', name: 'Vở mới' }
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  vi.spyOn(notebooksApi, 'createNotebook').mockResolvedValue({ notebook: created, account_revision: 2, data_epoch: 1 })
+  const getSpy = vi.spyOn(notebooksApi, 'getNotebooks').mockRejectedValueOnce(new Error('Network failure'))
+    .mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, created] })
+  const wrapper = mount(NotesView, { attachTo: document.body, global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
+  await flushPromises()
+  expect(wrapper.find('[data-testid="notebooks-load-error"]').exists()).toBe(true)
+
+  await wrapper.get('[data-testid="create-notebook-button"]').trigger('click')
+  await wrapper.get('[data-testid="create-notebook-name-input"]').setValue(created.name)
+  await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+  await settleReloads()
+
+  expect(getSpy).toHaveBeenCalledTimes(2)
+  for (const { id } of [defaultNotebook, regularNotebook, created]) {
+    expect(wrapper.find(`[data-testid="notebook-item-${id}"]`).exists()).toBe(true)
+  }
+  wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: an empty or refused notebook name focuses its field, marked invalid and described by the error', async () => {
+  const refusal = () => new NotebookApiError('Validation error', 422, undefined, { message: 'Validation error', errors: { name: ['Tên không hợp lệ.'] } })
+  vi.spyOn(notebooksApi, 'createNotebook').mockRejectedValue(refusal())
+  vi.spyOn(notebooksApi, 'renameNotebook').mockRejectedValue(refusal())
+  const view = await mountWorkspace()
+  await view.click('create-notebook-button')
+  await view.click(`rename-notebook-button-${regularNotebook.id}`)
+
+  for (const [form, input, error] of [
+    ['create-notebook-form', 'create-notebook-name-input', 'create-notebook-error'],
+    [`rename-notebook-form-${regularNotebook.id}`, `rename-notebook-name-input-${regularNotebook.id}`, `rename-notebook-error-${regularNotebook.id}`],
+  ] as const) {
+    const field = view.wrapper.get<HTMLInputElement>(`[data-testid="${input}"]`)
+    expect(field.attributes('aria-invalid')).toBe('false')
+    expect(field.attributes('aria-describedby')).toBeUndefined()
+    for (const typed of ['  ', 'Tên bị từ chối']) {
+      await field.setValue(typed)
+      field.element.blur()
+      await view.wrapper.get(`[data-testid="${form}"]`).trigger('submit')
+      await flushPromises()
+
+      expect(document.activeElement).toBe(field.element)
+      expect(field.attributes('aria-invalid')).toBe('true')
+      expect(field.attributes('aria-describedby')).toBe(view.wrapper.get(`[data-testid="${error}"]`).attributes('id'))
+    }
+  }
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: a notebook error that is not about the name does not mark the field invalid', async () => {
+  vi.spyOn(notebooksApi, 'createNotebook').mockRejectedValue(new NotebookApiError('Server error', 500))
+  const view = await mountWorkspace()
+  await view.click('create-notebook-button')
+  const field = view.wrapper.get('[data-testid="create-notebook-name-input"]')
+  await field.setValue('Vở mới')
+  await view.wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(field.attributes('aria-invalid')).toBe('false')
+  expect(field.attributes('aria-describedby')).toBe(view.wrapper.get('[data-testid="create-notebook-error"]').attributes('id'))
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: the open notebook and note are marked for a screen reader', async () => {
+  const view = await mountWorkspace()
+  const current = () => view.wrapper.findAll('[aria-current]').map((item) => item.attributes('data-testid'))
+  expect(current()).toEqual([`notebook-item-${defaultNotebook.id}`, `note-item-${noteA.id}`])
+  await view.click(`note-item-${noteB.id}`)
+  expect(current()).toEqual([`notebook-item-${defaultNotebook.id}`, `note-item-${noteB.id}`])
+  view.wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: a save is announced once after "Thử lại" and never on an autosave', async () => {
+  const view = await setupRefusedSave(() => new TypeError('Failed to fetch'))
+  const announced = () => view.find('note-saved-announcement').text()
+  expect(view.find('note-saved-announcement').attributes('role')).toBe('status')
+  expect(announced()).toBe('')
+
+  await view.click('note-save-retry')
+  expect(announced()).toBe('Đã lưu ghi chú.')
+
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Sửa tiếp')
+  expect(announced()).toBe('')
+  let answer!: () => void
+  view.updateSpy.mockImplementationOnce((_id, request) => new Promise((resolve) => {
+    answer = () => resolve({ note: { ...noteA, body: request.body, row_version: 3, content_version: 3 }, account_revision: 3, data_epoch: 1 })
+  }))
+  useNoteDraftsStore().flush(noteA.id)
+  await flushPromises()
+  expect(view.find('note-save-status').text()).toBe('Đang lưu…')
+  expect(view.find('note-save-status').attributes('role')).toBeUndefined()
+  answer()
+  await flushPromises()
+  expect(view.find('note-save-status').text()).toBe('Đã lưu')
+  expect(announced()).toBe('')
+  view.wrapper.unmount()
+})
+
 test('a dirty draft held by the write fence shows "Chưa lưu" with its reason, and a new blank note shows no status', async () => {
   const updateSpy = vi.spyOn(notesApi, 'updateNote')
   const view = await mountWorkspace()

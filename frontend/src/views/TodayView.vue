@@ -507,7 +507,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
             <span
               v-if="challenge.today.is_done && getRowState(challenge.id).status === 'saved' && getRowState(challenge.id).localDate === targetDateFor(challenge) && !hasConflict(challenge)"
               data-testid="challenge-saved-status"
-              class="text-xs font-medium text-emerald-600"
+              class="text-xs font-medium text-emerald-700"
             >
               Đã lưu
             </span>
@@ -585,7 +585,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
                 type="button"
                 disabled
                 data-testid="challenge-done-button"
-                class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-600 cursor-not-allowed"
               >
                 Đã xong
               </button>
@@ -596,7 +596,7 @@ async function handleMarkDone(challenge: ChallengeListItem): Promise<void> {
               <button
                 type="button"
                 data-testid="challenge-done-button"
-                class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-emerald-600"
+                class="inline-flex items-center rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-emerald-600"
                 @click="handleMarkDone(challenge)"
               >
                 Done

@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useBackupImportStore } from '../../stores/backupImport'
 import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
-import { useSyncStore } from '../../stores/sync'
+import { useSyncStore, type SyncStatus } from '../../stores/sync'
 import AppShell from '../AppShell.vue'
 
 const page = { template: '<div />' }
@@ -61,6 +61,9 @@ describe('AppShell unsaved drafts', () => {
       routes: [
         { path: '/notes', component: page },
         { path: '/today', component: page },
+        { path: '/challenges', component: page },
+        { path: '/challenges/:id', component: page },
+        { path: '/settings', component: page },
         { path: '/sign-in', component: page, meta: { public: true } },
       ],
     })
@@ -338,6 +341,66 @@ describe('AppShell unsaved drafts', () => {
     sync.syncStatus = 'synced'
     await flushPromises()
     expect(flushAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('Story 7.17 AC-5: announces only the changes to and from offline and error, never a normal poll', async () => {
+    sync.syncStatus = 'synced'
+    await mountShell()
+    const live = () => wrapper!.get('[data-testid="sync-announcement"]')
+    const shown = () => wrapper!.get('[data-testid="sync-status"]')
+    expect([live().attributes('role'), live().attributes('aria-live')]).toEqual(['status', 'polite'])
+    expect([shown().attributes('role'), shown().attributes('aria-live')]).toEqual([undefined, undefined])
+
+    const heard: string[] = []
+    const observer = new MutationObserver(() => heard.push(live().text()))
+    observer.observe(live().element, { childList: true, characterData: true, subtree: true })
+    const pass = async (...statuses: SyncStatus[]) => {
+      for (const status of statuses) {
+        sync.syncStatus = status
+        await flushPromises()
+      }
+    }
+
+    await pass('syncing', 'synced', 'syncing')
+    expect(shown().text()).toContain('Đang đồng bộ')
+    await pass('synced')
+    expect(shown().text()).toContain('Đã đồng bộ')
+    expect(live().text()).toBe('')
+    expect(heard).toEqual([])
+
+    // An error that repeats on every poll is announced once.
+    await pass('syncing', 'error', 'syncing', 'error')
+    expect(shown().text()).toContain('Lỗi đồng bộ')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.'])
+    await pass('syncing', 'synced', 'syncing', 'synced')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.', 'Đã đồng bộ lại.'])
+
+    sync.isOnline = false
+    await pass('paused')
+    expect(shown().text()).toContain('Ngoại tuyến')
+    sync.isOnline = true
+    await pass('syncing', 'synced', 'syncing', 'synced')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.', 'Đã đồng bộ lại.', 'Đang ngoại tuyến.', 'Đã đồng bộ lại.'])
+    observer.disconnect()
+  })
+
+  it.each([
+    ['/today', '/today'],
+    ['/notes?notebook=nb-1&note=note-9', '/notes'],
+    ['/challenges', '/challenges'],
+    ['/challenges/challenge-a', '/challenges'],
+    ['/settings', '/settings'],
+  ])('Story 7.17 AC-5: on %s only the section %s is marked as open', async (path, section) => {
+    await mountShell(path)
+    const current = wrapper!.findAll('#primary-navigation [aria-current="page"]')
+    expect(current.map((link) => link.attributes('href'))).toEqual([section])
+  })
+
+  it('Story 7.17 AC-6: the pulse of the sync sign stops when the owner prefers less motion', async () => {
+    await mountShell()
+    sync.syncStatus = 'syncing'
+    await flushPromises()
+    expect(wrapper!.get('[data-testid="sync-status"] .animate-pulse').classes()).toContain('motion-reduce:animate-none')
   })
 
   it('flushes when the write state reopens, and sends nothing while it is closed or offline', async () => {

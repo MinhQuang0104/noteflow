@@ -201,6 +201,15 @@ async function revealDetail(): Promise<void> {
   detailSection.value?.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
 }
 
+/** After a refused submit: the first field with an error, in the order of the form, takes the focus. */
+async function focusFirstInvalid(form: 'create' | 'edit', errors: Record<string, string>): Promise<void> {
+  const fields = [['name', 'name'], ['description', 'description'], ['target_days', 'target']] as const
+  const first = fields.find(([field]) => errors[field])
+  if (!first) return
+  await nextTick()
+  detailSection.value?.querySelector<HTMLElement>(`#${form}-${first[1]}`)?.focus()
+}
+
 const weekHistory = ref<InstanceType<typeof ChallengeWeekHistory> | null>(null)
 /** Journals of the data a restore replaced, also of challenges it no longer has. The open day shows its own in the editor. */
 const oldJournals = computed<QuarantinedJournal[]>(() => journalDrafts.quarantinedJournals().filter((record) =>
@@ -598,6 +607,7 @@ async function submitCreateInternal(attempt: number): Promise<void> {
   }
 
   if (Object.keys(createErrors.value).length > 0) {
+    void focusFirstInvalid('create', createErrors.value)
     return
   }
 
@@ -659,6 +669,7 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     if (attempt !== createAttempt) return
     if (unknownCreate === content && settlesEarlierTry(error)) unknownCreate = null
     createErrors.value = refusedFields(error, ['name', 'description', 'target_days'])
+    void focusFirstInvalid('create', createErrors.value)
     if (Object.keys(createErrors.value).length === 0) {
       const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
       createGeneralError.value = isUnknownOutcome(error) ? reason : notCreated(reason)
@@ -732,6 +743,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
     editErrors.value.description = descriptionProblem
   }
   if (Object.keys(editErrors.value).length > 0) {
+    void focusFirstInvalid('edit', editErrors.value)
     return
   }
 
@@ -817,6 +829,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
       return
     }
     editErrors.value = refusedFields(error, ['name', 'description'])
+    void focusFirstInvalid('edit', editErrors.value)
     if (Object.keys(editErrors.value).length === 0) {
       const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
       editGeneralError.value = isUnknownOutcome(error) ? reason : notSaved(reason)
@@ -877,8 +890,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
               type="button"
               id="active-challenges-tab"
               data-testid="active-challenges-tab"
-              role="tab"
-              :aria-selected="listFilter === 'active'"
+              :aria-pressed="listFilter === 'active'"
               class="text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-indigo-600"
               :class="listFilter === 'active' ? 'text-indigo-700 font-bold border-b-2 border-indigo-700 pb-0.5' : 'text-slate-500 hover:text-slate-800'"
               @click="listFilter = 'active'"
@@ -889,8 +901,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
               type="button"
               id="archived-challenges-tab"
               data-testid="archived-challenges-tab"
-              role="tab"
-              :aria-selected="listFilter === 'archived'"
+              :aria-pressed="listFilter === 'archived'"
               class="text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-indigo-600"
               :class="listFilter === 'archived' ? 'text-indigo-700 font-bold border-b-2 border-indigo-700 pb-0.5' : 'text-slate-500 hover:text-slate-800'"
               @click="listFilter = 'archived'"
@@ -976,7 +987,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
                       Đang theo dõi
                     </span>
                   </div>
-                  <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                  <div class="mt-1 flex items-center justify-between text-xs text-slate-600">
                     <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
                     <span>Từ {{ challenge.start_date }}</span>
                   </div>
@@ -1083,11 +1094,11 @@ async function submitEditInternal(attempt: number): Promise<void> {
                       Đã lưu trữ
                     </span>
                   </div>
-                  <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                  <div class="mt-1 flex items-center justify-between text-xs text-slate-600">
                     <span>Mục tiêu: {{ challenge.target_days }} ngày/tuần</span>
                     <span>Từ {{ challenge.start_date }}</span>
                   </div>
-                  <div class="mt-0.5 text-[11px] text-slate-400">
+                  <div class="mt-0.5 text-[11px] text-slate-600">
                     Lưu trữ ngày {{ challenge.archived_on }}
                   </div>
                 </a>
@@ -1164,6 +1175,8 @@ async function submitEditInternal(attempt: number): Promise<void> {
                 type="text"
                 name="name"
                 required
+                :aria-invalid="createErrors.name ? 'true' : 'false'"
+                :aria-describedby="createErrors.name ? 'create-name-error' : undefined"
                 class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 :class="{ 'border-rose-500 focus:border-rose-500 focus:ring-rose-500': createErrors.name }"
                 placeholder="Ví dụ: Chạy bộ, Học tiếng Anh, Đọc sách..."
@@ -1180,7 +1193,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
             <div>
               <label for="create-description" class="block text-sm font-medium text-slate-700">
-                Mô tả <span class="text-xs text-slate-400">(tùy chọn)</span>
+                Mô tả <span class="text-xs text-slate-600">(tùy chọn)</span>
               </label>
               <textarea
                 id="create-description"
@@ -1216,6 +1229,8 @@ async function submitEditInternal(attempt: number): Promise<void> {
                 max="7"
                 step="1"
                 required
+                :aria-invalid="createErrors.target_days ? 'true' : 'false'"
+                :aria-describedby="createErrors.target_days ? 'create-target-error' : undefined"
                 class="mt-1 block w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 :class="{ 'border-rose-500 focus:border-rose-500 focus:ring-rose-500': createErrors.target_days }"
               />
@@ -1349,6 +1364,8 @@ async function submitEditInternal(attempt: number): Promise<void> {
                 type="text"
                 name="name"
                 required
+                :aria-invalid="editErrors.name ? 'true' : 'false'"
+                :aria-describedby="editErrors.name ? 'edit-name-error' : undefined"
                 class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 :class="{ 'border-rose-500 focus:border-rose-500 focus:ring-rose-500': editErrors.name }"
               />
@@ -1364,7 +1381,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
             <div>
               <label for="edit-description" class="block text-sm font-medium text-slate-700">
-                Mô tả <span class="text-xs text-slate-400">(tùy chọn)</span>
+                Mô tả <span class="text-xs text-slate-600">(tùy chọn)</span>
               </label>
               <textarea
                 id="edit-description"

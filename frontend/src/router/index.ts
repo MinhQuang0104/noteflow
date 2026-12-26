@@ -23,12 +23,13 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/today' },
-    { path: '/sign-in', name: 'login', component: LoginView, meta: { public: true } },
+    { path: '/sign-in', name: 'login', component: LoginView, meta: { public: true, title: 'Đăng nhập' } },
     ...privateRoutes.map((route) => ({
       path: route.path,
       name: route.name,
       component: route.component,
       props: { title: route.title },
+      meta: { title: route.title },
     })),
   ],
 })
@@ -67,6 +68,12 @@ router.beforeEach(async (to) => {
   }
 
   return true
+})
+
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+  const title = to.meta.title
+  document.title = typeof title === 'string' ? `${title} · NoteFlow` : 'NoteFlow'
 })
 
 export default router

@@ -1329,6 +1329,59 @@ async function restoreChallenges(list: challengesApi.Challenge[]): Promise<boole
   return completed
 }
 
+test.each(['create', 'edit'] as const)('Story 7.17 AC-5: an empty name in the %s form focuses the field, marked invalid and described by its error', async (form) => {
+  const { wrapper } = await mountStory(form === 'edit' ? `/challenges/${storyA.id}` : '/challenges')
+  await wrapper.get(form === 'edit' ? '#edit-challenge-btn' : '#create-challenge-btn').trigger('click')
+  const name = wrapper.get(`#${form}-name`)
+  const description = wrapper.get(`#${form}-description`)
+  expect(name.attributes('aria-invalid')).toBe('false')
+  expect(name.attributes('aria-describedby')).toBeUndefined()
+
+  // Two fields are wrong: the first one takes the focus.
+  await name.setValue('  ')
+  await description.setValue('a'.repeat(5001))
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(document.activeElement).toBe(name.element)
+  expect(name.attributes('aria-invalid')).toBe('true')
+  expect(name.attributes('aria-describedby')).toBe(`${form}-name-error`)
+  expect(wrapper.get(`#${form}-name-error`).text()).toBe('Tên challenge không được để trống.')
+
+  await name.setValue('Có tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(document.activeElement).toBe(description.element)
+  expect(name.attributes('aria-invalid')).toBe('false')
+  wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: a target the server refuses focuses its field, marked invalid and described by its error', async () => {
+  vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Validation failed', 422, undefined, { message: 'Validation failed', errors: { target_days: ['Sai mục tiêu.'] } }),
+  )
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Có tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  const target = wrapper.get('#create-target')
+  expect(document.activeElement).toBe(target.element)
+  expect(target.attributes('aria-invalid')).toBe('true')
+  expect(target.attributes('aria-describedby')).toBe('create-target-error')
+  wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: the two challenge lists are chosen with pressed buttons', async () => {
+  const { wrapper } = await mountStory('/challenges')
+  const pressed = () => ['active', 'archived'].map((list) => wrapper.get(`#${list}-challenges-tab`).attributes('aria-pressed'))
+  expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+  expect(pressed()).toEqual(['true', 'false'])
+  await wrapper.get('#archived-challenges-tab').trigger('click')
+  expect(pressed()).toEqual(['false', 'true'])
+  wrapper.unmount()
+})
+
 test('Story 7.11: an unsaved journal of a challenge the restored data does not have is listed, copied and discarded', async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })

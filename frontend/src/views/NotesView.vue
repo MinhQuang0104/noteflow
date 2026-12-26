@@ -24,7 +24,7 @@ import QuarantinedDraftNotice from '../components/QuarantinedDraftNotice.vue'
 import { SEARCH_OPEN_REQUEST, type SearchOpenRequest } from '../components/NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
-import { useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
+import { hasNoteText, noteTextLabel, useNoteDraftsStore, type NoteDraftRecord } from '../stores/noteDrafts'
 import {
   editCachedList,
   EPOCH_CHANGED_MESSAGE,
@@ -99,8 +99,10 @@ let selectionBeforeRestore: { notebookId: string | null; noteKey: string | null 
 let openedKey: string | null = null
 /** The notebook in which no note opens by itself: the open one disappeared, or there was none to open. */
 const closedIn = ref<string | null>(null)
-/** Says why the open note closed. */
+/** Says why the open note closed, or that the note in the location is not there. */
 const goneNotice = ref<string | null>(null)
+/** The notebook where Back returned from a note to the location without one: the newest note opens there, not the last one. */
+let newestIn: string | null = null
 
 watch(noteKey, (key) => {
   if (key === null) return
@@ -109,8 +111,8 @@ watch(noteKey, (key) => {
 })
 
 /**
- * The open note or its notebook disappeared on another device. No other note
- * takes its place: the owner may still be typing, and that text must not reach
+ * The open note or its notebook disappeared on another device, or the location
+ * names a note that is not there. No other note takes its place: the owner may still be typing, and that text must not reach
  * a note they did not open. The list section takes the focus from the editor,
  * not a row, because Space or Enter on a row would open it.
  */
@@ -272,7 +274,8 @@ function flushOpen(): void {
   if (key && !drafts.discardDraft(key)) drafts.flush(key)
 }
 
-function applyLocation(navigated: boolean): void {
+/** `leftNoteIn` is the notebook of the location before this one, when that location named a note. */
+function applyLocation(navigated: boolean, leftNoteIn: string | null = null): void {
   // Leaving the workspace changes the query before this view unmounts.
   if (route && route.path !== NOTES_PATH) return
 
@@ -342,6 +345,7 @@ function applyLocation(navigated: boolean): void {
     selectedId.value = notebookId
     noteKey.value = null
   }
+  if (navigated) newestIn = queryNote === null && leftNoteIn === notebookId ? notebookId : null
   if (navigated || firstSelection) {
     // A narrow viewport keeps the note behind the list; a wide one returns to the newest note.
     const next = queryNote ??
@@ -357,7 +361,7 @@ function applyLocation(navigated: boolean): void {
 
 watch(
   () => [route?.path, route?.query.notebook, route?.query.note, route?.query.pane],
-  () => applyLocation(true),
+  (_now, before) => applyLocation(true, queryText(before?.[2]) === null ? null : queryText(before?.[1])),
   { immediate: true },
 )
 
@@ -406,6 +410,17 @@ const {
 
 const notes = computed<Note[]>(() => notesData.value?.notes ?? [])
 
+/** The note that was open last in this notebook, while the list or an unsaved draft still holds it. */
+function lastOpenIn(notebookId: string, listed: readonly Note[]): string | null {
+  const last = drafts.lastOpenNotes.get(notebookId)
+  if (last === undefined) return null
+  const record = drafts.getDraft(last)
+  const key = record?.noteId ?? last
+  if (listed.some((note) => note.id === key)) return key
+  const unsaved = record && record.status !== 'saved' && record.status !== 'quarantined' && homeOf(record) === notebookId
+  return unsaved ? key : null
+}
+
 /** Keeps the open note valid for the loaded list and seeds the drafts of the listed notes. */
 function reconcileSelection(): void {
   const data = notesData.value
@@ -438,6 +453,10 @@ function reconcileSelection(): void {
       closeGoneNote(notebookId, 'Ghi chú bạn đang mở đã bị xóa hoặc chuyển sang cuốn vở khác trên thiết bị khác.')
       return
     }
+    if (openedKey !== key && !record && queryText(route?.query.note) === key && !selectionBeforeRestore) {
+      closeGoneNote(notebookId, 'Không tìm thấy ghi chú này trong cuốn vở. Ghi chú có thể đã bị xóa hoặc chuyển sang cuốn vở khác.')
+      return
+    }
     // Unknown or foreign note: fall back to the list.
     noteKey.value = null
     if (isNarrow.value && pane.value === 'editor') pane.value = 'list'
@@ -445,7 +464,8 @@ function reconcileSelection(): void {
   }
 
   if (closedIn.value === notebookId) return
-  noteKey.value = data.notes[0]?.id ?? null
+  noteKey.value = (newestIn === notebookId ? null : lastOpenIn(notebookId, data.notes)) ?? data.notes[0]?.id ?? null
+  newestIn = null
   // A note that another device adds here later does not open by itself and take the focus.
   if (!noteKey.value && !isNotesFetching.value) closedIn.value = notebookId
   if (!noteKey.value && isNarrow.value && pane.value === 'editor') pane.value = 'list'
@@ -462,6 +482,19 @@ const openDraft = computed<NoteDraftRecord | null>(() => {
   if (!record || !selectedId.value) return null
   return homeOf(record) === selectedId.value || followingId.value === record.localId ? record : null
 })
+
+// A new note counts once it holds text: a blank one is dropped when it is left.
+watch(
+  [selectedId, () => {
+    const record = openDraft.value
+    if (!record || followingId.value === record.localId) return null
+    return record.noteId ?? (hasNoteText(record.title) || hasNoteText(record.body) ? record.clientId : null)
+  }],
+  ([notebookId, key]) => {
+    if (notebookId && key) drafts.lastOpenNotes.set(notebookId, key)
+  },
+  { immediate: true },
+)
 
 // A new note gets its server ID: keep the same draft open and put the ID in the location. A location
 // written before that can come back later (Back, a remount), so the open key is checked as well.
@@ -503,7 +536,7 @@ watch(
 const pendingDrafts = computed(() =>
   ownDrafts.value.filter((record) =>
     record.noteId === null && record.clientId !== null && homeOf(record) === selectedId.value &&
-    record !== openDraft.value && (record.title.trim() !== '' || record.body.trim() !== ''),
+    record !== openDraft.value && (hasNoteText(record.title) || hasNoteText(record.body)),
   ),
 )
 
@@ -535,7 +568,7 @@ function draftMark(record: NoteDraftRecord | undefined): string | null {
 }
 
 function draftLabel(record: NoteDraftRecord): string {
-  return record.title.trim() || record.body.trim().split(/\r?\n/)[0] || record.acknowledgedNote?.label || 'Ghi chú mới'
+  return noteTextLabel(record.title, record.body) ?? record.acknowledgedNote?.label ?? 'Ghi chú mới'
 }
 
 const effectivePane = computed<Pane>(() => (selectedNotebook.value ? pane.value : 'notebooks'))
@@ -602,6 +635,7 @@ function showPane(target: 'notebooks' | 'list') {
 }
 
 const noteDialogError = ref<string | null>(null)
+const noteListRef = ref<HTMLElement | null>(null)
 const noteItemRefs = new Map<string, HTMLElement>()
 const emptyCreateRef = ref<HTMLButtonElement | null>(null)
 const createNoteButtonRef = ref<HTMLButtonElement | null>(null)
@@ -610,6 +644,44 @@ function setNoteItemRef(id: string, el: unknown) {
   if (el instanceof HTMLElement) noteItemRefs.set(id, el)
   else noteItemRefs.delete(id)
 }
+
+/** The rows from top to bottom: new notes by localId, listed ones by note ID. */
+const rowKeys = computed(() => [...pendingDrafts.value.map((record) => record.localId), ...listRows.value.map((note) => note.id)])
+/** The row the focus was on last; Tab enters the list there, else at the open note, else at the first row. */
+const focusedRow = ref<string | null>(null)
+const tabRow = computed(() =>
+  [focusedRow.value, noteKey.value].find((key) => key !== null && rowKeys.value.includes(key)) ?? rowKeys.value[0] ?? null,
+)
+
+// The open note is where the next Tab into the list belongs, not the row visited before it.
+watch(noteKey, (key) => { focusedRow.value = key })
+
+/** The arrow keys move the focus only: Enter or Space opens the row. */
+function onRowKeydown(event: KeyboardEvent, key: string): void {
+  if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  event.preventDefault()
+  const next = rowKeys.value[rowKeys.value.indexOf(key) + (event.key === 'ArrowDown' ? 1 : -1)]
+  if (next !== undefined) noteItemRefs.get(next)?.focus()
+}
+
+// Runs before the rows are patched. The browser drops the focus of a row that is moved or replaced.
+watch(rowKeys, () => {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !noteListRef.value?.contains(active)) return
+  const key = [...noteItemRefs].find(([, row]) => row === active)?.[0]
+  // The new note whose row had the focus: the server may just have given it an ID.
+  const record = ownDrafts.value.find(({ localId }) => localId === key)
+  void nextTick(() => {
+    if (document.activeElement !== active && document.activeElement !== document.body) return
+    if (active.isConnected) {
+      if (document.activeElement !== active) active.focus()
+      return
+    }
+    // Not another row: Enter or Space there would open a note the owner did not choose.
+    const target = record?.noteId ? noteItemRefs.get(record.noteId) : undefined
+    ;(target ?? listSectionRef.value)?.focus()
+  })
+})
 
 const managedDraft = computed<NoteDraftRecord | null>(() =>
   noteDialogKey.value ? drafts.getDraft(noteDialogKey.value) ?? null : null,
@@ -693,6 +765,8 @@ async function handleDeleteNote() {
       return
     }
     closeNoteDialog()
+    // Back to the deleted note must not blame another device.
+    openedKey = null
 
     // The adjacent note, or the empty notebook state, takes over the selection and the focus,
     // whatever the list fallback selected while the note was being dropped.
@@ -810,6 +884,7 @@ async function handleConflictConfirm(payload: {
 async function handleDiscardRemoteDeleted() {
   const key = noteKey.value
   if (!key || !drafts.discardRemoteDeleted(key)) return
+  openedKey = null
   const remaining = notes.value.filter((n) => n.id !== key)
   const next = remaining[0] ?? null
   if (next) drafts.hydrate(next)
@@ -835,7 +910,7 @@ onBeforeUnmount(flushOpen)
 const quarantinedNotes = computed<NoteDraftRecord[]>(() => drafts.quarantinedNotes())
 
 function quarantinedLabel(record: NoteDraftRecord): string {
-  return record.title.trim() || record.body.trim().split(/\r?\n/)[0] || 'Ghi chú chưa đặt tên'
+  return noteTextLabel(record.title, record.body) ?? 'Ghi chú chưa đặt tên'
 }
 
 // After a restore the open notebook or note may be gone: the view returns to what still exists, with a notice.
@@ -867,7 +942,6 @@ watch(
 )
 
 // Scroll of the note list, kept while a narrow viewport shows the editor.
-const noteListRef = ref<HTMLElement | null>(null)
 let listScroll: { notebookId: string | null; list: number; page: number } | null = null
 
 watch(effectivePane, (next, previous) => {
@@ -919,6 +993,8 @@ function selectNotebook(notebook: Notebook) {
 const showCreateForm = ref(false)
 const createName = ref('')
 const createError = ref<string | null>(null)
+/** The error is about the typed name, not about the connection or the account. */
+const createNameInvalid = ref(false)
 const isCreateSubmitting = ref(false)
 const createInputRef = ref<HTMLInputElement | null>(null)
 let createEpoch: number | undefined
@@ -932,6 +1008,10 @@ const CREATE_UNKNOWN_MESSAGE = 'Chưa xác định được cuốn vở đã đ�
 const NOTEBOOK_ERROR_TEXTS = {
   notFound: 'Cuốn vở không còn tồn tại. Hãy tải lại danh sách.',
   conflict: 'Cuốn vở đã thay đổi ở nơi khác. Hãy xem lại cuốn vở rồi thử lại.',
+}
+
+function refusesName(error: unknown): boolean {
+  return error instanceof NotebookApiError && error.validation?.errors?.name !== undefined
 }
 
 /** The Vietnamese reason of a failed notebook change. */
@@ -954,6 +1034,7 @@ function openCreateForm() {
   showCreateForm.value = true
   createName.value = ''
   createError.value = null
+  createNameInvalid.value = false
   void nextTick(() => {
     createInputRef.value?.focus()
   })
@@ -997,7 +1078,11 @@ async function handleCreateSubmit() {
   if (isCreateSubmitting.value) return
   const trimmed = createName.value.trim()
   createError.value = notebookNameProblem(trimmed)
-  if (createError.value) return
+  createNameInvalid.value = createError.value !== null
+  if (createError.value) {
+    createInputRef.value?.focus()
+    return
+  }
   isCreateSubmitting.value = true
 
   let request: Readonly<CreateNotebookRequest> | null = null
@@ -1025,6 +1110,7 @@ async function handleCreateSubmit() {
 
     let notebook = result.notebook
     let renameProblem: string | null = null
+    let renameRefusesName = false
     if (request.name !== trimmed) {
       // The name was edited after the create without an answer: that one notebook takes the new name.
       try {
@@ -1041,6 +1127,7 @@ async function handleCreateSubmit() {
         notebook = renamed.notebook
       } catch (error) {
         renameProblem = notebookErrorMessage(error)
+        renameRefusesName = refusesName(error)
       }
     }
 
@@ -1063,7 +1150,9 @@ async function handleCreateSubmit() {
     startRename(notebook)
     renameName.value = trimmed
     renameError.value = renameProblem
+    renameNameInvalid.value = renameRefusesName
   } catch (error) {
+    createNameInvalid.value = refusesName(error)
     if (request && isUnknownOutcome(error)) {
       unknownCreates.set(request.name, request)
       unknownCreateHere = request
@@ -1077,6 +1166,8 @@ async function handleCreateSubmit() {
     }
   } finally {
     isCreateSubmitting.value = false
+    // The field was disabled during the request and takes the focus only once it is enabled again.
+    if (createNameInvalid.value) void nextTick(() => createInputRef.value?.focus())
   }
 }
 
@@ -1092,6 +1183,7 @@ const renamingId = ref<string | null>(null)
 const renameBaseVersion = ref(0)
 const renameName = ref('')
 const renameError = ref<string | null>(null)
+const renameNameInvalid = ref(false)
 const isRenameSubmitting = ref(false)
 const renameInputEl = ref<HTMLInputElement | null>(null)
 
@@ -1122,6 +1214,7 @@ function startRename(notebook: Notebook) {
   renameBaseVersion.value = notebook.row_version
   renameName.value = notebook.name
   renameError.value = null
+  renameNameInvalid.value = false
   void nextTick(() => {
     renameInputEl.value?.focus()
   })
@@ -1137,7 +1230,11 @@ async function handleRenameSubmit(notebook: Notebook) {
   if (isRenameSubmitting.value) return
   const trimmed = renameName.value.trim()
   renameError.value = notebookNameProblem(trimmed)
-  if (renameError.value) return
+  renameNameInvalid.value = renameError.value !== null
+  if (renameError.value) {
+    renameInputEl.value?.focus()
+    return
+  }
   droppedResultNotice.value = null
   isRenameSubmitting.value = true
 
@@ -1167,8 +1264,10 @@ async function handleRenameSubmit(notebook: Notebook) {
     renameName.value = ''
   } catch (error) {
     renameError.value = notebookErrorMessage(error)
+    renameNameInvalid.value = refusesName(error)
   } finally {
     isRenameSubmitting.value = false
+    if (renameNameInvalid.value) void nextTick(() => renameInputEl.value?.focus())
   }
 }
 
@@ -1471,7 +1570,7 @@ async function retryLoad() {
               type="button"
               :disabled="sync.writeFenceHeld"
               data-testid="create-notebook-button"
-              class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
+              class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 max-lg:min-h-11 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
               @click="openCreateForm"
             >
               + Vở mới
@@ -1493,14 +1592,17 @@ async function retryLoad() {
               type="text"
               placeholder="Nhập tên cuốn vở"
               :disabled="isCreateSubmitting"
+              :aria-invalid="createNameInvalid ? 'true' : 'false'"
+              :aria-describedby="createError ? 'create-notebook-error' : undefined"
               data-testid="create-notebook-name-input"
-              class="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
+              class="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
             />
             <p
               v-if="createError"
+              id="create-notebook-error"
               role="alert"
               data-testid="create-notebook-error"
-              class="text-xs text-rose-600"
+              class="text-xs text-rose-700"
             >
               {{ createError }}
             </p>
@@ -1509,7 +1611,7 @@ async function retryLoad() {
                 type="button"
                 :disabled="isCreateSubmitting"
                 data-testid="create-notebook-cancel"
-                class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-slate-500"
+                class="rounded-md border border-slate-300 bg-white px-2.5 py-1 max-lg:min-h-11 max-lg:min-w-11 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-slate-500"
                 @click="closeCreateForm"
               >
                 Hủy
@@ -1518,7 +1620,7 @@ async function retryLoad() {
                 type="submit"
                 :disabled="isCreateSubmitting"
                 data-testid="create-notebook-submit"
-                class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-60"
+                class="rounded-md bg-indigo-600 px-3 py-1 max-lg:min-h-11 max-lg:min-w-11 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-60"
               >
                 {{ isCreateSubmitting ? 'Đang lưu…' : 'Lưu' }}
               </button>
@@ -1578,9 +1680,10 @@ async function retryLoad() {
                     :ref="(el) => setNotebookRef(notebook.id, el)"
                     type="button"
                     tabindex="0"
+                    :aria-current="selectedId === notebook.id ? 'true' : undefined"
                     :data-notebook-id="notebook.id"
                     :data-testid="'notebook-item-' + notebook.id"
-                    class="flex flex-1 items-center gap-2 truncate text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded px-1"
+                    class="flex flex-1 items-center gap-2 max-lg:min-h-11 truncate text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded px-1"
                     :class="selectedId === notebook.id ? 'font-semibold text-indigo-950' : 'font-medium text-slate-700'"
                     @click="selectNotebook(notebook)"
                   >
@@ -1599,7 +1702,7 @@ async function retryLoad() {
                       type="button"
                       :data-testid="'rename-notebook-button-' + notebook.id"
                       :disabled="sync.writeFenceHeld"
-                      class="rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500"
+                      class="rounded px-1.5 py-0.5 max-lg:min-h-11 max-lg:min-w-11 text-xs text-slate-600 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500"
                       @click="startRename(notebook)"
                     >
                       Đổi tên
@@ -1608,7 +1711,7 @@ async function retryLoad() {
                       type="button"
                       :data-testid="'delete-notebook-button-' + notebook.id"
                       :disabled="sync.writeFenceHeld"
-                      class="rounded px-1.5 py-0.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-rose-500"
+                      class="rounded px-1.5 py-0.5 max-lg:min-h-11 max-lg:min-w-11 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-500"
                       @click="handleDeleteClick(notebook)"
                     >
                       Xóa
@@ -1630,14 +1733,17 @@ async function retryLoad() {
                     v-model="renameName"
                     type="text"
                     :disabled="isRenameSubmitting"
+                    :aria-invalid="renameNameInvalid ? 'true' : 'false'"
+                    :aria-describedby="renameError ? 'rename-error-' + notebook.id : undefined"
                     :data-testid="'rename-notebook-name-input-' + notebook.id"
                     class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
                   />
                   <p
                     v-if="renameError"
+                    :id="'rename-error-' + notebook.id"
                     role="alert"
                     :data-testid="'rename-notebook-error-' + notebook.id"
-                    class="text-xs text-rose-600"
+                    class="text-xs text-rose-700"
                   >
                     {{ renameError }}
                   </p>
@@ -1646,7 +1752,7 @@ async function retryLoad() {
                       type="button"
                       :disabled="isRenameSubmitting"
                       :data-testid="'rename-notebook-cancel-' + notebook.id"
-                      class="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-slate-500"
+                      class="rounded-md border border-slate-300 bg-white px-2 py-0.5 max-lg:min-h-11 max-lg:min-w-11 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-slate-500"
                       @click="cancelRename"
                     >
                       Hủy
@@ -1655,7 +1761,7 @@ async function retryLoad() {
                       type="submit"
                       :disabled="isRenameSubmitting"
                       :data-testid="'rename-notebook-submit-' + notebook.id"
-                      class="rounded-md bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-60"
+                      class="rounded-md bg-indigo-600 px-2.5 py-0.5 max-lg:min-h-11 max-lg:min-w-11 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-60"
                     >
                       {{ isRenameSubmitting ? 'Đang lưu…' : 'Lưu' }}
                     </button>
@@ -1667,7 +1773,7 @@ async function retryLoad() {
                   v-if="actionErrors[notebook.id]"
                   role="alert"
                   :data-testid="'delete-error-' + notebook.id"
-                  class="mt-1 text-xs text-rose-600"
+                  class="mt-1 text-xs text-rose-700"
                 >
                   {{ actionErrors[notebook.id] }}
                 </p>
@@ -1765,8 +1871,12 @@ async function retryLoad() {
                 <button
                   type="button"
                   data-testid="pending-note-item"
+                  :ref="(el) => setNoteItemRef(record.localId, el)"
+                  :tabindex="tabRow === record.localId ? 0 : -1"
                   class="flex w-full items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
                   @click="openNote(record.clientId!)"
+                  @focus="focusedRow = record.localId"
+                  @keydown="onRowKeydown($event, record.localId)"
                 >
                   <span class="truncate text-sm font-medium text-slate-900">{{ draftLabel(record) }}</span>
                   <span class="shrink-0 text-[10px] font-semibold text-amber-700">{{ draftMark(record) }}</span>
@@ -1784,8 +1894,12 @@ async function retryLoad() {
                   :ref="(el) => setNoteItemRef(note.id, el)"
                   type="button"
                   :data-testid="'note-item-' + note.id"
+                  :tabindex="tabRow === note.id ? 0 : -1"
+                  :aria-current="noteKey === note.id ? 'true' : undefined"
                   class="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
                   @click="handleSelectNote(note)"
+                  @focus="focusedRow = note.id"
+                  @keydown="onRowKeydown($event, note.id)"
                 >
                   <div class="flex items-center justify-between gap-2">
                     <span
@@ -1806,7 +1920,7 @@ async function retryLoad() {
                   <p
                     v-if="note.body"
                     :data-testid="'note-excerpt-' + note.id"
-                    class="mt-1 text-xs text-slate-500 line-clamp-2"
+                    class="mt-1 text-xs text-slate-600 line-clamp-2"
                   >
                     {{ getExcerpt(note.body) }}
                   </p>
@@ -1816,6 +1930,7 @@ async function retryLoad() {
                   v-if="hasConflict(drafts.getDraft(note.id))"
                   type="button"
                   :data-testid="'note-conflict-marker-' + note.id"
+                  :tabindex="tabRow === note.id ? 0 : -1"
                   :aria-label="'Giải quyết xung đột ghi chú ' + note.label"
                   class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-amber-700"
                   @click="openConflictFromList(note)"
@@ -1892,12 +2007,12 @@ async function retryLoad() {
                 + Ghi chú mới
               </button>
             </div>
-            <div v-else class="py-16 text-center text-slate-400">
+            <div v-else class="py-16 text-center text-slate-600">
               <p>Chọn một ghi chú để xem và chỉnh sửa.</p>
             </div>
           </template>
         </div>
-        <div v-else-if="notebooksData" class="py-16 text-center text-slate-400">
+        <div v-else-if="notebooksData" class="py-16 text-center text-slate-600">
           <p>Chọn hoặc tạo một cuốn vở để bắt đầu.</p>
         </div>
       </section>

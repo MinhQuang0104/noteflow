@@ -58,6 +58,8 @@ test('Back after logout cannot reveal a previously visited private view', async 
   if (await navigationButton.isVisible()) await navigationButton.click()
   await page.getByRole('link', { name: 'Ghi chú' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Ghi chú' })).toBeVisible()
+  await expect(page).toHaveTitle('Ghi chú · NoteFlow')
+  await expect(page.locator('#primary-navigation [aria-current="page"]')).toHaveText(['Ghi chú'])
   if (await navigationButton.isVisible()) await navigationButton.click()
   await page.getByRole('button', { name: 'Đăng xuất' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Đăng nhập NoteFlow' })).toBeVisible()

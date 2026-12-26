@@ -138,6 +138,19 @@ test('an expired account-context request sends the owner back to login', async (
   expect(Object.values(drafts.drafts)).toMatchObject([{ text: 'private draft', status: 'quarantined' }])
 })
 
+test('Story 7.17 AC-5: the page title names the open section', async () => {
+  expect(document.title).toBe('Đăng nhập · NoteFlow')
+  signIn()
+  for (const [path, title] of [
+    ['/notes', 'Ghi chú'],
+    ['/challenges/challenge-a', 'Chi tiết Challenge'],
+    ['/today', 'Hôm nay'],
+  ]) {
+    await router.push(path!)
+    expect(document.title).toBe(`${title} · NoteFlow`)
+  }
+})
+
 test('/calendar still requires authentication', async () => {
   const auth = useAuthStore(pinia)
   auth.status = 'unknown'

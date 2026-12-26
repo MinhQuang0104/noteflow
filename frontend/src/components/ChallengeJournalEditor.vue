@@ -375,7 +375,7 @@ async function saveJournal(): Promise<void> {
       <div>
         <label for="journal-editor" class="block text-sm font-medium text-slate-700">
           Nhật ký ngày {{ localDate }}
-          <span class="text-xs font-normal text-slate-400">(tùy chọn)</span>
+          <span class="text-xs font-normal text-slate-600">(tùy chọn)</span>
         </label>
         <textarea
           id="journal-editor"

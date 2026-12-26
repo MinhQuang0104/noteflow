@@ -10,7 +10,7 @@ import * as notesApi from '../../api/notes'
 import type { Note, NoteDeletionResult, NoteListResult, NoteMutationResult } from '../../api/notes'
 import { useAccountStore } from '../account'
 import { useAuthStore } from '../auth'
-import { NOTE_SAVE_DELAY_MS, useNoteDraftsStore } from '../noteDrafts'
+import { hasNoteText, NOTE_SAVE_DELAY_MS, noteTextLabel, useNoteDraftsStore } from '../noteDrafts'
 import { useSyncStore } from '../sync'
 
 const NOTEBOOK = 'notebook-1'
@@ -66,6 +66,41 @@ function deferred<T>() {
 async function settle(): Promise<void> {
   for (let i = 0; i < 30; i += 1) await Promise.resolve()
 }
+
+/** The same table is in backend/tests/Unit/NoteLabelTest.php: the client and the server agree on a blank note. */
+const CHARACTERS: Array<[name: string, character: string, blank: boolean]> = [
+  ['U+0009 tab', '\u0009', true],
+  ['U+000A line feed', '\u000A', true],
+  ['U+000B vertical tab', '\u000B', true],
+  ['U+000C form feed', '\u000C', true],
+  ['U+000D carriage return', '\u000D', true],
+  ['U+0020 space', '\u0020', true],
+  ['U+0085 next line', '\u0085', true],
+  ['U+00A0 no-break space', '\u00A0', true],
+  ['U+1680 ogham space', '\u1680', true],
+  ['U+180E mongolian vowel separator', '\u180E', true],
+  ['U+2003 em space', '\u2003', true],
+  ['U+2028 line separator', '\u2028', true],
+  ['U+2029 paragraph separator', '\u2029', true],
+  ['U+202F narrow no-break space', '\u202F', true],
+  ['U+3000 ideographic space', '\u3000', true],
+  ['U+200B zero width space', '\u200B', false],
+  ['U+FEFF byte order mark', '\uFEFF', false],
+  ['a letter', 'a', false],
+]
+
+describe('Story 7.17 AC-4: blank text as the server sees it', () => {
+  it.each(CHARACTERS)('%s', (_name, character, blank) => {
+    expect(hasNoteText(character)).toBe(!blank)
+    expect(hasNoteText(` ${character}\n`)).toBe(!blank)
+  })
+
+  it('labels a draft by its trimmed title, else by its first body line with text', () => {
+    expect(noteTextLabel('\u0085 Tiêu đề \u00A0', 'Nội dung')).toBe('Tiêu đề')
+    expect(noteTextLabel('\u0085', '\u0085\r\n \r  Dòng thật  \nSau')).toBe('Dòng thật')
+    expect(noteTextLabel(' ', '\n\u0085')).toBeNull()
+  })
+})
 
 describe('useNoteDraftsStore', () => {
   let drafts: ReturnType<typeof useNoteDraftsStore>
