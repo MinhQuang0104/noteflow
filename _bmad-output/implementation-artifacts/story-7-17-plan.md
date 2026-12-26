@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -43,10 +43,18 @@ slices:
       - AppShell.spec.ts proves a normal poll leaves the live region unchanged, offline and error are announced, and the open section has aria-current on a detail page too
       - challenges.spec.ts and notes.spec.ts prove an empty name focuses the field, which is marked invalid and described by its error
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the size of the notebook buttons at 320 px and the computed contrast of the changed texts
+    baseline_commit: ece403d0dea2f43094137b661878562a19eee719
+    checkpoint_commit: a2c8a5640b2dcd8953e78806612ff0505a354695
+    subject_digest: sha256:13597fa472d080a54f6b0e3408d13a1d389ca7683208c96083adf0aa2ee616c1
+    changed_paths_sha256: sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-17/A-implementation.json
+        digest: sha256:17ae769e590323628c32db1d92a6aa0d5fe1e196b4837b527ff7061128a4d912
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 

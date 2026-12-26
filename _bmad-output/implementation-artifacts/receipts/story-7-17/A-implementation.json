@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "story_id": "7.17",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "baseline_commit": "ece403d0dea2f43094137b661878562a19eee719",
+  "subject_digest": "sha256:13597fa472d080a54f6b0e3408d13a1d389ca7683208c96083adf0aa2ee616c1",
+  "created_from_head": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Windows host, jsdom; 24 files, 666 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Windows host, jsdom; 23 files, 785 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Windows host"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Windows host"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "isolated Compose test profile, PostgreSQL; 899 tests passed; run before the last frontend and e2e edits, no backend file changed since"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "isolated Compose test profile, laptop and phone projects; 231 passed, 35 skipped by viewport"
+    }
+  ]
+}
