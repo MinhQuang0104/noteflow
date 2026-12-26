@@ -53,8 +53,9 @@ const router = inject(routerKey, null)
 const {
   data: notebooksData,
   isLoading,
-  // A failed refresh keeps the list already shown.
-  isLoadingError: isError,
+  // A failed refresh keeps the list already shown and says so above it.
+  isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: ['notebooks'],
@@ -369,11 +370,17 @@ const selectedNotebook = computed<Notebook | null>(() => {
   return orderedNotebooks.value.find((nb) => nb.id === selectedId.value) ?? null
 })
 
+// Declared before the query: with a cached notebook list its first request starts right here in setup.
+/** Set when a list response arrives and consumed once, so cached data never proves a deletion. */
+let pendingListing: { notebookId: string; fence: number } | null = null
+/** Number of list requests per notebook; the last one is the one whose answer counts. */
+const listingRequests = new Map<string, number>()
+
 // Query notes for selected notebook
 const {
   data: notesData,
-  isLoading: isNotesLoading,
-  isLoadingError: isNotesError,
+  isError: isNotesError,
+  isPaused: isNotesPaused,
   isFetching: isNotesFetching,
   refetch: refetchNotes,
 } = useQuery({
@@ -396,11 +403,6 @@ const {
 })
 
 const notes = computed<Note[]>(() => notesData.value?.notes ?? [])
-
-/** Set when a list response arrives and consumed once, so cached data never proves a deletion. */
-let pendingListing: { notebookId: string; fence: number } | null = null
-/** Number of list requests per notebook; the last one is the one whose answer counts. */
-const listingRequests = new Map<string, number>()
 
 /** Keeps the open note valid for the loaded list and seeds the drafts of the listed notes. */
 function reconcileSelection(): void {
@@ -459,14 +461,16 @@ const openDraft = computed<NoteDraftRecord | null>(() => {
   return homeOf(record) === selectedId.value || followingId.value === record.localId ? record : null
 })
 
-// A new note gets its server ID: keep the same draft open and put the ID in the location.
+// A new note gets its server ID: keep the same draft open and put the ID in the location. A location
+// written before that can come back later (Back, a remount), so the open key is checked as well.
 watch(
-  () => openDraft.value?.noteId,
-  (noteId) => {
-    if (!noteId || !noteKey.value || noteKey.value === noteId) return
+  [() => openDraft.value?.noteId, noteKey],
+  ([noteId, key]) => {
+    if (!noteId || !key || key === noteId) return
     noteKey.value = noteId
     writeLocation('replace')
   },
+  { immediate: true },
 )
 
 const ownDrafts = computed<NoteDraftRecord[]>(() =>
@@ -693,8 +697,6 @@ async function handleDeleteNote() {
     if (!adjacent) closedIn.value = selectedId.value
     if (isNarrow.value) pane.value = 'list'
     writeLocation('replace')
-    await nextTick()
-    // The editor closed with the deleted note; the one opened for the neighbour first focuses its own text.
     await nextTick()
     const target = adjacent ? noteItemRefs.get(adjacent.id) : emptyCreateRef.value ?? createNoteButtonRef.value
     target?.focus()
@@ -1030,7 +1032,7 @@ const renameEpoch = ref<number>()
 const lostRename = computed(() => {
   const id = renamingId.value
   // Without a loaded list nothing is known about the notebook yet.
-  if (id === null || isLoading.value || isError.value) return null
+  if (id === null || !notebooksData.value) return null
   if (!account.context || account.context.data_epoch === renameEpoch.value) return null
   if (orderedNotebooks.value.some((nb) => nb.id === id)) return null
   // There is no form to open again.
@@ -1467,17 +1469,13 @@ async function retryLoad() {
 
           <!-- Notebook List States -->
           <div class="mt-3">
-            <p v-if="isLoading" role="status" class="py-4 text-center text-sm text-slate-500">
-              Đang tải danh sách vở…
-            </p>
-
             <div
-              v-else-if="isError"
+              v-if="isError"
               role="alert"
               data-testid="notebooks-load-error"
               class="py-4 text-center text-sm text-rose-800"
             >
-              <p>Không thể tải danh sách cuốn vở.</p>
+              <p>{{ notebooksData ? 'Không thể tải lại danh sách cuốn vở. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải danh sách cuốn vở.' }}</p>
               <button
                 type="button"
                 data-testid="retry-load-button"
@@ -1488,8 +1486,15 @@ async function retryLoad() {
               </button>
             </div>
 
+            <p v-else-if="!notebooksData && isPaused" role="status" data-testid="notebooks-offline" class="py-4 text-center text-sm text-slate-500">
+              Đang mất mạng. Danh sách cuốn vở sẽ được tải khi có mạng lại.
+            </p>
+            <p v-else-if="!notebooksData" role="status" class="py-4 text-center text-sm text-slate-500">
+              Đang tải danh sách vở…
+            </p>
+
             <p
-              v-else-if="orderedNotebooks.length === 0"
+              v-if="notebooksData && orderedNotebooks.length === 0"
               data-testid="notebooks-empty"
               class="py-4 text-center text-sm text-slate-500"
             >
@@ -1498,7 +1503,7 @@ async function retryLoad() {
 
             <!-- One-level notebook list -->
             <ul
-              v-else
+              v-else-if="notebooksData"
               role="list"
               data-testid="notebook-list"
               class="space-y-1"
@@ -1661,17 +1666,13 @@ async function retryLoad() {
 
           <!-- Note list states -->
           <div class="mt-3 flex-1 flex flex-col">
-            <p v-if="isNotesLoading" role="status" class="py-4 text-center text-sm text-slate-500">
-              Đang tải danh sách ghi chú…
-            </p>
-
             <div
-              v-else-if="isNotesError"
+              v-if="isNotesError"
               role="alert"
               data-testid="notes-load-error"
               class="py-4 text-center text-sm text-rose-800"
             >
-              <p>Không thể tải danh sách ghi chú.</p>
+              <p>{{ notesData ? 'Không thể tải lại danh sách ghi chú. Danh sách bên dưới có thể chưa cập nhật.' : 'Không thể tải danh sách ghi chú.' }}</p>
               <button
                 type="button"
                 data-testid="retry-load-notes-button"
@@ -1682,16 +1683,16 @@ async function retryLoad() {
               </button>
             </div>
 
-            <div
-              v-else-if="listRows.length === 0 && pendingDrafts.length === 0"
-              data-testid="notebook-notes-empty"
-              class="py-12 text-center text-sm text-slate-500"
-            >
-              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
-            </div>
+            <p v-else-if="!notesData && isNotesPaused" role="status" data-testid="notes-offline" class="py-4 text-center text-sm text-slate-500">
+              Đang mất mạng. Danh sách ghi chú sẽ được tải khi có mạng lại.
+            </p>
+            <p v-else-if="!notesData" role="status" class="py-4 text-center text-sm text-slate-500">
+              Đang tải danh sách ghi chú…
+            </p>
 
+            <!-- New notes not saved yet stay reachable while the list itself is not there. -->
             <ul
-              v-else
+              v-if="listRows.length > 0 || pendingDrafts.length > 0"
               ref="noteListRef"
               role="list"
               data-testid="note-list"
@@ -1766,6 +1767,9 @@ async function retryLoad() {
                 </div>
               </li>
             </ul>
+            <div v-else-if="notesData" data-testid="notebook-notes-empty" class="py-12 text-center text-sm text-slate-500">
+              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+            </div>
           </div>
         </div>
       </section>
@@ -1792,24 +1796,50 @@ async function retryLoad() {
             @discard-request="handleDiscardRemoteDeleted"
             @save-to-default-request="handleSaveToDefault"
           />
-          <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
-            <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+          <template v-else>
+            <!-- The editor brings its own way back; without a note the pane still needs one. -->
             <button
-              ref="emptyCreateRef"
+              v-if="isNarrow"
               type="button"
-              data-testid="empty-create-note-button"
-              :disabled="sync.writeFenceHeld"
-              class="mt-3 disabled:opacity-50 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
-              @click="handleCreateNote"
+              data-testid="editor-back-button"
+              class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+              @click="showPane('list')"
             >
-              + Ghi chú mới
+              ← Danh sách
             </button>
-          </div>
-          <div v-else class="py-16 text-center text-slate-400">
-            <p>Chọn một ghi chú để xem và chỉnh sửa.</p>
-          </div>
+            <div v-if="!notesData && isNotesError" role="alert" class="py-16 text-center text-sm text-rose-800">
+              <p>Không thể tải danh sách ghi chú.</p>
+              <button
+                type="button"
+                data-testid="editor-retry-load-notes-button"
+                class="mt-2 font-semibold text-indigo-700 underline hover:text-indigo-900"
+                @click="() => refetchNotes()"
+              >
+                Thử lại
+              </button>
+            </div>
+            <p v-else-if="!notesData" role="status" class="py-16 text-center text-sm text-slate-500">
+              {{ isNotesPaused ? 'Đang mất mạng. Ghi chú sẽ được tải khi có mạng lại.' : 'Đang tải ghi chú…' }}
+            </p>
+            <div v-else-if="notes.length === 0" class="py-16 text-center text-slate-500">
+              <p>{{ selectedNotebook.is_default ? 'Ghi lại ý tưởng đầu tiên của bạn.' : 'Cuốn vở này chưa có ghi chú.' }}</p>
+              <button
+                ref="emptyCreateRef"
+                type="button"
+                data-testid="empty-create-note-button"
+                :disabled="sync.writeFenceHeld"
+                class="mt-3 disabled:opacity-50 inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                @click="handleCreateNote"
+              >
+                + Ghi chú mới
+              </button>
+            </div>
+            <div v-else class="py-16 text-center text-slate-400">
+              <p>Chọn một ghi chú để xem và chỉnh sửa.</p>
+            </div>
+          </template>
         </div>
-        <div v-else-if="!isLoading && !isError" class="py-16 text-center text-slate-400">
+        <div v-else-if="notebooksData" class="py-16 text-center text-slate-400">
           <p>Chọn hoặc tạo một cuốn vở để bắt đầu.</p>
         </div>
       </section>

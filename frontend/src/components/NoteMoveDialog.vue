@@ -97,7 +97,7 @@ onBeforeUnmount(restoreFocus)
       aria-modal="true"
       aria-labelledby="note-move-title"
       data-testid="note-move-dialog"
-      class="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
+      class="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col space-y-4 overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl *:shrink-0"
     >
       <h3 id="note-move-title" class="text-lg font-semibold">Chuyển ghi chú đến cuốn vở khác</h3>
       <p class="text-sm text-slate-600">
@@ -106,25 +106,32 @@ onBeforeUnmount(restoreFocus)
         Nội dung được giữ nguyên.
       </p>
 
-      <fieldset v-if="targets.length > 0" class="space-y-1" :disabled="busy">
-        <legend class="mb-1 text-xs font-medium text-slate-700">Cuốn vở đích</legend>
-        <label
-          v-for="notebook in targets"
-          :key="notebook.id"
-          class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"
-          :class="chosenId === notebook.id ? 'border-indigo-400 bg-indigo-50' : ''"
-        >
-          <input
-            v-model="chosenId"
-            type="radio"
-            name="note-move-target"
-            :value="notebook.id"
-            :data-testid="'note-move-option-' + notebook.id"
-            class="h-4 w-4"
-          />
-          <span class="truncate">{{ notebook.name }}</span>
-        </label>
-      </fieldset>
+      <!-- Only the list scrolls, so the buttons stay in view; on a low screen it keeps some height and the dialog scrolls too. -->
+      <div
+        v-if="targets.length > 0"
+        data-testid="note-move-list"
+        class="min-h-0 shrink! overflow-y-auto [@media(max-height:640px)]:min-h-24"
+      >
+        <fieldset class="min-w-0 space-y-1" :disabled="busy">
+          <legend class="mb-1 text-xs font-medium text-slate-700">Cuốn vở đích</legend>
+          <label
+            v-for="notebook in targets"
+            :key="notebook.id"
+            class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"
+            :class="chosenId === notebook.id ? 'border-indigo-400 bg-indigo-50' : ''"
+          >
+            <input
+              v-model="chosenId"
+              type="radio"
+              name="note-move-target"
+              :value="notebook.id"
+              :data-testid="'note-move-option-' + notebook.id"
+              class="h-4 w-4 shrink-0"
+            />
+            <span class="min-w-0 truncate">{{ notebook.name }}</span>
+          </label>
+        </fieldset>
+      </div>
       <p v-else data-testid="note-move-empty" class="text-sm text-slate-500">
         Không có cuốn vở nào khác để chuyển đến.
       </p>

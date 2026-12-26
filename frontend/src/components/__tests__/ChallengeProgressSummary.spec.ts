@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -31,6 +31,7 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   queryClient.clear()
+  onlineManager.setOnline(true)
 })
 
 function mountSummary(id = challengeId): VueWrapper {
@@ -253,6 +254,47 @@ test('refetches the streak after each acknowledged Done, backfill or undo', asyn
     expect(lines()).toEqual([`Chuỗi hiện tại: ${current} tuần`, `Kỷ lục: ${longest} tuần`])
   }
   expect(spy).toHaveBeenCalledTimes(4)
+})
+
+test('Story 7.12 AC-1: an offline first load says so, and the summary loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  const load = vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue(summaryWith(2, 5))
+  const mounted = mountSummary()
+  await flushPromises()
+
+  expect(load).not.toHaveBeenCalled()
+  expect(mounted.get('[data-testid="challenge-progress-offline"]').text())
+    .toBe('Đang mất mạng. Tóm tắt tiến độ sẽ được tải khi có mạng lại.')
+  expect(mounted.find('#challenge-progress-loading').exists()).toBe(false)
+  expect(mounted.find('#challenge-progress-error').exists()).toBe(false)
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(mounted.find('[data-testid="challenge-progress-offline"]').exists()).toBe(false)
+  expect(mounted.get('#challenge-current-streak').text()).toBe('Chuỗi hiện tại: 2 tuần')
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the summary with a message and a retry', async () => {
+  const load = vi.spyOn(challengesApi, 'getChallengeProgressSummary')
+    .mockResolvedValueOnce(summaryWith(2, 5))
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Network error', 500))
+    .mockResolvedValueOnce(summaryWith(3, 5))
+  const mounted = mountSummary()
+  await flushPromises()
+  expect(mounted.find('[data-testid="challenge-progress-stale"]').exists()).toBe(false)
+
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  const stale = mounted.get('[data-testid="challenge-progress-stale"]')
+  expect(stale.attributes('role')).toBe('alert')
+  expect(stale.text()).toContain('Không thể tải lại tóm tắt tiến độ.')
+  expect(mounted.get('#challenge-current-streak').text()).toBe('Chuỗi hiện tại: 2 tuần')
+
+  await stale.get('button').trigger('click')
+  await flushPromises()
+  expect(load).toHaveBeenCalledTimes(3)
+  expect(mounted.find('[data-testid="challenge-progress-stale"]').exists()).toBe(false)
+  expect(mounted.get('#challenge-current-streak').text()).toBe('Chuỗi hiện tại: 3 tuần')
 })
 
 test('shows error state and retries loading when request fails', async () => {

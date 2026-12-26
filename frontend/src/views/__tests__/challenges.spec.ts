@@ -1,4 +1,4 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -43,6 +43,7 @@ function historyWeek(): challengesApi.ChallengeWeekDaysResult {
 }
 
 beforeEach(() => {
+  onlineManager.setOnline(true)
   setActivePinia(createPinia())
   queryClient = new QueryClient({
     defaultOptions: {
@@ -1300,7 +1301,7 @@ test('Story 7.11: a challenge archived just before a restore that does not have 
   expect(await restoreChallenges([storyB])).toBe(true)
 
   expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
-  expect(wrapper.text()).toContain('Chưa chọn challenge')
+  expect(wrapper.text()).toContain('Không tìm thấy challenge này.')
   expect(sync.writeFenceHeld).toBe(false)
   wrapper.unmount()
 })
@@ -1319,7 +1320,129 @@ test('Story 7.11: an archive answered after a restore does not bring the old cha
   await flushPromises()
 
   expect(wrapper.find('#challenge-detail-name').exists()).toBe(false)
-  expect(wrapper.text()).toContain('Chưa chọn challenge')
+  expect(wrapper.text()).toContain('Không tìm thấy challenge này.')
+  wrapper.unmount()
+})
+
+const DETAIL = '[aria-label="Chi tiết hoặc chỉnh sửa Challenge"]'
+
+async function mountChallenges(path: string) {
+  const router = createTestRouter()
+  await router.push(path)
+  const wrapper = mount(ChallengesView, {
+    attachTo: document.body,
+    global: { plugins: [[VueQueryPlugin, { queryClient }], router] },
+  })
+  await flushPromises()
+  return { wrapper, router, detail: () => wrapper.get(DETAIL).text() }
+}
+
+test.each(['pending', 'failed', 'offline'] as const)('Story 7.12 AC-1: a selected challenge with a %s first load says so', async (state) => {
+  onlineManager.setOnline(state !== 'offline')
+  const load = state === 'failed' ? () => Promise.reject(new Error('Network failure')) : () => new Promise<never>(() => {})
+  vi.spyOn(challengesApi, 'getChallenges').mockImplementation(load)
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockImplementation(load)
+  const { wrapper, detail } = await mountChallenges(`/challenges/${storyA.id}`)
+
+  const shown = { pending: 'Đang tải challenge…', failed: 'Không thể tải challenge này.', offline: 'Đang mất mạng' }
+  expect(detail()).toContain(shown[state])
+  expect(detail()).not.toContain('Không tìm thấy')
+  expect(wrapper.text()).not.toContain('Chưa chọn challenge')
+  expect(wrapper.text()).not.toContain('Chưa có challenge')
+  expect(wrapper.text()).not.toContain('0 challenge')
+  expect(wrapper.find('[data-testid="challenge-detail-retry"]').exists()).toBe(state === 'failed')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: the retry of a selected challenge that failed to load opens it', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockRejectedValue(new Error('Network failure'))
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockRejectedValue(new Error('Network failure'))
+  const { wrapper } = await mountChallenges(`/challenges/${storyA.id}`)
+
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue({ challenges: [listItem(storyA)] })
+  await wrapper.get('[data-testid="challenge-detail-retry"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('#challenge-detail-name').text()).toBe(storyA.name)
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-1: a selected ID in neither list is reported as not found only when both lists are loaded', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  const archived = deferred<challengesApi.ChallengeListResult>()
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockReturnValue(archived.promise)
+  const { wrapper, detail } = await mountChallenges(`/challenges/${storyA.id}`)
+  expect(detail()).toContain('Đang tải challenge…')
+
+  archived.resolve({ challenges: [] })
+  await flushPromises()
+  expect(detail()).toBe('Không tìm thấy challenge này.')
+  wrapper.unmount()
+})
+
+test('Story 7.12 AC-2: archived rows stay after a failed refetch, together with a message and a retry', async () => {
+  const archivedA = listItem({ ...storyA, archived_on: '2026-09-19' })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  const load = vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({ challenges: [archivedA] })
+  const { wrapper } = await mountChallenges('/challenges')
+  await wrapper.get('#archived-challenges-tab').trigger('click')
+  await flushPromises()
+  const rows = () => wrapper.get('[data-testid="archived-challenge-list"]').text()
+  expect(rows()).toContain(storyA.name)
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['archived-challenges'] })
+  await flushPromises()
+  expect(rows()).toContain(storyA.name)
+  const alert = wrapper.get('[data-testid="archived-stale-alert"]')
+  expect(alert.attributes('role')).toBe('alert')
+  expect(alert.text()).toContain('Dữ liệu hiển thị có thể chưa cập nhật.')
+
+  load.mockResolvedValue({ challenges: [{ ...archivedA, name: 'Challenge A mới' }] })
+  await alert.get('button').trigger('click')
+  await flushPromises()
+  expect(rows()).toContain('Challenge A mới')
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test.each([['narrow', true], ['wide', false]] as const)('Story 7.12 AC-5: on a %s screen only an action of the owner may move to the detail heading', async (_label, narrow) => {
+  window.matchMedia = () => ({ matches: narrow }) as unknown as MediaQueryList
+  const scroll = vi.fn<() => void>()
+  Element.prototype.scrollIntoView = scroll
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyA), listItem(storyB)] })
+  try {
+    const { wrapper } = await mountChallenges(`/challenges/${storyA.id}`)
+    expect(wrapper.get('#challenge-detail-name').text()).toBe(storyA.name)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+
+    await wrapper.get(`a[href="/challenges/${storyB.id}"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#challenge-detail-name').text()).toBe(storyB.name)
+    expect(scroll).toHaveBeenCalledTimes(narrow ? 1 : 0)
+    expect(document.activeElement).toBe(narrow ? wrapper.get('#challenge-detail-name').element : document.body)
+
+    await wrapper.get('#create-challenge-btn').trigger('click')
+    await flushPromises()
+    expect(scroll).toHaveBeenCalledTimes(narrow ? 2 : 0)
+    expect(document.activeElement).toBe(narrow ? wrapper.get(`${DETAIL} h3`).element : document.body)
+    wrapper.unmount()
+  } finally {
+    Reflect.deleteProperty(window, 'matchMedia')
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
+})
+
+test('Story 7.12 AC-6: ?new=1 opens the create form once and leaves the location', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const { wrapper, router } = await mountChallenges('/challenges?new=1')
+  expect(wrapper.find('#create-name').exists()).toBe(true)
+  expect(router.currentRoute.value.fullPath).toBe('/challenges')
+
+  await wrapper.get('#create-cancel-btn').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#create-name').exists()).toBe(false)
   wrapper.unmount()
 })
 

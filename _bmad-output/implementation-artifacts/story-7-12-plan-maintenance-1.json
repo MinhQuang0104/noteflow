@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "story_id": "7.12",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "AI review F-1 and F-2: AC-1 and AC-2 name challenge data, but the week history, progress summary and journal panels were missing from the slice A scope",
+  "before_plan_sha256": "42a35eabe17bbf8c926d723aeda73ac04b9b08695a12f963d79aae362cb695d9",
+  "after_plan_sha256": "dda5b52bc859bc1511e6cfc7b66043fb686cf82d03b46bc7b49b79d8b2d0dbbe",
+  "paths_added": [
+    "frontend/src/components/ChallengeJournalEditor.vue",
+    "frontend/src/components/ChallengeProgressSummary.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/__tests__/journal.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-26T02:55:53.617Z"
+}

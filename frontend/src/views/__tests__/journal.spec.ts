@@ -1,7 +1,7 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as accountApi from '../../api/account'
@@ -138,6 +138,37 @@ beforeEach(() => {
     journal: { ...emptyJournal, challenge_id: challengeId, local_date: localDate },
   }))
   vi.spyOn(challengesApi, 'getChallengeWeekDays').mockImplementation(async () => historyWeek())
+})
+
+afterEach(() => {
+  onlineManager.setOnline(true)
+})
+
+test('Story 7.12 AC-1: a journal opened offline says so instead of a blank or empty panel, and loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  const wrapper = await mountJournalEditor()
+
+  expect(challengesApi.getChallengeJournal).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="journal-offline"]').text())
+    .toBe('Đang mất mạng. Nhật ký sẽ được tải khi có mạng lại.')
+  expect(wrapper.find('#journal-form').exists()).toBe(false)
+  expect(wrapper.find('#journal-empty-state').exists()).toBe(false)
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(wrapper.find('[data-testid="journal-offline"]').exists()).toBe(false)
+  expect(wrapper.get('#journal-empty-state').text()).toContain('Chưa có nhật ký')
+})
+
+test('Story 7.12 AC-1: a draft kept in memory stays editable offline without its journal loaded', async () => {
+  onlineManager.setOnline(false)
+  const drafts = useJournalDraftsStore()
+  drafts.hydrate({ ...emptyJournal, journal: 'đã lưu', journal_version: 1 })
+  drafts.setDraftText(challenge.id, '2026-09-19', 'chưa lưu')
+  const wrapper = await mountJournalEditor()
+
+  expect(wrapper.find('[data-testid="journal-offline"]').exists()).toBe(false)
+  expect((wrapper.get('#journal-editor').element as HTMLTextAreaElement).value).toBe('chưa lưu')
 })
 
 test('renders an optional account-day journal editor for the selected challenge', async () => {
