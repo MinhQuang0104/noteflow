@@ -680,22 +680,23 @@ async function retryLoad(): Promise<void> {
         Chưa có ngày hoàn thành.
       </p>
 
-      <ol class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
+      <ol class="-mx-3 mt-4 grid grid-cols-7 gap-0.5 sm:mx-0 sm:gap-1.5" aria-label="Các ngày trong tuần">
         <li v-for="(day, index) in days" :key="day.local_date">
           <button
             type="button"
             :data-testid="`history-day-${day.local_date}`"
             :aria-label="dayLabel(day, index)"
             :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
-            class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            class="flex w-full flex-col items-center rounded-lg border px-0 py-2 text-center text-xs sm:px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             :class="[
               selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
-              day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
-              day.editable ? '' : 'bg-slate-50 text-slate-400',
+              day.is_done
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : day.editable ? 'border-slate-200 bg-white text-slate-700' : 'border-slate-200 bg-slate-50 text-slate-600',
             ]"
             @click="selectDay(day)"
           >
-            <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
+            <span class="font-semibold">{{ index < 6 ? `T${index + 2}` : 'CN' }}</span>
             <span>{{ day.local_date.slice(8) }}</span>
             <span aria-hidden="true" class="mt-0.5 h-4">
               {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
@@ -726,7 +727,7 @@ async function retryLoad(): Promise<void> {
               ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus-visible:outline-amber-600'
               : selectedDay.is_done
                 ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
-                : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
+                : 'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-600'"
             @click="mutationBlockedReason ? undefined : handleAction()"
           >
             {{ isSelectedSaving ? 'Đang lưu…' : hasSelectedConflict ? 'Chọn trạng thái' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}

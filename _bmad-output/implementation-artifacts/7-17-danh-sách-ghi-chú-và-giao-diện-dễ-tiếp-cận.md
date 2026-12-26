@@ -1,7 +1,7 @@
 ---
 story_id: "7.17"
 title: Danh sách ghi chú và giao diện dễ tiếp cận
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.17: Danh sách ghi chú và giao diện dễ tiếp cận
@@ -64,3 +64,69 @@ As a chủ tài khoản, I want danh sách ghi chú nhớ đúng chỗ, dùng đ
 - ux: docs/ux/ux-spec.md#132-điều-hướng-bàn-phím-không-phụ-thuộc-shortcut-toàn-cục
 - ux: docs/ux/ux-spec.md#14-accessibility-considerations
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-17/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-17/A-verification.json (sha256:8d5a8b88afa68774702e97c2c7db525b2e098a118bc0400b62c4fc62e017eea7)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** người dùng đã mở một ghi chú trong một cuốn vở **When** người dùng sang vở khác rồi quay lại **Then** ghi chú đó mở lại nếu còn.
+- Evidenced behavior: **Given** liên kết hoặc Back trỏ tới ghi chú không còn **When** màn hình Ghi chú mở **Then** client báo không tìm thấy ghi chú, không lặng lẽ mở ghi chú khác.
+- Evidenced behavior: **Given** focus đang ở một hàng ghi chú **When** người dùng bấm mũi tên lên hoặc xuống, hoặc ghi chú vừa lưu đổi chỗ trong danh sách **Then** focus đi đúng hàng và không rơi khỏi danh sách.
+- Evidenced behavior: **Given** danh sách cuốn vở tải lỗi **When** người dùng tạo cuốn vở mới **Then** các cuốn vở khác không bị ẩn.
+- Evidenced behavior: **Given** người dùng dùng trình đọc màn hình **When** ứng dụng đồng bộ định kỳ, có lỗi ở form hoặc chuyển khu vực **Then** chỉ thay đổi cần biết được đọc, lỗi gắn với ô nhập, và mục đang mở được đánh dấu.
+- Evidenced behavior: **Given** người dùng xem trên điện thoại hoặc có thị lực kém **When** người dùng đọc và bấm **Then** chữ đạt độ tương phản 4,5:1 và nút đủ lớn để bấm.
+
+### File List
+
+- backend/tests/Unit/NoteLabelTest.php
+- frontend/src/components/AppShell.vue
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/router/__tests__/router.spec.ts
+- frontend/src/router/index.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/challenge-archive.spec.ts
+- tests/e2e/notebooks.spec.ts
+- tests/e2e/responsive.spec.ts
+- tests/e2e/routing.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

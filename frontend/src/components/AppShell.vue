@@ -90,6 +90,38 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
+/**
+ * What a screen reader hears about the sync: only the changes to and from offline and error. The
+ * status passes through syncing and synced on every poll, which would otherwise be read each time.
+ */
+const syncAnnouncement = ref('')
+let announcedSync: 'offline' | 'error' | 'synced' = 'synced'
+const SYNC_ANNOUNCEMENTS = { offline: 'Đang ngoại tuyến.', error: 'Đồng bộ bị lỗi.', synced: 'Đã đồng bộ lại.' }
+watch(
+  () => {
+    if (auth.status === 'guest') return 'signed-out'
+    if (auth.status !== 'authenticated') return null
+    if (!sync.isOnline) return 'offline'
+    return sync.syncStatus === 'error' || sync.syncStatus === 'synced' ? sync.syncStatus : null
+  },
+  (state) => {
+    if (state === 'signed-out') {
+      announcedSync = 'synced'
+      syncAnnouncement.value = ''
+      return
+    }
+    if (state === null || state === announcedSync) return
+    announcedSync = state
+    syncAnnouncement.value = SYNC_ANNOUNCEMENTS[state]
+  },
+  { immediate: true },
+)
+
+/** The section of the current route, also on a detail page inside it. */
+function isOpenSection(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
 /** After the session ended, whether its drafts are still only in this tab; nothing more is told about them. */
 const hasRetained = computed(() => journalDrafts.hasRetainedDrafts() || noteDrafts.hasRetainedNotes())
 
@@ -150,14 +182,15 @@ async function logOut(): Promise<void> {
           <h1 class="text-xl font-semibold tracking-tight">NoteFlow</h1>
         </RouterLink>
 
+        <!-- Always present, so that a later change is announced; the indicator below is only shown. -->
+        <p class="sr-only" role="status" aria-live="polite" data-testid="sync-announcement">{{ syncAnnouncement }}</p>
+
         <!-- Sync Status Indicator -->
         <div
           v-if="auth.status === 'authenticated'"
           id="sync-status"
           data-testid="sync-status"
           class="flex items-center gap-2 text-xs"
-          role="status"
-          aria-live="polite"
         >
           <span
             v-if="!sync.isOnline"
@@ -184,7 +217,7 @@ async function logOut(): Promise<void> {
             v-else-if="sync.syncStatus === 'syncing'"
             class="inline-flex items-center gap-1.5 text-slate-500"
           >
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
+            <span class="h-1.5 w-1.5 animate-pulse rounded-full motion-reduce:animate-none bg-indigo-500" />
             Đang đồng bộ...
           </span>
           <span
@@ -229,15 +262,17 @@ async function logOut(): Promise<void> {
           <RouterLink
             v-for="item in navigation"
             :key="item.to"
-            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100"
+            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-800"
             :to="item.to"
+            :aria-current="isOpenSection(item.to) ? 'page' : undefined"
             @click="navigationOpen = false"
           >
             {{ item.label }}
           </RouterLink>
           <RouterLink
-            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 md:ml-3"
+            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 md:ml-3 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-800"
             to="/settings"
+            :aria-current="isOpenSection('/settings') ? 'page' : undefined"
             @click="navigationOpen = false"
           >
             Cài đặt

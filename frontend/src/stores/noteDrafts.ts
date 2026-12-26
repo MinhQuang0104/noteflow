@@ -200,8 +200,27 @@ function isDirtyRecord(record: NoteDraftRecord): boolean {
   return record.clientRevision !== record.acknowledgedClientRevision
 }
 
+/**
+ * The characters the server's NoteLabel counts as blank. String.trim and \s differ
+ * from it: they take U+FEFF as blank, and U+0085 and U+180E as text.
+ */
+const BLANK_CHARACTERS = '\\t\\n\\v\\f\\r\\u0085\\u180E\\p{Z}'
+const TEXT_CHARACTER = new RegExp(`[^${BLANK_CHARACTERS}]`, 'u')
+const OUTER_BLANKS = new RegExp(`^[${BLANK_CHARACTERS}]+|[${BLANK_CHARACTERS}]+$`, 'gu')
+
+/** Whether the server takes this title or body as text; a note without any is blank and is never created. */
+export function hasNoteText(text: string): boolean {
+  return TEXT_CHARACTER.test(text)
+}
+
+/** The label the server gives this text: the title, else the first body line with text; null for a blank note. */
+export function noteTextLabel(title: string, body: string): string | null {
+  const source = hasNoteText(title) ? title : body.split(/\r\n|\r|\n/).find(hasNoteText)
+  return source?.replace(OUTER_BLANKS, '') ?? null
+}
+
 function holdsText(record: NoteDraftRecord): boolean {
-  return record.title.trim() !== '' || record.body.trim() !== ''
+  return hasNoteText(record.title) || hasNoteText(record.body)
 }
 
 function isBlankUncreated(record: NoteDraftRecord): boolean {
@@ -283,6 +302,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   let membershipSequence = 0
   const membershipStamps = new Map<string, number>()
   let currentQueryClient: QueryClient = defaultQueryClient
+  /** The note open last in each notebook, by notebook ID, for this session: a note ID, or the client ID of a new note. */
+  const lastOpenNotes = new Map<string, string>()
   /**
    * Read-only copies, by localId: drafts of an earlier data epoch that still
    * held unsaved work when the epoch changed (a restore), and drafts of an
@@ -2015,6 +2036,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     heldByFence.clear()
     resentAfterFence.clear()
     reconciledDrafts.clear()
+    lastOpenNotes.clear()
 
     if (reason === 'session_expired') {
       expiredOwnerId.value = auth.owner?.id ?? expiredOwnerId.value
@@ -2083,6 +2105,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     moveNote,
     deleteNote,
     setQueryClient,
+    lastOpenNotes,
     reset,
     hasUnsavedNotes,
     hasRetainedNotes,
