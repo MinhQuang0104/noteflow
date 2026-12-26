@@ -977,6 +977,22 @@ async function submitEditInternal(attempt: number): Promise<void> {
           </div>
 
           <div v-else>
+            <div
+              v-if="isArchivedError"
+              role="alert"
+              data-testid="archived-stale-alert"
+              class="mt-2 mb-3 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800"
+            >
+              <span>Không thể đồng bộ danh sách đã lưu trữ mới nhất. Dữ liệu hiển thị có thể chưa cập nhật.</span>
+              <button
+                type="button"
+                class="ml-2 shrink-0 font-semibold text-rose-900 underline hover:text-rose-950"
+                @click="refetchArchived()"
+              >
+                Thử lại
+              </button>
+            </div>
+
             <ul class="mt-3 divide-y divide-slate-100" role="list" data-testid="archived-challenge-list">
               <li
                 v-for="challenge in archivedChallenges"

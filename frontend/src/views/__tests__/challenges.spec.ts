@@ -1379,6 +1379,33 @@ test('Story 7.12 AC-1: a selected ID in neither list is reported as not found on
   wrapper.unmount()
 })
 
+test('Story 7.12 AC-2: archived rows stay after a failed refetch, together with a message and a retry', async () => {
+  const archivedA = listItem({ ...storyA, archived_on: '2026-09-19' })
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(storyB)] })
+  const load = vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({ challenges: [archivedA] })
+  const { wrapper } = await mountChallenges('/challenges')
+  await wrapper.get('#archived-challenges-tab').trigger('click')
+  await flushPromises()
+  const rows = () => wrapper.get('[data-testid="archived-challenge-list"]').text()
+  expect(rows()).toContain(storyA.name)
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+
+  load.mockRejectedValue(new Error('Network failure'))
+  await queryClient.refetchQueries({ queryKey: ['archived-challenges'] })
+  await flushPromises()
+  expect(rows()).toContain(storyA.name)
+  const alert = wrapper.get('[data-testid="archived-stale-alert"]')
+  expect(alert.attributes('role')).toBe('alert')
+  expect(alert.text()).toContain('Dữ liệu hiển thị có thể chưa cập nhật.')
+
+  load.mockResolvedValue({ challenges: [{ ...archivedA, name: 'Challenge A mới' }] })
+  await alert.get('button').trigger('click')
+  await flushPromises()
+  expect(rows()).toContain('Challenge A mới')
+  expect(wrapper.find('[data-testid="archived-stale-alert"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 test.each([['narrow', true], ['wide', false]] as const)('Story 7.12 AC-5: on a %s screen only an action of the owner may move to the detail heading', async (_label, narrow) => {
   window.matchMedia = () => ({ matches: narrow }) as unknown as MediaQueryList
   const scroll = vi.fn<() => void>()
