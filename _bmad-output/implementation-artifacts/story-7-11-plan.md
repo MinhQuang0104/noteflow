@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:c642a0f5da2acba7806e670bcc6259467fd3b08e977d75879856ca988605c391
 sprint_key: 7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -123,9 +123,7 @@ human_approval:
   approved_commit: "b9eee4f9dbe1c8f5064e92e699e2ed52472dd782"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 7.11 execution plan
