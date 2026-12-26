@@ -33,7 +33,7 @@ slices:
       level: MEDIUM
       flags: []
     scope:
-      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/NoteMoveDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/calendar-month.spec.ts, tests/e2e/today-events.spec.ts, tests/e2e/challenges.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/note-move-delete.spec.ts]
+      paths: [frontend/src/views/NotesView.vue, frontend/src/views/__tests__/notes.spec.ts, frontend/src/views/TodayView.vue, frontend/src/views/__tests__/today.spec.ts, frontend/src/views/CalendarView.vue, frontend/src/views/__tests__/calendar.spec.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts, frontend/src/components/NoteEditor.vue, frontend/src/components/NoteMoveDialog.vue, frontend/src/components/__tests__/NoteMoveDialog.spec.ts, frontend/src/components/EventFormDialog.vue, frontend/src/components/__tests__/EventFormDialog.spec.ts, frontend/src/components/TodayEvents.vue, frontend/src/components/__tests__/TodayEvents.spec.ts, frontend/src/components/CalendarMonthGrid.vue, frontend/src/components/__tests__/CalendarMonthGrid.spec.ts, frontend/src/components/ChallengeWeekHistory.vue, frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts, frontend/src/components/ChallengeProgressSummary.vue, frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts, frontend/src/components/ChallengeJournalEditor.vue, frontend/src/views/__tests__/journal.spec.ts, tests/e2e/responsive.spec.ts, tests/e2e/quick-note.spec.ts, tests/e2e/calendar-month.spec.ts, tests/e2e/today-events.spec.ts, tests/e2e/challenges.spec.ts, tests/e2e/notebooks.spec.ts, tests/e2e/note-move-delete.spec.ts]
     verification_obligations:
       - npm run type-check in frontend
       - npm run lint in frontend
@@ -87,3 +87,10 @@ the code at 1e7027b1; the audit reproduced X3-01 and X3-03. No trial was made.
 
 The heading of the detail gets the focus only after an action of the owner. A link or a
 reload on a phone keeps the page at its top, so that a screen reader starts there.
+
+Plan maintenance 1 (2026-12-26) adds ChallengeWeekHistory.vue, ChallengeProgressSummary.vue,
+ChallengeJournalEditor.vue and their specs, for F-1 and F-2 of the second AI review. AC-1 and
+AC-2 name challenge data, and these panels show it. This replaces the resolution of F-2 in the
+first review, which kept them out. Without data they show an offline text while the query is
+paused, and the journal only when there is no draft record either. After a failed refetch the
+week history and the progress summary keep their data below a message with a retry.
