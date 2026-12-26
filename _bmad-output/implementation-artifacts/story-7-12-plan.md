@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:09ba4956b0107bf7084f948689ec2322137f34d4e5da380840a8afd68b945bdc
 sprint_key: 7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -106,8 +106,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-12/finalization.json
+  receipt_digest: sha256:6f2cec40a61b7415de1e8dd50d72c1f1190b3e6a65f78417ffb30c3bf9652300
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:1a9ca6a76788090548249f1e6a8ce6943e34fa6347a489c951cae1a5f1c17417
+  implementation_commit_set_digest: sha256:08e77afa6590c315f4201f9c734551218929425863fa2a73bb26d6f7781361f5
+  final_scoped_tree_digest: sha256:59077e8efca1677d517b137b19a68412a7c143b328c8c1da794e5b36decde296
+  prepared_from_head: 13e45f36ab651d08bfe28a043db346420025868e
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 

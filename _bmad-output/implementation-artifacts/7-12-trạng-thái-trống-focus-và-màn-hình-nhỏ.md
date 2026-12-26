@@ -1,7 +1,7 @@
 ---
 story_id: "7.12"
 title: Trạng thái trống, focus và màn hình nhỏ
-status: in-progress
+status: review
 ---
 
 # Story 7.12: Trạng thái trống, focus và màn hình nhỏ
@@ -70,3 +70,71 @@ As a chủ tài khoản, I want ứng dụng chỉ nói trống khi thật sự 
 - ux: docs/ux/ux-spec.md#12-responsive-behavior
 - ux: docs/ux/ux-spec.md#132-điều-hướng-bàn-phím-không-phụ-thuộc-shortcut-toàn-cục
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-12/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json (sha256:3542918da320e117c848b6442eb05e3f89d5c34225b557ca1cf6674a594d3c71)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** dữ liệu của một ngày, tháng, cuốn vở hoặc challenge chưa tải xong, tải lỗi hoặc đang mất mạng **When** người dùng mở màn hình đó **Then** client nói đúng trạng thái, cho thử lại khi được, và không nói là trống.
+- Evidenced behavior: **Given** dữ liệu đã hiện và một lần tải lại thất bại **When** client báo lỗi **Then** dữ liệu cũ vẫn còn trên màn hình cùng thông báo.
+- Evidenced behavior: **Given** editor ghi chú mở ra mà người dùng không tạo ghi chú mới **When** editor hiện **Then** focus ở lại chỗ cũ và chữ gõ tiếp không vào ghi chú đó.
+- Evidenced behavior: **Given** điện thoại có nhiều cuốn vở hoặc màn hình thấp **When** người dùng mở dialog chuyển ghi chú hoặc form sự kiện **Then** mọi phần và nút của dialog đều cuộn tới được.
+- Evidenced behavior: **Given** điện thoại đang ở trang Challenge **When** người dùng chọn một challenge hoặc bấm tạo mới **Then** màn hình cuộn tới phần chi tiết và focus vào tiêu đề của nó.
+- Evidenced behavior: **Given** trang Hôm nay chưa có challenge nào **When** người dùng xem danh sách **Then** có nút Tạo challenge mở đúng form tạo.
+
+### File List
+
+- frontend/src/components/CalendarMonthGrid.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/ChallengeProgressSummary.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/NoteMoveDialog.vue
+- frontend/src/components/TodayEvents.vue
+- frontend/src/components/__tests__/CalendarMonthGrid.spec.ts
+- frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/TodayEvents.spec.ts
+- frontend/src/views/CalendarView.vue
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/calendar.spec.ts
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/responsive.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->
