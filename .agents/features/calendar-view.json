@@ -9,8 +9,8 @@
     "tests/e2e/helpers/db-helper.php"
   ],
   "anchor_blobs": {
-    "frontend/src/router/index.ts": "b94bee6ca125040ec8352c91d8b67ccf71b9939f",
-    "frontend/src/router/__tests__/router.spec.ts": "bbe67265964174900d27985f6df0266f3bc27081",
+    "frontend/src/router/index.ts": "17f91e24336ddbe17d911366b957af0b2d4f1fe3",
+    "frontend/src/router/__tests__/router.spec.ts": "bbcecc1c7930461c8a004b2d2bef31730234c483",
     "tests/e2e/helpers/db-helper.php": "f5071c321d1c622f4f6eb0fd8c82ea96bc312bbf"
   }
 }

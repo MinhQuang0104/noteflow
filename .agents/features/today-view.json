@@ -19,6 +19,6 @@
     "frontend/src/views/__tests__/account-time.spec.ts": "c9b185d2dd20c1b6061e52e67693bc47dfdeb2a3",
     "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76"
+    "frontend/src/stores/auth.ts": "1d27354c60ecb33e581af39e06b6f4169aeea247"
   }
 }
