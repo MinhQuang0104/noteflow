@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:09ba4956b0107bf7084f948689ec2322137f34d4e5da380840a8afd68b945bdc
 sprint_key: 7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -131,9 +131,7 @@ human_approval:
   approved_commit: "952a30d59414c10f273b9098d951eacd1f931c22"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 7.12 execution plan
