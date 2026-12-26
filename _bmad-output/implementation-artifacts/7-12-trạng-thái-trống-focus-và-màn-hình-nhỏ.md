@@ -1,7 +1,7 @@
 ---
 story_id: "7.12"
 title: Trạng thái trống, focus và màn hình nhỏ
-status: review
+status: done
 ---
 
 # Story 7.12: Trạng thái trống, focus và màn hình nhỏ
@@ -137,4 +137,5 @@ As a chủ tài khoản, I want ứng dụng chỉ nói trống khi thật sự 
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->

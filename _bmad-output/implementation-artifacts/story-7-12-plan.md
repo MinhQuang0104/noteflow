@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:09ba4956b0107bf7084f948689ec2322137f34d4e5da380840a8afd68b945bdc
 sprint_key: 7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -114,10 +114,24 @@ finalization:
   implementation_commit_set_digest: sha256:08e77afa6590c315f4201f9c734551218929425863fa2a73bb26d6f7781361f5
   final_scoped_tree_digest: sha256:59077e8efca1677d517b137b19a68412a7c143b328c8c1da794e5b36decde296
   prepared_from_head: 13e45f36ab651d08bfe28a043db346420025868e
-human_approval: null
-next_action:
-  kind: complete_story
-  target: story
+human_approval:
+  schema_version: 1
+  story_id: "7.12"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-26T04:03:53.966Z"
+  story_normative_digest: "sha256:58c3841d234c9b06b2d1da32833feb9b3eb96651cb693b121a14df30c3f5ba6f"
+  finalization_receipt_digest: "sha256:6f2cec40a61b7415de1e8dd50d72c1f1190b3e6a65f78417ffb30c3bf9652300"
+  done_gate_summary_digest: "sha256:4e926adc36eb0f77700d0e357b030f91effccda57e4976eb8319c23b9885053e"
+  scope_paths_digest: "sha256:1a9ca6a76788090548249f1e6a8ce6943e34fa6347a489c951cae1a5f1c17417"
+  implementation_commit_set_digest: "sha256:08e77afa6590c315f4201f9c734551218929425863fa2a73bb26d6f7781361f5"
+  final_scope_digest: "sha256:59077e8efca1677d517b137b19a68412a7c143b328c8c1da794e5b36decde296"
+  final_scoped_tree_digest: "sha256:59077e8efca1677d517b137b19a68412a7c143b328c8c1da794e5b36decde296"
+  approved_review_head: "952a30d59414c10f273b9098d951eacd1f931c22"
+  approved_commit: "952a30d59414c10f273b9098d951eacd1f931c22"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 7.12 execution plan
