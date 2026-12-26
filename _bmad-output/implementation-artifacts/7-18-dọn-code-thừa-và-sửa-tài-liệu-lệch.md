@@ -1,7 +1,7 @@
 ---
 story_id: "7.18"
 title: Dọn code thừa và sửa tài liệu lệch
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.18: Dọn code thừa và sửa tài liệu lệch
