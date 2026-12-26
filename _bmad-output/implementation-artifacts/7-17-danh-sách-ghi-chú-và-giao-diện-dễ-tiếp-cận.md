@@ -1,7 +1,7 @@
 ---
 story_id: "7.17"
 title: Danh sách ghi chú và giao diện dễ tiếp cận
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.17: Danh sách ghi chú và giao diện dễ tiếp cận
