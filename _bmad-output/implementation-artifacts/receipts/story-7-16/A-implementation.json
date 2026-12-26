@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "7.16",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "b03e70213cdf56ff2e0e728636f0751887aadb2b",
+  "baseline_commit": "9d76b794c46a61fafb78b463d841ed376534b356",
+  "subject_digest": "sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51",
+  "created_from_head": "b03e70213cdf56ff2e0e728636f0751887aadb2b",
+  "changed_paths_sha256": "sha256:225883293abe61d52c731c23815b96bc8bd1197d46e533d094b01caf26d21495",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree, Windows 11, Node; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree, Windows 11, Node; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent --shard=1/2 --maxWorkers=40%",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; 24 files, 652 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent --shard=2/2 --maxWorkers=40%",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; 23 files, 694 tests passed; both shards together are the full unit suite"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 1,
+      "tool": "playwright",
+      "environment": "Story worktree, Docker Compose, run before the checkpoint and before one last text-only edit in noteDrafts.ts; 223 passed, 1 failed, 30 skipped, 2 did not run; the new lost-answer event test passed on laptop and phone; the failure is cross-device-sync.spec.ts:207, outside the slice scope, which expects the raw text locked_for_import that AC-1 removes"
+    }
+  ]
+}
