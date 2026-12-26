@@ -1361,6 +1361,100 @@ test('an answer that arrives in another session changes nothing and shows no mes
   expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
 })
 
+const DONE_UNKNOWN = 'Chưa xác định được Done đã được ghi hay chưa.'
+
+test.each(['a held fence', 'a refused preflight', 'a 429'] as const)(
+  'Story 7.16: a lost Done followed by %s stays unknown, and the next retry sends the identical command',
+  async (refusal) => {
+    vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+    const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const wrapper = await mountToday()
+    await clickDone(wrapper)
+
+    const sync = useSyncStore()
+    let release = () => {}
+    let reason = 'Đang bận khôi phục.'
+    if (refusal === 'a held fence') release = sync.registerWriteBlocker(() => reason)
+    else if (refusal === 'a refused preflight') vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason })
+    else {
+      reason = 'Quá nhiều yêu cầu'
+      mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+    }
+    // Refused twice: the first refusal must not make the command look like one that was never sent.
+    await clickRetry(wrapper)
+    const text = wrapper.get('[data-testid="challenge-error-status"]').text()
+    expect(text.startsWith(DONE_UNKNOWN)).toBe(true)
+    expect(text).toContain(reason)
+    expect(text).not.toContain('Chưa ghi nhận Done')
+    release()
+
+    vi.mocked(sync.reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Vẫn mất mạng.' })
+    await clickRetry(wrapper)
+    expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(`${DONE_UNKNOWN} Vẫn mất mạng.`)
+
+    mark.mockResolvedValueOnce(doneAck('2026-09-19', 1))
+    await clickRetry(wrapper)
+    expect(mark.mock.calls[mark.mock.calls.length - 1]).toEqual(mark.mock.calls[0])
+    expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+  },
+)
+
+test('Story 7.16: a lost Done stays unknown when the retry finds a new data epoch, and is never sent into it', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementationOnce(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+    return { allowed: true }
+  })
+  await clickRetry(wrapper)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(`${DONE_UNKNOWN} ${EPOCH_CHANGED_MESSAGE}`)
+
+  // Held once more in the new epoch: the earlier try is still the one the owner asks about.
+  const release = useSyncStore().registerWriteBlocker(() => 'Đang tải dữ liệu mới.')
+  await clickRetry(wrapper)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(`${DONE_UNKNOWN} Đang tải dữ liệu mới.`)
+  release()
+  expect(mark).toHaveBeenCalledTimes(1)
+
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 1, 2))
+  await clickRetry(wrapper)
+  expect(mark.mock.calls[1]![2].data_epoch).toBe(2)
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+})
+
+test('Story 7.16: a lost Done whose retry finds a new account day is not reported as not recorded', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  // The account day moved, the row not yet.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementationOnce(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, account_date: '2026-09-20' }
+    return { allowed: true }
+  })
+  await clickRetry(wrapper)
+
+  const text = wrapper.get('[data-testid="challenge-error-status"]').text()
+  expect(text.startsWith(DONE_UNKNOWN)).toBe(true)
+  expect(text).toContain('Đã sang ngày mới')
+  expect(text).not.toContain('chưa được ghi')
+  expect(mark).toHaveBeenCalledTimes(1)
+})
+
+test('Story 7.16: a Done whose only try was refused is not unknown', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  const wrapper = await mountToday()
+  await clickDone(wrapper)
+  await clickRetry(wrapper)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Mất mạng.' })
+  await clickRetry(wrapper)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Chưa ghi nhận Done. Mất mạng.')
+})
+
 test('the "Ghi chú mới" header entry opens the Notes workspace with a new editor in the default notebook', async () => {
   const defaultNotebook: notebooksApi.Notebook = {
     id: 'nb-default-1',

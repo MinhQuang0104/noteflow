@@ -1799,6 +1799,103 @@ test('a failed or stale move keeps the note in its notebook with its draft and s
   view.wrapper.unmount()
 })
 
+test.each([
+  ['a refused preflight', null, 'Không có mạng.'],
+  ['a 429', () => new notesApi.NoteApiError('Too Many Attempts.', 429), 'Quá nhiều yêu cầu'],
+  ['stale_data_epoch', () => new notesApi.NoteApiError('Epoch', 409, { message: 'Epoch', code: 'stale_data_epoch' }), 'Hãy tải lại'],
+] as const)('Story 7.16: a lost move followed by %s is still shown as unknown, and the retry repeats it', async (_label, error, reason) => {
+  const moved: Note = { ...noteA, notebook_id: regularNotebook.id, row_version: 2, membership_version: 2 }
+  const moveSpy = vi.spyOn(notesApi, 'moveNote').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const view = await setupManage()
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  if (error) moveSpy.mockRejectedValueOnce(error())
+  else vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValueOnce({ allowed: false, reason })
+  await view.click('note-move-confirm')
+  const text = view.find('note-move-error').text()
+  expect(text).toContain('Chưa xác định được ghi chú đã được chuyển hay chưa')
+  expect(text).toContain(reason)
+  expect(text).not.toContain('Ghi chú chưa được chuyển')
+
+  moveSpy.mockResolvedValueOnce({ note: moved, account_revision: 2, data_epoch: 1 })
+  await view.click('note-move-confirm')
+  expect(moveSpy.mock.calls[moveSpy.mock.calls.length - 1]).toEqual(moveSpy.mock.calls[0])
+  expect(view.find('note-move-dialog').exists()).toBe(false)
+  view.wrapper.unmount()
+})
+
+const thirdNotebook: Notebook = { ...regularNotebook, id: 'nb-third', name: 'Dự án Beta' }
+
+/** The server holds a third notebook and lists note A wherever `home()` says that it is. */
+async function serveThirdNotebook(home: () => Note) {
+  vi.spyOn(notebooksApi, 'getNotebooks').mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, thirdNotebook] })
+  vi.spyOn(notesApi, 'getNotebookNotes').mockImplementation(async (notebookId) => ({
+    notes: [home(), noteB].filter((item) => item.notebook_id === notebookId),
+  }))
+  await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+  await flushPromises()
+}
+
+test('Story 7.16: a lost move followed by a move to another notebook ends in the chosen notebook', async () => {
+  const third = thirdNotebook
+  const inNotebook = (id: string, version: number): Note =>
+    ({ ...noteA, notebook_id: id, row_version: version, membership_version: version })
+  let home = noteA
+  const applied = (moved: Note) => async () => {
+    home = moved
+    return { note: moved, account_revision: moved.row_version, data_epoch: 1 }
+  }
+  const moveSpy = vi.spyOn(notesApi, 'moveNote')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockImplementationOnce(applied(inNotebook(regularNotebook.id, 2)))
+    .mockImplementationOnce(applied(inNotebook(third.id, 3)))
+  const view = await setupManage()
+  await serveThirdNotebook(() => home)
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+  await view.wrapper.get(`[data-testid="note-move-option-${third.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  expect(moveSpy.mock.calls[1]).toEqual(moveSpy.mock.calls[0])
+  expect(moveSpy.mock.calls[2]![1]).toMatchObject({ notebook_id: third.id, base_membership_version: 2 })
+  expect(useNoteDraftsStore().getDraft(noteA.id)?.notebookId).toBe(third.id)
+  view.wrapper.unmount()
+})
+
+test('Story 7.16: when only the earlier lost move was applied, the dialog names that and not the old notebook', async () => {
+  const third = thirdNotebook
+  const moved: Note = { ...noteA, notebook_id: regularNotebook.id, row_version: 2, membership_version: 2 }
+  let home = noteA
+  vi.spyOn(notesApi, 'moveNote')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockImplementationOnce(async () => {
+      home = moved
+      return { note: moved, account_revision: 2, data_epoch: 1 }
+    })
+    .mockRejectedValueOnce(new notesApi.NoteApiError('Changed', 409, {
+      message: 'Changed', code: 'version_conflict', resource_id: noteA.id, current_version: 3,
+      current_snapshot: { ...moved, row_version: 3, membership_version: 3 },
+    }))
+  const view = await setupManage()
+  await serveThirdNotebook(() => home)
+  await view.openAction('note-menu-move')
+  await view.wrapper.get(`[data-testid="note-move-option-${regularNotebook.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+  await view.wrapper.get(`[data-testid="note-move-option-${third.id}"]`).setValue(true)
+  await view.click('note-move-confirm')
+
+  const text = view.find('note-move-error').text()
+  expect(text).toContain('Lần chuyển trước đã được ghi nhận')
+  expect(text).not.toContain('vẫn ở cuốn vở cũ')
+  // The view follows the note to the notebook the earlier move brought it to.
+  expect(view.wrapper.get('[data-testid="selected-notebook-title"]').text()).toBe('Dự án Alpha')
+  expect(view.title().value).toBe('Ghi chú A')
+  view.wrapper.unmount()
+})
+
 test('a confirmed delete selects the adjacent note and moves the focus there', async () => {
   const deleteSpy = vi.spyOn(notesApi, 'deleteNote').mockResolvedValue({
     deleted_note_id: noteA.id,

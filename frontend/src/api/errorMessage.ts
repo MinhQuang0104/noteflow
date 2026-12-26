@@ -65,6 +65,14 @@ export function settlesEarlierTry(error: unknown): boolean {
   return status === 404 || status === 422
 }
 
+/**
+ * The text for a refusal that says nothing about an earlier try without an answer: first that
+ * its outcome is unknown, then the reason, without the claim of a held write that nothing was saved.
+ */
+export function unknownEarlierTry(unknown: string, reason: string): string {
+  return `${unknown} ${reason.replace(' và chưa được lưu.', '.')}`
+}
+
 /** The Vietnamese text for a failed write, from its status and problem code; the server's own text is never shown. */
 export function apiErrorMessage(error: unknown, texts: ApiErrorTexts = {}): string {
   if (isUnknownOutcome(error)) return texts.unknown ?? UNKNOWN_OUTCOME_MESSAGE

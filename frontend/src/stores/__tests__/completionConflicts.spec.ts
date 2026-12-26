@@ -370,6 +370,23 @@ describe('useCompletionConflictsStore', () => {
     })
   })
 
+  it('Story 7.16: a lost choice stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+    const unknown = 'Chưa xác định được lựa chọn đã được lưu hay chưa.'
+    conflicts.recordConflict('challenge-a', DATE, true, saved('challenge-a', false, 2))
+    mark.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await conflicts.resolve('challenge-a', DATE, true)
+
+    preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+    expect(await conflicts.resolve('challenge-a', DATE, true)).toEqual({ status: 'failed', error: `${unknown} Không có mạng.` })
+    mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+    expect(await conflicts.resolve('challenge-a', DATE, true))
+      .toEqual({ status: 'failed', error: `${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.` })
+
+    mark.mockResolvedValueOnce(mutation(saved('challenge-a', true, 3)))
+    expect((await conflicts.resolve('challenge-a', DATE, true)).status).toBe('applied')
+    expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
+  })
+
   it('sends a new command after a definite rejection', async () => {
     conflicts.recordConflict('challenge-a', DATE, true, saved('challenge-a', false, 2))
     mark.mockRejectedValueOnce(stateProblem('write_fence_active', 423))

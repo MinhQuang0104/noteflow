@@ -318,6 +318,21 @@ describe('useJournalDraftsStore', () => {
       expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('saved')
     })
 
+    it.each([true, false])('Story 7.16: a held save after a lost answer says that the earlier try is unknown (fenced: %s)', async (fenced) => {
+      vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await drafts.save('challenge-a', DATE)
+      vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValueOnce({
+        allowed: false, fenced, reason: 'Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại và chưa được lưu.',
+      })
+      await drafts.save('challenge-a', DATE)
+
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
+        text: 'mine',
+        status: 'blocked',
+        error: { message: 'Chưa xác định được kết quả của lần lưu trước. Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại.' },
+      })
+    })
+
     it.each([419, 429])('a conflict choice refused with %i can be made again with a new command', async (status) => {
       const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
         .mockRejectedValueOnce(versionConflict(snapshot('challenge-a', 'theirs', 5)))

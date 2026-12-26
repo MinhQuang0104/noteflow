@@ -3,12 +3,19 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
 import * as challengesApi from '../api/challenges'
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
+import {
+  apiErrorMessage,
+  fieldErrorMessage,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import type { NotebookListResult } from '../api/notebooks'
 import * as notesApi from '../api/notes'
 import type {
   CreateNoteRequest,
   DeleteNoteRequest,
+  MoveNoteRequest,
   Note,
   NoteDeletionResult,
   NoteListResult,
@@ -165,6 +172,8 @@ export interface NoteCommandFailure {
   readonly message: string
   readonly snapshot?: Note
   readonly outcomeUnknown?: true
+  /** This move was not confirmed, but the earlier one without an answer was: the note is in that notebook now. */
+  readonly earlierMoveApplied?: true
 }
 
 export type NoteMoveOutcome = { readonly ok: true; readonly note: Note } | NoteCommandFailure
@@ -175,6 +184,7 @@ export type NoteDeleteOutcome =
 
 const MOVE_UNKNOWN_MESSAGE = 'Chưa xác định được ghi chú đã được chuyển hay chưa.'
 const DELETE_UNKNOWN_MESSAGE = 'Chưa xác định được ghi chú đã bị xóa hay chưa.'
+const EARLIER_MOVE_MESSAGE = 'Lần chuyển trước đã được ghi nhận nên ghi chú đang ở cuốn vở đã chọn khi đó.'
 
 const CLIENT_ID_PREFIX = 'client:'
 
@@ -261,6 +271,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const deletes = new Map<string, Promise<NoteDeleteOutcome>>()
   /** Deletes whose outcome is unknown, by draft localId: the next delete of the unchanged note sends exactly this request again. */
   const unknownDeletes = new Map<string, Readonly<DeleteNoteRequest>>()
+  /** Moves whose outcome is unknown, by draft localId: the next move or delete of the note first sends exactly this request again. */
+  const unknownMoves = new Map<string, Readonly<MoveNoteRequest>>()
   /**
    * Membership fence for list refetches: rises each time a create or a move is
    * acknowledged, a draft follows its note to another notebook or a note is
@@ -1427,6 +1439,26 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
   }
 
+  /**
+   * The move of this draft whose outcome is unknown, while it can still apply:
+   * a newer acknowledged membership_version, or a draft that was accepted from
+   * another data epoch, ends it.
+   */
+  function openUnknownMove(record: NoteDraftRecord): Readonly<MoveNoteRequest> | undefined {
+    const earlier = unknownMoves.get(record.localId)
+    if (!earlier) return undefined
+    if (earlier.data_epoch === record.dataEpoch &&
+      earlier.base_membership_version === record.acknowledgedNote?.membership_version) return earlier
+    unknownMoves.delete(record.localId)
+    return undefined
+  }
+
+  /** A refusal whose text first says that the outcome of an earlier try is unknown; the note is not called unchanged. */
+  function stillUnknown(unknownMessage: string, refused: NoteCommandFailure): NoteCommandFailure {
+    const reason = refused.message.replace(/ (Ghi chú|Bản nháp) được giữ nguyên\.$/, '')
+    return unknownFailure(refused.reason, unknownEarlierTry(unknownMessage, reason))
+  }
+
   async function performMove(
     record: NoteDraftRecord,
     noteId: string,
@@ -1436,19 +1468,59 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   ): Promise<NoteMoveOutcome> {
     const blocked = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
     if (blocked) return blocked
-    const acknowledged = record.acknowledgedNote
-    if (!acknowledged || acknowledged.id !== noteId || deletes.has(record.localId)) {
+    if (record.acknowledgedNote?.id !== noteId || deletes.has(record.localId)) {
       return failure('unavailable', 'Ghi chú này chưa thể chuyển lúc này.')
     }
 
-    const sourceNotebookId = acknowledged.notebook_id
-    const dataEpoch = account.context!.data_epoch
+    const earlier = openUnknownMove(record)
+    if (!earlier) return sendNewMove(record, noteId, targetNotebookId, ownerIdAtStart, authGenerationAtStart)
+
+    // First the unchanged move without an answer; another notebook chosen since then follows as its own move.
+    const repeated = await sendMove(record, noteId, earlier, ownerIdAtStart, authGenerationAtStart)
+    if (earlier.notebook_id === targetNotebookId) return repeated
+    if (!repeated.ok) {
+      // The first target is gone or was refused, so that move never happened: only the new choice counts.
+      const settled = !repeated.outcomeUnknown && (repeated.reason === 'not_found' || repeated.reason === 'invalid')
+      return settled && !unknownMoves.has(record.localId)
+        ? sendNewMove(record, noteId, targetNotebookId, ownerIdAtStart, authGenerationAtStart)
+        : repeated
+    }
+    // Another device may have moved the note there already.
+    if (record.acknowledgedNote.notebook_id === targetNotebookId) return { ok: true, note: record.acknowledgedNote }
+
+    const next = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart) ??
+      await sendNewMove(record, noteId, targetNotebookId, ownerIdAtStart, authGenerationAtStart)
+    return next.ok ? next : { ...next, message: `${EARLIER_MOVE_MESSAGE} ${next.message}`, earlierMoveApplied: true }
+  }
+
+  /** Sends a move with the versions acknowledged last. */
+  function sendNewMove(
+    record: NoteDraftRecord,
+    noteId: string,
+    targetNotebookId: string,
+    ownerIdAtStart: number,
+    authGenerationAtStart: number,
+  ): Promise<NoteMoveOutcome> {
     const request = Object.freeze({
       command_id: challengesApi.generateCommandId(),
-      data_epoch: dataEpoch,
-      base_membership_version: acknowledged.membership_version,
+      data_epoch: account.context!.data_epoch,
+      base_membership_version: record.acknowledgedNote!.membership_version,
       notebook_id: targetNotebookId,
     })
+    return sendMove(record, noteId, request, ownerIdAtStart, authGenerationAtStart)
+  }
+
+  /** Sends one move request; it is kept while its outcome is unknown. */
+  async function sendMove(
+    record: NoteDraftRecord,
+    noteId: string,
+    request: Readonly<MoveNoteRequest>,
+    ownerIdAtStart: number,
+    authGenerationAtStart: number,
+  ): Promise<NoteMoveOutcome> {
+    const sourceNotebookId = record.acknowledgedNote!.notebook_id
+    const targetNotebookId = request.notebook_id
+    const dataEpoch = request.data_epoch
 
     let result: NoteMutationResult
     try {
@@ -1459,6 +1531,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
           ? unknownFailure('stale_context', `${MOVE_UNKNOWN_MESSAGE} Phiên hoặc chu kỳ dữ liệu đã đổi trong lúc chờ kết quả.`)
           : failure('stale_context', 'Phiên hoặc chu kỳ dữ liệu đã đổi. Ghi chú được giữ nguyên.')
       }
+      if (isUnknownOutcome(error)) unknownMoves.set(record.localId, request)
+      else if (settlesEarlierTry(error)) unknownMoves.delete(record.localId)
       return commandFailure(
         error,
         noteId,
@@ -1471,6 +1545,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return unknownFailure('stale_context', `${MOVE_UNKNOWN_MESSAGE} Phiên hoặc chu kỳ dữ liệu đã đổi trong lúc chờ kết quả.`)
     }
     if (result.note.id !== noteId || result.note.notebook_id !== targetNotebookId) {
+      unknownMoves.set(record.localId, request)
       return unknownFailure('unknown', `${MOVE_UNKNOWN_MESSAGE} Phản hồi không khớp với ghi chú.`)
     }
 
@@ -1479,6 +1554,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return unknownFailure('stale_context', `${MOVE_UNKNOWN_MESSAGE} Phiên hoặc chu kỳ dữ liệu đã đổi trong lúc chờ kết quả.`)
     }
 
+    unknownMoves.delete(record.localId)
     applyMoveAcknowledgement(record, sourceNotebookId, result.note, result.note.membership_version > request.base_membership_version)
     return { ok: true, note: result.note }
   }
@@ -1487,7 +1563,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
    * Moves a saved note to another notebook of the owner as its own command,
    * beside any content save of the same note. The draft keeps its note ID and
    * text. Resolves with success only after the server acknowledged the move;
-   * every failure keeps the note in its notebook and keeps the draft.
+   * every failure keeps the note in its notebook and keeps the draft. A move
+   * without an answer keeps its exact request: the next move of the note
+   * repeats it first, and a refusal that does not settle it leaves it unknown.
    */
   function moveNote(draftId: string, targetNotebookId: string): Promise<NoteMoveOutcome> {
     const record = getDraft(draftId)
@@ -1500,7 +1578,14 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return Promise.resolve(failure('unavailable', 'Ghi chú đang được chuyển hoặc xóa.'))
     }
 
+    const wasUnknown = openUnknownMove(record) !== undefined
     const operation = performMove(record, record.noteId, targetNotebookId, record.ownerId, auth.generation)
+      .then((outcome) => {
+        if (outcome.ok || outcome.outcomeUnknown || outcome.earlierMoveApplied) return outcome
+        // A restore during the retry drops the draft with its record, but settles nothing.
+        const open = unknownMoves.has(record.localId) || (wasUnknown && !isLive(record))
+        return open ? stillUnknown(MOVE_UNKNOWN_MESSAGE, outcome) : outcome
+      })
       .finally(() => {
         if (moves.get(record.localId) === operation) moves.delete(record.localId)
       })
@@ -1523,6 +1608,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     heldByFence.delete(record.localId)
     reconciledDrafts.delete(record.localId)
     unknownDeletes.delete(record.localId)
+    unknownMoves.delete(record.localId)
   }
 
   /** The server no longer has a note this device asked to delete: it leaves the view like an acknowledged delete. */
@@ -1588,6 +1674,19 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
 
     const blocked = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
     if (blocked) return blocked
+
+    // A move without an answer may have raised the membership_version: it is repeated first, unchanged.
+    const lostMove = openUnknownMove(record)
+    if (lostMove) {
+      const repeated = await sendMove(record, noteId, lostMove, ownerIdAtStart, authGenerationAtStart)
+      if (!repeated.ok && (repeated.outcomeUnknown || unknownMoves.has(record.localId))) {
+        // Only the move is unknown: the delete itself was not sent.
+        return failure(repeated.reason, repeated.outcomeUnknown ? repeated.message : stillUnknown(MOVE_UNKNOWN_MESSAGE, repeated).message)
+      }
+      const heldNow = await commandPreflight(record, ownerIdAtStart, authGenerationAtStart)
+      if (heldNow) return heldNow
+    }
+
     const acknowledged = record.acknowledgedNote
     if (!acknowledged || acknowledged.id !== noteId) {
       return failure('unavailable', 'Ghi chú này chưa thể xóa lúc này.')
@@ -1645,13 +1744,15 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   }
 
   /** A refusal of the repeat says nothing about an earlier delete without an answer, unless it shows the note still there. */
-  function afterUnknownDelete(record: NoteDraftRecord, outcome: NoteDeleteOutcome): NoteDeleteOutcome {
-    if (outcome.ok || outcome.outcomeUnknown || !unknownDeletes.has(record.localId)) return outcome
+  function afterUnknownDelete(record: NoteDraftRecord, outcome: NoteDeleteOutcome, wasUnknown: boolean): NoteDeleteOutcome {
+    if (outcome.ok || outcome.outcomeUnknown) return outcome
+    // A restore during the retry drops the draft with its record, but settles nothing.
+    if (!unknownDeletes.has(record.localId) && !(wasUnknown && !isLive(record))) return outcome
     if (outcome.reason === 'conflict') {
       unknownDeletes.delete(record.localId)
       return outcome
     }
-    return unknownFailure(outcome.reason, `${DELETE_UNKNOWN_MESSAGE} ${outcome.message.replace(/ (Ghi chú|Bản nháp) được giữ nguyên\.$/, '')}`)
+    return stillUnknown(DELETE_UNKNOWN_MESSAGE, outcome)
   }
 
   /**
@@ -1673,8 +1774,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     const running = deletes.get(record.localId)
     if (running) return running
 
+    const wasUnknown = unknownDeletes.has(record.localId)
     const operation = performDelete(record, record.noteId, record.ownerId, auth.generation)
-      .then((outcome) => afterUnknownDelete(record, outcome))
+      .then((outcome) => afterUnknownDelete(record, outcome, wasUnknown))
       .finally(() => {
         if (deletes.get(record.localId) === operation) deletes.delete(record.localId)
         if (!isLive(record)) return
@@ -1937,6 +2039,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     membershipStamps.clear()
     unknownOutcomes.clear()
     unknownDeletes.clear()
+    unknownMoves.clear()
   }
 
   /** True when the current owner has a dirty, saving, failed, conflicting, blocked, quarantined or remote-deleted note draft. */

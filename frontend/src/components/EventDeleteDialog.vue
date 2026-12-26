@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { apiErrorMessage, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import {
   deleteEvent,
   generateCommandId,
@@ -56,7 +56,7 @@ function cancel(): void {
 /** Why nothing was deleted now; an earlier try without an answer may have deleted the event all the same. */
 function notDeleted(reason: string): string {
   return unknownDelete
-    ? `Chưa xác định được sự kiện đã bị xóa hay chưa. ${reason}`
+    ? unknownEarlierTry('Chưa xác định được sự kiện đã bị xóa hay chưa.', reason)
     : `Sự kiện chưa bị xóa và được giữ nguyên. ${reason}`
 }
 

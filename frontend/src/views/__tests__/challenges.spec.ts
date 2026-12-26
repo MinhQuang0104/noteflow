@@ -1911,6 +1911,121 @@ test.each([
   wrapper.unmount()
 })
 
+const CREATE_UNKNOWN = 'Chưa xác định được challenge đã được tạo hay chưa.'
+const EDIT_UNKNOWN = 'Chưa xác định được thay đổi đã được lưu hay chưa.'
+
+/** Opens the create form of a new challenge and submits it once. */
+async function submitNewChallenge() {
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  await submit()
+  return { wrapper, submit }
+}
+
+function restoreDuringPreflight() {
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementationOnce(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+    return { allowed: true }
+  })
+}
+
+test('Story 7.16: a lost create stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const { wrapper, submit } = await submitNewChallenge()
+
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Không có mạng.`)
+
+  create.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Quá nhiều yêu cầu.`)
+
+  // A refusal that settles the earlier try ends it.
+  create.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Validation failed', 422))
+  await submit()
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a lost create stays unknown when the retry finds a new data epoch, and is not sent into it', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper, submit } = await submitNewChallenge()
+
+  restoreDuringPreflight()
+  await submit()
+  expect(wrapper.text()).toContain(CREATE_UNKNOWN)
+  expect(wrapper.text()).not.toContain('Challenge chưa được tạo')
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Dữ liệu máy chủ đã chuyển chu kỳ mới`)
+  expect(create).toHaveBeenCalledTimes(1)
+
+  // A form that is started again knows nothing of the earlier create.
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain('Không có mạng.')
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a first create refused by an epoch change keeps its text', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge')
+  restoreDuringPreflight()
+  const { wrapper } = await submitNewChallenge()
+  expect(wrapper.text()).toContain('Challenge chưa được tạo. ')
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  expect(create).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('Story 7.16: a lost metadata edit stays unknown through a refused preflight, a 429 and an epoch change', async () => {
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  await submit()
+
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain(`${EDIT_UNKNOWN} Không có mạng.`)
+  update.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).toContain(`${EDIT_UNKNOWN} Quá nhiều yêu cầu.`)
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+
+  // Another content is another command: its refusal is no unknown outcome.
+  await wrapper.get('#edit-name').setValue('A tên khác')
+  update.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).not.toContain(EDIT_UNKNOWN)
+
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  restoreDuringPreflight()
+  await submit()
+  expect(wrapper.text()).toContain(EDIT_UNKNOWN)
+  expect(update).toHaveBeenCalledTimes(3)
+  wrapper.unmount()
+})
+
 test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
   const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
   await wrapper.get('#archive-challenge-btn').trigger('click')

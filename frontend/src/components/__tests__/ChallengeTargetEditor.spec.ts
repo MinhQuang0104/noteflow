@@ -240,6 +240,31 @@ test('sends nothing when the write preflight refuses', async () => {
   expect(mounted.get('#challenge-target-error').text()).toBe('Không thể kết nối mạng.')
 })
 
+test('Story 7.16: a lost target change stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+  const unknown = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
+  const set = vi.spyOn(challengesApi, 'setPendingTarget').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const mounted = await mountEditor()
+  await submitTarget(mounted, '5')
+
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submitTarget(mounted, '5')
+  expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Không có mạng.`)
+
+  set.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submitTarget(mounted, '5')
+  expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.`)
+
+  // Another target is another command, whose only try is refused.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submitTarget(mounted, '4')
+  expect(mounted.get('#challenge-target-error').text()).toBe('Không có mạng.')
+
+  set.mockImplementationOnce(async () => ack(5, 2))
+  await submitTarget(mounted, '5')
+  expect(set.mock.calls[2]).toEqual(set.mock.calls[0])
+  expect(mounted.find('#challenge-target-error').exists()).toBe(false)
+})
+
 type Send = (targetDays: number | null) => Promise<'applied' | 'not-applied' | 'gone'>
 
 test('Story 7.9: a send refused because the editor is gone tells the caller and sends nothing', async () => {

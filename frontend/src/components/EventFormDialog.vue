@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import {
   createEvent,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -176,7 +176,7 @@ const EDITS_NOT_SAVED = 'Lần lưu trước đã được ghi nhận, nhưng ph
 /** Why the form is not saved now; an earlier try without an answer may have been saved all the same. */
 function notSaved(reason: string): string {
   return unknownSave
-    ? `Chưa xác định được sự kiện đã được lưu hay chưa. ${reason}`
+    ? unknownEarlierTry('Chưa xác định được sự kiện đã được lưu hay chưa.', reason)
     : `Chưa lưu được sự kiện. ${reason}`
 }
 

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import {
   createNotebook,
   deleteNotebook,
@@ -657,9 +657,11 @@ async function handleMoveNote(targetNotebookId: string) {
   try {
     const outcome = await drafts.moveNote(key, targetNotebookId)
     if (!outcome.ok) {
-      noteDialogError.value = outcome.reason === 'conflict'
+      // An unknown move, or one applied before a refused second move, explains itself.
+      if (outcome.outcomeUnknown || outcome.earlierMoveApplied) noteDialogError.value = outcome.message
+      else noteDialogError.value = outcome.reason === 'conflict'
         ? 'Ghi chú đã thay đổi ở nơi khác nên chưa được chuyển. Ghi chú và bản nháp vẫn ở cuốn vở cũ.'
-        : outcome.outcomeUnknown ? outcome.message : `Ghi chú chưa được chuyển. ${outcome.message}`
+        : `Ghi chú chưa được chuyển. ${outcome.message}`
       return
     }
     closeNoteDialog()
@@ -1005,7 +1007,7 @@ async function handleCreateSubmit() {
     const earlier = unknownCreateHere ?? unknownCreates.get(trimmed)
     if (held) {
       // Nothing is sent now, but an earlier try without an answer may have created the notebook.
-      createError.value = earlier && earlier.data_epoch === (createEpoch ?? 1) ? `${CREATE_UNKNOWN_MESSAGE} ${held}` : held
+      createError.value = earlier && earlier.data_epoch === (createEpoch ?? 1) ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, held) : held
       return
     }
     const authGeneration = auth.generation

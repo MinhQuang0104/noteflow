@@ -1168,6 +1168,38 @@ test('a retry of an unknown outcome keeps its ID and base version, also when the
   expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
 })
 
+test('Story 7.16: a lost day change stays unknown through a refused preflight, a held fence and a 429', async () => {
+  const unknown = 'Chưa xác định được ngày này đã được ghi hay chưa.'
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite')
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Không có mạng.`)
+
+  // Pressing Done again instead of the retry changes nothing about the earlier try.
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await press(w, '#history-action-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Không có mạng.`)
+
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text().startsWith(unknown)).toBe(true)
+  release()
+  await flushPromises()
+
+  mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.`)
+  mark.mockImplementationOnce(async (_id, date, req) => stored(ack(date, req.is_done, 1)))
+  await press(w, '#history-retry-btn')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+  expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
+})
+
 test('the not-applied text and an error disappear once the saved state is the intended one', async () => {
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(dayConflict('2026-09-17', 2))
   const w = await mountHistory()

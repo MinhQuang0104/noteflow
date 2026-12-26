@@ -7,7 +7,7 @@ import {
   generateCommandId,
   type ChallengeMutationResult,
 } from '../api/challenges'
-import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
@@ -141,7 +141,7 @@ function handleNativeClose(): void {
 /** Why nothing was archived now; an earlier try without an answer may have archived the challenge all the same. */
 function notArchived(reason: string): string {
   return hasUnknownOutcome()
-    ? `Chưa xác định được challenge đã được lưu trữ hay chưa. ${reason}`
+    ? unknownEarlierTry('Chưa xác định được challenge đã được lưu trữ hay chưa.', reason)
     : `Challenge chưa được lưu trữ. ${reason}`
 }
 
