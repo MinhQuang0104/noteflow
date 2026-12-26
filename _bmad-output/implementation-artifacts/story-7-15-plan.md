@@ -25,7 +25,7 @@ risk:
   flags: [security, public_contract, time_invariant]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8]
     depends_on: []
     executor: lead
@@ -57,11 +57,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-implementation.json
         digest: sha256:b24fb7f6e681acefb5c446dc10020cbb4ee4f494cc6cfd0b7a637f852b9d1b92
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json
+        digest: sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-review.json
+        digest: sha256:ca134fce8b532f5908c35359220d0ea68dce373d4920cc233d373afb34988c8d
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 48 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 2493fbea67fb51cc7cb96626bc4a839c5246236f
+      risk_context_digest: sha256:9104e81fcac5a5b1506a0f6becebd241b61a436cefdeb8f110385e15e1e18fc1
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: finalize_story
+  target: story
 ---
 
 # Story 7.15 execution plan
