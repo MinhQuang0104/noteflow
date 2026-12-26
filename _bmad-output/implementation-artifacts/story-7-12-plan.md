@@ -25,7 +25,7 @@ risk:
   flags: []
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8, T-9]
     depends_on: []
     executor: lead
@@ -54,27 +54,29 @@ slices:
           implementation:
             path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation.json
             digest: sha256:ff35ebbf1ca2c23c9519cbe1b404565514e022463a9dcefb9227d90c0f87eb6c
+      - attempt_id: 2
+        status: checkpointed
+        baseline_commit: 71d74258a5ef7fc6e7d46f476de79839dbdc29b4
+        checkpoint_commit: 3624b782560c2fd1f681600ce06a4b78e699772f
+        subject_digest: sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760
+        changed_paths_sha256: sha256:f5a7b02104b8a4db920eeec3bac9c2164a979647b2bbeec8976954484c9f4f99
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation-attempt-2.json
+            digest: sha256:d50f9fefceeb2351c6f021ff603d8c328e28a04fc1727a997b4be370804d96da
     current_attempt:
-      attempt_id: 2
+      attempt_id: 3
       receipt_refs:
         implementation:
-          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation-attempt-2.json
+          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation-attempt-3.json
         verification:
-          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-2.json
+          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-verification-attempt-3.json
         review:
-          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-review-attempt-2.json
-    baseline_commit: 71d74258a5ef7fc6e7d46f476de79839dbdc29b4
-    checkpoint_commit: 3624b782560c2fd1f681600ce06a4b78e699772f
-    subject_digest: sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760
-    changed_paths_sha256: sha256:f5a7b02104b8a4db920eeec3bac9c2164a979647b2bbeec8976954484c9f4f99
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-implementation-attempt-2.json
-        digest: sha256:d50f9fefceeb2351c6f021ff603d8c328e28a04fc1727a997b4be370804d96da
+          path: _bmad-output/implementation-artifacts/receipts/story-7-12/A-review-attempt-3.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
