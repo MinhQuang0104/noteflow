@@ -1,7 +1,7 @@
 ---
 story_id: "7.16"
 title: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.16: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
