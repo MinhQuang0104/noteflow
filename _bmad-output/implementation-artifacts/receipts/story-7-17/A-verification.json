@@ -1,0 +1,1589 @@
+{
+  "schema_version": 1,
+  "story_id": "7.17",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "baseline_commit": "ece403d0dea2f43094137b661878562a19eee719",
+  "subject_digest": "sha256:13597fa472d080a54f6b0e3408d13a1d389ca7683208c96083adf0aa2ee616c1",
+  "created_from_head": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-17 worktree, Windows 11 host, Node, vitest jsdom\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-17 worktree, Windows 11 host, Node, vitest jsdom\"}"
+    },
+    {
+      "command": "check:unit-shard-1",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-17 worktree, Windows 11 host, Node, vitest jsdom\"}"
+    },
+    {
+      "command": "check:unit-shard-2",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-17 worktree, Windows 11 host, Node, vitest jsdom\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/tests/Unit/NoteLabelTest.php",
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/CalendarMonthGrid.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/challenge-archive.spec.ts",
+      "tests/e2e/notebooks.spec.ts",
+      "tests/e2e/responsive.spec.ts",
+      "tests/e2e/routing.spec.ts"
+    ],
+    "matchedPaths": [
+      "backend/tests/Unit/NoteLabelTest.php",
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/challenge-archive.spec.ts",
+      "tests/e2e/notebooks.spec.ts"
+    ],
+    "coveredPaths": [
+      "backend/tests/Unit/NoteLabelTest.php",
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/ChallengeWeekHistory.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/TodayView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/challenge-archive.spec.ts",
+      "tests/e2e/notebooks.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "frontend/src/components/CalendarMonthGrid.vue"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/index.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/index.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/index.ts",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:c7ee061d87834d6da6cc3ace3a07b2f067c3d5cf84707f4cfe32350e934eb95d"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:b6c6c84766a59d0b98bf9dcc608c41307c879f11a38913470970eef56a5d9b6d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/ChallengesView.vue"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/ChallengesView.vue"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/views/ChallengesView.vue"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:925f8ca9b7a2ff0a92d1797a65ebc641457d223eb83fa84c4104105820fb8baa"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:b580cfaf0b909d4b4335a9efc63ec75238b8f7af3a2e84ec9b4b3aa49ebcbb10"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:2036394193953002665599f58983b4852840973b9e26f9b456b020046ee3a900"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "today-view",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/TodayView.vue"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/TodayView.vue"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/views/TodayView.vue"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:d4a1746cfd6ef954f59d523700c74ccaac62e37bd0f7c99a9616050dec07fb84"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:deb63a1df575dd278287799326b1b3bb8083910330a478ac96a8c39bf0843887"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/notebooks.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/notebooks.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/AppShell.vue",
+            "frontend/src/components/NoteEditor.vue",
+            "frontend/src/components/__tests__/AppShell.spec.ts",
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts",
+            "frontend/src/views/NotesView.vue",
+            "frontend/src/views/__tests__/notes.spec.ts",
+            "tests/e2e/notebooks.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:99df0147aadc276fd8a61161c9f2ed2e80a0de975d762e71fd7504d419474a25"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:916e3ad27d2c464d6767649f7b0bc25050fb32f45b36832dd8ac4b4c0139d740"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:f0a0b8428a1945e6452bedb2a27d223af1857daa26ad1085d933fcbd62dcdd02"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php"
+        ],
+        "coveredPaths": [
+          "backend/tests/Unit/NoteLabelTest.php"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/tests/Unit/NoteLabelTest.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a4352e65840eb8e11f407d2296903d5c7eb69ef2ed21e362015be0cb8e3c6a6e"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-bafd74de26eb-backend-test-1  Healthy",
+            "evidence_ref": "sha256:92c85229e3fb4c3f0d0b32d78bb70eaf2a50bacbbc85e313b5820f6eea691f0b"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:89aca5d48ab8b62165e33b48879959ca7d9d4945643e9dd61004aa0adcae1f90"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/components/ChallengeWeekHistory.vue",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts",
+            "tests/e2e/challenge-archive.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:6a3a78c38ddc798a973861f3783f5177b037fa7e137c29348f0b6698e374b392"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:916e3ad27d2c464d6767649f7b0bc25050fb32f45b36832dd8ac4b4c0139d740"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  8 passed (8)",
+            "evidence_ref": "sha256:c6796db68826bbed0c6a3bfe8bdd7fac55c3be0e6fdab9b6ba006281ba2cf921"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+            "frontend/src/stores/noteDrafts.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:aa3c6446406e0a2ba550f6a217d3e257742df1deb6245669ce69122dcece3b17"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:916e3ad27d2c464d6767649f7b0bc25050fb32f45b36832dd8ac4b4c0139d740"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "calendar-view",
+        "changedPaths": [
+          "backend/tests/Unit/NoteLabelTest.php",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/challenge-archive.spec.ts",
+          "tests/e2e/notebooks.spec.ts",
+          "tests/e2e/responsive.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/CalendarMonthGrid.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/ChallengeWeekHistory.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/TodayView.vue"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:6dd98990cebd46637b6c5c4750c0d94518d2cb819ca2d0e77cf38d3cf57c90d0"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:916e3ad27d2c464d6767649f7b0bc25050fb32f45b36832dd8ac4b4c0139d740"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  5 passed (5)",
+            "evidence_ref": "sha256:5ce5552d78942f2b950993e93c9cbe05bab442182ed1a1ebdd3da1dc3fa691d0"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:c7ee061d87834d6da6cc3ace3a07b2f067c3d5cf84707f4cfe32350e934eb95d",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:a2ea4980e2ba8bae59bbaaff18582c9ea9e3458a19073899116d57bb5e4ac08b",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "today-view",
+          "notes-view",
+          "challenge-history-view",
+          "note-drafts",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:b6c6c84766a59d0b98bf9dcc608c41307c879f11a38913470970eef56a5d9b6d",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:925f8ca9b7a2ff0a92d1797a65ebc641457d223eb83fa84c4104105820fb8baa",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:b580cfaf0b909d4b4335a9efc63ec75238b8f7af3a2e84ec9b4b3aa49ebcbb10",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:2036394193953002665599f58983b4852840973b9e26f9b456b020046ee3a900",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:d4a1746cfd6ef954f59d523700c74ccaac62e37bd0f7c99a9616050dec07fb84",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:deb63a1df575dd278287799326b1b3bb8083910330a478ac96a8c39bf0843887",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:99df0147aadc276fd8a61161c9f2ed2e80a0de975d762e71fd7504d419474a25",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:916e3ad27d2c464d6767649f7b0bc25050fb32f45b36832dd8ac4b4c0139d740",
+        "recipe_refs": [
+          "notes-view",
+          "challenge-history-view",
+          "note-drafts",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:f0a0b8428a1945e6452bedb2a27d223af1857daa26ad1085d933fcbd62dcdd02",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a4352e65840eb8e11f407d2296903d5c7eb69ef2ed21e362015be0cb8e3c6a6e",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-bafd74de26eb-backend-test-1  Healthy",
+        "evidence_ref": "sha256:92c85229e3fb4c3f0d0b32d78bb70eaf2a50bacbbc85e313b5820f6eea691f0b",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:89aca5d48ab8b62165e33b48879959ca7d9d4945643e9dd61004aa0adcae1f90",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:6a3a78c38ddc798a973861f3783f5177b037fa7e137c29348f0b6698e374b392",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  8 passed (8)",
+        "evidence_ref": "sha256:c6796db68826bbed0c6a3bfe8bdd7fac55c3be0e6fdab9b6ba006281ba2cf921",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:aa3c6446406e0a2ba550f6a217d3e257742df1deb6245669ce69122dcece3b17",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:6dd98990cebd46637b6c5c4750c0d94518d2cb819ca2d0e77cf38d3cf57c90d0",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  5 passed (5)",
+        "evidence_ref": "sha256:5ce5552d78942f2b950993e93c9cbe05bab442182ed1a1ebdd3da1dc3fa691d0",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11151,
+      "command_digest": "sha256:e148969dc67264dab788793942878a98a53b5be0a75ea17ed650790c7e83ec61",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:27.618Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e51264feb16e8c6b7d6ab250c7af63c449a8930720f8f1a7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-e51264feb16e8c6b7d6ab250c7af63c449a8930720f8f1a7.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/tests/Unit/NoteLabelTest.php",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts",
+        "tests/e2e/notebooks.spec.ts",
+        "tests/e2e/responsive.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3906,
+      "command_digest": "sha256:0db44357baf71d57381c0a50c5ce0fc4745541fcfc2ad7c8d3c75667a4ec3257",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:39.088Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e2879fd562a0ca14b4558c3d464c8a7d51217220d3d3c860",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-e2879fd562a0ca14b4558c3d464c8a7d51217220d3d3c860.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/tests/Unit/NoteLabelTest.php",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts",
+        "tests/e2e/notebooks.spec.ts",
+        "tests/e2e/responsive.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-shard-1",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 19893,
+      "command_digest": "sha256:b63360beb6884c74e6e68085656da989597cdb9e3a8fe21584cf23bccf4f7e84",
+      "output_digest": "sha256:a8dfbe1f38aed80bb4041b14eb965c65b72d1bdfb3987bb74bf4afcf7f4203ab",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --shard=1/2\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-17/frontend\n\n\n Test Files  24 passed (24)\n      Tests  666 passed (666)\n   Start at  23:13:44\n   Duration  18.82s (environment 70%, tests 16%, import 8%, transform 6%)\n\nEnvironment  jsdom was created 24 times · 36.30s total, 70% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3d54a68968827ef4be4a28b69ac39bbe110f312c8f1bc83c8f85840ee4629094"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:43.313Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-48cbc71b66a7156cbb01a240792f2e998d130c0e6c5185b5",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-48cbc71b66a7156cbb01a240792f2e998d130c0e6c5185b5.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/tests/Unit/NoteLabelTest.php",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts",
+        "tests/e2e/notebooks.spec.ts",
+        "tests/e2e/responsive.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-shard-2",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 20746,
+      "command_digest": "sha256:1b1c6d720ae1d74cab8f177a7c13665dae77a79485b37df9a699732ce70ed70a",
+      "output_digest": "sha256:98135602830b68727cc9c92769b7630a3323b2bc350979335f647af98dc1ff32",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --shard=2/2\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-17/frontend\n\n\n Test Files  23 passed (23)\n      Tests  785 passed (785)\n   Start at  23:14:04\n   Duration  19.61s (environment 65%, tests 22%, import 7%, transform 5%)\n\nEnvironment  jsdom was created 23 times · 34.64s total, 65% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:79102e46317002e727cfab46fb67eb27756bbfaaac4668c06ac77aa94f3550e2"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:14:03.552Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-067cd521c905e053b567c4c477f9f5a24f928fe292139cf1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-067cd521c905e053b567c4c477f9f5a24f928fe292139cf1.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/tests/Unit/NoteLabelTest.php",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/challenge-archive.spec.ts",
+        "tests/e2e/notebooks.spec.ts",
+        "tests/e2e/responsive.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11151,
+      "command_digest": "sha256:e148969dc67264dab788793942878a98a53b5be0a75ea17ed650790c7e83ec61",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:27.618Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e51264feb16e8c6b7d6ab250c7af63c449a8930720f8f1a7",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-e51264feb16e8c6b7d6ab250c7af63c449a8930720f8f1a7.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3906,
+      "command_digest": "sha256:0db44357baf71d57381c0a50c5ce0fc4745541fcfc2ad7c8d3c75667a4ec3257",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:39.088Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e2879fd562a0ca14b4558c3d464c8a7d51217220d3d3c860",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-e2879fd562a0ca14b4558c3d464c8a7d51217220d3d3c860.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-shard-1",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 19893,
+      "command_digest": "sha256:b63360beb6884c74e6e68085656da989597cdb9e3a8fe21584cf23bccf4f7e84",
+      "output_digest": "sha256:a8dfbe1f38aed80bb4041b14eb965c65b72d1bdfb3987bb74bf4afcf7f4203ab",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --shard=1/2\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-17/frontend\n\n\n Test Files  24 passed (24)\n      Tests  666 passed (666)\n   Start at  23:13:44\n   Duration  18.82s (environment 70%, tests 16%, import 8%, transform 6%)\n\nEnvironment  jsdom was created 24 times · 36.30s total, 70% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3d54a68968827ef4be4a28b69ac39bbe110f312c8f1bc83c8f85840ee4629094"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:13:43.313Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-48cbc71b66a7156cbb01a240792f2e998d130c0e6c5185b5",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-48cbc71b66a7156cbb01a240792f2e998d130c0e6c5185b5.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-shard-2",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 20746,
+      "command_digest": "sha256:1b1c6d720ae1d74cab8f177a7c13665dae77a79485b37df9a699732ce70ed70a",
+      "output_digest": "sha256:98135602830b68727cc9c92769b7630a3323b2bc350979335f647af98dc1ff32",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --shard=2/2\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-17/frontend\n\n\n Test Files  23 passed (23)\n      Tests  785 passed (785)\n   Start at  23:14:04\n   Duration  19.61s (environment 65%, tests 22%, import 7%, transform 5%)\n\nEnvironment  jsdom was created 23 times · 34.64s total, 65% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "a2c8a5640b2dcd8953e78806612ff0505a354695"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-17 worktree, Windows 11 host, Node, vitest jsdom"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-17-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:79102e46317002e727cfab46fb67eb27756bbfaaac4668c06ac77aa94f3550e2"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T16:14:03.552Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-067cd521c905e053b567c4c477f9f5a24f928fe292139cf1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-17\\.agent-state\\v4-observations\\events\\hook-check_finished-067cd521c905e053b567c4c477f9f5a24f928fe292139cf1.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4",
+      "T-5",
+      "T-6",
+      "T-7"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4",
+      "AC-5",
+      "AC-6"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit-shard-1",
+      "unit-shard-2"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:44e5eb3c864a195bac4367f96d60c30c51c13e0412e82325fd41627338dd5223"
+}
