@@ -94,8 +94,8 @@ function weekQueryKey(challengeId: string, start: string) {
 
 const {
   data: weekData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: computed(() => weekQueryKey(props.challengeId, weekStart.value)),
@@ -596,11 +596,7 @@ async function retryLoad(): Promise<void> {
       </div>
     </div>
 
-    <p v-if="isLoading && !weekData" id="week-history-loading" class="mt-4 text-sm text-slate-500" role="status">
-      Đang tải lịch sử tuần…
-    </p>
-
-    <div v-else-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
+    <div v-if="isError && !weekData" id="week-history-error" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
       <p>Không thể tải lịch sử tuần.</p>
       <button
         id="week-history-load-retry"
@@ -612,7 +608,26 @@ async function retryLoad(): Promise<void> {
       </button>
     </div>
 
-    <template v-else-if="weekData">
+    <p v-else-if="!weekData && isPaused" class="mt-4 text-sm text-slate-500" role="status" data-testid="week-history-offline">
+      Đang mất mạng. Lịch sử tuần sẽ được tải khi có mạng lại.
+    </p>
+
+    <p v-else-if="!weekData" id="week-history-loading" class="mt-4 text-sm text-slate-500" role="status">
+      Đang tải lịch sử tuần…
+    </p>
+
+    <template v-else>
+      <div v-if="isError" class="mt-4 space-y-2 text-sm text-rose-800" role="alert" data-testid="week-history-stale">
+        <p>Không thể tải lại lịch sử tuần. Dữ liệu bên dưới có thể chưa cập nhật.</p>
+        <button
+          type="button"
+          class="font-semibold text-indigo-700 underline hover:text-indigo-900"
+          @click="retryLoad"
+        >
+          Thử lại
+        </button>
+      </div>
+
       <div v-if="evaluation" id="week-history-result" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span id="week-history-progress" class="font-semibold text-slate-700">{{ evaluation.done_days }}/{{ evaluation.target_days }} ngày</span>
         <span

@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
+import { onlineManager, QueryClient, QueryObserver, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -130,6 +130,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  onlineManager.setOnline(true)
 })
 
 async function mountHistory() {
@@ -922,6 +923,44 @@ test('proves an error shows retry and never renders the empty state', async () =
   // Boundary: an error never renders as empty
   expect(w.find('#week-history-empty').exists()).toBe(false)
   expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(0)
+})
+
+test('Story 7.12 AC-1: an offline first load says so instead of a blank or empty week, and loads when the network is back', async () => {
+  onlineManager.setOnline(false)
+  const w = await mountHistory()
+
+  expect(challengesApi.getChallengeWeekDays).not.toHaveBeenCalled()
+  expect(w.get('[data-testid="week-history-offline"]').text())
+    .toBe('Đang mất mạng. Lịch sử tuần sẽ được tải khi có mạng lại.')
+  expect(w.find('#week-history-loading').exists()).toBe(false)
+  expect(w.find('#week-history-error').exists()).toBe(false)
+  expect(w.find('#week-history-empty').exists()).toBe(false)
+
+  onlineManager.setOnline(true)
+  await flushPromises()
+  expect(w.find('[data-testid="week-history-offline"]').exists()).toBe(false)
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+})
+
+test('Story 7.12 AC-2: a failed refetch keeps the days and the Done button with a message and a retry', async () => {
+  const w = await mountHistory()
+  expect(w.find('[data-testid="week-history-stale"]').exists()).toBe(false)
+
+  vi.mocked(challengesApi.getChallengeWeekDays).mockRejectedValueOnce(new Error('network error'))
+  await queryClient.refetchQueries({ queryKey: ['challenges'] })
+  await flushPromises()
+  const stale = w.get('[data-testid="week-history-stale"]')
+  expect(stale.attributes('role')).toBe('alert')
+  expect(stale.text()).toContain('Không thể tải lại lịch sử tuần.')
+  expect(w.findAll('[data-testid^="history-day-"]')).toHaveLength(7)
+  expect(dayButton(w, '2026-09-16').attributes('aria-label')).toContain('đã Done')
+  expect(w.get('#history-action-btn').text()).toBe('Đánh dấu Done')
+
+  serverWeek.days[3] = day('2026-09-17', { is_done: true, completion_version: 1 })
+  await stale.get('button').trigger('click')
+  await flushPromises()
+  expect(w.find('[data-testid="week-history-stale"]').exists()).toBe(false)
+  expect(dayButton(w, '2026-09-17').attributes('aria-label')).toContain('đã Done')
 })
 
 test('proves a loaded seven-day week with no Done day shows the no-data state while keeping the seven days and no error', async () => {

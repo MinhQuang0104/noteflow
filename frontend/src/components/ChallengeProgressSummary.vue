@@ -14,8 +14,8 @@ const auth = useAuthStore()
 /** Lives under ['challenges'] so every acknowledged write, poll and epoch reset refreshes it. */
 const {
   data: summary,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: computed(() => ['challenges', props.challengeId, 'progress'] as const),
@@ -61,18 +61,8 @@ async function retryLoad(): Promise<void> {
       </span>
     </div>
 
-    <p
-      v-if="isLoading && !summary"
-      id="challenge-progress-loading"
-      data-testid="challenge-progress-loading"
-      class="mt-3 text-sm text-slate-500"
-      role="status"
-    >
-      Đang tải tóm tắt tiến độ…
-    </p>
-
     <div
-      v-else-if="isError && !summary"
+      v-if="isError && !summary"
       id="challenge-progress-error"
       data-testid="challenge-progress-error"
       class="mt-3 space-y-2 text-sm text-rose-800"
@@ -90,7 +80,37 @@ async function retryLoad(): Promise<void> {
       </button>
     </div>
 
-    <div v-else-if="summary" class="mt-3">
+    <p
+      v-else-if="!summary && isPaused"
+      data-testid="challenge-progress-offline"
+      class="mt-3 text-sm text-slate-500"
+      role="status"
+    >
+      Đang mất mạng. Tóm tắt tiến độ sẽ được tải khi có mạng lại.
+    </p>
+
+    <p
+      v-else-if="!summary"
+      id="challenge-progress-loading"
+      data-testid="challenge-progress-loading"
+      class="mt-3 text-sm text-slate-500"
+      role="status"
+    >
+      Đang tải tóm tắt tiến độ…
+    </p>
+
+    <div v-else class="mt-3">
+      <div v-if="isError" class="mb-3 space-y-2 text-sm text-rose-800" role="alert" data-testid="challenge-progress-stale">
+        <p>Không thể tải lại tóm tắt tiến độ. Dữ liệu bên dưới có thể chưa cập nhật.</p>
+        <button
+          type="button"
+          class="font-semibold text-indigo-700 underline hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          @click="retryLoad"
+        >
+          Thử lại
+        </button>
+      </div>
+
       <!-- A 7/7 target counts its streak in days, other targets in weeks. -->
       <ul
         v-if="summary.streak_unit"

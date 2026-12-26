@@ -29,8 +29,8 @@ const journalResourceKey = computed(() => `${props.challengeId}:${props.localDat
 
 const {
   data: journalData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: journalQueryKey,
@@ -285,10 +285,6 @@ async function saveJournal(): Promise<void> {
       Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.
     </p>
 
-    <p v-else-if="isLoading && !record" class="mt-4 text-sm text-slate-500" role="status">
-      Đang tải nhật ký…
-    </p>
-
     <div v-else-if="isError && !journalData && !record" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
       <p>Không thể tải nhật ký cho ngày này.</p>
       <button
@@ -301,7 +297,15 @@ async function saveJournal(): Promise<void> {
       </button>
     </div>
 
-    <form v-else-if="journalData || record" id="journal-form" class="mt-4 space-y-4" novalidate @submit.prevent="saveJournal">
+    <p v-else-if="!journalData && !record && isPaused" class="mt-4 text-sm text-slate-500" role="status" data-testid="journal-offline">
+      Đang mất mạng. Nhật ký sẽ được tải khi có mạng lại.
+    </p>
+
+    <p v-else-if="!journalData && !record" class="mt-4 text-sm text-slate-500" role="status">
+      Đang tải nhật ký…
+    </p>
+
+    <form v-else id="journal-form" class="mt-4 space-y-4" novalidate @submit.prevent="saveJournal">
       <div
         v-if="isError"
         role="alert"
