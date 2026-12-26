@@ -196,6 +196,38 @@ test.describe('Challenges User Journey', () => {
     expect(posts).toBe(0)
   })
 
+  test('Story 7.15 AC-3 — a description of 5,001 characters shows the error at the field and is not sent', async ({ page }) => {
+    let posts = 0
+    await page.route('**/api/v1/challenges', async (route) => {
+      if (route.request().method() === 'POST') {
+        posts += 1
+        return route.abort()
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'private, no-store' },
+        body: JSON.stringify({ challenges: [] }),
+      })
+    })
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Mô tả dài')
+    await page.locator('#create-description').fill('ữ'.repeat(5001))
+    await page.locator('#create-submit-btn').click()
+
+    await expect(page.locator('#create-description-error')).toHaveText('Mô tả tối đa 5000 ký tự.')
+    await expect(page.locator('#create-description')).toHaveAttribute('aria-invalid', 'true')
+    expect(posts).toBe(0)
+
+    // 5,000 characters pass the field check and reach the server.
+    await page.locator('#create-description').fill('ữ'.repeat(5000))
+    await page.locator('#create-submit-btn').click()
+    await expect.poll(() => posts).toBe(1)
+    await expect(page.locator('#create-description-error')).toHaveCount(0)
+  })
+
   test('AC1, AC2, AC3 — complete challenge lifecycle on desktop and mobile viewports', async ({ page }) => {
     let mockChallenges = [
       {

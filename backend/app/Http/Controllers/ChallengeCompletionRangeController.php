@@ -19,12 +19,7 @@ final class ChallengeCompletionRangeController extends Controller
         /** @var array<string, mixed> $parameters */
         $parameters = $request->query->all();
 
-        $errors = [];
-        foreach (array_keys($parameters) as $field) {
-            if ($field !== 'from' && $field !== 'to') {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-        }
+        $errors = self::unknownNameErrors($parameters, ['from', 'to']);
         foreach (['from', 'to'] as $field) {
             if (! array_key_exists($field, $parameters)) {
                 $errors[$field] = ["The {$field} field is required."];
@@ -36,28 +31,17 @@ final class ChallengeCompletionRangeController extends Controller
         $from = $parameters['from'] ?? null;
         $to = $parameters['to'] ?? null;
         if ($errors !== [] || ! is_string($from) || ! is_string($to)) {
-            return $this->validationError($errors);
+            return self::validationFailed($errors);
         }
 
         $spanErrors = GetCompletionsInRangeQuery::errorsFor($from, $to);
         if ($spanErrors !== []) {
-            return $this->validationError($spanErrors);
+            return self::validationFailed($spanErrors);
         }
 
         /** @var User $owner */
         $owner = $request->user();
 
         return response()->json($query->execute($owner->id, $from, $to));
-    }
-
-    /**
-     * @param  array<string, list<string>>  $errors
-     */
-    private function validationError(array $errors): JsonResponse
-    {
-        return response()->json([
-            'message' => 'Validation failed',
-            'errors' => $errors,
-        ], 422);
     }
 }

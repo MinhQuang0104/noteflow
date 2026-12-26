@@ -63,6 +63,36 @@ test('a non-owner identity is forbidden on every note endpoint', function () {
     $this->actingAs($user)->deleteJson("/api/v1/notes/{$id}", noteApiCommand(['base_content_version' => 1, 'base_membership_version' => 1]))->assertForbidden();
 });
 
+test('Story 7.15 AC-1: a parameter name that is not valid UTF-8 never gives 500', function () {
+    $owner = noteApiAccount();
+
+    $response = $this->actingAs($owner)->getJson('/api/v1/notes/search?q=x&a%FF=1')->assertUnprocessable();
+    expect($response->json('errors'))->toBe(['a?' => ['The a? field is not allowed.']]);
+    // The write endpoints read the JSON body only, so a query parameter is not one of their fields.
+    $this->actingAs($owner)->postJson('/api/v1/notes?a%FF=1', noteApiCommand(['notebook_id' => noteApiDefaultId($owner), 'title' => 'X', 'body' => '']))
+        ->assertCreated();
+});
+
+test('Story 7.15 AC-1: note integer fields accept only JSON integers', function () {
+    $owner = noteApiAccount();
+    $notebookId = noteApiDefaultId($owner);
+    $create = ['notebook_id' => $notebookId, 'title' => 'X', 'body' => ''];
+    $id = $this->actingAs($owner)->postJson('/api/v1/notes', noteApiCommand($create))->assertCreated()->json('note.id');
+
+    foreach ([
+        ['POST', '/api/v1/notes', $create, ['data_epoch']],
+        ['PATCH', "/api/v1/notes/{$id}", ['base_version' => 1, 'title' => 'Y', 'body' => ''], ['data_epoch', 'base_version']],
+        ['POST', "/api/v1/notes/{$id}/move", ['base_membership_version' => 1, 'notebook_id' => $notebookId], ['data_epoch', 'base_membership_version']],
+        ['DELETE', "/api/v1/notes/{$id}", ['base_content_version' => 1, 'base_membership_version' => 1], ['data_epoch', 'base_content_version', 'base_membership_version']],
+    ] as [$method, $url, $body, $fields]) {
+        foreach ($fields as $field) {
+            $this->actingAs($owner)->json($method, $url, noteApiCommand([...$body, $field => '1']))
+                ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+        }
+    }
+    expect(noteApiRevision($owner))->toBe(1);
+});
+
 test('AC-2 and AC-4: create, list and update return the note with its label and private no-store caching', function () {
     $owner = noteApiAccount();
     $defaultId = noteApiDefaultId($owner);

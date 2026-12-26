@@ -619,6 +619,83 @@ test('a path-like unknown field name never reaches the public path or the messag
     }), 'events[7].z', '$.data.notes[0]'],
 ]);
 
+test('Story 7.15 AC-1: a value with a trailing newline is refused by every pattern', function (Closure $snapshot, string $path) {
+    bvExpectInvalid($snapshot(), 'invalid_value', $path);
+})->with([
+    'an ID' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['events'][0]['id'] = BV_EVENT."\n";
+    }), '$.data.events[0].id'],
+    'a reference' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['challenge_daily_records'][0]['challenge_id'] = BV_CHALLENGE_ACTIVE."\n";
+    }), '$.data.challenge_daily_records[0].challenge_id'],
+    'a date' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['challenge_daily_records'][0]['local_date'] = "2026-12-01\n";
+    }), '$.data.challenge_daily_records[0].local_date'],
+    'an instant' => [fn (): array => bvSnapshotWith(function (array &$data): void {
+        $data['events'][0]['starts_at'] = "2026-12-21T15:00:00Z\n";
+    }), '$.data.events[0].starts_at'],
+    'exported_at' => [fn (): array => [...bvSnapshot(), 'exported_at' => "2026-12-22T03:00:00Z\n"], '$.exported_at'],
+    'the payload digest' => [function (): array {
+        $snapshot = bvSnapshot();
+
+        return [...$snapshot, 'payload_sha256' => $snapshot['payload_sha256']."\n"];
+    }, '$.payload_sha256'],
+]);
+
+test('Story 7.15 AC-4: a real timezone that account_states cannot hold fails with invalid_timezone', function (string $timezone) {
+    bvExpectInvalid([...bvSnapshot(), 'timezone' => $timezone], 'invalid_timezone', '$.timezone');
+})->with(['Asia/Bangkok', 'UTC', "Asia/Ho_Chi_Minh\n"]);
+
+test('Story 7.15 AC-4: an event whose bounds are equal once stored to the second fails', function (string $startsAt, string $endsAt) {
+    $snapshot = bvSnapshotWith(function (array &$data) use ($startsAt, $endsAt): void {
+        $data['events'][0]['starts_at'] = $startsAt;
+        $data['events'][0]['ends_at'] = $endsAt;
+    });
+
+    bvExpectInvalid($snapshot, 'event_not_after_start', '$.data.events[0].ends_at');
+})->with([
+    'both round down' => ['2026-12-21T15:00:00Z', '2026-12-21T15:00:00.499999Z'],
+    'both round up' => ['2026-12-21T15:00:00.500000Z', '2026-12-21T15:00:01Z'],
+    // PostgreSQL rounds a half away from 2000-01-01, so before that date a half goes down.
+    'before 2000 a half rounds down' => ['1999-12-31T23:59:58Z', '1999-12-31T23:59:58.500000Z'],
+]);
+
+test('Story 7.15 AC-4: an event whose bounds stay apart once stored passes', function (string $startsAt, string $endsAt) {
+    (new BackupValidator)->validate(bvSnapshotWith(function (array &$data) use ($startsAt, $endsAt): void {
+        $data['events'][0]['starts_at'] = $startsAt;
+        $data['events'][0]['ends_at'] = $endsAt;
+    }));
+
+    expect(true)->toBeTrue();
+})->with([
+    'one second' => ['2026-12-21T15:00:00Z', '2026-12-21T15:00:01Z'],
+    'a half rounds up' => ['2026-12-21T15:00:00Z', '2026-12-21T15:00:00.500000Z'],
+    'two parts of one second' => ['2026-12-21T15:00:00.499999Z', '2026-12-21T15:00:00.500000Z'],
+    'before 2000, just over a half' => ['1999-12-31T23:59:58Z', '1999-12-31T23:59:58.500001Z'],
+    'before 1900' => ['1899-12-31T00:00:00Z', '1899-12-31T01:00:00Z'],
+]);
+
+test('Story 7.15 AC-4: a daily record after the account date of exported_at fails and one on that date passes', function () {
+    // 2026-12-21T17:30Z is already 2026-12-22 for the account.
+    $withRecordOn = fn (string $date): array => [...bvSnapshotWith(function (array &$data) use ($date): void {
+        $data['challenge_daily_records'][1]['local_date'] = $date;
+    }), 'exported_at' => '2026-12-21T17:30:00Z'];
+
+    (new BackupValidator)->validate($withRecordOn('2026-12-22'));
+    bvExpectInvalid($withRecordOn('2026-12-23'), 'record_after_export_date', '$.data.challenge_daily_records[1].local_date');
+    expect(bvRejection($withRecordOn('2026-12-23'))->publicReason())->toBe('invalid_record');
+});
+
+test('Story 7.15 AC-4: a blank journal and a challenge description over 5,000 characters stay valid', function () {
+    (new BackupValidator)->validate(bvSnapshotWith(function (array &$data): void {
+        $data['challenge_daily_records'][1]['journal'] = '   ';
+        $data['challenge_daily_records'][2]['journal'] = '';
+        $data['challenges'][0]['description'] = str_repeat('ữ', 5001);
+    }));
+
+    expect(true)->toBeTrue();
+});
+
 test('an unreadable file maps to the unreadable public reason at the root', function () {
     $exception = new InvalidBackupException(InvalidBackupException::UNREADABLE, '$');
 

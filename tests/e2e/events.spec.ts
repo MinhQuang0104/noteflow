@@ -137,6 +137,26 @@ test.describe('Story 5.1 — Tạo và quản lý event có giờ', () => {
     expect(storedEvents()).toHaveLength(0)
   })
 
+  test('Story 7.15 AC-2: a start in 1899 shows the error at the start field and saves nothing; 1900-01-01 is saved', async ({ page }) => {
+    await loginAsOwner(page)
+    await openCalendar(page)
+
+    await page.getByTestId('calendar-create-event').click()
+    await page.getByTestId('event-form-start-date').fill('1899-12-31')
+    await fillEvent(page, { name: 'Quá xa', startTime: '09:00', endDate: '1900-01-01', endTime: '10:00' })
+    await page.getByTestId('event-form-save').click()
+
+    await expect(page.getByTestId('event-form-start-error')).toContainText('từ năm 1900')
+    await expect(page.getByTestId('event-form-start-date')).toBeFocused()
+    await expect(page.getByTestId('event-form-end-error')).toHaveCount(0)
+    expect(storedEvents()).toHaveLength(0)
+
+    await page.getByTestId('event-form-start-date').fill('1900-01-01')
+    await page.getByTestId('event-form-save').click()
+    await expect(page.getByTestId('event-form')).toHaveCount(0)
+    expect(storedEvents().map((event) => event.name)).toEqual(['Quá xa'])
+  })
+
   test('AC-1: edits an event and shows the new values after reload', async ({ page }) => {
     await loginAsOwner(page)
     await openCalendar(page)

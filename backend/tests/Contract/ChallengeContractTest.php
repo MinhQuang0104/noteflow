@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
+use League\OpenAPIValidation\Schema\Exception\SchemaMismatch;
 use Tests\Contract\OpenApiResponseValidator;
 
 uses(RefreshDatabase::class);
@@ -35,6 +36,7 @@ function assertChallengeContractResponse(
 ): void {
     $response->assertStatus($status);
     $validator->validate($method, $path, challengePsrResponse($response));
+    $validator->validateRequestBehind($method, $path, $response);
 }
 
 function createContractOwner(int $epoch = 1, string $writeState = 'open'): User
@@ -53,6 +55,44 @@ function createContractOwner(int $epoch = 1, string $writeState = 'open'): User
     return $owner;
 }
 
+test('Story 7.15 AC-1 and AC-3: every challenge write route and its schema refuse text in an integer field and a description over 5,000 characters', function () {
+    completionContractClock();
+    $owner = createContractOwner();
+    $validator = challengeContractValidator();
+    $id = completionContractChallenge($owner);
+    $command = fn (array $fields): array => ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, ...$fields];
+    $item = '/api/v1/challenges/{id}';
+    $url = "/api/v1/challenges/{$id}";
+    $create = ['name' => 'X', 'target_days' => 3];
+    $update = ['base_version' => 1, 'name' => 'X'];
+
+    $bad = [
+        ['POST', '/api/v1/challenges', '/api/v1/challenges', $command([...$create, 'description' => str_repeat('ữ', 5001)])],
+        ['PATCH', $item, $url, $command([...$update, 'description' => str_repeat('ữ', 5001)])],
+    ];
+    foreach ([
+        ['POST', '/api/v1/challenges', '/api/v1/challenges', $create, ['data_epoch', 'target_days']],
+        ['PATCH', $item, $url, $update, ['data_epoch', 'base_version']],
+        ['POST', "{$item}/archive", "{$url}/archive", ['base_version' => 1], ['data_epoch', 'base_version']],
+        ['PUT', "{$item}/journals/{date}", "{$url}/journals/2026-09-20", ['base_version' => 0, 'journal' => 'X'], ['data_epoch', 'base_version']],
+        ['PUT', "{$item}/completions/{date}", "{$url}/completions/2026-09-20", ['is_done' => true, 'base_completion_version' => 0], ['data_epoch', 'base_completion_version']],
+        ['PUT', "{$item}/pending-target", "{$url}/pending-target", ['base_version' => 1, 'target_days' => 3], ['data_epoch', 'base_version', 'target_days']],
+        ['DELETE', "{$item}/pending-target", "{$url}/pending-target", ['base_version' => 1], ['data_epoch', 'base_version']],
+    ] as [$method, $path, $target, $body, $fields]) {
+        $validator->validateRequestBody($method, $path, json_encode($command($body), JSON_THROW_ON_ERROR));
+        foreach ($fields as $field) {
+            $bad[] = [$method, $path, $target, $command([...$body, $field => '1'])];
+        }
+    }
+    foreach ($bad as [$method, $path, $target, $body]) {
+        assertChallengeContractResponse($validator, $method, $path, $this->actingAs($owner)->json($method, $target, $body), 422);
+        expect(fn () => $validator->validateRequestBody($method, $path, json_encode($body, JSON_THROW_ON_ERROR)))->toThrow(SchemaMismatch::class);
+    }
+
+    assertChallengeContractResponse($validator, 'POST', '/api/v1/challenges',
+        $this->actingAs($owner)->postJson('/api/v1/challenges', $command([...$create, 'description' => str_repeat('ữ', 5000)])), 201);
+});
+
 test('challenge list and detail responses satisfy OpenAPI contract', function () {
     $owner = createContractOwner();
     $validator = challengeContractValidator();
@@ -69,7 +109,7 @@ test('challenge list and detail responses satisfy OpenAPI contract', function ()
         'description' => 'Test description',
         'target_days' => 4,
     ]);
-    $validator->validate('POST', '/api/v1/challenges', challengePsrResponse($createRes));
+    assertChallengeContractResponse($validator, 'POST', '/api/v1/challenges', $createRes, 201);
     $challengeId = $createRes->json('challenge.id');
 
     // Detail 200
@@ -103,7 +143,7 @@ test('challenge update, conflict, and validation responses satisfy OpenAPI contr
         'name' => 'Updated Challenge',
         'description' => 'Updated description',
     ]);
-    $validator->validate('PATCH', '/api/v1/challenges/{id}', challengePsrResponse($updateRes));
+    assertChallengeContractResponse($validator, 'PATCH', '/api/v1/challenges/{id}', $updateRes, 200);
 
     // Stale conflict 409
     $conflictRes = $this->actingAs($owner)->patchJson('/api/v1/challenges/'.$challengeId, [
@@ -112,7 +152,7 @@ test('challenge update, conflict, and validation responses satisfy OpenAPI contr
         'base_version' => 1, // stale
         'name' => 'Stale Attempt',
     ]);
-    $validator->validate('PATCH', '/api/v1/challenges/{id}', challengePsrResponse($conflictRes));
+    assertChallengeContractResponse($validator, 'PATCH', '/api/v1/challenges/{id}', $conflictRes, 409);
 
     // Validation error 422
     $invalidRes = $this->actingAs($owner)->postJson('/api/v1/challenges', [
@@ -131,7 +171,7 @@ test('challenge update, conflict, and validation responses satisfy OpenAPI contr
         'name' => 'Locked',
         'target_days' => 3,
     ]);
-    $validator->validate('POST', '/api/v1/challenges', challengePsrResponse($lockedRes));
+    assertChallengeContractResponse($validator, 'POST', '/api/v1/challenges', $lockedRes, 423);
 
     expect(true)->toBeTrue();
 });
@@ -162,8 +202,7 @@ test('journal read, write, conflict, validation, and write fence satisfy OpenAPI
         'base_version' => 0,
         'journal' => 'Saved text',
     ]);
-    $write->assertOk();
-    $validator->validate('PUT', $path, challengePsrResponse($write));
+    assertChallengeContractResponse($validator, 'PUT', $path, $write, 200);
 
     $conflict = $this->actingAs($owner)->putJson($url, [
         'command_id' => (string) Str::uuid(),
@@ -179,7 +218,7 @@ test('journal read, write, conflict, validation, and write fence satisfy OpenAPI
         ->assertJsonPath('current_snapshot.local_date', '2026-09-19')
         ->assertJsonPath('current_snapshot.journal', 'Saved text')
         ->assertJsonPath('current_snapshot.journal_version', 1);
-    $validator->validate('PUT', $path, challengePsrResponse($conflict));
+    assertChallengeContractResponse($validator, 'PUT', $path, $conflict, 409);
 
     $invalid = $this->actingAs($owner)->putJson($url, [
         'command_id' => (string) Str::uuid(),
@@ -197,8 +236,7 @@ test('journal read, write, conflict, validation, and write fence satisfy OpenAPI
         'base_version' => 1,
         'journal' => 'Blocked',
     ]);
-    $locked->assertStatus(423);
-    $validator->validate('PUT', $path, challengePsrResponse($locked));
+    assertChallengeContractResponse($validator, 'PUT', $path, $locked, 423);
 });
 
 test('contract covers challenge list and detail authentication branches', function () {
@@ -809,9 +847,10 @@ test('pending target set, cancel, replay, problem, validation, fence and access 
     $command = ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'base_version' => 1, 'target_days' => 5];
 
     assertChallengeContractResponse($validator, 'PUT', $path, $this->putJson($url, $command), 401);
-    assertChallengeContractResponse($validator, 'DELETE', $path, $this->deleteJson($url, $command), 401);
+    $cancelCommand = array_diff_key($command, ['target_days' => true]);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->deleteJson($url, $cancelCommand), 401);
     assertChallengeContractResponse($validator, 'PUT', $path, $this->actingAs($other)->putJson($url, $command), 403);
-    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($other)->deleteJson($url, $command), 403);
+    assertChallengeContractResponse($validator, 'DELETE', $path, $this->actingAs($other)->deleteJson($url, $cancelCommand), 403);
     $this->actingAsGuest('web');
     $this->actingAsGuest('sanctum');
 
