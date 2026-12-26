@@ -1,7 +1,7 @@
 ---
 story_id: "7.10"
 title: Nhập và xuất bản sao lưu báo đúng kết quả
-status: review
+status: done
 ---
 
 # Story 7.10: Nhập và xuất bản sao lưu báo đúng kết quả
@@ -114,4 +114,5 @@ As a chủ tài khoản, I want màn hình sao lưu luôn nói đúng về đún
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
