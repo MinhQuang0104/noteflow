@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -45,18 +45,30 @@ slices:
       - notes.spec.ts proves the dialog shows the reason for a title that is too long and stays open after a lost answer
       - ChallengeTargetEditor.spec.ts and ChallengeProgressSummary.spec.ts prove AC-5 and AC-6
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including one event after a create whose answer was lost
-    baseline_commit: 9d76b794c46a61fafb78b463d841ed376534b356
-    checkpoint_commit: b03e70213cdf56ff2e0e728636f0751887aadb2b
-    subject_digest: sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51
-    changed_paths_sha256: sha256:225883293abe61d52c731c23815b96bc8bd1197d46e533d094b01caf26d21495
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-implementation.json
-        digest: sha256:7805203d2d62e53c32b15554ee6e87c122861f7691bd47378cc56829c4fa60e3
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: 9d76b794c46a61fafb78b463d841ed376534b356
+        checkpoint_commit: b03e70213cdf56ff2e0e728636f0751887aadb2b
+        subject_digest: sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51
+        changed_paths_sha256: sha256:225883293abe61d52c731c23815b96bc8bd1197d46e533d094b01caf26d21495
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-implementation.json
+            digest: sha256:7805203d2d62e53c32b15554ee6e87c122861f7691bd47378cc56829c4fa60e3
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-review-attempt-2.json
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
