@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -93,11 +93,34 @@ slices:
       implementation:
         path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-implementation-attempt-4.json
         digest: sha256:474106b339af8ff127beb4e13638fc7a88a132a272780ad767d6686cd8e257cb
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-verification-attempt-4.json
+        digest: sha256:587acea1e7fba7d8ec7e822296d3a994b0b1e47bda7b23443f6efeeb0fb96b7d
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-16/A-review-attempt-4.json
+        digest: sha256:d3d109531e1e2839bff5642dfccfb57f2c25d7091a2dbd4b892d22675f4512a8
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "owner review of the Lead-authored MEDIUM slice A; the canonical verification is INCOMPLETE only because of the unmapped path question; the open findings F-1, F-2 and F-3 of the AI review of attempt 4 are accepted and move to a follow-up Story"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: fb3a09d915feca2ef1ec3c19a6285e5db7284ca8
+      risk_context_digest: sha256:9697d79e7f74b74c96c08ea7684da28e444e27e590d0b29c6a11e8a8af5a1fe1
+      reviewer:
+        type: human
+        vendor: null
+        independent: false
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
-  target: A
+  kind: finalize_story
+  target: story
 ---
 
 # Story 7.16 execution plan
