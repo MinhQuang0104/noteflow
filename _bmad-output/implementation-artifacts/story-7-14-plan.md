@@ -25,7 +25,7 @@ risk:
   flags: [migration]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -42,10 +42,18 @@ slices:
       - NoteSearchTest proves with EXPLAIN that the query uses notes_search_vector_v2_gin and that the existing time limit with 5,000 notes holds
       - a migration test or recorded run proves up, down and up again on PostgreSQL 17 with notes present
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts with a word after a slash
+    baseline_commit: 613b98cdefc20472fa117e4c4c8722220d080434
+    checkpoint_commit: db710168995c446b86e1c40f498587c0ea61a5c5
+    subject_digest: sha256:7258260b8da107aa53aea5fed2c59ff116016ecf348e3ab61996de8bc7fc7768
+    changed_paths_sha256: sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-14/A-implementation.json
+        digest: sha256:aec1a175079f140b0146ef760ebf2240f45fa587d1cb89f55597e5436a7f005f
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
