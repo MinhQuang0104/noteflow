@@ -1002,13 +1002,14 @@ async function handleCreateSubmit() {
   let repeats = false
   try {
     const held = await notebookFormHeld(createEpoch)
+    const earlier = unknownCreateHere ?? unknownCreates.get(trimmed)
     if (held) {
-      createError.value = held
+      // Nothing is sent now, but an earlier try without an answer may have created the notebook.
+      createError.value = earlier && earlier.data_epoch === (createEpoch ?? 1) ? `${CREATE_UNKNOWN_MESSAGE} ${held}` : held
       return
     }
     const authGeneration = auth.generation
     const dataEpoch = account.context?.data_epoch ?? 1
-    const earlier = unknownCreateHere ?? unknownCreates.get(trimmed)
     repeats = earlier !== undefined && earlier.data_epoch === dataEpoch
     request = earlier && repeats
       ? earlier

@@ -233,6 +233,27 @@ test.each([
   wrapper.unmount()
 })
 
+test('Story 7.16 AC-2: a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+  const wrapper = mountDialog()
+  await confirmDelete(wrapper)
+
+  const refused = await confirmDelete(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Hãy tải lại')
+  expect(refused).not.toContain('chưa bị xóa')
+  expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  const held = await confirmDelete(wrapper)
+  expect(held).toContain(UNKNOWN)
+  expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+  expect(remove).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
 test('Story 7.16 AC-2: a refusal of the repeat says nothing about the first try, so the outcome stays unknown', async () => {
   const remove = vi.spyOn(eventsApi, 'deleteEvent')
     .mockRejectedValueOnce(new TypeError('Failed to fetch'))

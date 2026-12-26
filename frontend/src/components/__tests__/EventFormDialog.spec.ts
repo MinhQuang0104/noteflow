@@ -512,6 +512,28 @@ test('Story 7.16: an edited form repeats an update with a lost answer before it 
   wrapper.unmount()
 })
 
+test('Story 7.16: a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp' })
+  await save(wrapper)
+
+  const refused = await save(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Hãy tải lại')
+  expect(refused).not.toContain('Chưa lưu được')
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  const held = await save(wrapper)
+  expect(held).toContain(UNKNOWN)
+  expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+  expect(create).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
 test('Story 7.16: a create with a lost answer is never repeated in another data epoch', async () => {
   const create = vi.spyOn(eventsApi, 'createEvent').mockRejectedValue(new TypeError('Failed to fetch'))
   const wrapper = mountForm()

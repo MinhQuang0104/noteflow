@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { ChallengeApiError } from '../challenges'
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, UNKNOWN_OUTCOME_MESSAGE } from '../errorMessage'
+import {
+  apiErrorMessage,
+  fieldErrorMessage,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  UNKNOWN_OUTCOME_MESSAGE,
+} from '../errorMessage'
 import { EventApiError } from '../events'
 import { NotebookApiError } from '../notebooks'
 import { NoteApiError } from '../notes'
@@ -67,6 +73,25 @@ describe('isUnknownOutcome', () => {
     [new EventApiError('x', 429), false],
   ])('%s: %s', (error, expected) => {
     expect(isUnknownOutcome(error)).toBe(expected)
+  })
+})
+
+describe('settlesEarlierTry', () => {
+  it.each([
+    [404, undefined, true],
+    [422, undefined, true],
+    [409, 'version_conflict', true],
+    [409, 'idempotency_key_reused', true],
+    // Checked before the server looks for the stored result of the command.
+    [409, 'stale_data_epoch', false],
+    [409, 'write_fence_active', false],
+    [423, 'write_fence_active', false],
+    [401, undefined, false],
+    [419, undefined, false],
+    [429, undefined, false],
+    [500, undefined, false],
+  ])('a repeat answered with %i %s: %s', (status, code, expected) => {
+    expect(settlesEarlierTry({ status, problem: code ? { code, message: SERVER_TEXT } : undefined })).toBe(expected)
   })
 })
 

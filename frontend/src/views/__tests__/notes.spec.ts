@@ -1984,6 +1984,30 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     view.wrapper.unmount()
   })
 
+  test('a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+    const create = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new NotebookApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+    const view = await setupCreate('Vở mới')
+    await view.submit()
+    await view.submit()
+    const refused = view.find('create-notebook-error').text()
+    expect(refused).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(refused).toContain('Hãy tải lại')
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+
+    vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockImplementation(async () => {
+      useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+      return { allowed: true }
+    })
+    await view.submit()
+    const held = view.find('create-notebook-error').text()
+    expect(held).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+    expect(create).toHaveBeenCalledTimes(2)
+    view.wrapper.unmount()
+  })
+
   test('a refused repeat leaves the outcome unknown, and a refused first try ends its command', async () => {
     const create = vi.spyOn(notebooksApi, 'createNotebook')
       .mockRejectedValueOnce(new NotebookApiError('Too Many Attempts.', 429))

@@ -255,9 +255,13 @@ watch(
       // The dialog shows a challenge of the replaced data; a request already sent still brings its result.
       if (archiveTarget.value) {
         const challengeId = archiveTarget.value.id
+        // A lost answer stays unknown: the archive may have been applied before the data was replaced.
+        const outcome = archiveDialog.value?.hasUnknownOutcome()
+          ? 'Chưa xác định được challenge đã được lưu trữ hay chưa.'
+          : 'Challenge chưa được lưu trữ.'
         archiveDialog.value?.requestClose()
         if (!archiveTarget.value) {
-          archiveFailure.value = { challengeId, message: `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}` }
+          archiveFailure.value = { challengeId, message: `${outcome} ${EPOCH_CHANGED_MESSAGE}` }
         }
       }
       activeCreateCommandId.value = null

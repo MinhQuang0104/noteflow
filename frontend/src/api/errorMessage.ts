@@ -53,12 +53,16 @@ export function isUnknownOutcome(error: unknown): boolean {
 /**
  * True when the refusal of a repeated command also settles its earlier try: the
  * server answers an applied command with its stored result before it checks the
- * resource, the version or the input. A refusal before that point (session, write
- * fence, rate limit) says nothing about the earlier try.
+ * resource, the version or the input. A refusal before that point (session, rate
+ * limit, write fence, data epoch) says nothing about the earlier try.
  */
 export function settlesEarlierTry(error: unknown): boolean {
   const status = statusOf(error)
-  return status === 404 || status === 422 || (status === 409 && codeOf(error) !== 'write_fence_active')
+  if (status === 409) {
+    const code = codeOf(error)
+    return code !== 'write_fence_active' && code !== 'stale_data_epoch'
+  }
+  return status === 404 || status === 422
 }
 
 /** The Vietnamese text for a failed write, from its status and problem code; the server's own text is never shown. */

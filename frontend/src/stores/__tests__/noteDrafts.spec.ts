@@ -3350,6 +3350,55 @@ describe('useNoteDraftsStore', () => {
       expect(drafts.getDraft('note-a')).toBeUndefined()
     })
 
+    const staleEpoch = () => new notesApi.NoteApiError('Epoch', 409, { message: 'Epoch', code: 'stale_data_epoch' })
+
+    it('stays unknown when the repeat is refused with stale_data_epoch, and sends nothing into the new epoch', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost()).mockRejectedValueOnce(staleEpoch())
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      const message = refused.ok ? '' : refused.message
+      expect(message).toContain('Chưa xác định được ghi chú đã bị xóa hay chưa')
+      expect(message).toContain('Hãy tải lại')
+      expect(message).not.toContain('giữ nguyên')
+      expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+
+      account.context = { ...account.context!, data_epoch: 5 }
+      const held = await drafts.deleteNote('note-a')
+      expect(held).toMatchObject({ ok: false, outcomeUnknown: true })
+      expect(remove).toHaveBeenCalledTimes(2)
+    })
+
+    it('stays unknown when the data epoch changes while the repeat waits for its refusal', async () => {
+      vi.spyOn(notesApi, 'deleteNote')
+        .mockRejectedValueOnce(lost())
+        .mockImplementationOnce(async () => {
+          account.context = { ...account.context!, data_epoch: 5 }
+          throw staleEpoch()
+        })
+      await drafts.deleteNote('note-a')
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      expect(refused.ok ? '' : refused.message).not.toContain('giữ nguyên')
+    })
+
+    it('stays unknown when the preflight of the repeat finds a new data epoch', async () => {
+      const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValueOnce(lost())
+      await drafts.deleteNote('note-a')
+      vi.mocked(sync.reconcileBeforeWrite).mockImplementationOnce(async () => {
+        account.context = { ...account.context!, data_epoch: 5 }
+        await settle()
+        return { allowed: true }
+      })
+
+      const refused = await drafts.deleteNote('note-a')
+      expect(refused).toMatchObject({ ok: false, reason: 'stale_context', outcomeUnknown: true })
+      expect(refused.ok ? '' : refused.message).not.toContain('giữ nguyên')
+      expect(remove).toHaveBeenCalledOnce()
+    })
+
     it('never sends the command into another data epoch', async () => {
       const remove = vi.spyOn(notesApi, 'deleteNote').mockRejectedValue(lost())
       await drafts.deleteNote('note-a')

@@ -1319,7 +1319,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
         : failure('unknown', 'Phản hồi xung đột ghi chú không hợp lệ. Ghi chú và bản nháp được giữ nguyên.')
     }
     if (status === 409 && code === 'stale_data_epoch') {
-      return failure('stale_context', 'Chu kỳ dữ liệu tài khoản đã thay đổi. Ghi chú được giữ nguyên.')
+      return failure('stale_context', 'Chu kỳ dữ liệu tài khoản đã thay đổi. Hãy tải lại trước khi tiếp tục. Ghi chú được giữ nguyên.')
     }
     if (status === 423 || (status === 409 && code === 'write_fence_active')) {
       return failure('blocked', apiErrorMessage(error))

@@ -1890,6 +1890,27 @@ test('Story 7.9: a lost archive answer is no longer shown as a failure once the 
   wrapper.unmount()
 })
 
+test.each([
+  [true, 'Chưa xác định được challenge đã được lưu trữ hay chưa.'],
+  [false, 'Challenge chưa được lưu trữ.'],
+])('Story 7.16: an epoch change that closes the archive dialog (lost answer: %s) says "%s"', async (lostAnswer, expected) => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  if (lostAnswer) {
+    await wrapper.get('#archive-dialog-confirm').trigger('click')
+    await flushPromises()
+  }
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  await flushPromises()
+
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.get('#archive-general-error').text()).toContain(expected)
+  wrapper.unmount()
+})
+
 test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
   const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
   await wrapper.get('#archive-challenge-btn').trigger('click')
