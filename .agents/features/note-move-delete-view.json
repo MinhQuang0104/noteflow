@@ -11,7 +11,7 @@
     "tests/e2e/note-move-delete.spec.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/components/NoteMoveDialog.vue": "0be906691102b3a33c0d0389a7d50625b1d476fa",
+    "frontend/src/components/NoteMoveDialog.vue": "bd24078d102d0a44721c1db0cca6f22cdb97eb97",
     "frontend/src/components/NoteDeleteDialog.vue": "189ea2f504c217e554ed88c099c8c99f4723e619",
     "frontend/src/components/__tests__/NoteMoveDialog.spec.ts": "b041cc397160a6c4338d6f7cc52b20bec12e843d",
     "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts": "aa43d496063cd75f8e67fe629d80cceb5e59553c",
