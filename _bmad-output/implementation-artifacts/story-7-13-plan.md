@@ -25,7 +25,7 @@ risk:
   flags: [security, concurrency]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7]
     depends_on: []
     executor: lead
@@ -47,10 +47,18 @@ slices:
       - journalDrafts.spec.ts and noteDrafts.spec.ts prove a save after 419 and after 429 sends again without an edit and with a new command, and after 408 with the same command
       - journal.spec.ts and notes.spec.ts prove the save button of the journal and the retry button of the note send again after a 419 and a 429 without an edit
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two tabs of one browser whose session ends, a login in the first and then in the second, where the draft of the second tab is saved
+    baseline_commit: 2be9c65c2199f0238b57a9f9513666bc891014b4
+    checkpoint_commit: b41f230a4eb16e81f73a73a410f2defdf433f6dc
+    subject_digest: sha256:f3d16aec6200bd62873851151e1697039c2be03044c2b9f01065122a9c7a3c64
+    changed_paths_sha256: sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-13/A-implementation.json
+        digest: sha256:298f148652b5d5e5d31ad7a08f4170661577b6a0f348437c5a287b37987730b7
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
