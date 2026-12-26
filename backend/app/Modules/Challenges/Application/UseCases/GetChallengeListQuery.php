@@ -4,6 +4,7 @@ namespace App\Modules\Challenges\Application\UseCases;
 
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final readonly class GetChallengeListQuery
 {
@@ -12,6 +13,8 @@ final readonly class GetChallengeListQuery
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_ARCHIVED = 'archived';
+
+    private const ISOLATION_STATEMENT = 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY';
 
     /**
      * Active challenges in creation order, or archived ones newest archive first. Today and
@@ -34,6 +37,45 @@ final readonly class GetChallengeListQuery
      * }>
      */
     public function execute(int $ownerId, string $status = self::STATUS_ACTIVE): array
+    {
+        $connection = DB::connection();
+        if ($connection->transactionLevel() > 0) {
+            return $this->read($ownerId, $status);
+        }
+
+        // The list and its progress are separate reads, so both use one snapshot: a
+        // challenge removed or archived in between stays in this answer as it was.
+        $connection->beginTransaction();
+        try {
+            $connection->statement(self::ISOLATION_STATEMENT);
+            $result = $this->read($ownerId, $status);
+            $connection->commit();
+        } catch (Throwable $exception) {
+            $connection->rollBack();
+
+            throw $exception;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  self::STATUS_ACTIVE|self::STATUS_ARCHIVED  $status
+     * @return array<int, array{
+     *     id: string,
+     *     name: string,
+     *     description: ?string,
+     *     start_date: string,
+     *     archived_on: ?string,
+     *     target_days: int,
+     *     row_version: int,
+     *     created_at: string,
+     *     updated_at: string,
+     *     week_progress: array{start_date: string, end_date: string, done_days: int, target_days: int},
+     *     today: array{local_date: string, is_done: bool, completion_version: int},
+     * }>
+     */
+    private function read(int $ownerId, string $status): array
     {
         $query = DB::table('challenges')->where('owner_id', $ownerId);
         if ($status === self::STATUS_ARCHIVED) {

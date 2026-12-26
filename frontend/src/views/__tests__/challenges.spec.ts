@@ -288,6 +288,74 @@ test('AC2 — create form rejects invalid target days and retains valid input', 
   expect(createSpy).not.toHaveBeenCalled()
 })
 
+test('Story 7.15 AC-3: a create with a description over 5,000 characters shows the error at the field and sends nothing', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const createSpy = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Validation failed', 422, undefined, {
+      message: 'Validation failed',
+      errors: { description: ['Mô tả tối đa 5000 ký tự.'] },
+    }),
+  )
+  const router = createTestRouter()
+  await router.push('/challenges')
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Mô tả dài')
+  await wrapper.get('#create-description').setValue('ữ'.repeat(5001))
+  expect(wrapper.find('#create-description-error').exists()).toBe(false)
+
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(createSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#create-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+  expect(wrapper.get('#create-description').attributes('aria-invalid')).toBe('true')
+  expect(wrapper.get('#create-description').attributes('aria-describedby')).toBe('create-description-error')
+
+  // 5,000 code points are sent, also when each one takes two UTF-16 units; a server refusal lands at the same field.
+  await wrapper.get('#create-description').setValue('😀'.repeat(5000))
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(createSpy).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('#create-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+})
+
+test('Story 7.15 AC-3: an edit with a description over 5,000 characters shows the error at the field and sends nothing', async () => {
+  const challenge = {
+    id: 'c1111111-2026-4444-9999-000000000001',
+    name: 'Đọc sách',
+    description: 'a'.repeat(5001),
+    start_date: '2026-09-19',
+    target_days: 5,
+    row_version: 1,
+    created_at: '2026-09-19T10:00:00Z',
+    updated_at: '2026-09-19T10:00:00Z',
+  }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const updateSpy = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockResolvedValue({
+    challenge: { ...challenge, description: 'a'.repeat(5000), row_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('Đọc sách mới')
+
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(updateSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#edit-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+  expect(wrapper.get('#edit-description').attributes('aria-invalid')).toBe('true')
+
+  await wrapper.get('#edit-description').setValue('a'.repeat(5000))
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+})
+
 test('AC1 & AC3 — creates valid challenge and allows editing name/description while preserving start_date and target', async () => {
   const mockChallenge = {
     id: 'c1111111-2026-4444-9999-000000000001',

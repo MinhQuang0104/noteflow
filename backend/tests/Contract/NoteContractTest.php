@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
+use League\OpenAPIValidation\Schema\Exception\SchemaMismatch;
 use Tests\Contract\OpenApiResponseValidator;
 
 uses(RefreshDatabase::class);
@@ -25,6 +26,7 @@ function assertNoteContract(string $method, string $path, TestResponse $response
         $response->headers->all(),
         $response->getContent(),
     ));
+    noteContractValidator()->validateRequestBehind($method, $path, $response);
 }
 
 function noteContractOwner(): User
@@ -56,6 +58,27 @@ const NOTE_CREATE_PATH = '/api/v1/notes';
 const NOTE_ITEM_PATH = '/api/v1/notes/{id}';
 const NOTE_SEARCH_PATH = '/api/v1/notes/search';
 const NOTE_MOVE_PATH = '/api/v1/notes/{id}/move';
+
+test('Story 7.15 AC-1: every note write route and its schema refuse text in an integer field', function () {
+    $owner = noteContractOwner();
+    $notebookId = (string) DB::table('notebooks')->where('owner_id', $owner->id)->value('id');
+    $create = ['notebook_id' => $notebookId, 'title' => 'X', 'body' => ''];
+    $id = $this->actingAs($owner)->postJson('/api/v1/notes', noteContractCommand($create))->json('note.id');
+
+    foreach ([
+        ['POST', NOTE_CREATE_PATH, '/api/v1/notes', $create, ['data_epoch']],
+        ['PATCH', NOTE_ITEM_PATH, "/api/v1/notes/{$id}", ['base_version' => 1, 'title' => 'Y', 'body' => ''], ['data_epoch', 'base_version']],
+        ['POST', NOTE_MOVE_PATH, "/api/v1/notes/{$id}/move", ['base_membership_version' => 1, 'notebook_id' => $notebookId], ['data_epoch', 'base_membership_version']],
+        ['DELETE', NOTE_ITEM_PATH, "/api/v1/notes/{$id}", ['base_content_version' => 1, 'base_membership_version' => 1], ['data_epoch', 'base_content_version', 'base_membership_version']],
+    ] as [$method, $path, $url, $body, $fields]) {
+        noteContractValidator()->validateRequestBody($method, $path, json_encode(noteContractCommand($body), JSON_THROW_ON_ERROR));
+        foreach ($fields as $field) {
+            $bad = noteContractCommand([...$body, $field => '1']);
+            assertNoteContract($method, $path, $this->actingAs($owner)->json($method, $url, $bad), 422);
+            expect(fn () => noteContractValidator()->validateRequestBody($method, $path, json_encode($bad, JSON_THROW_ON_ERROR)))->toThrow(SchemaMismatch::class);
+        }
+    }
+});
 
 test('search success responses, with and without results, satisfy the OpenAPI contract', function () {
     $owner = noteContractOwner();

@@ -100,6 +100,13 @@ test('an empty span returns no items', function () {
         ->assertExactJson(['timezone' => 'Asia/Ho_Chi_Minh', 'from' => '2026-11-30', 'to' => '2027-01-11', 'items' => []]);
 });
 
+test('Story 7.15 AC-1: a parameter name that is not valid UTF-8 is a field problem', function () {
+    $response = $this->actingAs(completionRangeApiOwner())
+        ->getJson('/api/v1/challenge-completions?from=2026-12-01&to=2026-12-02&a%FF=1')->assertUnprocessable();
+
+    expect($response->json('errors'))->toBe(['a?' => ['The a? field is not allowed.']]);
+});
+
 test('another owner\'s records are never listed', function () {
     $owner = completionRangeApiOwner();
     $other = completionRangeApiOwner(false);

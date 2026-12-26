@@ -105,7 +105,26 @@ test('malformed date-times are rejected on their own field', function (string $m
     'minute 60' => ['2026-12-01T09:60'],
     'year zero' => ['0000-12-01T09:00'],
     'short' => ['2026-12-1T9:00'],
+    'trailing newline' => ["2026-12-01T09:00\n"],
 ]);
+
+test('Story 7.15 AC-1: a date with a trailing newline is not a date', function () {
+    expect(EventInterval::isDate("2026-12-01\n"))->toBeFalse();
+});
+
+test('Story 7.15 AC-2: a start or end before 1900 is refused on its field and 1900-01-01 is accepted', function () {
+    $start = 'Thời gian bắt đầu phải từ năm 1900 trở đi.';
+    $end = 'Thời gian kết thúc phải từ năm 1900 trở đi.';
+
+    expect(eventIntervalErrors('1899-12-31T23:59', '1900-01-01T00:00', 'Asia/Ho_Chi_Minh'))->toBe(['start_local' => [$start]])
+        ->and(eventIntervalErrors('2026-12-01T10:00', '1899-12-31T23:59', 'Asia/Ho_Chi_Minh'))->toBe(['end_local' => [$end]])
+        ->and(eventIntervalErrors('0001-01-01T00:00', '0001-01-01T01:00', 'Asia/Ho_Chi_Minh'))
+        ->toBe(['start_local' => [$start], 'end_local' => [$end]]);
+
+    $interval = EventInterval::fromLocal('1900-01-01T00:00', '1900-01-01T00:01', 'Asia/Ho_Chi_Minh');
+    expect(EventInterval::localOf($interval->startsAt, 'Asia/Ho_Chi_Minh'))->toBe('1900-01-01T00:00')
+        ->and(EventInterval::localOf($interval->endsAt, 'Asia/Ho_Chi_Minh'))->toBe('1900-01-01T00:01');
+});
 
 test('both malformed fields are reported together', function () {
     expect(array_keys(eventIntervalErrors('x', 'y', 'Asia/Ho_Chi_Minh')))->toBe(['start_local', 'end_local']);

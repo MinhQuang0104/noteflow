@@ -326,6 +326,15 @@ const updateMutation = useMutation({
   },
 })
 
+/** The limit of the server, in Unicode code points of the trimmed text. */
+const DESCRIPTION_MAX_LENGTH = 5000
+
+function descriptionError(description: string | null): string | null {
+  return description !== null && [...description].length > DESCRIPTION_MAX_LENGTH
+    ? `Mô tả tối đa ${DESCRIPTION_MAX_LENGTH} ký tự.`
+    : null
+}
+
 // Handlers
 function endCreateAttempt() {
   createAttempt += 1
@@ -553,12 +562,17 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     createErrors.value.target_days = 'Mục tiêu số ngày phải là số nguyên từ 1 đến 7.'
   }
 
+  // What the owner submitted: typing during the preflight belongs to a later submit.
+  const normalizedDescription = createForm.value.description.trim() || null
+  const descriptionProblem = descriptionError(normalizedDescription)
+  if (descriptionProblem) {
+    createErrors.value.description = descriptionProblem
+  }
+
   if (Object.keys(createErrors.value).length > 0) {
     return
   }
 
-  // What the owner submitted: typing during the preflight belongs to a later submit.
-  const normalizedDescription = createForm.value.description.trim() || null
   const submittedEpoch = account.context?.data_epoch
 
   // Reconcile account revision, epoch, and write_state before write (AC3, AD-8)
@@ -666,6 +680,13 @@ async function submitEditInternal(attempt: number): Promise<void> {
   const trimmedName = editForm.value.name.trim()
   if (!trimmedName) {
     editErrors.value.name = 'Tên challenge không được để trống.'
+  }
+  const normalizedDescription = editForm.value.description.trim() || null
+  const descriptionProblem = descriptionError(normalizedDescription)
+  if (descriptionProblem) {
+    editErrors.value.description = descriptionProblem
+  }
+  if (Object.keys(editErrors.value).length > 0) {
     return
   }
 
@@ -682,7 +703,6 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
   const authGeneration = auth.generation
   const dataEpoch = context.data_epoch
-  const normalizedDescription = editForm.value.description.trim() || null
 
   // Capture the complete write identity before preflight can change selection or account context.
   const canonicalPayload = JSON.stringify({
@@ -1124,9 +1144,20 @@ async function submitEditInternal(attempt: number): Promise<void> {
                 v-model="createForm.description"
                 name="description"
                 rows="3"
+                :aria-invalid="createErrors.description ? 'true' : 'false'"
+                :aria-describedby="createErrors.description ? 'create-description-error' : undefined"
                 class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                :class="{ 'border-rose-500 focus:border-rose-500 focus:ring-rose-500': createErrors.description }"
                 placeholder="Ghi chú thêm về mục tiêu, thời gian hoặc lưu ý..."
               ></textarea>
+              <p
+                v-if="createErrors.description"
+                id="create-description-error"
+                role="alert"
+                class="mt-1 text-xs font-medium text-rose-600"
+              >
+                {{ createErrors.description }}
+              </p>
             </div>
 
             <div>
@@ -1297,8 +1328,19 @@ async function submitEditInternal(attempt: number): Promise<void> {
                 v-model="editForm.description"
                 name="description"
                 rows="3"
+                :aria-invalid="editErrors.description ? 'true' : 'false'"
+                :aria-describedby="editErrors.description ? 'edit-description-error' : undefined"
                 class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                :class="{ 'border-rose-500 focus:border-rose-500 focus:ring-rose-500': editErrors.description }"
               ></textarea>
+              <p
+                v-if="editErrors.description"
+                id="edit-description-error"
+                role="alert"
+                class="mt-1 text-xs font-medium text-rose-600"
+              >
+                {{ editErrors.description }}
+              </p>
             </div>
 
             <!-- Read-only invariant attributes -->

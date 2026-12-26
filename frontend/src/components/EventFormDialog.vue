@@ -81,15 +81,22 @@ function codePointLength(value: string): number {
 const startLocal = computed(() => (startDate.value && startTime.value ? `${startDate.value}T${startTime.value}` : ''))
 const endLocal = computed(() => (endDate.value && endTime.value ? `${endDate.value}T${endTime.value}` : ''))
 
+/** The server refuses a start or end in an earlier year. ISO dates compare in calendar order. */
+const MIN_DATE = '1900-01-01'
+
 /** Checks that need no server: shown beside their field, an end not after the start live. */
 const clientErrors = computed<Partial<Record<FieldKey, string>>>(() => {
   const errors: Partial<Record<FieldKey, string>> = {}
   const trimmed = name.value.trim()
   if (submitted.value && trimmed === '') errors.name = 'Nhập tên sự kiện.'
   else if (codePointLength(trimmed) > EVENT_NAME_MAX_LENGTH) errors.name = `Tên sự kiện tối đa ${EVENT_NAME_MAX_LENGTH} ký tự.`
+  // The early-year checks wait for a submit: a year being typed passes through small values.
   if (submitted.value && !startLocal.value) errors.start = 'Nhập ngày và giờ bắt đầu.'
+  else if (submitted.value && startDate.value < MIN_DATE) errors.start = 'Thời gian bắt đầu phải từ năm 1900 trở đi.'
   if (!endLocal.value) {
     if (submitted.value) errors.end = 'Nhập ngày và giờ kết thúc.'
+  } else if (submitted.value && endDate.value < MIN_DATE) {
+    errors.end = 'Thời gian kết thúc phải từ năm 1900 trở đi.'
   } else if (startLocal.value && endLocal.value <= startLocal.value) {
     errors.end = 'Thời gian kết thúc phải sau thời gian bắt đầu.'
   }
@@ -355,6 +362,7 @@ function borderFor(field: FieldKey): string {
             id="event-form-start-date"
             v-model="startDate"
             type="date"
+            :min="MIN_DATE"
             data-testid="event-form-start-date"
             :aria-invalid="errorFor('start') ? 'true' : 'false'"
             :aria-describedby="errorFor('start') ? 'event-form-start-error' : undefined"
@@ -388,6 +396,7 @@ function borderFor(field: FieldKey): string {
             id="event-form-end-date"
             v-model="endDate"
             type="date"
+            :min="MIN_DATE"
             data-testid="event-form-end-date"
             :aria-invalid="errorFor('end') ? 'true' : 'false'"
             :aria-describedby="errorFor('end') ? 'event-form-end-error' : undefined"

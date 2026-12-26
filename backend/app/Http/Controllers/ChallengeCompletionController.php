@@ -12,8 +12,6 @@ use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 
 final class ChallengeCompletionController extends Controller
 {
@@ -22,41 +20,31 @@ final class ChallengeCompletionController extends Controller
     /** Done (is_done true) or undo (is_done false) for one day inside the challenge day window. */
     public function mark(Request $request, string $id, string $date, MarkCompletionUseCase $useCase): JsonResponse
     {
-        if (! Str::isUuid($id)) {
-            return response()->json(['message' => 'Challenge not found'], 404);
+        $id = self::challengeId($id);
+        if ($id === null) {
+            return self::challengeNotFound();
         }
 
         /** @var User $owner */
         $owner = $request->user();
-        $allowed = ['command_id', 'data_epoch', 'is_done', 'base_completion_version'];
-        $unexpected = array_diff(array_keys($request->all()), $allowed);
-        if (! empty($unexpected)) {
-            $errors = [];
-            foreach ($unexpected as $field) {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-
-            return response()->json(['message' => 'Validation failed', 'errors' => $errors], 422);
-        }
-
-        $validator = Validator::make($request->all(), [
+        $rules = [
             'command_id' => ['required', 'string', 'uuid'],
             'data_epoch' => ['required', 'integer', 'min:1'],
             'is_done' => ['required', 'boolean'],
             'base_completion_version' => ['required', 'integer', 'min:0'],
-        ]);
-        $errors = $validator->errors()->toArray();
+        ];
+        $unknown = self::unknownNameErrors($request->all(), array_keys($rules));
+        if ($unknown !== []) {
+            return self::validationFailed($unknown);
+        }
+
+        $errors = self::ruleErrors($request->all(), $rules);
         // JSON booleans only: "true", 1 and similar loose forms are not accepted.
         if ($request->has('is_done') && ! is_bool($request->input('is_done')) && ! isset($errors['is_done'])) {
             $errors['is_done'] = ['The is_done field must be a JSON boolean.'];
         }
-        // JSON integers only: "2" and 2.0 are not accepted as a version.
-        if ($request->has('base_completion_version') && ! is_int($request->input('base_completion_version'))
-            && ! isset($errors['base_completion_version'])) {
-            $errors['base_completion_version'] = ['The base_completion_version field must be a JSON integer.'];
-        }
         if ($errors !== []) {
-            return response()->json(['message' => 'Validation failed', 'errors' => $errors], 422);
+            return self::validationFailed($errors);
         }
 
         try {
@@ -70,7 +58,7 @@ final class ChallengeCompletionController extends Controller
                 baseCompletionVersion: (int) $request->input('base_completion_version'),
             ));
             if ($result === null) {
-                return response()->json(['message' => 'Challenge not found'], 404);
+                return self::challengeNotFound();
             }
 
             return response()->json($result);
@@ -89,7 +77,7 @@ final class ChallengeCompletionController extends Controller
                 'current_snapshot' => $e->currentSnapshot,
             ], 409, ['Content-Type' => 'application/problem+json']);
         } catch (InvalidCompletionDayException) {
-            return response()->json(['message' => 'Validation failed', 'errors' => ['local_date' => [self::DAY_OUTSIDE_WINDOW]]], 422);
+            return self::validationFailed(['local_date' => [self::DAY_OUTSIDE_WINDOW]]);
         }
     }
 }

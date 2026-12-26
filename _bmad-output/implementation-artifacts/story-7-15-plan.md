@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:0fe3ef60f3f5229a12743b444f6d3891084372dbda456b10a33cdfed313cee46
 sprint_key: 7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -25,7 +25,7 @@ risk:
   flags: [security, public_contract, time_invariant]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8]
     depends_on: []
     executor: lead
@@ -49,10 +49,50 @@ slices:
       - QueryErrorLogTest forces a database error while a note, a journal and an event are saved and proves the log holds the SQLSTATE and the route and none of the content
       - a test that removes a challenge between the two list reads proves the answer is one consistent state without a 500
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the error at the date field for 1899 and at the description field for 5,001 characters
+    baseline_commit: 5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b
+    checkpoint_commit: 2493fbea67fb51cc7cb96626bc4a839c5246236f
+    subject_digest: sha256:6e65115695e223a7a2db7d47096aca25db360f0baa90532928b4dacce8764669
+    changed_paths_sha256: sha256:12f0ba909a667bde63db8311976b0303ab8d4141350fbe42960cdda7295131ee
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-implementation.json
+        digest: sha256:b24fb7f6e681acefb5c446dc10020cbb4ee4f494cc6cfd0b7a637f852b9d1b92
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json
+        digest: sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-review.json
+        digest: sha256:ca134fce8b532f5908c35359220d0ea68dce373d4920cc233d373afb34988c8d
+    verification:
+      status: INCOMPLETE
+      canonical:
+        status: INCOMPLETE
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 48 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 2493fbea67fb51cc7cb96626bc4a839c5246236f
+      risk_context_digest: sha256:9104e81fcac5a5b1506a0f6becebd241b61a436cefdeb8f110385e15e1e18fc1
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-15/finalization.json
+  receipt_digest: sha256:9302f71bef0cc76bfa32f54c832aec64f3d7504b701122317cf8a5797c09c3f2
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:35dbfce6f48b7615b22b674295e5ed43f89ef4c699a92df4973be5a0d8cd7912
+  implementation_commit_set_digest: sha256:edec98a35760a8ba8edfb0d91adf4d87243c032b0eb68970a14c80257c604240
+  final_scoped_tree_digest: sha256:aba1d14f84321a62053c51e633bc104c051f64bcd5f1dbf82c6f3a1e7ac0895d
+  prepared_from_head: e087e938497787752aab41d617569fba07e422ea
+human_approval: null
 next_action:
-  kind: start_story
+  kind: complete_story
   target: story
 ---
 

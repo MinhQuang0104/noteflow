@@ -243,6 +243,45 @@ test('an end not after the start is flagged on the end field before submit and n
   wrapper.unmount()
 })
 
+test('Story 7.15 AC-2: a start before 1900 is flagged on the start field and nothing is sent', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+  const wrapper = mountForm()
+  expect(wrapper.get('[data-testid="event-form-start-date"]').attributes('min')).toBe('1900-01-01')
+  expect(wrapper.get('[data-testid="event-form-end-date"]').attributes('min')).toBe('1900-01-01')
+
+  await fill(wrapper, { name: 'Quá xa', 'start-date': '1899-12-31', 'end-date': '1900-01-01' })
+  // A year being typed passes through small values, so nothing is flagged before a submit.
+  expect(wrapper.find('[data-testid="event-form-start-error"]').exists()).toBe(false)
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+
+  expect(create).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-form-start-error"]').text()).toContain('từ năm 1900')
+  expect(wrapper.find('[data-testid="event-form-end-error"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(wrapper.get('[data-testid="event-form-start-date"]').element)
+  wrapper.unmount()
+})
+
+test('Story 7.15 AC-2: start and end before 1900 are both flagged on an edit, and 1900-01-01 is sent', async () => {
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(savedEvent))
+  const wrapper = mountForm({ ...savedEvent, start_local: '1899-12-31T09:00', end_local: '1899-12-31T10:00' })
+
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.get('[data-testid="event-form-start-error"]').text()).toContain('từ năm 1900')
+  expect(wrapper.get('[data-testid="event-form-end-error"]').text()).toContain('từ năm 1900')
+
+  await fill(wrapper, { 'start-date': '1900-01-01', 'end-date': '1900-01-01' })
+  await wrapper.get('[data-testid="event-form"]').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledWith(savedEvent.id, expect.objectContaining({
+    start_local: '1900-01-01T09:00',
+    end_local: '1900-01-01T10:00',
+  }))
+  wrapper.unmount()
+})
+
 test('a blank name is flagged on the name field and nothing is sent', async () => {
   const create = vi.spyOn(eventsApi, 'createEvent')
   const wrapper = mountForm()
