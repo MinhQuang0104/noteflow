@@ -25,7 +25,7 @@ risk:
   flags: [security, public_contract, time_invariant]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4, T-5, T-6, T-7, T-8]
     depends_on: []
     executor: lead
@@ -49,10 +49,18 @@ slices:
       - QueryErrorLogTest forces a database error while a note, a journal and an event are saved and proves the log holds the SQLSTATE and the route and none of the content
       - a test that removes a challenge between the two list reads proves the answer is one consistent state without a 500
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the error at the date field for 1899 and at the description field for 5,001 characters
+    baseline_commit: 5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b
+    checkpoint_commit: 2493fbea67fb51cc7cb96626bc4a839c5246236f
+    subject_digest: sha256:6e65115695e223a7a2db7d47096aca25db360f0baa90532928b4dacce8764669
+    changed_paths_sha256: sha256:12f0ba909a667bde63db8311976b0303ab8d4141350fbe42960cdda7295131ee
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-15/A-implementation.json
+        digest: sha256:b24fb7f6e681acefb5c446dc10020cbb4ee4f494cc6cfd0b7a637f852b9d1b92
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
