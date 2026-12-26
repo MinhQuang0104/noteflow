@@ -254,6 +254,7 @@
   "a slice without a usable baseline_commit keeps the authorization-wide time window",
   "a snapshot holds changed and new files but not ignored ones, and leaves the checkout untouched",
   "a snapshot of a linked worktree uses that worktree and not the main checkout",
+  "a snapshot sees an edit of the same size made in the same second as the index",
   "a soft delete still fails",
   "a soft-glob test file outside the scope is in scope, unless the Plan flags the risk",
   "a start-story refusal parks the Story with its reasons and leaves the claim",
