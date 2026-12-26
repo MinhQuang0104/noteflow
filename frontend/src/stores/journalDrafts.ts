@@ -13,6 +13,8 @@ export type JournalConflictChoice = 'local' | 'server'
 export type JournalDraftErrorKind =
   | 'preflight'
   | 'network'
+  /** Refused for now (an expired CSRF token, too many requests): the same text can be sent again at once. */
+  | 'temporary'
   | 'validation'
   | 'conflict'
   | 'blocked'
@@ -462,7 +464,27 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       return
     }
 
-    if (status !== null && status >= 400 && status < 500) {
+    if (status === 419 || status === 429) {
+      const message = status === 419
+        ? 'Phiên bảo mật đã hết hạn nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy thử lại.'
+        : 'Quá nhiều yêu cầu nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy chờ một lát rồi thử lại.'
+      const pending = record.pendingCommand
+      // Refused before it was applied, so the next save is a new command. Only a command that an
+      // earlier try may have applied is kept: this refusal says nothing about that try.
+      if (pending && !pending.outcomeUnknown) {
+        if (pending.resolution) {
+          cancelResolution(record, message)
+          return
+        }
+        record.pendingCommand = null
+      }
+      record.error = { kind: 'temporary', message }
+      record.status = 'error'
+      return
+    }
+
+    // A 408 leaves the outcome unknown, like a lost answer.
+    if (status !== null && status >= 400 && status < 500 && status !== 408) {
       record.pendingCommand = null
       record.error = {
         kind: 'unexpected',
@@ -678,7 +700,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     const record = key ? drafts.value[key] : undefined
     if (!key || !record || (!isDirtyRecord(record) && !record.pendingCommand)) return Promise.resolve()
     if (record.requiresReconciliation || record.status === 'conflict' || record.status === 'quarantined') return Promise.resolve()
-    if (record.status === 'error' && !record.pendingCommand && record.error?.kind !== 'network') return Promise.resolve()
+    if (
+      record.status === 'error' && !record.pendingCommand &&
+      record.error?.kind !== 'network' && record.error?.kind !== 'temporary'
+    ) return Promise.resolve()
     if (record.authGeneration !== auth.generation) {
       record.requiresReconciliation = true
       quarantine(record, 'Bản nháp thuộc phiên xác thực cũ. Hãy tải lại và đối chiếu dữ liệu trước khi tiếp tục.')
@@ -885,9 +910,13 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     },
   )
 
+  /** The owner whose session expired last; only that owner's drafts count as retained. */
+  const expiredOwnerId = ref<number | null>(null)
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
     heldByFence.clear()
     if (reason === 'session_expired') {
+      expiredOwnerId.value = auth.owner?.id ?? expiredOwnerId.value
       for (const record of Object.values(drafts.value)) {
         record.requiresReconciliation = true
         if (needsAttention(record)) {
@@ -904,8 +933,15 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   }
 
   function hasUnsavedDrafts(): boolean {
-    if (!auth.owner) return false
-    const ownerId = auth.owner.id
+    return auth.owner ? ownerNeedsAttention(auth.owner.id) : false
+  }
+
+  /** After the session expired and until the next login: whether it left drafts that would be lost with this page. */
+  function hasRetainedDrafts(): boolean {
+    return !auth.owner && expiredOwnerId.value !== null && ownerNeedsAttention(expiredOwnerId.value)
+  }
+
+  function ownerNeedsAttention(ownerId: number): boolean {
     return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record)) ||
       Object.values(quarantinedDrafts.value).some(record => record.ownerId === ownerId)
   }
@@ -930,5 +966,6 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     resolveConflict,
     reset,
     hasUnsavedDrafts,
+    hasRetainedDrafts,
   }
 })

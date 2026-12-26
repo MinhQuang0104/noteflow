@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { pinia } from '../pinia'
-import { useAuthStore } from '../stores/auth'
+import { privateDestination, useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
 import AccountSettingsView from '../views/AccountSettingsView.vue'
 import CalendarView from '../views/CalendarView.vue'
@@ -45,7 +45,8 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.public) {
-    return auth.status === 'authenticated' ? { name: 'today' } : true
+    if (auth.status !== 'authenticated') return true
+    return privateDestination(router, to.query.redirect) ?? { name: 'today' }
   }
 
   if (auth.status !== 'authenticated') {

@@ -68,6 +68,38 @@ test('Back after logout cannot reveal a previously visited private view', async 
   await expect(page.getByRole('heading', { level: 2, name: 'Ghi chú' })).toHaveCount(0)
 })
 
+for (const [redirect, landing] of [
+  ['/calendar?date=2026-09-20', '/calendar?date=2026-09-20'],
+  ['//attacker.example/notes', '/today'],
+  ['/\\attacker.example', '/today'],
+  ['https://attacker.example/', '/today'],
+] as const) {
+  test(`Story 7.13: a signed-in owner on the sign-in address with ${redirect} lands on ${landing}`, async ({ page, baseURL }) => {
+    await page.route('**/api/v1/session', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ owner: { id: 1, name: 'Owner', email: 'owner@example.test' } }),
+      }),
+    )
+    await page.route('**/api/v1/account', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Asia/Ho_Chi_Minh',
+          account_date: '2026-09-21',
+          week: { start_date: '2026-09-21', end_date: '2026-09-27' },
+        }),
+      }),
+    )
+
+    await page.goto(`/sign-in?redirect=${encodeURIComponent(redirect)}`)
+
+    await expect(page).toHaveURL(new URL(landing, baseURL).href)
+  })
+}
+
 test('/up remains Laravel-owned', async ({ request }) => {
   const response = await request.get('/up')
 

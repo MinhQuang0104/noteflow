@@ -90,8 +90,11 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
+/** After the session ended, whether its drafts are still only in this tab; nothing more is told about them. */
+const hasRetained = computed(() => journalDrafts.hasRetainedDrafts() || noteDrafts.hasRetainedNotes())
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!hasUnsaved()) return
+  if (!hasUnsaved() && !hasRetained.value) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -280,9 +283,12 @@ async function logOut(): Promise<void> {
         <p class="mt-2 text-sm text-amber-900">
           Nội dung riêng tư đã được ẩn. Đăng nhập lại để tiếp tục phiên làm việc của bạn.
         </p>
+        <p v-if="hasRetained" data-testid="session-expired-unsaved" class="mt-2 text-sm font-medium text-amber-950">
+          Còn thay đổi chưa lưu trong tab này. Hãy đăng nhập lại ở đây, đừng tải lại hoặc đóng trang.
+        </p>
         <RouterLink
           class="mt-4 inline-flex rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
-          to="/sign-in"
+          :to="{ path: '/sign-in', query: { redirect: route.fullPath } }"
         >
           Đăng nhập lại
         </RouterLink>

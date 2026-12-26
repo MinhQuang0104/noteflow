@@ -2939,6 +2939,99 @@ describe('useNoteDraftsStore', () => {
     })
   })
 
+  describe('Story 7.13: a save refused for now', () => {
+    const refusal = (status: number) => new notesApi.NoteApiError('Refused', status)
+    const flush = async (id: string) => {
+      drafts.flush(id)
+      await settle()
+    }
+
+    it.each([419, 429])('sends again after %i without an edit and with a new command', async (status) => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'mine', 6)))
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      drafts.editDraft('note-a', { body: 'mine' })
+
+      await flush('note-a')
+      expect(drafts.getDraft('note-a')).toMatchObject({
+        body: 'mine', status: 'error', error: { kind: 'temporary' }, pendingCommand: null,
+      })
+      // Nothing is sent again on its own.
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS * 3)
+      expect(update).toHaveBeenCalledOnce()
+
+      await flush('note-a')
+      expect(update.mock.calls.map((call) => call[1].command_id)).toEqual(['command-1', 'command-2'])
+      expect(update.mock.calls[1]?.[1]).toMatchObject({ base_version: 5, body: 'mine' })
+      expect(drafts.getDraft('note-a')).toMatchObject({ body: 'mine', status: 'saved' })
+    })
+
+    it('sends the same command again after 408', async () => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(refusal(408))
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'mine', 6)))
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      drafts.editDraft('note-a', { body: 'mine' })
+
+      await flush('note-a')
+      expect(drafts.getDraft('note-a')).toMatchObject({ body: 'mine', status: 'error', error: { kind: 'network' } })
+      await flush('note-a')
+
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+      expect(drafts.getDraft('note-a')?.status).toBe('saved')
+    })
+
+    it.each([419, 429])('a %i after a create with a lost answer keeps the command, so the note is never created twice', async (status) => {
+      const create = vi.spyOn(notesApi, 'createNote')
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation(note('note-new', 'Plan', 'text', 1)))
+      const clientId = drafts.createDraft(NOTEBOOK)!
+      drafts.editDraft(clientId, { title: 'Plan', body: 'text' })
+
+      for (let i = 0; i < 3; i += 1) await flush(clientId)
+
+      expect(create.mock.calls.map((call) => call[0].command_id)).toEqual(['command-2', 'command-2', 'command-2'])
+      expect(drafts.getDraft('note-new')?.status).toBe('saved')
+    })
+
+    it.each([419, 429])('a conflict choice refused with %i stays open and is made again with a new command', async (status) => {
+      const update = vi.spyOn(notesApi, 'updateNote')
+        .mockRejectedValueOnce(versionConflict(note('note-a', 'A', 'theirs', 8, NOTEBOOK, 7)))
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation(note('note-a', 'A', 'mine', 9, NOTEBOOK, 8)))
+      drafts.hydrate(note('note-a', 'A', 'original', 5))
+      drafts.editDraft('note-a', { body: 'mine' })
+      await flush('note-a')
+
+      await expect(drafts.resolveConflict('note-a', 'local', 7, 1)).resolves.toBe('failed')
+      expect(drafts.getDraft('note-a')).toMatchObject({ body: 'mine', status: 'conflict', pendingCommand: null })
+
+      await expect(drafts.resolveConflict('note-a', 'local', 7, 1)).resolves.toBe('resolved')
+      expect(update.mock.calls.map((call) => call[1].command_id)).toEqual(['command-1', 'command-2', 'command-3'])
+    })
+  })
+
+  it.each(['listed', 'new'])('Story 7.13: tells only an expired session about its own retained %s draft', async (kind) => {
+    if (kind === 'listed') drafts.hydrate(note('note-a', 'A', 'original', 5))
+    const id = kind === 'listed' ? 'note-a' : drafts.createDraft(NOTEBOOK)!
+    drafts.editDraft(id, { body: 'private draft' })
+    expect(drafts.hasRetainedNotes()).toBe(false)
+
+    vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+    await auth.refreshSession()
+    expect(drafts.hasRetainedNotes()).toBe(true)
+
+    // Another owner signs in and that session ends as well, without a draft of its own.
+    auth.owner = { id: 43, name: 'Other owner', email: 'other@example.test' }
+    auth.status = 'authenticated'
+    expect(drafts.hasRetainedNotes()).toBe(false)
+    await auth.refreshSession()
+    expect(drafts.hasRetainedNotes()).toBe(false)
+  })
+
   describe('Story 7.6: a create for a deleted notebook', () => {
     const DEFAULT = 'notebook-default'
     const gone = () => new notesApi.NoteApiError('Notebook not found', 404)

@@ -39,6 +39,8 @@ export type NoteDraftStatus =
 export type NoteDraftErrorKind =
   | 'preflight'
   | 'network'
+  /** Refused for now (an expired CSRF token, too many requests): the same text can be sent again at once. */
+  | 'temporary'
   | 'validation'
   | 'conflict'
   | 'blocked'
@@ -274,6 +276,8 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
   const heldByFence = new Map<string, number>()
   /** Command IDs that a successful sync already sent again; a server that keeps refusing one is not asked on every poll. */
   const resentAfterFence = new Set<string>()
+  /** Command IDs of which a try ended without an answer, so the server may have applied them. */
+  const unknownOutcomes = new Set<string>()
   /** Drafts taken over from an earlier session, by localId, until the server or a listed note settles them. */
   const reconciledDrafts = new Set<string>()
   /** The auth generation the account context was last loaded in; a context of an earlier session proves nothing. */
@@ -453,6 +457,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     if (pending) {
       // Only the session fence of the callback is renewed; the request itself stays the same object.
       record.pendingCommand = Object.freeze({ ...pending, authGeneration: auth.generation })
+      unknownOutcomes.add(pending.request.command_id)
       record.error = { kind: 'network', message: 'Chưa xác định được kết quả lưu. Lần thử lại sẽ gửi lại đúng yêu cầu cũ.' }
       record.status = 'error'
     } else {
@@ -762,7 +767,10 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       record.status === 'quarantined' ||
       record.status === 'remote_deleted'
     ) return false
-    if (record.status === 'error' && record.pendingCommand === null && record.error?.kind !== 'network') return false
+    if (
+      record.status === 'error' && record.pendingCommand === null &&
+      record.error?.kind !== 'network' && record.error?.kind !== 'temporary'
+    ) return false
     return !isBlankUncreated(record)
   }
 
@@ -914,7 +922,22 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
       return
     }
 
-    if (status !== null && status >= 400 && status < 500) {
+    if (status === 419 || status === 429) {
+      // Refused before it was applied, so the next save is a new command. Only a command that an
+      // earlier try may have applied is kept: this refusal says nothing about that try.
+      if (!unknownOutcomes.has(pending.request.command_id)) record.pendingCommand = null
+      record.error = {
+        kind: 'temporary',
+        message: status === 419
+          ? 'Phiên bảo mật đã hết hạn nên ghi chú chưa được lưu. Bản nháp được giữ lại; hãy thử lại.'
+          : 'Quá nhiều yêu cầu nên ghi chú chưa được lưu. Bản nháp được giữ lại; hãy chờ một lát rồi thử lại.',
+      }
+      record.status = 'error'
+      return
+    }
+
+    // A 408 leaves the outcome unknown, like a lost answer.
+    if (status !== null && status >= 400 && status < 500 && status !== 408) {
       record.pendingCommand = null
       record.error = { kind: 'unexpected', message: apiError?.message ?? 'Không thể lưu ghi chú. Hãy thử lại.' }
       record.status = 'error'
@@ -922,6 +945,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
 
     // Transport, server or contract failure: the write may have committed. Keep the exact command.
+    unknownOutcomes.add(pending.request.command_id)
     record.error = { kind: 'network', message: 'Chưa xác định được kết quả lưu. Lần thử lại sẽ gửi lại đúng yêu cầu cũ.' }
     record.status = 'error'
   }
@@ -956,6 +980,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     }
 
     record.pendingCommand = null
+    unknownOutcomes.delete(pending.request.command_id)
     reconciledDrafts.delete(record.localId)
     // The server applied this revision's text, even when a newer state of the
     // note, such as a move acknowledged first, was already applied.
@@ -1809,6 +1834,9 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     reconcileSessionDrafts,
   )
 
+  /** The owner whose session expired last; only that owner's drafts count as retained. */
+  const expiredOwnerId = ref<number | null>(null)
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
@@ -1820,6 +1848,7 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     reconciledDrafts.clear()
 
     if (reason === 'session_expired') {
+      expiredOwnerId.value = auth.owner?.id ?? expiredOwnerId.value
       // No brand-new draft of the expired session may claim a listed note in the next one.
       createLinks.clear()
       for (const record of Object.values(drafts.value)) {
@@ -1839,12 +1868,20 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     aliases.clear()
     createLinks.clear()
     membershipStamps.clear()
+    unknownOutcomes.clear()
   }
 
   /** True when the current owner has a dirty, saving, failed, conflicting, blocked, quarantined or remote-deleted note draft. */
   function hasUnsavedNotes(): boolean {
-    if (!auth.owner) return false
-    const ownerId = auth.owner.id
+    return auth.owner ? ownerNeedsAttention(auth.owner.id) : false
+  }
+
+  /** After the session expired and until the next login: whether it left drafts that would be lost with this page. */
+  function hasRetainedNotes(): boolean {
+    return !auth.owner && expiredOwnerId.value !== null && ownerNeedsAttention(expiredOwnerId.value)
+  }
+
+  function ownerNeedsAttention(ownerId: number): boolean {
     return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record)) ||
       Object.values(quarantinedDrafts.value).some(record => record.ownerId === ownerId)
   }
@@ -1877,5 +1914,6 @@ export const useNoteDraftsStore = defineStore('noteDrafts', () => {
     setQueryClient,
     reset,
     hasUnsavedNotes,
+    hasRetainedNotes,
   }
 })

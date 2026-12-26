@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 uses(RefreshDatabase::class);
 
@@ -56,6 +57,91 @@ test('login falls back to today when the requested destination is not a private 
         'password' => 'correct-password',
         'redirect_to' => 'https://attacker.example/steal',
     ])->assertOk()->assertJsonPath('redirect_to', '/today');
+});
+
+/** Sends the session cookie with every further request and forgets the resolved user, so only that session signs in. */
+function continueSession(TestCase $test): string
+{
+    $sessionId = session()->getId();
+    auth()->forgetGuards();
+    $test->withCredentials()
+        ->withCookie(config('session.cookie'), $sessionId)
+        ->withHeader('Referer', 'http://127.0.0.1:5173/');
+
+    return $sessionId;
+}
+
+test('Story 7.13: an owner who is already signed in can log in again and gets a new session', function () {
+    $owner = User::factory()->owner()->create([
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+    $credentials = ['email' => 'owner@example.test', 'password' => 'correct-password'];
+    $this->postJson('/login', $credentials)->assertOk();
+    $firstSessionId = continueSession($this);
+
+    $response = $this->postJson('/login', $credentials + ['redirect_to' => 'https://attacker.example/steal']);
+
+    $response->assertOk()->assertExactJson([
+        'owner' => ['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email],
+        'redirect_to' => '/today',
+    ]);
+    expect($response->headers->get('cache-control'))
+        ->toContain('private')
+        ->toContain('no-store');
+    expect(session()->getId())->not->toBe($firstSessionId);
+    $this->assertAuthenticatedAs($owner);
+
+    continueSession($this);
+    $this->getJson('/api/v1/session')->assertOk()->assertJsonPath('owner.id', $owner->id);
+});
+
+test('Story 7.13: a wrong password in a signed-in session is refused and keeps that session', function () {
+    $owner = User::factory()->owner()->create([
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+    $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'correct-password'])->assertOk();
+    $sessionId = continueSession($this);
+
+    $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'wrong-password'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+
+    expect(session()->getId())->toBe($sessionId);
+    auth()->forgetGuards();
+    $this->getJson('/api/v1/session')->assertOk()->assertJsonPath('owner.id', $owner->id);
+});
+
+test('Story 7.13: login attempts of a signed-in session are throttled', function () {
+    $owner = User::factory()->owner()->create([
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+    $this->actingAs($owner);
+
+    foreach (range(1, 5) as $attempt) {
+        $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'wrong-password'])
+            ->assertUnprocessable();
+    }
+
+    $response = $this->postJson('/login', ['email' => 'owner@example.test', 'password' => 'correct-password']);
+    $response->assertTooManyRequests();
+    expect($response->headers->get('retry-after'))->toMatch('/^\d+$/');
+});
+
+test('Story 7.13: login of a signed-in session is csrf protected', function () {
+    $owner = User::factory()->owner()->create([
+        'email' => 'owner@example.test',
+        'password' => 'correct-password',
+    ]);
+
+    $this->app->instance('env', 'local');
+    $this->actingAs($owner)
+        ->withMiddleware(ValidateCsrfToken::class)
+        ->postJson('/login', ['email' => 'owner@example.test', 'password' => 'correct-password'])
+        ->assertStatus(419)
+        ->assertJsonPath('code', 'csrf_expired');
 });
 
 test('valid credentials for a non owner are rejected without creating a session', function () {
