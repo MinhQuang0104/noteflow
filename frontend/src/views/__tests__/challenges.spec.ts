@@ -2278,6 +2278,105 @@ test('Story 7.19 AC-6: a lost edit is not shown in a new data epoch and never se
   wrapper.unmount()
 })
 
+const renamedD: challengesApi.Challenge = { ...createdD, name: 'Đọc truyện', row_version: 2 }
+
+/** Loses and cancels the create of each content, then opens the challenge the first one created after all. */
+async function loseCreatesAndOpenD(...names: string[]) {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata')
+  const { wrapper } = await mountStory('/challenges')
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  const sendCreate = async (name: string) => {
+    await wrapper.get('#create-challenge-btn').trigger('click')
+    await wrapper.get('#create-name').setValue(name)
+    await submit()
+    return create.mock.lastCall![0].command_id
+  }
+  const lostIds: string[] = []
+  for (const name of names) {
+    lostIds.push(await sendCreate(name))
+    await wrapper.get('#create-cancel-btn').trigger('click')
+  }
+  const showD = async (challenge: challengesApi.Challenge) => {
+    const list = { challenges: [challenge].map(listItem) }
+    vi.mocked(challengesApi.getChallenges).mockResolvedValue(list)
+    queryClient.setQueryData(['challenges'], list)
+    await flushPromises()
+  }
+  await showD(createdD)
+  await wrapper.get('li a').trigger('click')
+  await flushPromises()
+  const rename = async (name: string) => {
+    await wrapper.get('#edit-challenge-btn').trigger('click')
+    await wrapper.get('#edit-name').setValue(name)
+    await submit()
+  }
+  const archive = async (challenge: challengesApi.Challenge) => {
+    vi.spyOn(challengesApi, 'archiveChallenge')
+      .mockResolvedValue(mutation({ ...challenge, archived_on: '2026-09-19', row_version: challenge.row_version + 1 }))
+    await wrapper.get('#archive-challenge-btn').trigger('click')
+    await wrapper.get('#archive-dialog-confirm').trigger('click')
+    await flushPromises()
+  }
+  return { update, wrapper, submit, sendCreate, lostIds, showD, rename, archive }
+}
+
+test('Story 7.19 AC-4: after an archive of the challenge a lost create made, the same content is a new create', async () => {
+  const { wrapper, sendCreate, lostIds, archive } = await loseCreatesAndOpenD('Đọc sách')
+  await archive(createdD)
+  expect(await sendCreate('Đọc sách')).not.toBe(lostIds[0])
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-4: after an edit of the challenge a lost create made, its first content is a new create and the edited content still repeats its own lost create', async () => {
+  const { update, wrapper, sendCreate, lostIds, rename } = await loseCreatesAndOpenD('Đọc sách', 'Đọc truyện')
+  update.mockResolvedValueOnce(mutation(renamedD))
+  await rename('Đọc truyện')
+  expect(await sendCreate('Đọc sách')).not.toBe(lostIds[0])
+  expect(await sendCreate('Đọc truyện')).toBe(lostIds[1])
+  wrapper.unmount()
+})
+
+test.each([
+  ['the open form', false, 'Đọc truyện'],
+  ['a form opened again', true, 'Đọc truyện'],
+  ['a form opened again with other content', true, 'Đọc báo'],
+])('Story 7.19 AC-4: a lost edit repeated from %s after the list was refreshed settles the create of the content before it', async (_label, reopened, name) => {
+  const { update, wrapper, submit, sendCreate, lostIds, showD, rename } = await loseCreatesAndOpenD('Đọc sách', 'Đọc truyện')
+  update.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await rename('Đọc truyện')
+  if (reopened) await wrapper.get('#edit-cancel-btn').trigger('click')
+  // The edit was applied: the read before the next save already shows it.
+  await showD(renamedD)
+
+  update.mockResolvedValueOnce(mutation(renamedD)).mockResolvedValueOnce(mutation({ ...renamedD, name, row_version: 3 }))
+  if (reopened) await rename(name)
+  else await submit()
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+  expect(update).toHaveBeenCalledTimes(name === renamedD.name ? 2 : 3)
+
+  expect(await sendCreate('Đọc sách')).not.toBe(lostIds[0])
+  expect(await sendCreate('Đọc truyện')).toBe(lostIds[1])
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-4: an archive after a lost edit settles the create of the content before that edit', async () => {
+  const { update, wrapper, sendCreate, lostIds, showD, rename, archive } = await loseCreatesAndOpenD('Đọc sách', 'Đọc truyện')
+  update.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await rename('Đọc truyện')
+  await wrapper.get('#edit-cancel-btn').trigger('click')
+  await showD(renamedD)
+  await archive(renamedD)
+
+  expect(await sendCreate('Đọc sách')).not.toBe(lostIds[0])
+  expect(await sendCreate('Đọc truyện')).toBe(lostIds[1])
+  wrapper.unmount()
+})
+
 test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
   const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
   await wrapper.get('#archive-challenge-btn').trigger('click')

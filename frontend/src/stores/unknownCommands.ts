@@ -26,6 +26,11 @@ export interface Command<TRequest extends CommandRequest, TResult extends Comman
   readonly key: string
   /** The key of a request without an answer that this one continues, when it is not `key`: the lost create of an open form. */
   readonly continues?: string | null
+  /**
+   * For an edit: the create key of the content the item had before it. It is kept with the request, because a
+   * later read may already show the edited content. An acknowledgement proves the item was there, so it settles that create.
+   */
+  readonly createKey?: string | null
   readonly content: CommandContent<TRequest>
   readonly submit: (request: Readonly<TRequest>) => Promise<TResult>
   /** The version of the item an acknowledgement returned. Without it any acknowledgement is the answer: a create or a delete. */
@@ -45,6 +50,7 @@ interface KeptCommand {
   readonly ownerId: number | null
   readonly request: Readonly<CommandRequest>
   readonly submit: (request: never) => Promise<unknown>
+  readonly createKey: string | null
   /** False only while the first try runs: a refusal of that try ends the command. */
   outcomeUnknown: boolean
 }
@@ -134,6 +140,16 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     commands.delete(key)
   }
 
+  /**
+   * The item was there, so the lost create that made it was applied. A kept edit of the item knows
+   * the content before it; without one the content shown now, `createKey`, stands for the create.
+   */
+  function settleCreateOf(updateKey: string, createKey: string): void {
+    const edit = find(updateKey)
+    const key = edit ? edit.createKey : createKey
+    if (key !== null) settle(key)
+  }
+
   /** True when a read shows the day as its kept request asked for, on a version after its base: that outcome is known. */
   function isDayApplied(
     challengeId: string,
@@ -168,7 +184,10 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     release()
     const recorded = await sync.recordMutationAck(result.account_revision, result.data_epoch, generation)
     const accepted = recorded && isCurrent(generation, request.data_epoch)
-    if (accepted) await onAcknowledged?.(result)
+    if (accepted) {
+      if (kept.createKey !== null) settle(kept.createKey)
+      await onAcknowledged?.(result)
+    }
     return { request, result, accepted }
   }
 
@@ -187,12 +206,12 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
   async function send<TRequest extends CommandRequest, TResult extends CommandResult>(
     command: Command<TRequest, TResult>,
   ): Promise<SentCommand<TRequest, TResult>> {
-    const { key, content, submit, versionOf, onAcknowledged } = command
+    const { key, content, submit, versionOf, onAcknowledged, createKey = null } = command
     const earlierKey = command.continues && isUnknown(command.continues) ? command.continues : key
     const earlier = find(earlierKey)
     if (!earlier) {
       const request = Object.freeze({ ...content, command_id: generateCommandId(), data_epoch: dataEpoch() })
-      return transmit(key, { ownerId: ownerId(), request, submit, outcomeUnknown: false }, onAcknowledged)
+      return transmit(key, { ownerId: ownerId(), request, submit, createKey, outcomeUnknown: false }, onAcknowledged)
     }
 
     const generation = auth.generation
@@ -215,7 +234,8 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     const version = versionOf(repeated.result)
     // A caller that already saw a newer version asks for a change of that one.
     if (sameValues && base <= version) return repeated
-    return send({ ...command, continues: null, content: { ...content, base_version: Math.max(base, version) } })
+    // The repeat settled the create of this item; one with the content it saved belongs to another item.
+    return send({ ...command, continues: null, createKey: null, content: { ...content, base_version: Math.max(base, version) } })
   }
 
   // The data of a new epoch is loaded: what was sent into the replaced data can never be sent again.
@@ -237,5 +257,5 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     if (reason === 'logout') commands.clear()
   })
 
-  return { isUnknown, requestOf, isDayApplied, settle, send }
+  return { isUnknown, requestOf, isDayApplied, settle, settleCreateOf, send }
 })

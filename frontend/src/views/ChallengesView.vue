@@ -93,6 +93,8 @@ const editErrors = ref<Record<string, string>>({})
 const editGeneralError = ref<string | null>(null)
 const editConflictSnapshot = ref<ChallengeSnapshot | null>(null)
 const editBaseVersion = ref<number>(1)
+/** The create key of the content the open edit form started from; null once the create of the challenge is known. */
+let editCreateKey: string | null = null
 
 // Account context readiness & write state (Finding 5)
 const isMutationBlocked = computed(() => {
@@ -306,6 +308,7 @@ async function rebaseOnEpochChange() {
   await queryClient.refetchQueries({ queryKey: ['challenges'] })
   if (mode.value === 'edit' && selectedChallenge.value) {
     editBaseVersion.value = selectedChallenge.value.row_version
+    editCreateKey = commandKeys.challengeCreate(selectedChallenge.value)
   }
   epochChangeBlocked.value = false
 }
@@ -325,10 +328,12 @@ function sendEdit(
   id: string,
   values: ChallengeMetadata,
   baseVersion: number,
+  createKey: string | null = null,
   onAcknowledged?: (result: ChallengeMutationResult) => void,
 ) {
   return unknownCommands.send<UpdateChallengeMetadataRequest, ChallengeMutationResult>({
     key: commandKeys.challengeUpdate(id),
+    createKey,
     content: { ...values, base_version: baseVersion },
     submit: (request) => updateChallengeMetadata(id, request),
     versionOf: (result) => result.challenge.row_version,
@@ -426,7 +431,7 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
   const archived = result.challenge
   lastArchivedChallenge.value = archived
   // The challenge was there, so a lost create with its content was applied: that content is a new challenge from now on.
-  unknownCommands.settle(commandKeys.challengeCreate(archived))
+  unknownCommands.settleCreateOf(commandKeys.challengeUpdate(archived.id), commandKeys.challengeCreate(archived))
 
   // Remove from active list at once
   queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['challenges'], (old) => {
@@ -509,15 +514,21 @@ function startEdit() {
   const { id, row_version: rowVersion } = selectedChallenge.value
   // A lost edit is shown with the version it was based on, so that saving the form as it opens is exactly its retry.
   const lost = unknownCommands.requestOf<UpdateChallengeMetadataRequest>(commandKeys.challengeUpdate(id))
-  openEdit(id, lost ?? selectedChallenge.value, lost?.base_version ?? rowVersion)
+  openEdit(id, lost ?? selectedChallenge.value, lost?.base_version ?? rowVersion, commandKeys.challengeCreate(selectedChallenge.value))
   if (lost) {
     editOutcomeUnknown.value = true
     editGeneralError.value = `${EDIT_UNKNOWN_MESSAGE} Lần lưu trước không nhận được phản hồi; nội dung của lần đó được điền sẵn và sẽ được gửi lại đúng như cũ trước.`
   }
 }
 
-function openEdit(id: string, values: { name: string; description?: string | null }, baseVersion: number) {
+function openEdit(
+  id: string,
+  values: { name: string; description?: string | null },
+  baseVersion: number,
+  createKey: string | null = null,
+) {
   endEditAttempt()
+  editCreateKey = createKey
   editTargetId.value = id
   editForm.value = { name: values.name, description: values.description ?? '' }
   editBaseVersion.value = baseVersion
@@ -810,10 +821,9 @@ async function submitEditInternal(attempt: number): Promise<void> {
   let earlierSaved = false
   /** An acknowledged edit is what the next save of this form is based on. */
   const onAcknowledged = ({ challenge }: ChallengeMutationResult) => {
-    // The challenge was there, so a lost create with its content was applied: that content is a new challenge from now on.
-    if (selectedChallenge.value?.id === targetId) unknownCommands.settle(commandKeys.challengeCreate(selectedChallenge.value))
     if (createdChallenge.value?.id === targetId) createdChallenge.value = challenge
     if (attempt !== editAttempt) return
+    editCreateKey = null
     earlierSaved = true
     editOutcomeUnknown.value = false
     editBaseVersion.value = challenge.row_version
@@ -823,6 +833,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
       targetId,
       { name: trimmedName, description: normalizedDescription },
       baseVersion,
+      editCreateKey,
       onAcknowledged,
     )
     if (attempt !== editAttempt || auth.generation !== authGeneration) return
