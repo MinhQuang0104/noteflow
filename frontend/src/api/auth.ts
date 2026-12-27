@@ -11,8 +11,32 @@ export interface LoginInput {
 }
 
 export class AuthenticationError extends Error {
-  constructor(message: string, readonly status: number) {
+  /** The status is null when no answer arrived. */
+  constructor(message: string, readonly status: number | null) {
     super(message)
+  }
+}
+
+const SERVER_ERROR_MESSAGE = 'Máy chủ đang gặp lỗi nên chưa đăng nhập được. Vui lòng thử lại sau.'
+
+/** Why the server refused a step of the login; only a 422 says anything about the credentials. */
+function loginRefusal(response: Response): AuthenticationError {
+  const { status } = response
+  if (status === 419) return new AuthenticationError('Phiên bảo mật đã hết hạn. Vui lòng thử lại.', status)
+  if (status === 422) return new AuthenticationError('Email hoặc mật khẩu không hợp lệ.', status)
+  if (status === 429) {
+    const retryAfter = response.headers.get('Retry-After') ?? ''
+    const wait = /^\d+$/.test(retryAfter) ? `${retryAfter} giây` : 'một lát'
+    return new AuthenticationError(`Bạn đã thử đăng nhập quá nhiều lần. Vui lòng chờ ${wait} rồi thử lại.`, status)
+  }
+  return new AuthenticationError(SERVER_ERROR_MESSAGE, status)
+}
+
+async function answered(request: Promise<Response>): Promise<Response> {
+  try {
+    return await request
+  } catch {
+    throw new AuthenticationError('Không kết nối được máy chủ. Vui lòng kiểm tra mạng rồi thử lại.', null)
   }
 }
 
@@ -55,29 +79,24 @@ export async function getSession(): Promise<OwnerSession | null> {
 }
 
 export async function login(input: LoginInput): Promise<LoginResult> {
-  const csrfResponse = await fetch('/sanctum/csrf-cookie', {
+  const csrfResponse = await answered(fetch('/sanctum/csrf-cookie', {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
-  })
+  }))
+  if (!csrfResponse.ok) throw loginRefusal(csrfResponse)
 
-  if (!csrfResponse.ok) {
-    throw new AuthenticationError('Không thể khởi tạo phiên đăng nhập.', csrfResponse.status)
-  }
-
-  const response = await unsafeRequest('/login', {
+  const response = await answered(unsafeRequest('/login', {
     email: input.email,
     password: input.password,
     redirect_to: input.redirectTo,
-  })
+  }))
+  if (!response.ok) throw loginRefusal(response)
 
-  if (!response.ok) {
-    if (response.status === 419) {
-      throw new AuthenticationError('Phiên bảo mật đã hết hạn. Vui lòng thử lại.', response.status)
-    }
-    throw new AuthenticationError('Email hoặc mật khẩu không hợp lệ.', response.status)
+  try {
+    return (await response.json()) as LoginResult
+  } catch {
+    throw new AuthenticationError(SERVER_ERROR_MESSAGE, response.status)
   }
-
-  return (await response.json()) as LoginResult
 }
 
 export async function logout(): Promise<void> {

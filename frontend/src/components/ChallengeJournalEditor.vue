@@ -86,9 +86,10 @@ const saveError = computed(() => localActionError.value ?? (
     ? record.value.error.message
     : null
 ))
-const isRetryable = computed(() =>
-  record.value?.error?.kind === 'network' || record.value?.error?.kind === 'preflight',
-)
+const isRetryable = computed(() => {
+  const kind = record.value?.error?.kind
+  return kind === 'network' || kind === 'preflight' || kind === 'temporary'
+})
 /** An unsaved draft is always labelled; saving and saved are reported only after the owner saved here. */
 const saveStatus = computed(() => {
   if (!record.value) return null
@@ -374,7 +375,7 @@ async function saveJournal(): Promise<void> {
       <div>
         <label for="journal-editor" class="block text-sm font-medium text-slate-700">
           Nhật ký ngày {{ localDate }}
-          <span class="text-xs font-normal text-slate-400">(tùy chọn)</span>
+          <span class="text-xs font-normal text-slate-600">(tùy chọn)</span>
         </label>
         <textarea
           id="journal-editor"

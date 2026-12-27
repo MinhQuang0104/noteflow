@@ -57,6 +57,17 @@ function journalApiPayload(string $text, int $baseVersion = 0, ?string $commandI
     ];
 }
 
+test('Story 7.15 AC-1: data_epoch and base_version accept only JSON integers', function () {
+    $owner = journalApiOwner();
+    $url = '/api/v1/challenges/'.journalApiChallenge($owner).'/journals/2026-09-20';
+
+    foreach (['data_epoch', 'base_version'] as $field) {
+        $this->actingAs($owner)->putJson($url, [...journalApiPayload('X'), $field => '1'])
+            ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+    }
+    expect(DB::table('challenge_daily_records')->count())->toBe(0);
+});
+
 test('journal HTTP save and read preserve completion, versions, and account revision', function () {
     $owner = journalApiOwner();
     $id = journalApiChallenge($owner);

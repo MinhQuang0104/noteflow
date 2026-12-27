@@ -7,6 +7,7 @@ import {
   generateCommandId,
   type ChallengeMutationResult,
 } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
@@ -137,9 +138,11 @@ function handleNativeClose(): void {
   close()
 }
 
-/** A refusal is an answer; a lost connection, a server error or an unreadable acknowledgement is not. */
-function isRefusal(error: unknown): boolean {
-  return error instanceof ChallengeApiError && error.status >= 400 && error.status < 500 && error.status !== 408
+/** Why nothing was archived now; an earlier try without an answer may have archived the challenge all the same. */
+function notArchived(reason: string): string {
+  return hasUnknownOutcome()
+    ? unknownEarlierTry('Chưa xác định được challenge đã được lưu trữ hay chưa.', reason)
+    : `Challenge chưa được lưu trữ. ${reason}`
 }
 
 function handleKeydown(event: KeyboardEvent): void {
@@ -189,7 +192,7 @@ async function confirmArchive(): Promise<void> {
   // The write fence (write_state not open, an unknown restore outcome or an epoch reset) holds the archive: nothing is sent.
   if (sync.writeFenceHeld) {
     isSubmitting.value = false
-    errorMessage.value = `Challenge chưa được lưu trữ. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    errorMessage.value = notArchived(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
     return
   }
   // The dialog belongs to the epoch it was opened in: an epoch change refuses the archive instead of stamping it with the new epoch.
@@ -200,15 +203,16 @@ async function confirmArchive(): Promise<void> {
   if (attempt !== currentAttempt) return
   if (!writeCheck.allowed) {
     isSubmitting.value = false
-    errorMessage.value = `Challenge chưa được lưu trữ. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    errorMessage.value = notArchived(writeCheck.reason ?? WRITE_FENCE_MESSAGE)
     return
   }
   if (account.context?.data_epoch !== confirmedEpoch) {
     isSubmitting.value = false
-    errorMessage.value = `Challenge chưa được lưu trữ. ${EPOCH_CHANGED_MESSAGE}`
+    errorMessage.value = notArchived(EPOCH_CHANGED_MESSAGE)
     return
   }
 
+  const repeats = pendingCommand !== null
   pendingCommand ??= {
     command_id: generateCommandId(),
     data_epoch: confirmedEpoch ?? 1,
@@ -227,9 +231,15 @@ async function confirmArchive(): Promise<void> {
     close()
   } catch (error: unknown) {
     if (attempt !== currentAttempt) return
-    const message = error instanceof Error && error.message ? error.message : 'Lưu trữ challenge thất bại.'
+    const reason = apiErrorMessage(error, {
+      ...CHALLENGE_ERROR_TEXTS,
+      conflict: 'Challenge đã thay đổi ở nơi khác nên chưa được lưu trữ.',
+    })
+    const refused = !isUnknownOutcome(error)
+    // A refusal ends its own command, but only some refusals tell what became of an earlier try.
+    if (refused && (!repeats || settlesEarlierTry(error))) pendingCommand = null
+    const message = refused && hasUnknownOutcome() ? notArchived(reason) : reason
     errorMessage.value = message
-    if (isRefusal(error)) pendingCommand = null
     if (error instanceof ChallengeApiError && error.problem?.code === 'version_conflict') {
       isOutdated.value = true
       errorMessage.value = `${message} Hãy đóng hộp thoại, xem lại challenge rồi lưu trữ lại.`

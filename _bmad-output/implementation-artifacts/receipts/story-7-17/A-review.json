@@ -1,0 +1,678 @@
+{
+  "schema_version": 2,
+  "story_id": "7.17",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "baseline_commit": "ece403d0dea2f43094137b661878562a19eee719",
+  "subject_digest": "sha256:13597fa472d080a54f6b0e3408d13a1d389ca7683208c96083adf0aa2ee616c1",
+  "created_from_head": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "changed_paths_sha256": "sha256:b298a8a819270d3c3d2e53f7c5f7950e93456cadd0c852c3d8a1cb0ea2e1f153",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-17 worktree at HEAD fda719bd, isolated Compose test profile, laptop and phone projects; 231 passed, 35 skipped"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base ece403d0dea2f43094137b661878562a19eee719 --head a2c8a5640b2dcd8953e78806612ff0505a354695 --path backend/tests/Unit/NoteLabelTest.php --path frontend/src/components/AppShell.vue --path frontend/src/components/CalendarMonthGrid.vue --path frontend/src/components/ChallengeJournalEditor.vue --path frontend/src/components/ChallengeWeekHistory.vue --path frontend/src/components/NoteEditor.vue --path frontend/src/components/__tests__/AppShell.spec.ts --path frontend/src/router/__tests__/router.spec.ts --path frontend/src/router/index.ts --path frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-17, win32, Node v24.21.0"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base ece403d0dea2f43094137b661878562a19eee719 --head a2c8a5640b2dcd8953e78806612ff0505a354695 --path frontend/src/stores/noteDrafts.ts --path frontend/src/views/ChallengesView.vue --path frontend/src/views/NotesView.vue --path frontend/src/views/TodayView.vue --path frontend/src/views/__tests__/challenges.spec.ts --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/challenge-archive.spec.ts --path tests/e2e/notebooks.spec.ts --path tests/e2e/responsive.spec.ts --path tests/e2e/routing.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-17, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Two changed paths are not in the slice scope: backend/tests/Unit/NoteLabelTest.php and tests/e2e/challenge-archive.spec.ts. Both are test-only and belong to the slice. The first holds the backend half of the blank-character table named in verification obligation 5 (T-3). The second changes one assertion from aria-selected to aria-pressed, which T-5 requires. No production file is outside the scope."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/tests/Unit/NoteLabelTest.php",
+      "unit_index": 0,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/CalendarMonthGrid.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 15,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 16,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 17,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 18,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/router/__tests__/router.spec.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 24,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 25,
+      "evidence_set_digest": "cf2b6c59eeaa33d2300571eb45cbf2c97b5f8565d4ff4d2371a331d15cedcca4"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 15,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 16,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 17,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 18,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 19,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 20,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 21,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 22,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 23,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 24,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 25,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 26,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 27,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 28,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 29,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 30,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 31,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 32,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 33,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 34,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 35,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 36,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 37,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 38,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 39,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 40,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 41,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 42,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 43,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 44,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 45,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 46,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 47,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 48,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 49,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 50,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 51,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 52,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 53,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 54,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 55,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 56,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 57,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 58,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 59,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 60,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 61,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 62,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 63,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 64,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 65,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/TodayView.vue",
+      "unit_index": 66,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 67,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 68,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 69,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "tests/e2e/challenge-archive.spec.ts",
+      "unit_index": 70,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "tests/e2e/notebooks.spec.ts",
+      "unit_index": 71,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "tests/e2e/responsive.spec.ts",
+      "unit_index": 72,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "tests/e2e/responsive.spec.ts",
+      "unit_index": 73,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    },
+    {
+      "path": "tests/e2e/routing.spec.ts",
+      "unit_index": 74,
+      "evidence_set_digest": "9a4a2c9cd6e171c6dbbdb08ed5495b12b4ed7ccbea0047429064dcd3e15a6fca"
+    }
+  ],
+  "scope_digest": "sha256:1bd7f110cf203a96a88a5b859f6a2c60d6f6f3de514a2f1a6c8c3af63769f534",
+  "risk_context_digest": "sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385",
+  "reviewed_commit": "a2c8a5640b2dcd8953e78806612ff0505a354695",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "044af000-ea1a-4b74-a6d1-9ac1d7433182",
+    "prompt_digest": "sha256:5eca1d1fe6b6586d8342c5cca7d6c76ea1497f8f3eb37efce5811ef193fee0da"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "T-5 asks the challenge and notebook forms to focus the first wrong field. The weekly target form in ChallengeTargetEditor.vue links its error with aria-invalid, aria-describedby and role=alert, but does not move the focus to the field after a refused submit. The Story does not say whether this one-field form is meant, and the Plan leaves the component out of the slice scope.",
+      "paths": [
+        "frontend/src/components/ChallengeTargetEditor.vue"
+      ],
+      "resolution": {
+        "decision": "Read 'the challenge and notebook forms' in T-5 as the create and edit forms of a challenge and the create and rename forms of a notebook. ChallengeTargetEditor stays unchanged in this slice.",
+        "rationale": "AC-5 requires that an error is attached to its input. ChallengeTargetEditor already does this and announces the error, and with a single field there is no first wrong field to find. The acceptance criterion is unchanged."
+      }
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "AC-6 says buttons are large enough to press on a phone. '+ Ghi chú mới' and the pane back buttons in NotesView keep px-2.5 py-1 text-xs, so they stay under 44 px, while the notebook buttons were enlarged.",
+      "paths": [
+        "frontend/src/views/NotesView.vue"
+      ],
+      "resolution": {
+        "decision": "The 44 px minimum applies to the notebook buttons that T-6 names, and the day buttons must fit at 320 px. Other buttons are not part of this Story.",
+        "rationale": "AC-6 gives no number. T-6 and the Story scope define which controls the audit found too small, and those are fixed and measured. This keeps AC-6 as written."
+      }
+    },
+    {
+      "id": "F-3",
+      "class": "FALSE_POSITIVE",
+      "summary": "Two changed paths are outside the slice scope list. Both are test-only and follow directly from obligation 5 (T-3) and from the aria-pressed change in T-5, so no unrelated change entered the slice.",
+      "paths": [
+        "backend/tests/Unit/NoteLabelTest.php",
+        "tests/e2e/challenge-archive.spec.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the last note of a notebook opens again, a link to a missing note shows the notice and opens none, the arrow keys stop at both ends, a moved row keeps the focus, and a notebook create after a failed list asks for the list",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves the same table of blank characters as NoteLabelTest in the backend",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts proves a normal poll leaves the live region unchanged, offline and error are announced, and the open section has aria-current on a detail page too",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts and notes.spec.ts prove an empty name focuses the field, which is marked invalid and described by its error",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the size of the notebook buttons at 320 px and the computed contrast of the changed texts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

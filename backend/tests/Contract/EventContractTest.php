@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
+use League\OpenAPIValidation\Schema\Exception\SchemaMismatch;
 use Tests\Contract\OpenApiResponseValidator;
 
 uses(RefreshDatabase::class);
@@ -29,6 +30,7 @@ function assertEventContract(string $method, string $path, TestResponse $respons
         $response->headers->all(),
         $response->getContent(),
     ));
+    eventContractValidator()->validateRequestBehind($method, $path, $response);
 }
 
 function eventContractOwner(): User
@@ -146,6 +148,36 @@ test('authentication, not-found and validation branches satisfy the OpenAPI cont
     assertEventContract('POST', EVENT_LIST_PATH, $this->actingAs($owner)->postJson('/api/v1/events', eventContractCreate(['start_local' => 'x', 'description' => str_repeat('a', 5001)])), 422);
     assertEventContract('PATCH', EVENT_ITEM_PATH, $this->actingAs($owner)->patchJson("/api/v1/events/{$id}", eventContractUpdate(['end_local' => '2026-12-01T21:00'])), 422);
     assertEventContract('DELETE', EVENT_ITEM_PATH, $this->actingAs($owner)->deleteJson("/api/v1/events/{$id}", eventContractDelete(['base_version' => 0])), 422);
+});
+
+test('Story 7.15 AC-1: the event request schemas and the server refuse the same bodies', function () {
+    $owner = eventContractOwner();
+    $id = $this->actingAs($owner)->postJson('/api/v1/events', eventContractCreate())->json('event.id');
+    $validator = eventContractValidator();
+
+    $content = [
+        ['name' => ''], ['name' => ' '], ['name' => str_repeat('ữ', 201)], ['description' => str_repeat('ữ', 5001)],
+        ['start_local' => '1899-12-31T23:59'], ['end_local' => '0001-01-01T00:00'], ['start_local' => '2026-12-01 22:00'], ['end_local' => '2026-12-02T01:00:00'],
+        ['data_epoch' => '1'],
+    ];
+    $cases = [];
+    foreach ($content as $bad) {
+        $cases[] = ['POST', EVENT_LIST_PATH, '/api/v1/events', eventContractCreate($bad)];
+        $cases[] = ['PATCH', EVENT_ITEM_PATH, "/api/v1/events/{$id}", eventContractUpdate($bad)];
+    }
+    $cases[] = ['PATCH', EVENT_ITEM_PATH, "/api/v1/events/{$id}", eventContractUpdate(['base_version' => '1'])];
+    $cases[] = ['DELETE', EVENT_ITEM_PATH, "/api/v1/events/{$id}", eventContractDelete(['data_epoch' => '1'])];
+    $cases[] = ['DELETE', EVENT_ITEM_PATH, "/api/v1/events/{$id}", eventContractDelete(['base_version' => '1'])];
+    foreach ($cases as [$method, $path, $url, $body]) {
+        assertEventContract($method, $path, $this->actingAs($owner)->json($method, $url, $body), 422);
+        expect(fn () => $validator->validateRequestBody($method, $path, json_encode($body, JSON_THROW_ON_ERROR)))->toThrow(SchemaMismatch::class);
+    }
+
+    // The nearest accepted values.
+    assertEventContract('POST', EVENT_LIST_PATH, $this->actingAs($owner)->postJson('/api/v1/events', eventContractCreate([
+        'name' => str_repeat('ữ', 200), 'description' => str_repeat('ữ', 5000), 'start_local' => '1900-01-01T00:00', 'end_local' => '1900-01-01T00:01',
+    ])), 201);
+    assertEventContract('POST', EVENT_LIST_PATH, $this->actingAs($owner)->postJson('/api/v1/events', eventContractCreate(['description' => ''])), 201);
 });
 
 test('every event problem code satisfies the OpenAPI contract', function () {

@@ -67,6 +67,28 @@ test('a query without a match returns an empty list', function () {
         ->assertOk()->assertExactJson(['results' => []]);
 });
 
+test('AC-1, AC-2: the owner finds a word next to a slash and a part of an email address', function () {
+    $owner = noteSearchApiOwner();
+    $id = noteSearchApiNote($owner, 'Hiệp ước Anh/Pháp', 'lan.nguyen@example.com');
+
+    foreach (['pháp', 'Anh/Pháp', 'nguyen', 'lan.nguyen@example.com'] as $query) {
+        $this->actingAs($owner)->getJson('/api/v1/notes/search?q='.rawurlencode($query))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('results.0.id', $id);
+    }
+});
+
+test('AC-4: a query of punctuation only returns an empty list, not an error', function (string $query) {
+    $owner = noteSearchApiOwner();
+    noteSearchApiNote($owner, 'Anh/Pháp', '... !!!');
+
+    $this->actingAs($owner)->getJson('/api/v1/notes/search?q='.rawurlencode($query))
+        ->assertOk()->assertExactJson(['results' => []]);
+})->with([
+    'slash' => ['/'],
+    'mixed' => ['!?. @ #%&'],
+    'quotes and backslash' => ['\'"\\'],
+]);
+
 test('a missing, blank or whitespace-only query is a 422 validation error', function (string $query) {
     $owner = noteSearchApiOwner();
 

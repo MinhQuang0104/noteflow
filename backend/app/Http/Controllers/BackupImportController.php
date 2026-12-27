@@ -14,7 +14,6 @@ use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use LogicException;
 
 /**
@@ -70,10 +69,7 @@ final class BackupImportController extends Controller
 
     public const NOT_FOUND_MESSAGE = 'Không tìm thấy lần khôi phục này.';
 
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
-
-    /** The only query parameters of the import request; the body is the file. */
-    private const IMPORT_PARAMETERS = ['operation_id', 'data_epoch', 'fingerprint'];
+    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
 
     public function preflight(Request $request, PreflightBackupQuery $query): JsonResponse
     {
@@ -116,22 +112,15 @@ final class BackupImportController extends Controller
         }
 
         $parameters = $request->query->all();
-        $errors = [];
-        foreach (array_diff(array_keys($parameters), self::IMPORT_PARAMETERS) as $field) {
-            $errors[(string) $field] = ["The {$field} parameter is not allowed."];
-        }
-        $validator = Validator::make($parameters, [
+        // The only query parameters of this request; the body is the file.
+        $rules = [
             'operation_id' => ['required', 'string', 'regex:'.self::UUID_PATTERN],
-            'data_epoch' => ['required', 'string', 'regex:/^[1-9][0-9]{0,17}$/'],
-            'fingerprint' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
-        ]);
-        if ($validator->fails()) {
-            /** @var array<string, list<string>> $messages */
-            $messages = $validator->errors()->toArray();
-            $errors = [...$errors, ...$messages];
-        }
+            'data_epoch' => ['required', 'string', 'regex:/^[1-9][0-9]{0,17}$/D'],
+            'fingerprint' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/D'],
+        ];
+        $errors = self::unknownNameErrors($parameters, array_keys($rules), 'parameter') + self::ruleErrors($parameters, $rules);
         if ($errors !== []) {
-            return response()->json(['message' => 'The import request is invalid.', 'errors' => $errors], 422);
+            return self::validationFailed($errors, 'The import request is invalid.');
         }
 
         $operationId = (string) $parameters['operation_id'];

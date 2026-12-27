@@ -89,11 +89,30 @@ const saveError = computed(() => {
   return record.error?.message ?? 'Lưu ghi chú thất bại.'
 })
 
-/** The save can be sent again as it is: it was held back, or its outcome is unknown. */
+/** The save can be sent again as it is: it was held back or refused for now, or its outcome is unknown. */
 const canRetry = computed(() => {
   const record = draft.value
   if (!record || saveError.value === null) return false
-  return record.status === 'blocked' || (record.status === 'error' && record.error?.kind === 'network')
+  const kind = record.error?.kind
+  return record.status === 'blocked' || (record.status === 'error' && (kind === 'network' || kind === 'temporary'))
+})
+
+/** An autosave only shows its result; the save the owner asked for with "Thử lại" is also announced, once. */
+const savedAnnouncement = ref('')
+let retried = false
+
+function retrySave(): void {
+  retried = true
+  drafts.flush(props.draftId)
+}
+
+// The record, not the ID: a retried create gets its server ID while it is saved.
+watch([draft, () => draft.value?.status], ([record, status], [previousRecord]) => {
+  if (record !== previousRecord) retried = false
+  const answered = record === previousRecord && retried && status === 'saved'
+  savedAnnouncement.value = answered ? 'Đã lưu ghi chú.' : ''
+  // A later autosave is not the answer to a retry that failed.
+  if (status !== 'saving' && status !== 'dirty') retried = false
 })
 
 /** The server refused to create the note because its notebook was deleted. */
@@ -293,9 +312,9 @@ onMounted(() => {
       </div>
 
       <div class="flex items-center gap-2 text-xs">
+        <span class="sr-only" role="status" aria-live="polite" data-testid="note-saved-announcement">{{ savedAnnouncement }}</span>
         <span
           v-if="draft?.status === 'saving'"
-          role="status"
           data-testid="note-save-status"
           class="text-slate-500"
         >
@@ -311,7 +330,7 @@ onMounted(() => {
         <span
           v-else-if="isSaved"
           data-testid="note-save-status"
-          class="font-medium text-emerald-600"
+          class="font-medium text-emerald-700"
         >
           Đã lưu
         </span>
@@ -374,7 +393,7 @@ onMounted(() => {
         type="button"
         data-testid="note-save-retry"
         class="rounded-md border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-700"
-        @click="drafts.flush(draftId)"
+        @click="retrySave"
       >
         Thử lại
       </button>
@@ -493,7 +512,7 @@ onMounted(() => {
         placeholder="Tiêu đề (tùy chọn)"
         :readonly="isRemoteDeleted"
         data-testid="note-title-input"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         @input="onFieldInput('title', $event)"
         @keyup="rememberView"
         @mouseup="rememberView"
@@ -514,7 +533,7 @@ onMounted(() => {
         placeholder="Bắt đầu viết…"
         :readonly="isRemoteDeleted"
         data-testid="note-body-input"
-        class="w-full flex-1 min-h-[300px] resize-y rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        class="w-full flex-1 min-h-[300px] resize-y rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         @input="onFieldInput('body', $event)"
         @keyup="rememberView"
         @mouseup="rememberView"

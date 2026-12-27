@@ -30,13 +30,14 @@ final readonly class SearchNotesQuery
 
     /**
      * The versioned database normalization routine of both the search index
-     * and the query.
+     * and the query. Version 2 also turns ASCII punctuation into spaces, so
+     * the words around a slash, a full stop or an "@" are separate tokens.
      */
-    public const NORMALIZER = 'noteflow_search_normalize_v1';
+    public const NORMALIZER = 'noteflow_search_normalize_v2';
 
     /**
      * The indexed search vector. It must stay identical to the expression of
-     * the notes_search_vector_gin index so PostgreSQL uses that index.
+     * the notes_search_vector_v2_gin index so PostgreSQL uses that index.
      */
     public const SEARCH_VECTOR = "to_tsvector('simple'::regconfig, public.".self::NORMALIZER."(notes.title) || ' ' || public.".self::NORMALIZER.'(notes.body))';
 

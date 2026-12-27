@@ -7,6 +7,7 @@ use App\Modules\Backup\Contracts\RestoreFaultInjector;
 use App\Modules\Backup\Domain\CanonicalJson;
 use App\Modules\Backup\Domain\Exceptions\ImportRejectedException;
 use App\Modules\Backup\Domain\ImportOperation;
+use App\Modules\Challenges\Application\UseCases\GetChallengeListQuery;
 use App\Modules\Events\Application\Commands\CreateEventCommand;
 use App\Modules\Events\Application\UseCases\CreateEventUseCase;
 use App\Modules\Events\Domain\Exceptions\InvalidEventException;
@@ -15,6 +16,7 @@ use App\Modules\Notes\Application\Commands\CreateNotebookCommand;
 use App\Modules\Notes\Application\UseCases\CreateNotebookUseCase;
 use App\Modules\Notes\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Notes\Domain\Exceptions\WriteFenceActiveException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -238,6 +240,51 @@ test('a second restore while one is pending is refused', function () {
 
     expect(DB::table('backup_import_operations')->where('owner_id', $owner->id)->pluck('id')->all())->toBe([BRC_FIRST])
         ->and(DB::table('account_states')->where('owner_id', $owner->id)->value('active_import_operation_id'))->toBe(BRC_FIRST);
+});
+
+test('Story 7.15 AC-6: the challenge list and its progress come from one state when a challenge disappears between the reads', function () {
+    $owner = brcOwner();
+    $ids = ['4c000000-0000-4000-8000-000000000001', '4c000000-0000-4000-8000-000000000002'];
+    foreach ($ids as $index => $id) {
+        DB::table('challenges')->insert([
+            'id' => $id, 'owner_id' => $owner->id, 'name' => 'Thử thách '.$index, 'description' => null, 'start_date' => '2026-12-01', 'archived_on' => null,
+            'row_version' => 1, 'created_at' => "2026-12-01 01:00:0{$index}", 'updated_at' => '2026-12-01 01:00:00',
+        ]);
+        DB::table('challenge_target_periods')->insert([
+            'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 4, 'effective_from' => '2026-12-01',
+            'created_at' => '2026-12-01 01:00:00', 'updated_at' => '2026-12-01 01:00:00',
+        ]);
+    }
+
+    // A second session deletes the first challenge right after the list was read.
+    $deleted = false;
+    DB::listen(function (QueryExecuted $query) use (&$deleted, $ids): void {
+        if ($deleted || $query->connectionName !== 'pgsql' || ! str_starts_with($query->sql, 'select * from "challenges"')) {
+            return;
+        }
+        $deleted = true;
+        DB::connection('pgsql_second')->table('challenge_target_periods')->where('challenge_id', $ids[0])->delete();
+        DB::connection('pgsql_second')->table('challenges')->where('id', $ids[0])->delete();
+    });
+
+    $this->actingAs($owner)->getJson('/api/v1/challenges')
+        ->assertOk()
+        ->assertJsonCount(2, 'challenges')
+        ->assertJsonPath('challenges.0.id', $ids[0])
+        ->assertJsonPath('challenges.0.target_days', 4);
+    expect($deleted)->toBeTrue()
+        ->and(DB::transactionLevel())->toBe(0);
+
+    // The next read sees the new state.
+    $this->getJson('/api/v1/challenges')->assertOk()->assertJsonCount(1, 'challenges')->assertJsonPath('challenges.0.id', $ids[1]);
+
+    // Inside an open transaction the list uses that transaction and leaves it open.
+    DB::beginTransaction();
+    DB::table('challenges')->where('id', $ids[1])->update(['name' => 'Chưa commit']);
+    $list = app(GetChallengeListQuery::class)->execute($owner->id);
+    expect(array_column($list, 'name'))->toBe(['Chưa commit'])
+        ->and(DB::transactionLevel())->toBe(1);
+    DB::rollBack();
 });
 
 test('two starts with the same operation ID leave one operation', function () {

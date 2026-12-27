@@ -9,6 +9,14 @@ import type {
   CompletionProblemDetails,
   CompletionSnapshot,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  UNKNOWN_OUTCOME_MESSAGE,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore } from './auth'
 import { useSyncStore } from './sync'
@@ -66,10 +74,6 @@ function conflictKey(ownerId: number, challengeId: string, localDate: string): s
   return JSON.stringify([ownerId, challengeId, localDate])
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
-}
-
 /** The current saved snapshot from a completion version_conflict for exactly this day, if any. */
 export function completionConflictSnapshot(
   error: unknown,
@@ -93,9 +97,11 @@ function problemCode(error: unknown): string | undefined {
     : undefined
 }
 
-/** A definite rejection never applied the command, so the next attempt is a new command. */
+const CHOICE_UNKNOWN_MESSAGE = 'Chưa xác định được lựa chọn đã được lưu hay chưa.'
+
+/** A definite rejection never applied this try of the command. */
 function isDefiniteRejection(error: unknown): boolean {
-  return error instanceof challengesApi.ChallengeApiError && error.status >= 400 && error.status < 500
+  return !isUnknownOutcome(error)
 }
 
 export const useCompletionConflictsStore = defineStore('completionConflicts', () => {
@@ -296,7 +302,12 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
     }
     if (!preflight.allowed) {
       record.status = 'failed'
-      record.error = preflight.reason ?? 'Không thể ghi lúc này. Vui lòng thử lại.'
+      const reason = preflight.reason ?? 'Không thể ghi lúc này. Vui lòng thử lại.'
+      const unknown = record.pendingResolution
+      record.error = unknown?.isDone === chosenIsDone &&
+        unknown.baseCompletionVersion === record.snapshot.completion_version
+        ? unknownEarlierTry(CHOICE_UNKNOWN_MESSAGE, reason)
+        : reason
       return { status: 'failed', error: record.error }
     }
 
@@ -346,20 +357,23 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
         return { status: 'discarded' }
       }
 
-      if (isDefiniteRejection(error)) current.pendingResolution = null
+      // A refused repeat that does not settle the earlier try leaves that try unknown: its command is kept.
+      const staysUnknown = previous === pending && isDefiniteRejection(error) && !settlesEarlierTry(error)
+      if (isDefiniteRejection(error) && !staysUnknown) current.pendingResolution = null
       if (current.snapshot.is_done === chosenIsDone) {
         // A refetch during the request already showed the chosen state as saved.
         remove(challengeId, localDate)
         return { status: 'kept', snapshot: { ...current.snapshot } }
       }
       current.status = 'failed'
-      current.error = errorMessage(error)
+      const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+      current.error = staysUnknown ? unknownEarlierTry(CHOICE_UNKNOWN_MESSAGE, reason) : reason
       return { status: 'failed', error: current.error }
     }
 
     if (result.completion.challenge_id !== challengeId || result.completion.local_date !== localDate) {
       record.status = 'failed'
-      record.error = 'Completion acknowledgement did not match the contract.'
+      record.error = UNKNOWN_OUTCOME_MESSAGE
       return { status: 'failed', error: record.error }
     }
 

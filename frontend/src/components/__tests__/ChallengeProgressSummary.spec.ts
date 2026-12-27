@@ -210,6 +210,24 @@ test.each([
   expect(mounted.text()).not.toContain('Chuỗi hiện tại')
 })
 
+test.each([true, false])('Story 7.16 AC-6: a final summary says nothing about the day the streak starts (warm-up %s)', async (warmUp) => {
+  vi.spyOn(challengesApi, 'getChallengeProgressSummary').mockResolvedValue({
+    ...summaryWith(0, 0),
+    counting_from: '2026-09-21',
+    warm_up_active: warmUp,
+    final: true,
+    final_week_status: 'tracking_ended',
+  })
+
+  const mounted = mountSummary()
+  await flushPromises()
+
+  expect(mounted.find('#challenge-streak-anchor').exists()).toBe(false)
+  expect(mounted.find('#challenge-warm-up-notice').exists()).toBe(false)
+  expect(mounted.text()).not.toContain('2026-09-21')
+  expect(mounted.get('#challenge-current-streak').text()).toBe('Chuỗi khi kết thúc theo dõi: 0 tuần')
+})
+
 test('refetches the final streak and record of an archived challenge after an acknowledged history edit', async () => {
   const archived = (current: number, longest: number): challengesApi.ChallengeProgressSummary => ({
     ...summaryWith(current, longest),

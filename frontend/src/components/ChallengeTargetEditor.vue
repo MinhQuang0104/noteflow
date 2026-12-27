@@ -12,6 +12,14 @@ import {
   type ChallengeProgressSummary,
   type PendingTargetMutationResult,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  fieldErrorMessage,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../stores/sync'
@@ -41,9 +49,14 @@ const input = ref<number | string>('')
 const fieldError = ref<string | null>(null)
 const generalError = ref<string | null>(null)
 const isSubmitting = ref(false)
+/** The target that turned out to be in effect already when the last change was acknowledged. */
+const appliedTarget = ref<number | null>(null)
 
 // A retry of the same change reuses its command ID.
 let lastCommand: { payload: string, id: string } | null = null
+/** A sent change without a known outcome: `payload` names its command, `change` what the owner asked for. */
+let unknownTry: { payload: string, change: string } | null = null
+const TARGET_UNKNOWN_MESSAGE = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
 let isUnmounted = false
 onBeforeUnmount(() => {
   isUnmounted = true
@@ -69,11 +82,19 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
   if (isSubmitting.value) return 'not-applied'
   isSubmitting.value = true
   generalError.value = null
+  appliedTarget.value = null
+  // What the owner saw when they acted; the acknowledgement may name a target that took effect since then.
+  const shownTarget = summary.value?.current_target
+  const change = JSON.stringify({ id: props.challengeId, targetDays })
+  /** Why nothing is sent now; an earlier try without an answer may have changed the target all the same. */
+  const notSent = (reason: string) =>
+    unknownTry?.change === change ? unknownEarlierTry(TARGET_UNKNOWN_MESSAGE, reason) : reason
+  let sentPayload: string | null = null
 
   try {
     const context = account.context
     if (account.status !== 'ready' || !context || context.write_state !== 'open') {
-      generalError.value = 'Chưa thể đổi mục tiêu: Tài khoản chưa sẵn sàng để ghi.'
+      generalError.value = notSent('Chưa thể đổi mục tiêu: Tài khoản chưa sẵn sàng để ghi.')
       return 'not-applied'
     }
 
@@ -85,11 +106,11 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
     const writeCheck = await sync.reconcileBeforeWrite()
     if (isUnmounted) return 'gone'
     if (!writeCheck.allowed) {
-      generalError.value = writeCheck.reason ?? 'Chưa thể đổi mục tiêu. Vui lòng thử lại.'
+      generalError.value = notSent(writeCheck.reason ?? 'Chưa thể đổi mục tiêu. Vui lòng thử lại.')
       return 'not-applied'
     }
     if (auth.generation !== authGeneration || account.context?.data_epoch !== dataEpoch) {
-      generalError.value = 'Dữ liệu đã thay đổi trong lúc chuẩn bị lưu. Vui lòng thử lại.'
+      generalError.value = notSent('Dữ liệu đã thay đổi trong lúc chuẩn bị lưu. Vui lòng thử lại.')
       return 'not-applied'
     }
 
@@ -97,6 +118,7 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
     if (lastCommand?.payload !== canonical) {
       lastCommand = { payload: canonical, id: generateCommandId() }
     }
+    sentPayload = canonical
     const command = { command_id: lastCommand.id, data_epoch: dataEpoch, base_version: baseVersion }
 
     const result = targetDays === null
@@ -108,11 +130,19 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
       return 'not-applied'
     }
     lastCommand = null
+    unknownTry = null
     input.value = ''
     applyAcknowledged(id, result)
+    if (id === props.challengeId && result.challenge.target_days !== shownTarget) {
+      appliedTarget.value = result.challenge.target_days
+    }
     return 'applied'
   } catch (error: unknown) {
-    handleError(error)
+    const unknown = isUnknownOutcome(error)
+    const repeated = sentPayload !== null && unknownTry?.payload === sentPayload
+    if (unknown && sentPayload !== null) unknownTry = { payload: sentPayload, change }
+    else if (repeated && settlesEarlierTry(error)) unknownTry = null
+    handleError(error, !unknown && repeated && unknownTry !== null)
     return 'not-applied'
   } finally {
     isSubmitting.value = false
@@ -122,7 +152,7 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
 /** Show the acknowledged state and base the next write on it before the refetch lands. */
 function applyAcknowledged(id: string, result: PendingTargetMutationResult): void {
   queryClient.setQueryData<ChallengeProgressSummary>(['challenges', id, 'progress'], old =>
-    old && { ...old, pending_target: result.pending_target })
+    old && { ...old, current_target: result.challenge.target_days, pending_target: result.pending_target })
   queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['challenges'], old =>
     old && {
       ...old,
@@ -131,23 +161,21 @@ function applyAcknowledged(id: string, result: PendingTargetMutationResult): voi
     })
 }
 
-function handleError(error: unknown): void {
-  if (!(error instanceof ChallengeApiError)) {
-    generalError.value = 'Không thể đổi mục tiêu. Vui lòng thử lại.'
+/** `staysUnknown`: this refusal says nothing about an earlier try of the same command without an answer. */
+function handleError(error: unknown, staysUnknown: boolean): void {
+  if (error instanceof ChallengeApiError && error.status === 422 && error.validation?.errors.target_days) {
+    fieldError.value = fieldErrorMessage(error.validation.errors.target_days, 'Mục tiêu số ngày phải là số nguyên từ 1 đến 7.')
     return
   }
-  if (error.status === 422 && error.validation?.errors.target_days) {
-    fieldError.value = error.validation.errors.target_days[0] ?? 'Dữ liệu không hợp lệ.'
-    return
-  }
-  const code = error.problem?.code
+  const code = error instanceof ChallengeApiError ? error.problem?.code : undefined
   if (code === 'version_conflict') {
     generalError.value = 'Challenge đã được thay đổi ở nơi khác. Mục tiêu chưa được lưu; vui lòng kiểm tra dữ liệu mới nhất rồi thử lại.'
   } else if (code === 'challenge_archived') {
     generalError.value = 'Challenge đã được lưu trữ nên không thể đổi mục tiêu.'
     void queryClient.invalidateQueries({ queryKey: ['archived-challenges'] })
   } else {
-    generalError.value = error.message
+    const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+    generalError.value = staysUnknown ? unknownEarlierTry(TARGET_UNKNOWN_MESSAGE, reason) : reason
     return
   }
   void queryClient.invalidateQueries({ queryKey: ['challenges'] })
@@ -183,6 +211,15 @@ async function cancel(): Promise<void> {
 
     <p id="challenge-target-current" class="mt-2 text-sm text-slate-900">
       Mục tiêu hiện tại: {{ summary.current_target }} ngày/tuần
+    </p>
+
+    <p
+      v-if="appliedTarget !== null"
+      id="challenge-target-applied"
+      role="status"
+      class="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      Mục tiêu {{ appliedTarget }} ngày/tuần đã có hiệu lực trước khi thay đổi này được lưu.
     </p>
 
     <div v-if="summary.pending_target" class="mt-1 flex flex-wrap items-center gap-3">

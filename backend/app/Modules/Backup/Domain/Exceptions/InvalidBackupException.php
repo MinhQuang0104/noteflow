@@ -56,6 +56,8 @@ final class InvalidBackupException extends DomainException
 
     public const RECORD_OUTSIDE_CHALLENGE_RANGE = 'record_outside_challenge_range';
 
+    public const RECORD_AFTER_EXPORT_DATE = 'record_after_export_date';
+
     public const EVENT_NOT_AFTER_START = 'event_not_after_start';
 
     public const FIELD_TOO_LONG = 'field_too_long';
