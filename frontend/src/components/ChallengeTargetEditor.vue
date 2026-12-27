@@ -5,10 +5,11 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import {
   cancelPendingTarget,
   ChallengeApiError,
-  generateCommandId,
   getChallengeProgressSummary,
   setPendingTarget,
+  type CancelPendingTargetRequest,
   type ChallengeListItem,
+  type ChallengeListResult,
   type ChallengeProgressSummary,
   type PendingTargetMutationResult,
 } from '../api/challenges'
@@ -17,12 +18,15 @@ import {
   CHALLENGE_ERROR_TEXTS,
   fieldErrorMessage,
   isUnknownOutcome,
-  settlesEarlierTry,
   unknownEarlierTry,
 } from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
+
+/** A change of the pending target; `target_days` null cancels it. */
+type TargetRequest = CancelPendingTargetRequest & { readonly target_days: number | null }
 
 const props = defineProps<{
   challengeId: string
@@ -33,6 +37,7 @@ const props = defineProps<{
 const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
+const unknownCommands = useUnknownCommandsStore()
 const queryClient = useQueryClient()
 
 const progressKey = computed(() => ['challenges', props.challengeId, 'progress'] as const)
@@ -45,18 +50,20 @@ const { data: summary } = useQuery({
   retry: false,
 })
 
-const input = ref<number | string>('')
+const TARGET_UNKNOWN_MESSAGE = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
+/** A change of this challenge, also from an editor left before, without a known outcome; the store repeats it first. */
+const lost = unknownCommands.requestOf<TargetRequest>(commandKeys.challengeTarget(props.challengeId))
+let outcomeUnknown = lost !== null
+
+const input = ref<number | string>(lost?.target_days ?? '')
 const fieldError = ref<string | null>(null)
-const generalError = ref<string | null>(null)
+const generalError = ref<string | null>(
+  lost ? `${TARGET_UNKNOWN_MESSAGE} Lần đổi trước không nhận được phản hồi; lần đổi tới sẽ gửi lại đúng yêu cầu đó trước.` : null,
+)
 const isSubmitting = ref(false)
 /** The target that turned out to be in effect already when the last change was acknowledged. */
 const appliedTarget = ref<number | null>(null)
 
-// A retry of the same change reuses its command ID.
-let lastCommand: { payload: string, id: string } | null = null
-/** A sent change without a known outcome: `payload` names its command, `change` what the owner asked for. */
-let unknownTry: { payload: string, change: string } | null = null
-const TARGET_UNKNOWN_MESSAGE = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
 let isUnmounted = false
 onBeforeUnmount(() => {
   isUnmounted = true
@@ -85,11 +92,9 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
   appliedTarget.value = null
   // What the owner saw when they acted; the acknowledgement may name a target that took effect since then.
   const shownTarget = summary.value?.current_target
-  const change = JSON.stringify({ id: props.challengeId, targetDays })
   /** Why nothing is sent now; an earlier try without an answer may have changed the target all the same. */
   const notSent = (reason: string) =>
-    unknownTry?.change === change ? unknownEarlierTry(TARGET_UNKNOWN_MESSAGE, reason) : reason
-  let sentPayload: string | null = null
+    outcomeUnknown ? unknownEarlierTry(TARGET_UNKNOWN_MESSAGE, reason) : reason
 
   try {
     const context = account.context
@@ -114,43 +119,39 @@ async function send(targetDays: number | null): Promise<SendOutcome> {
       return 'not-applied'
     }
 
-    const canonical = JSON.stringify({ id, baseVersion, dataEpoch, targetDays })
-    if (lastCommand?.payload !== canonical) {
-      lastCommand = { payload: canonical, id: generateCommandId() }
-    }
-    sentPayload = canonical
-    const command = { command_id: lastCommand.id, data_epoch: dataEpoch, base_version: baseVersion }
-
-    const result = targetDays === null
-      ? await cancelPendingTarget(id, command)
-      : await setPendingTarget(id, { ...command, target_days: targetDays })
-
-    if (!await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)) {
+    const { result, accepted } = await unknownCommands.send<TargetRequest, PendingTargetMutationResult>({
+      key: commandKeys.challengeTarget(id),
+      content: { target_days: targetDays, base_version: baseVersion },
+      submit: ({ target_days, ...command }) => target_days === null
+        ? cancelPendingTarget(id, command)
+        : setPendingTarget(id, { ...command, target_days }),
+      versionOf: (answer) => answer.challenge.row_version,
+      onAcknowledged: (answer) => applyAcknowledged(id, answer),
+    })
+    outcomeUnknown = false
+    if (!accepted) {
       generalError.value = EPOCH_RESULT_DROPPED_MESSAGE
       return 'not-applied'
     }
-    lastCommand = null
-    unknownTry = null
     input.value = ''
-    applyAcknowledged(id, result)
     if (id === props.challengeId && result.challenge.target_days !== shownTarget) {
       appliedTarget.value = result.challenge.target_days
     }
     return 'applied'
   } catch (error: unknown) {
-    const unknown = isUnknownOutcome(error)
-    const repeated = sentPayload !== null && unknownTry?.payload === sentPayload
-    if (unknown && sentPayload !== null) unknownTry = { payload: sentPayload, change }
-    else if (repeated && settlesEarlierTry(error)) unknownTry = null
-    handleError(error, !unknown && repeated && unknownTry !== null)
+    const refused = !isUnknownOutcome(error)
+    outcomeUnknown = !refused || unknownCommands.isUnknown(commandKeys.challengeTarget(props.challengeId))
+    handleError(error, refused && outcomeUnknown)
     return 'not-applied'
   } finally {
     isSubmitting.value = false
   }
 }
 
-/** Show the acknowledged state and base the next write on it before the refetch lands. */
+/** Show the acknowledged state and base the next write on it before the refetch lands; the late answer of a repeat never replaces newer data. */
 function applyAcknowledged(id: string, result: PendingTargetMutationResult): void {
+  const shown = queryClient.getQueryData<ChallengeListResult>(['challenges'])?.challenges.find(item => item.id === id)
+  if (shown && shown.row_version > result.challenge.row_version) return
   queryClient.setQueryData<ChallengeProgressSummary>(['challenges', id, 'progress'], old =>
     old && { ...old, current_target: result.challenge.target_days, pending_target: result.pending_target })
   queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['challenges'], old =>

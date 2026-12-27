@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "story_id": "7.19",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "4dc0e32e6c6dd37643e282df5882ac0bdf2085ec",
+  "baseline_commit": "d9aed66edd3e000e71c6b7165f0da4b8829e6a6c",
+  "subject_digest": "sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f",
+  "created_from_head": "4dc0e32e6c6dd37643e282df5882ac0bdf2085ec",
+  "changed_paths_sha256": "sha256:0a8ea492366352aefbed080681be0ddb2439c130194bd8a123a3bb2a545d07f9",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; full unit suite on the final code: 48 files, 1522 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors on the final code"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors on the final code"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e -Spec events.spec.ts,notebooks.spec.ts",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; focused run, 31 passed, 1 skipped; only a code comment in unknownCommands.ts changed after it; it is not the full e2e suite, which belongs to verify_slice"
+    }
+  ]
+}

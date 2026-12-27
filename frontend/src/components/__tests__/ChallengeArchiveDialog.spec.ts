@@ -590,6 +590,63 @@ test('Story 7.9: a native close without a cancel event tells the parent once, an
   expect(wrapper.emitted('close')).toHaveLength(2)
 })
 
+/** Loses one archive in a dialog, closes it and opens a new one, as another visit of the screen does. */
+async function loseAndReopen(props = baseProps) {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const first = mountAttached()
+  await confirmArchive(first)
+  first.unmount()
+  attachedWrappers.length = 0
+  const wrapper = mountAttached(props)
+  await flushPromises()
+  return { archiveSpy, wrapper }
+}
+
+test('Story 7.19 AC-1: a lost archive, closed and opened again, is still unknown and repeated unchanged, also after a 429', async () => {
+  // The list was read again meanwhile, so the new dialog knows a newer version.
+  const { archiveSpy, wrapper } = await loseAndReopen({ ...baseProps, baseVersion: 4 })
+  expect(wrapper.get('#archive-dialog-error').text()).toContain(ARCHIVE_UNKNOWN)
+
+  archiveSpy.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  expect(await confirmArchive(wrapper)).toContain(ARCHIVE_UNKNOWN)
+  archiveSpy.mockResolvedValueOnce(archivedResult)
+  await confirmArchive(wrapper)
+
+  expect(archiveSpy).toHaveBeenCalledTimes(3)
+  expect(archiveSpy.mock.calls[1]).toEqual(archiveSpy.mock.calls[0])
+  expect(archiveSpy.mock.calls[2]).toEqual(archiveSpy.mock.calls[0])
+  expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+})
+
+test('Story 7.19 AC-2: a lost archive that was never applied makes way for one on the version shown now', async () => {
+  const { archiveSpy, wrapper } = await loseAndReopen({ ...baseProps, baseVersion: 4 })
+  archiveSpy
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Conflict', 409))
+    .mockResolvedValueOnce(archivedResult)
+  await confirmArchive(wrapper)
+
+  expect(archiveSpy.mock.calls.map(([, request]) => request.base_version)).toEqual([3, 3, 4])
+  expect(archiveSpy.mock.calls[2]![1].command_id).not.toBe(archiveSpy.mock.calls[0]![1].command_id)
+  expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+})
+
+test('Story 7.19 AC-6: a lost archive is never sent into a new data epoch', async () => {
+  const { archiveSpy, wrapper } = await loseAndReopen()
+  wrapper.unmount()
+  attachedWrappers.length = 0
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  const restored = mountAttached()
+  await flushPromises()
+  expect(restored.find('#archive-dialog-error').exists()).toBe(false)
+
+  archiveSpy.mockResolvedValueOnce({ ...archivedResult, data_epoch: 3 })
+  await confirmArchive(restored)
+  expect(archiveSpy).toHaveBeenCalledTimes(2)
+  expect(archiveSpy.mock.calls[1]![1].data_epoch).toBe(3)
+  expect(archiveSpy.mock.calls[1]![1].command_id).not.toBe(archiveSpy.mock.calls[0]![1].command_id)
+})
+
 test('shows error message and keeps dialog open when archive fails', async () => {
   const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(
     new challengesApi.ChallengeApiError('Xung đột phiên bản dữ liệu.', 409),

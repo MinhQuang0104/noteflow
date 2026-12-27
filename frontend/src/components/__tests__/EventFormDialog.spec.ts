@@ -7,6 +7,7 @@ import * as eventsApi from '../../api/events'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../../stores/sync'
+import EventDeleteDialog from '../EventDeleteDialog.vue'
 import EventFormDialog from '../EventFormDialog.vue'
 
 const savedEvent: eventsApi.CalendarEvent = {
@@ -544,6 +545,163 @@ test('Story 7.16: a create with a lost answer is never repeated in another data 
   expect(await save(wrapper)).toContain(EPOCH_CHANGED_MESSAGE)
   expect(create).toHaveBeenCalledTimes(1)
   wrapper.unmount()
+})
+
+const lost = () => new TypeError('Failed to fetch')
+const tooMany = () => new eventsApi.EventApiError('Too Many Attempts.', 429)
+const nameOf = (wrapper: Wrapper) => wrapper.get<HTMLInputElement>('[data-testid="event-form-name"]').element.value
+
+/** Saves this name in a form of its own, which is closed afterwards. */
+async function saveOnce(event: eventsApi.CalendarEvent | null, name: string) {
+  const wrapper = mountForm(event)
+  await fill(wrapper, { name })
+  const text = await save(wrapper)
+  const saved = wrapper.emitted('saved')
+  wrapper.unmount()
+  return { text, saved }
+}
+
+test('Story 7.19 AC-1: a lost update is still unknown in a form opened again, which continues it with the identical request, also after a 429', async () => {
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(tooMany())
+    .mockResolvedValueOnce(mutationResult({ ...savedEvent, name: 'Lần một', row_version: 4 }))
+  await saveOnce(savedEvent, 'Lần một')
+
+  const second = mountForm(savedEvent)
+  expect(second.get('[data-testid="event-form-error"]').text()).toContain(UNKNOWN)
+  expect(nameOf(second)).toBe('Lần một')
+  const refused = await save(second)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Quá nhiều yêu cầu')
+  second.unmount()
+
+  // The list was read again meanwhile: the form still continues the lost save.
+  const third = mountForm({ ...savedEvent, name: 'Lần một', row_version: 4 })
+  await save(third)
+  expect(update).toHaveBeenCalledTimes(3)
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+  expect(update.mock.calls[2]).toEqual(update.mock.calls[0])
+  expect(third.emitted('saved')).toHaveLength(1)
+  third.unmount()
+})
+
+test('Story 7.19 AC-2: other content waits for the lost update and follows on its version, then the first content again', async () => {
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce(mutationResult({ ...savedEvent, name: 'Một', row_version: 4 }))
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce(mutationResult({ ...savedEvent, name: 'Hai', row_version: 5 }))
+    .mockResolvedValueOnce(mutationResult({ ...savedEvent, name: 'Một', row_version: 6 }))
+  await saveOnce(savedEvent, 'Một')
+  await saveOnce(savedEvent, 'Hai')
+  const last = await saveOnce(savedEvent, 'Một')
+
+  expect(update.mock.calls.map(([, request]) => [request.name, request.base_version]))
+    .toEqual([['Một', 3], ['Một', 3], ['Hai', 4], ['Hai', 4], ['Một', 5]])
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+  expect(update.mock.calls[3]).toEqual(update.mock.calls[2])
+  expect(last.saved).toHaveLength(1)
+})
+
+test('Story 7.19 AC-4: a new form repeats a cancelled lost create only for the same content, and other content is a new event', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce(mutationResult({ ...savedEvent, id: 'other', name: 'Khác' }))
+    .mockRejectedValueOnce(tooMany())
+    .mockResolvedValueOnce(mutationResult(savedEvent))
+  const update = vi.spyOn(eventsApi, 'updateEvent')
+  await saveOnce(null, 'Họp nhóm')
+  expect((await saveOnce(null, 'Khác')).saved).toHaveLength(1)
+  expect((await saveOnce(null, 'Họp nhóm')).text).toContain(UNKNOWN)
+  expect((await saveOnce(null, 'Họp nhóm')).saved).toHaveLength(1)
+
+  expect(create.mock.calls[1]![0].command_id).not.toBe(create.mock.calls[0]![0].command_id)
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(create.mock.calls[3]).toEqual(create.mock.calls[0])
+  expect(update).not.toHaveBeenCalled()
+})
+
+test('Story 7.19 AC-3: a time edited after a lost create, also after a refused repeat, is saved on the one created event', async () => {
+  const created = { ...savedEvent, row_version: 1 }
+  const updated = { ...created, start_local: '2026-09-20T13:15', end_local: '2026-09-20T14:45', row_version: 2 }
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(tooMany())
+    .mockResolvedValueOnce(mutationResult(created))
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(updated))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp nhóm', 'start-time': '09:00', 'end-time': '10:00', description: 'Phòng A' })
+  await save(wrapper)
+  await fill(wrapper, { 'start-date': '2026-09-20', 'start-time': '13:15', 'end-date': '2026-09-20', 'end-time': '14:45' })
+  expect(await save(wrapper)).toContain(UNKNOWN)
+  await save(wrapper)
+
+  expect(create.mock.calls[0]![0]).toMatchObject({ start_local: '2026-09-19T09:00', end_local: '2026-09-19T10:00' })
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(update).toHaveBeenCalledExactlyOnceWith(created.id, expect.objectContaining({
+    base_version: 1,
+    name: 'Họp nhóm',
+    start_local: '2026-09-20T13:15',
+    end_local: '2026-09-20T14:45',
+    description: 'Phòng A',
+  }))
+  expect(wrapper.emitted('saved')).toEqual([[updated]])
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-3: an open form whose lost create was invalid creates the event with the corrected content', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Invalid', 422))
+    .mockResolvedValueOnce(mutationResult(savedEvent))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Sai' })
+  await save(wrapper)
+  await fill(wrapper, { name: 'Đúng' })
+  await save(wrapper)
+  expect(create.mock.calls.map(([request]) => request.name)).toEqual(['Sai', 'Sai', 'Đúng'])
+  expect(wrapper.emitted('saved')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+test.each([
+  ['create', null],
+  ['update', savedEvent],
+] as const)('Story 7.19 AC-6: a lost %s is not sent into a new data epoch by a form opened there', async (kind, event) => {
+  const answer = { ...mutationResult(savedEvent), data_epoch: 3 }
+  const create = vi.spyOn(eventsApi, 'createEvent').mockRejectedValueOnce(lost()).mockResolvedValueOnce(answer)
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockRejectedValueOnce(lost()).mockResolvedValueOnce(answer)
+  await saveOnce(event, 'Họp nhóm')
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  await flushPromises()
+  await saveOnce(event, 'Họp nhóm')
+
+  const requests = kind === 'create'
+    ? create.mock.calls.map(([request]) => request)
+    : update.mock.calls.map(([, request]) => request)
+  expect(requests.map((request) => request.data_epoch)).toEqual([2, 3])
+  expect(requests[1]!.command_id).not.toBe(requests[0]!.command_id)
+})
+
+test('Story 7.19 AC-4: the event of a lost create that was deleted since then is created again by the same content', async () => {
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce(mutationResult(savedEvent))
+  vi.spyOn(eventsApi, 'deleteEvent').mockResolvedValue({ deleted_event_id: savedEvent.id, account_revision: 5, data_epoch: 2 })
+  await saveOnce(null, 'Họp nhóm')
+
+  const dialog = mount(EventDeleteDialog, {
+    props: { event: { ...savedEvent, description: null, row_version: 1 } },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+  await dialog.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+  dialog.unmount()
+
+  await saveOnce(null, 'Họp nhóm')
+  expect(create.mock.calls[1]![0].command_id).not.toBe(create.mock.calls[0]![0].command_id)
 })
 
 test('the focus starts on the name, is trapped and returns to the trigger on close', async () => {

@@ -2,22 +2,28 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, unknownEarlierTry } from '../api/errorMessage'
 import {
   createEvent,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   EventApiError,
-  generateCommandId,
   isEventVersionConflict,
   updateEvent,
   type CalendarEvent,
   type CreateEventRequest,
+  type EventMutationResult,
   type UpdateEventRequest,
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
-import { useAuthStore } from '../stores/auth'
-import { EPOCH_CHANGED_MESSAGE, EPOCH_FORM_HINT, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import {
+  EPOCH_CHANGED_MESSAGE,
+  EPOCH_FORM_HINT,
+  EPOCH_RESULT_DROPPED_MESSAGE,
+  useSyncStore,
+  WRITE_FENCE_MESSAGE,
+} from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
 
 type FieldKey = 'name' | 'start' | 'end' | 'description'
 
@@ -34,14 +40,9 @@ const emit = defineEmits<{
 }>()
 
 const account = useAccountStore()
-const auth = useAuthStore()
 const sync = useSyncStore()
+const unknownCommands = useUnknownCommandsStore()
 const queryClient = useQueryClient()
-
-/** One save as it was sent; it is never changed afterwards. */
-type SaveCommand =
-  | { readonly kind: 'create'; readonly payload: Readonly<CreateEventRequest> }
-  | { readonly kind: 'update'; readonly id: string; readonly payload: Readonly<UpdateEventRequest> }
 
 type EventValues = Pick<CreateEventRequest, 'name' | 'start_local' | 'end_local'> & { description: string | null }
 
@@ -57,23 +58,40 @@ function timePart(local: string): string {
   return local.slice(11, 16)
 }
 
-const name = ref(props.event?.name ?? '')
-const startDate = ref(props.event ? datePart(props.event.start_local) : props.defaultDate)
-const startTime = ref(props.event ? timePart(props.event.start_local) : '09:00')
-const endDate = ref(props.event ? datePart(props.event.end_local) : props.defaultDate)
-const endTime = ref(props.event ? timePart(props.event.end_local) : '10:00')
-const description = ref(props.event?.description ?? '')
+const SAVE_UNKNOWN = 'Chưa xác định được sự kiện đã được lưu hay chưa.'
+
+/**
+ * The key of the save without an answer that this form continues: its own, or
+ * an update of this event from a form closed before. The next save repeats that
+ * request before anything new.
+ */
+let unknownKey: string | null = null
+const lostUpdate = props.event
+  ? unknownCommands.requestOf<UpdateEventRequest>(commandKeys.eventUpdate(props.event.id))
+  : null
+if (props.event && lostUpdate) unknownKey = commandKeys.eventUpdate(props.event.id)
+/** The lost save is shown with the version it was based on, so that saving the form as it opens is exactly its retry. */
+const initial = lostUpdate ?? props.event
+
+const name = ref(initial?.name ?? '')
+const startDate = ref(initial ? datePart(initial.start_local) : props.defaultDate)
+const startTime = ref(initial ? timePart(initial.start_local) : '09:00')
+const endDate = ref(initial ? datePart(initial.end_local) : props.defaultDate)
+const endTime = ref(initial ? timePart(initial.end_local) : '10:00')
+const description = ref(initial?.description ?? '')
 
 /** The version the next save is based on; a stale answer moves it to the saved one. */
-const baseVersion = ref(props.event?.row_version ?? 0)
+const baseVersion = ref(lostUpdate?.base_version ?? props.event?.row_version ?? 0)
 
 const busy = ref(false)
 const submitted = ref(false)
 const serverErrors = ref<Partial<Record<FieldKey, string>>>({})
-const generalError = ref<string | null>(null)
+const generalError = ref<string | null>(
+  lostUpdate
+    ? `${SAVE_UNKNOWN} Lần lưu trước không nhận được phản hồi; nội dung của lần đó được điền sẵn và sẽ được gửi lại đúng như cũ trước.`
+    : null,
+)
 const conflict = ref<CalendarEvent | null>(null)
-/** A save whose outcome is unknown; the next save sends exactly this one again before anything new. */
-let unknownSave: SaveCommand | null = null
 /** The form belongs to the data it was opened on: after a restore it is never sent. */
 const openedEpoch = account.context?.data_epoch
 
@@ -174,44 +192,17 @@ function applyServerValidation(errors: Record<string, string[]>): void {
 const EDITS_NOT_SAVED = 'Lần lưu trước đã được ghi nhận, nhưng phần sửa sau đó chưa được lưu.'
 
 /** Why the form is not saved now; an earlier try without an answer may have been saved all the same. */
-function notSaved(reason: string): string {
-  return unknownSave
-    ? unknownEarlierTry('Chưa xác định được sự kiện đã được lưu hay chưa.', reason)
-    : `Chưa lưu được sự kiện. ${reason}`
+function notSaved(reason: string, outcomeUnknown = unknownKey !== null): string {
+  return outcomeUnknown ? unknownEarlierTry(SAVE_UNKNOWN, reason) : `Chưa lưu được sự kiện. ${reason}`
 }
 
-function newCommand(values: EventValues, dataEpoch: number): SaveCommand {
-  const common = { command_id: generateCommandId(), data_epoch: dataEpoch, ...values }
-  return targetId.value === null
-    ? Object.freeze({ kind: 'create' as const, payload: Object.freeze(common) })
-    : Object.freeze({ kind: 'update' as const, id: targetId.value, payload: Object.freeze({ ...common, base_version: baseVersion.value }) })
-}
-
-/** Sends one command; an acknowledged event is what the next save of this form updates. */
-async function send(command: SaveCommand): Promise<CalendarEvent> {
-  try {
-    const result = command.kind === 'create'
-      ? await createEvent(command.payload)
-      : await updateEvent(command.id, command.payload)
-    unknownSave = null
-    targetId.value = result.event.id
-    baseVersion.value = result.event.row_version
-    await queryClient.invalidateQueries({ queryKey: ['events'] })
-    if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
-    }
-    return result.event
-  } catch (err: unknown) {
-    if (isUnknownOutcome(err)) unknownSave = command
-    else if (settlesEarlierTry(err)) unknownSave = null
-    throw err
+function currentValues(): EventValues {
+  return {
+    name: name.value.trim(),
+    start_local: startLocal.value,
+    end_local: endLocal.value,
+    description: description.value.trim() === '' ? null : description.value,
   }
-}
-
-function hasValues(command: SaveCommand, values: EventValues): boolean {
-  const { payload } = command
-  return payload.name === values.name && payload.start_local === values.start_local &&
-    payload.end_local === values.end_local && (payload.description ?? null) === values.description
 }
 
 async function submit(): Promise<void> {
@@ -226,54 +217,82 @@ async function submit(): Promise<void> {
   }
 
   busy.value = true
+  const values = currentValues()
+  /** The key of the save on its way; first the create, if there is one. */
+  let key = targetId.value === null ? commandKeys.eventCreate(values) : commandKeys.eventUpdate(targetId.value)
+  // Asked before the write check, which can bring a new data epoch.
+  const outcomeUnknown = unknownKey !== null || unknownCommands.isUnknown(key)
   // The account write fence (a restore in progress, an unknown restore outcome or a
   // new data epoch still loading) holds the save: nothing is sent, the input stays.
   if (sync.writeFenceHeld) {
     busy.value = false
-    generalError.value = notSaved(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
+    generalError.value = notSaved(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE, outcomeUnknown)
     return
   }
   const writeCheck = await sync.reconcileBeforeWrite()
   if (!writeCheck.allowed) {
     busy.value = false
-    generalError.value = notSaved(writeCheck.reason ?? WRITE_FENCE_MESSAGE)
+    generalError.value = notSaved(writeCheck.reason ?? WRITE_FENCE_MESSAGE, outcomeUnknown)
     return
   }
   if (account.context?.data_epoch !== openedEpoch) {
     busy.value = false
-    generalError.value = notSaved(`${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`)
+    generalError.value = notSaved(`${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`, outcomeUnknown)
     return
-  }
-  const dataEpoch = account.context?.data_epoch ?? 1
-  const authGeneration = auth.generation
-  const values: EventValues = {
-    name: name.value.trim(),
-    start_local: startLocal.value,
-    end_local: endLocal.value,
-    description: description.value.trim() === '' ? null : description.value,
   }
 
   let earlierSaved = false
+  /** An acknowledged event is what the next save of this form updates. */
+  const onAcknowledged = async ({ event }: EventMutationResult) => {
+    earlierSaved = true
+    unknownKey = null
+    targetId.value = event.id
+    baseVersion.value = event.row_version
+    // The edited event was there, so a lost create with its content was applied.
+    if (props.event) unknownCommands.settle(commandKeys.eventCreate(props.event))
+    await queryClient.invalidateQueries({ queryKey: ['events'] })
+  }
+
   try {
+    let accepted = true
     let saved: CalendarEvent | null = null
-    if (unknownSave) {
-      // First the unchanged command without an answer; what was edited since then follows as an update of its event.
-      const repeated = unknownSave
-      const event = await send(repeated)
-      if (hasValues(repeated, values)) {
-        saved = event
-      } else if (auth.generation !== authGeneration || account.context?.data_epoch !== openedEpoch) {
-        busy.value = false
-        generalError.value = `${EDITS_NOT_SAVED} ${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`
-        return
-      }
-      earlierSaved = true
+    if (targetId.value === null) {
+      const created = await unknownCommands.send<CreateEventRequest, EventMutationResult>({
+        key,
+        continues: unknownKey,
+        content: values,
+        submit: createEvent,
+        onAcknowledged,
+      })
+      accepted = created.accepted
+      // What was edited after a lost create follows as an update of its event.
+      if (commandKeys.eventCreate(created.request) === key) saved = created.result.event
     }
-    saved ??= await send(newCommand(values, dataEpoch))
+    if (accepted && saved === null && targetId.value !== null) {
+      const id = targetId.value
+      key = commandKeys.eventUpdate(id)
+      const updated = await unknownCommands.send<UpdateEventRequest, EventMutationResult>({
+        key,
+        content: { ...values, base_version: baseVersion.value },
+        submit: (request) => updateEvent(id, request),
+        versionOf: (result) => result.event.row_version,
+        onAcknowledged,
+      })
+      accepted = updated.accepted
+      saved = updated.result.event
+    }
     busy.value = false
-    emit('saved', saved)
+    if (accepted && saved) {
+      emit('saved', saved)
+    } else {
+      unknownKey = null
+      generalError.value = `${EPOCH_RESULT_DROPPED_MESSAGE} ${EPOCH_FORM_HINT}`
+    }
   } catch (err: unknown) {
     busy.value = false
+    // A lost create that stays unknown is still the one to repeat, whatever was typed since then.
+    unknownKey = [unknownKey, key].find((candidate) => candidate !== null && unknownCommands.isUnknown(candidate)) ??
+      (isUnknownOutcome(err) ? key : null)
     if (isUnknownOutcome(err)) {
       generalError.value = notSaved('Dữ liệu bạn nhập vẫn được giữ. Hãy kiểm tra kết nối rồi lưu lại; lần lưu lại không tạo thêm sự kiện.')
       await queryClient.invalidateQueries({ queryKey: ['events'] })

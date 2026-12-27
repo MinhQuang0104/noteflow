@@ -2054,6 +2054,7 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     const view = await setupCreate('Vở mới')
     await view.submit()
     await view.type('Vở đã sửa')
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, created('Vở đã sửa', 2)] })
     await view.submit()
 
     expect(create).toHaveBeenCalledTimes(2)
@@ -2072,6 +2073,7 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     const view = await setupCreate('Vở mới')
     await view.submit()
     await view.type('Vở đã sửa')
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, created('Vở mới')] })
     await view.submit()
 
     expect(create).toHaveBeenCalledTimes(2)
@@ -2125,6 +2127,267 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     expect(ids[1]).not.toBe(ids[0])
     expect(ids.slice(1)).toEqual([ids[1], ids[1], ids[1]])
     view.wrapper.unmount()
+  })
+})
+
+describe('Story 7.19: notebook requests with a lost answer', () => {
+  const id = regularNotebook.id
+  const lost = () => new TypeError('Failed to fetch')
+  const tooMany = () => new NotebookApiError('Too Many Attempts.', 429)
+  const answer = (name: string, rowVersion: number, notebookId = id): notebooksApi.NotebookMutationResult => ({
+    notebook: { ...regularNotebook, id: notebookId, name, row_version: rowVersion },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const RENAME_UNKNOWN = 'Chưa xác định được cuốn vở đã được đổi tên hay chưa'
+  const DELETE_UNKNOWN = 'Chưa xác định được cuốn vở đã bị xóa hay chưa'
+
+  beforeEach(() => {
+    vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  })
+
+  /** Runs one step in a view of its own, as after a change of the screen. */
+  async function visit<T>(step: (view: Awaited<ReturnType<typeof mountWorkspace>>) => Promise<T>): Promise<T> {
+    const view = await mountWorkspace()
+    const result = await step(view)
+    view.wrapper.unmount()
+    return result
+  }
+
+  /** Renames the notebook; without a name the form is sent as it opened. */
+  const rename = (name?: string) => visit(async ({ wrapper, click }) => {
+    await click(`rename-notebook-button-${id}`)
+    const input = wrapper.get<HTMLInputElement>(`[data-testid="rename-notebook-name-input-${id}"]`)
+    const error = () => {
+      const element = wrapper.find(`[data-testid="rename-notebook-error-${id}"]`)
+      return element.exists() ? element.text() : ''
+    }
+    const opened = { name: input.element.value, text: error() }
+    if (name !== undefined) await input.setValue(name)
+    await wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    await flushPromises()
+    return { opened, text: error() }
+  })
+
+  const remove = () => visit(async ({ wrapper, click }) => {
+    await click(`delete-notebook-button-${id}`)
+    const opened = wrapper.get('dialog[aria-labelledby="confirm-delete-title"]').text()
+    await click('confirm-dialog-confirm')
+    const error = wrapper.find(`[data-testid="delete-error-${id}"]`)
+    return { opened, text: error.exists() ? error.text() : '' }
+  })
+
+  const create = (name: string) => visit(async ({ wrapper, click }) => {
+    await click('create-notebook-button')
+    await wrapper.get('[data-testid="create-notebook-name-input"]').setValue(name)
+    await wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    await flushPromises()
+    const error = wrapper.find('[data-testid="create-notebook-error"]')
+    return error.exists() ? error.text() : ''
+  })
+
+  test('AC-1: a lost rename is still unknown on the screen opened again and is repeated unchanged, also after a 429', async () => {
+    const send = vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(tooMany())
+      .mockResolvedValueOnce(answer('Tên mới', 2))
+    expect((await rename('Tên mới')).text).toContain(RENAME_UNKNOWN)
+    const second = await rename()
+    expect(second.opened.name).toBe('Tên mới')
+    expect(second.opened.text).toContain(RENAME_UNKNOWN)
+    expect(second.text).toContain(RENAME_UNKNOWN)
+    expect(second.text).toContain('Quá nhiều yêu cầu')
+    expect((await rename()).text).toBe('')
+
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+    expect(send.mock.calls[2]).toEqual(send.mock.calls[0])
+  })
+
+  test('AC-2: another name waits for the lost rename and follows on its version, then the first name again', async () => {
+    const send = vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Hai', 3))
+      .mockResolvedValueOnce(answer('Một', 4))
+    await rename('Một')
+    await rename('Hai')
+    expect((await rename('Một')).text).toBe('')
+
+    expect(send.mock.calls.map(([, request]) => [request.name, request.base_version]))
+      .toEqual([['Một', 1], ['Một', 1], ['Hai', 2], ['Hai', 2], ['Một', 3]])
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+    expect(send.mock.calls[3]).toEqual(send.mock.calls[2])
+  })
+
+  test('AC-2: a refused new name after the acknowledged lost rename says which of the two was saved', async () => {
+    vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+      .mockRejectedValueOnce(tooMany())
+    await rename('Một')
+    const { text } = await rename('Hai')
+    expect(text).toContain('Lần đổi tên trước đã được ghi nhận')
+    expect(text).toContain('Quá nhiều yêu cầu')
+    expect(text).not.toContain(RENAME_UNKNOWN)
+  })
+
+  const conflict = () => new NotebookApiError('Conflict', 409, {
+    code: 'version_conflict',
+    message: 'Conflict',
+    resource_id: id,
+    current_version: 5,
+    current_snapshot: { ...regularNotebook, name: 'Tên từ máy khác', row_version: 5 },
+  })
+
+  /** A view whose list was read again after another device changed the notebook; later reads stay open. */
+  async function mountWithNewerList(newer: Notebook) {
+    const view = await mountWorkspace()
+    const list = vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, newer] })
+    await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+    await flushPromises()
+    list.mockClear()
+    list.mockReturnValue(new Promise(() => {}))
+    const row = () => queryClient.getQueryData<notebooksApi.NotebookListResult>(['notebooks'])!.notebooks.find((nb) => nb.id === newer.id)
+    return { ...view, list, row }
+  }
+
+  test.each([
+    ['a newer name', { name: 'Tên từ máy khác', row_version: 5, note_count: 3 }, { name: 'Tên từ máy khác', row_version: 5, note_count: 3 }],
+    ['a newer note count', { name: 'Một', row_version: 2, note_count: 3 }, { name: 'Một', row_version: 2, note_count: 3 }],
+    ['an older name', { name: 'Dự án Alpha', row_version: 1, note_count: 3 }, { name: 'Một', row_version: 2, note_count: 3 }],
+  ])('F-1: the replayed answer of a lost rename does not put back %s, and the list is read again', async (_label, listed, expected) => {
+    vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+    await rename('Một')
+
+    const view = await mountWithNewerList({ ...regularNotebook, ...listed })
+    await view.click(`rename-notebook-button-${id}`)
+    await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    await flushPromises()
+
+    expect(view.row()).toMatchObject(expected)
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
+  })
+
+  test('F-1: the replayed answer of a lost create does not put back an older name or note count, and the list is read again', async () => {
+    vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Vở mới', 1, 'nb-new'))
+    await create('Vở mới')
+
+    const newer = { ...regularNotebook, id: 'nb-new', name: 'Tên từ máy khác', row_version: 2, note_count: 3 }
+    const view = await mountWithNewerList(newer)
+    await view.click('create-notebook-button')
+    await view.wrapper.get('[data-testid="create-notebook-name-input"]').setValue('Vở mới')
+    await view.wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(view.row()).toEqual(newer)
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
+  })
+
+  test('F-1: after a conflict the form opened again is based on the version of the list read again', async () => {
+    const send = vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+      .mockRejectedValueOnce(conflict())
+      .mockResolvedValueOnce(answer('Hai', 6))
+    await rename('Một')
+
+    const view = await mountWorkspace()
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({
+      notebooks: [defaultNotebook, { ...regularNotebook, name: 'Tên từ máy khác', row_version: 5 }],
+    })
+    const submit = async () => {
+      await view.wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue('Hai')
+      await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+      await flushPromises()
+    }
+    await view.click(`rename-notebook-button-${id}`)
+    await submit()
+    expect(view.wrapper.get(`[data-testid="rename-notebook-error-${id}"]`).text()).toContain('đã thay đổi ở nơi khác')
+    await view.click(`rename-notebook-cancel-${id}`)
+    await view.click(`rename-notebook-button-${id}`)
+    await submit()
+
+    expect(send.mock.calls.map(([, request]) => [request.name, request.base_version]))
+      .toEqual([['Một', 1], ['Một', 1], ['Hai', 2], ['Hai', 5]])
+    view.wrapper.unmount()
+  })
+
+  test('F-1: a conflict of a rename without an earlier try reads the list again', async () => {
+    vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValue(conflict())
+    const view = await mountWithNewerList(regularNotebook)
+    await view.click(`rename-notebook-button-${id}`)
+    await view.wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue('Hai')
+    await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    await flushPromises()
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
+  })
+
+  test('AC-1: a lost delete is still unknown in the dialog opened again and is repeated unchanged, also after a 429', async () => {
+    const send = vi.spyOn(notebooksApi, 'deleteNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(tooMany())
+      .mockResolvedValueOnce({ deleted_notebook_id: id, account_revision: 2, data_epoch: 1 })
+    const first = await remove()
+    expect(first.opened).not.toContain(DELETE_UNKNOWN)
+    expect(first.text).toContain(DELETE_UNKNOWN)
+    const second = await remove()
+    expect(second.opened).toContain(DELETE_UNKNOWN)
+    expect(second.text).toContain(DELETE_UNKNOWN)
+    expect(second.text).toContain('Quá nhiều yêu cầu')
+    expect((await remove()).text).toBe('')
+
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+    expect(send.mock.calls[2]).toEqual(send.mock.calls[0])
+  })
+
+  test('AC-4: after a change of the screen the same name repeats the lost create and another name creates a notebook', async () => {
+    const send = vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Khác', 1, 'nb-other'))
+      .mockRejectedValueOnce(tooMany())
+      .mockResolvedValueOnce(answer('Vở mới', 1, 'nb-new'))
+    const renames = vi.spyOn(notebooksApi, 'renameNotebook')
+    await create('Vở mới')
+    expect(await create('Khác')).toBe('')
+    expect(await create('Vở mới')).toContain('Chưa xác định được cuốn vở đã được tạo hay chưa')
+    expect(await create('Vở mới')).toBe('')
+
+    expect(send.mock.calls[1]![0].command_id).not.toBe(send.mock.calls[0]![0].command_id)
+    expect(send.mock.calls[2]).toEqual(send.mock.calls[0])
+    expect(send.mock.calls[3]).toEqual(send.mock.calls[0])
+    expect(renames).not.toHaveBeenCalled()
+  })
+
+  test.each(['create', 'rename', 'delete'] as const)('AC-6: a lost %s is not sent into a new data epoch', async (action) => {
+    const spies = {
+      create: vi.spyOn(notebooksApi, 'createNotebook').mockRejectedValue(lost()),
+      rename: vi.spyOn(notebooksApi, 'renameNotebook').mockRejectedValue(lost()),
+      delete: vi.spyOn(notebooksApi, 'deleteNotebook').mockRejectedValue(lost()),
+    }
+    const run = async () => {
+      if (action === 'create') await create('Vở mới')
+      else if (action === 'rename') await rename('Tên mới')
+      else await remove()
+    }
+    await run()
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+    await flushPromises()
+    await run()
+
+    const requests = spies[action].mock.calls.map((call) => call[call.length - 1] as { command_id: string; data_epoch: number })
+    expect(requests.map((request) => request.data_epoch)).toEqual([1, 2])
+    expect(requests[1]!.command_id).not.toBe(requests[0]!.command_id)
   })
 })
 

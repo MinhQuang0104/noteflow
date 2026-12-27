@@ -192,6 +192,81 @@ async function confirmDelete(wrapper: ReturnType<typeof mountDialog>): Promise<s
   return error.exists() ? error.text() : ''
 }
 
+const conflictAt = (version: number) => new eventsApi.EventApiError('Changed', 409, {
+  code: 'version_conflict',
+  message: 'Changed',
+  resource_id: savedEvent.id,
+  current_version: version,
+  current_snapshot: { ...savedEvent, row_version: version },
+})
+const lost = () => new TypeError('Failed to fetch')
+const deleted = { deleted_event_id: savedEvent.id, account_revision: 5, data_epoch: 2 }
+
+test('Story 7.19 AC-1: a lost delete is still unknown in a dialog opened again, also after a 429, and the identical request is repeated', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Too Many Attempts.', 429))
+    .mockResolvedValueOnce(deleted)
+  const first = mountDialog()
+  expect(first.find('[data-testid="event-delete-error"]').exists()).toBe(false)
+  await confirmDelete(first)
+  first.unmount()
+
+  const second = mountDialog()
+  expect(second.get('[data-testid="event-delete-error"]').text()).toContain(UNKNOWN)
+  const refused = await confirmDelete(second)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Quá nhiều yêu cầu')
+  second.unmount()
+
+  const third = mountDialog()
+  expect(third.get('[data-testid="event-delete-error"]').text()).toContain(UNKNOWN)
+  await confirmDelete(third)
+  expect(remove).toHaveBeenCalledTimes(3)
+  expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+  expect(remove.mock.calls[2]).toEqual(remove.mock.calls[0])
+  expect(third.emitted('deleted')).toEqual([[savedEvent.id]])
+  third.unmount()
+})
+
+test('Story 7.19 AC-2: a lost delete that never arrived is settled by its conflict, and the delete of the version now shown follows', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(conflictAt(4))
+    .mockResolvedValueOnce(deleted)
+  const first = mountDialog()
+  await confirmDelete(first)
+  first.unmount()
+
+  const second = mountDialog()
+  await second.setProps({ event: { ...savedEvent, row_version: 4 } })
+  await confirmDelete(second)
+  expect(remove).toHaveBeenCalledTimes(3)
+  expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+  expect(remove.mock.calls[2]![1]).toMatchObject({ base_version: 4 })
+  expect(remove.mock.calls[2]![1].command_id).not.toBe(remove.mock.calls[0]![1].command_id)
+  expect(second.emitted('deleted')).toHaveLength(1)
+  second.unmount()
+})
+
+test('Story 7.19 AC-6: a lost delete is not sent into a new data epoch by a dialog opened there', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(lost())
+    .mockResolvedValueOnce({ ...deleted, data_epoch: 3 })
+  const first = mountDialog()
+  await confirmDelete(first)
+  first.unmount()
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  await flushPromises()
+
+  const second = mountDialog()
+  expect(second.find('[data-testid="event-delete-error"]').exists()).toBe(false)
+  await confirmDelete(second)
+  expect(remove.mock.calls[1]![1].data_epoch).toBe(3)
+  expect(remove.mock.calls[1]![1].command_id).not.toBe(remove.mock.calls[0]![1].command_id)
+  second.unmount()
+})
+
 test('Story 7.16 AC-1: a refused delete keeps the event and gives the reason in Vietnamese, without invalidating', async () => {
   vi.spyOn(eventsApi, 'deleteEvent').mockRejectedValue(new eventsApi.EventApiError('Too Many Attempts.', 429))
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries')

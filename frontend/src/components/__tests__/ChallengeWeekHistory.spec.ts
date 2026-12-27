@@ -1200,6 +1200,90 @@ test('Story 7.16: a lost day change stays unknown through a refused preflight, a
   expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
 })
 
+/** The two writes of a day; each runs the same table of cases. */
+const dayWrites = [
+  {
+    write: 'Done',
+    date: '2026-09-17',
+    isDone: true,
+    act: (w: VueWrapper) => press(w, '#history-action-btn'),
+  },
+  {
+    write: 'undo',
+    date: '2026-09-16',
+    isDone: false,
+    act: async (w: VueWrapper) => {
+      await press(w, '#history-action-btn')
+      await press(w, '#history-undo-confirm')
+    },
+  },
+] as const
+
+async function loseDayWrite({ date, act }: (typeof dayWrites)[number]) {
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const w = await mountHistory()
+  await select(w, date)
+  await act(w)
+  w.unmount()
+  return mark
+}
+
+const DAY_UNKNOWN = 'Chưa xác định được ngày này đã được ghi hay chưa.'
+
+test.each(dayWrites)('Story 7.19 AC-1, AC-5: a lost $write is still unknown after leaving the screen; Retry and the main button repeat it, also after a 429', async (row) => {
+  const mark = await loseDayWrite(row)
+  const w = await mountHistory()
+  await select(w, row.date)
+  expect(w.get('#history-error-status').text()).toContain(DAY_UNKNOWN)
+
+  mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text()).toContain(DAY_UNKNOWN)
+  mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await row.act(w)
+  expect(w.get('#history-error-status').text()).toContain(DAY_UNKNOWN)
+
+  mark.mockImplementationOnce(async (_id, date, req) => stored(ack(date, req.is_done, req.base_completion_version + 1)))
+  await row.act(w)
+  expect(mark).toHaveBeenCalledTimes(4)
+  for (const call of mark.mock.calls) expect(call).toEqual(mark.mock.calls[0])
+  expect(w.get('#history-selected-state').text()).toBe(row.isDone ? 'Đã Done' : 'Chưa Done')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+})
+
+test.each(dayWrites)('Story 7.19 AC-6: a lost $write is not shown in a new data epoch and never sent there', async (row) => {
+  const mark = await loseDayWrite(row)
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  const w = await mountHistory()
+  await select(w, row.date)
+  expect(w.find('#history-error-status').exists()).toBe(false)
+
+  mark.mockImplementationOnce(async (_id, date, req) => ({ ...stored(ack(date, req.is_done, 2)), data_epoch: 2 }))
+  await row.act(w)
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]![2].data_epoch).toBe(2)
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+})
+
+test('Story 7.19 AC-2, AC-5: for a day refetched as changed the main button repeats the lost Done, then sends a new one on the day shown', async () => {
+  const mark = await loseDayWrite(dayWrites[0])
+  // Applied as version 1 and undone on another device as version 2.
+  serverWeek.days[3] = day('2026-09-17', { completion_version: 2 })
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  expect(w.get('#history-error-status').text()).toContain(DAY_UNKNOWN)
+
+  mark
+    .mockResolvedValueOnce(ack('2026-09-17', true, 1))
+    .mockImplementationOnce(async (_id, date, req) => stored(ack(date, req.is_done, 3)))
+  await press(w, '#history-action-btn')
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+  expect(mark.mock.calls[2]![2]).toMatchObject({ is_done: true, base_completion_version: 2 })
+  expect(mark.mock.calls[2]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+  expect(useCompletionConflictsStore().hasConflict(challengeId, '2026-09-17')).toBe(false)
+  expect(w.get('#history-selected-state').text()).toBe('Đã Done')
+})
+
 test('the not-applied text and an error disappear once the saved state is the intended one', async () => {
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(dayConflict('2026-09-17', 2))
   const w = await mountHistory()

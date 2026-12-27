@@ -4,13 +4,13 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   archiveChallenge,
   ChallengeApiError,
-  generateCommandId,
+  type ArchiveChallengeRequest,
   type ChallengeMutationResult,
 } from '../api/challenges'
-import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, isUnknownOutcome, unknownEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from '../stores/account'
-import { useAuthStore } from '../stores/auth'
 import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
 
 const props = defineProps<{
   open: boolean
@@ -27,8 +27,10 @@ const emit = defineEmits<{
 }>()
 
 const account = useAccountStore()
-const auth = useAuthStore()
 const sync = useSyncStore()
+const unknownCommands = useUnknownCommandsStore()
+
+const ARCHIVE_UNKNOWN = 'Chưa xác định được challenge đã được lưu trữ hay chưa.'
 
 const dialogElement = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
@@ -48,8 +50,8 @@ let nativeCloseReported = false
 
 /** What the owner saw when the dialog opened; a later refresh never changes what is archived. */
 let target: { challengeId: string, baseVersion: number, dataEpoch: number | undefined } | null = null
-/** A command whose outcome is unknown; a retry sends it unchanged. */
-let pendingCommand: Parameters<typeof archiveChallenge>[1] | null = null
+/** An earlier archive, of this dialog or of one closed before, has no known outcome; the store repeats it. */
+let outcomeUnknown = false
 /** Every opening and closing starts a new attempt, so an earlier preflight can no longer send. */
 let attempt = 0
 
@@ -87,11 +89,13 @@ function syncDialog(open: boolean): void {
       baseVersion: props.baseVersion,
       dataEpoch: account.context?.data_epoch,
     }
-    pendingCommand = null
+    outcomeUnknown = unknownCommands.isUnknown(commandKeys.challengeArchive(props.challengeId))
     isOutdated.value = false
     composing = false
     nativeCloseReported = false
-    errorMessage.value = null
+    errorMessage.value = outcomeUnknown
+      ? `${ARCHIVE_UNKNOWN} Lần lưu trữ trước không nhận được phản hồi; lưu trữ lại sẽ gửi đúng yêu cầu đó.`
+      : null
     const activeElement = document.activeElement
     returnFocusElement = activeElement instanceof HTMLElement ? activeElement : null
     showDialog(dialog)
@@ -120,7 +124,7 @@ function close(): void {
 
 /** A sent command still waits for its answer, or its answer was lost: only a retry can tell the result. */
 function hasUnknownOutcome(): boolean {
-  return pendingCommand !== null
+  return outcomeUnknown || isSending.value
 }
 
 defineExpose({ requestClose: close, hasUnknownOutcome })
@@ -140,8 +144,8 @@ function handleNativeClose(): void {
 
 /** Why nothing was archived now; an earlier try without an answer may have archived the challenge all the same. */
 function notArchived(reason: string): string {
-  return hasUnknownOutcome()
-    ? unknownEarlierTry('Chưa xác định được challenge đã được lưu trữ hay chưa.', reason)
+  return outcomeUnknown
+    ? unknownEarlierTry(ARCHIVE_UNKNOWN, reason)
     : `Challenge chưa được lưu trữ. ${reason}`
 }
 
@@ -197,7 +201,6 @@ async function confirmArchive(): Promise<void> {
   }
   // The dialog belongs to the epoch it was opened in: an epoch change refuses the archive instead of stamping it with the new epoch.
   const confirmedEpoch = target.dataEpoch ?? account.context?.data_epoch
-  const authGeneration = auth.generation
   const writeCheck = await sync.reconcileBeforeWrite()
   // Cancelled, closed or left during the preflight: nothing is sent, and a newer attempt keeps its own state.
   if (attempt !== currentAttempt) return
@@ -212,33 +215,31 @@ async function confirmArchive(): Promise<void> {
     return
   }
 
-  const repeats = pendingCommand !== null
-  pendingCommand ??= {
-    command_id: generateCommandId(),
-    data_epoch: confirmedEpoch ?? 1,
-    base_version: baseVersion,
-  }
+  const key = commandKeys.challengeArchive(challengeId)
   isSending.value = true
   try {
-    const result = await archiveChallenge(challengeId, pendingCommand)
-    if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
-    }
+    const { result } = await unknownCommands.send<ArchiveChallengeRequest, ChallengeMutationResult>({
+      key,
+      content: { base_version: baseVersion },
+      submit: (request) => archiveChallenge(challengeId, request),
+    })
     if (attempt !== currentAttempt) return
-    pendingCommand = null
+    outcomeUnknown = false
     isSending.value = false
     emit('success', result)
     close()
   } catch (error: unknown) {
     if (attempt !== currentAttempt) return
+    // The answer is here: whoever handles the error asks for the outcome.
+    isSending.value = false
     const reason = apiErrorMessage(error, {
       ...CHALLENGE_ERROR_TEXTS,
       conflict: 'Challenge đã thay đổi ở nơi khác nên chưa được lưu trữ.',
     })
     const refused = !isUnknownOutcome(error)
-    // A refusal ends its own command, but only some refusals tell what became of an earlier try.
-    if (refused && (!repeats || settlesEarlierTry(error))) pendingCommand = null
-    const message = refused && hasUnknownOutcome() ? notArchived(reason) : reason
+    // Only some refusals tell what became of an earlier try; the store still keeps the request after the others.
+    outcomeUnknown = !refused || unknownCommands.isUnknown(key)
+    const message = refused && outcomeUnknown ? notArchived(reason) : reason
     errorMessage.value = message
     if (error instanceof ChallengeApiError && error.problem?.code === 'version_conflict') {
       isOutdated.value = true

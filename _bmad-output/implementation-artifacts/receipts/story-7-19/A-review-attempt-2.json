@@ -1,0 +1,212 @@
+{
+  "schema_version": 2,
+  "story_id": "7.19",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "4dc0e32e6c6dd37643e282df5882ac0bdf2085ec",
+  "baseline_commit": "d9aed66edd3e000e71c6b7165f0da4b8829e6a6c",
+  "subject_digest": "sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f",
+  "created_from_head": "4dc0e32e6c6dd37643e282df5882ac0bdf2085ec",
+  "changed_paths_sha256": "sha256:0a8ea492366352aefbed080681be0ddb2439c130194bd8a123a3bb2a545d07f9",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-19 at a626cf1c (after slice checkpoint 4dc0e32e), Windows 11, full e2e suite on laptop and phone: 233 passed, 35 skipped (15.5m); includes events.spec.ts 'Story 7.19 AC-1: a delete whose answer was lost is still unknown after closing and leaving, and its retry is the same request' on both"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --silent --reporter=dot",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-19 at a626cf1c, Windows 11, full unit suite: 48 files, 1522 tests passed"
+    },
+    {
+      "command": "git grep -n -E \"Story 7\\.19|(it|test|describe)(\\.each)?\\(.*(lost|unknown|repeat|retry|expired|logout|epoch|base version|429|settle)\" -- frontend/src/stores/__tests__/unknownCommands.spec.ts frontend/src/components/__tests__/EventDeleteDialog.spec.ts frontend/src/components/__tests__/EventFormDialog.spec.ts frontend/src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at a626cf1c; inspection of test titles: unknownCommands.spec.ts (settling answers, base version never lowered, new data epoch, expired session keep, logout clear, repeat first), T-6 cases for event delete/update/create and notebook create/rename/delete, and same-content versus other-content new form (EventFormDialog AC-4, notes AC-4)"
+    },
+    {
+      "command": "git diff --stat d9aed66edd3e000e71c6b7165f0da4b8829e6a6c HEAD -- frontend tests",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at a626cf1c; the attempt 2 correction touches 5 files: EventFormDialog.spec.ts, unknownCommands.ts, NotesView.vue, notes.spec.ts, events.spec.ts"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base d9aed66edd3e000e71c6b7165f0da4b8829e6a6c --head 4dc0e32e6c6dd37643e282df5882ac0bdf2085ec --path frontend/src/components/__tests__/EventFormDialog.spec.ts --path frontend/src/stores/unknownCommands.ts --path frontend/src/views/NotesView.vue --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/events.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-19, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. The five paths changed between d9aed66e and 4dc0e32e (EventFormDialog.spec.ts, unknownCommands.ts, NotesView.vue, notes.spec.ts, events.spec.ts) are all in the slice A scope and map to T-1, T-2, T-3 and T-6. Commits after the checkpoint change only the implementation receipt and the plan."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "tests/e2e/events.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    },
+    {
+      "path": "tests/e2e/events.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "e67b0c202976915cf6539795e40d75aa66aba0b923a6c327eac5e336b1ebe78a"
+    }
+  ],
+  "scope_digest": "sha256:0003da43abad5cd592bfe8712c0f1866cf262bf33f8eafddef69cda6b6cd7b98",
+  "risk_context_digest": "sha256:9697d79e7f74b74c96c08ea7684da28e444e27e590d0b29c6a11e8a8af5a1fe1",
+  "reviewed_commit": "4dc0e32e6c6dd37643e282df5882ac0bdf2085ec",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "07f0f66f-75a7-45ca-88eb-0dc64133c256",
+    "prompt_digest": "sha256:53a3422c5e7a6c82a1c483f5152f951a4c4a9f0eb191f2a3b7fbb7a92ce65892"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "unknownCommands.spec.ts proves the repeat before anything new, which answers settle a request, a base version that is never lowered, no send into another data epoch, the keep through an expired session and the clear on logout",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "EventDeleteDialog.spec.ts, EventFormDialog.spec.ts and notes.spec.ts run the table of T-6 for the event delete, update and create and for the notebook create, rename and delete",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "EventFormDialog.spec.ts and notes.spec.ts prove that a new form with the same content repeats the lost create and with other content creates a new item",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including an event delete whose answer was lost, closed and opened again",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}
