@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,6 +72,22 @@ test('a snapshot of a linked worktree uses that worktree and not the main checko
   write(linked, 'side.txt', 'side\n')
   assert.ok(files(linked, snapshotTree(linked)).includes('side.txt'))
   assert.ok(!files(f.root, snapshotTree(f.root)).includes('side.txt'))
+})
+
+test('a snapshot sees an edit of the same size made in the same second as the index', t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'heavy-racy-')), file = path.join(root, 'a.txt'), second = 1_700_000_000
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  const run = (...args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  run('init', '-q'); run('config', 'core.trustctime', 'false')
+  writeFileSync(file, 'one'); utimesSync(file, second, second)
+  run('add', '-A')
+  utimesSync(path.join(root, '.git/index'), second, second)
+  writeFileSync(file, 'two'); utimesSync(file, second, second)
+  assert.equal(run('show', `${snapshotTree(root)}:a.txt`), 'two')
 })
 
 test('the container is capped, isolated and runs the suite command unchanged', () => {

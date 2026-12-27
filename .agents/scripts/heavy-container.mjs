@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -25,14 +25,21 @@ function git(root, args, env = process.env) {
 }
 
 // The tree a commit of everything in the checkout would have: tracked, changed and new files, not
-// ignored ones. A private index keeps the checkout's own index untouched.
-export function snapshotTree(root) {
+// ignored ones. A private index keeps the checkout's own index untouched. `without` leaves paths out.
+export function snapshotTree(root, without = []) {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'heavy-snapshot-'))
   try {
     const index = path.join(directory, 'index'), source = path.resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
-    if (existsSync(source)) copyFileSync(source, index)
+    if (existsSync(source)) {
+      // Git rereads a file that is not older than the index. A newer time on the copy would hide an
+      // edit of the same size made right after the index was written, so the copy gets the old time.
+      const second = Math.floor(statSync(source).mtimeMs / 1000)
+      copyFileSync(source, index)
+      utimesSync(index, second, second)
+    }
     const env = { ...process.env, GIT_INDEX_FILE: index }
     git(root, ['-c', 'core.safecrlf=false', 'add', '-A'], env)
+    if (without.length) git(root, ['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', ...without], env)
     return git(root, ['write-tree'], env)
   } finally {
     rmSync(directory, { recursive: true, force: true })

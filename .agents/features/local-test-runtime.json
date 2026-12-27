@@ -15,7 +15,7 @@
   "anchor_blobs": {
     "compose.local.yaml": "faffc9bbec3a33e7eaaa44d7b9710b2db61f9580",
     "scripts/local-runtime.psm1": "8527e3c3174aafe23d2c603a3baa86c1d2b6d858",
-    "scripts/local.ps1": "0f45e786d1d1a8ecd607978ecb4b4ba032495622",
+    "scripts/local.ps1": "960eb585b0454837585c2c4dfe6defcaf91debdb",
     "scripts/tests/local-runtime.Tests.ps1": "981592c1b20c61e83df1b6d43e2f51b3ff2eba3a",
     "tests/e2e/helpers/php-runtime.ts": "28c9ca518659112e9441f7920de6c5066f33e910",
     "tests/e2e/helpers/php-runtime.test.ts": "30e98bb8e4c81d19d3c5b9cd82f98f68d2a33ae7",

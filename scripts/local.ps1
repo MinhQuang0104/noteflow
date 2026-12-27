@@ -6,7 +6,9 @@ param(
 
     [string] $OwnerEmail,
 
-    [string[]] $Spec
+    [string[]] $Spec,
+
+    [switch] $Fresh
 )
 
 $ErrorActionPreference = 'Stop'
@@ -315,7 +317,9 @@ function Enter-HeavyTestQueue {
     }
 
     $profileName = if ($Action -eq 'test') { 'backend' } else { 'e2e' }
-    & node $heavyRun run $profileName
+    $options = @()
+    if ($Fresh) { $options = @('--fresh') }
+    & node $heavyRun run @options $profileName
     exit $LASTEXITCODE
 }
 
@@ -483,6 +487,8 @@ Test actions:
   test       Start the isolated test profile, migrate test DB, and run backend tests.
   e2e        Start the isolated test profile and run Playwright in Compose mode.
              -Spec a.spec.ts,b.spec.ts:42 runs only those tests; it never counts as the full suite.
+             The full suite is not repeated while its last green run here still covers identical inputs
+             (HEAVY_RUN REUSED, exit 0); -Fresh runs it anyway.
              Both wait for their turn in the machine-wide heavy test queue.
   test-stop  Stop only the isolated test services while retaining their volumes.
   test-down  Remove only the calling linked worktree test project and volumes.
@@ -499,6 +505,7 @@ try {
     }
 
     $script:E2eSpecs = @(Resolve-E2eSpecs $Spec $Action (Join-Path $script:RepoRoot 'tests/e2e'))
+    if ($Fresh -and $Action -ne 'e2e') { Fail '-Fresh is only allowed with the e2e action.' }
     if ($Action -in @('test', 'e2e')) {
         Enter-HeavyTestQueue
     }

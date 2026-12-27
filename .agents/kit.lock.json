@@ -1,6 +1,6 @@
 {
   "blocks": {},
-  "commit": "1c5c259842f3269be34750c022693472c87da640",
+  "commit": "072a70f0eb441259c797d0cc317073062e714925",
   "managed": {
     ".agents/context/context-routing.md": "3b38c11d72d4d966c929e80b5e46425318e3ec34bc993843070f239bf754c5f2",
     ".agents/context/verification-context.md": "253fbcee9697729d8a9f0ee823f6dde5862eda3a9acf187b87304d5f147c30f8",
@@ -26,8 +26,9 @@
     ".agents/scripts/complete-story.mjs": "e01cc2ce679d95d5eec5192368740f1b25a2bd2098d2690fe6418a823477deb8",
     ".agents/scripts/finalization-contract.mjs": "0dfaf084e9eb28253f401968d30e320b04f04d1f9cb06143d1e1701648bf3910",
     ".agents/scripts/finalize-story.mjs": "00c5f8be862f8a2eab041a2083219046601f8538e61a23d529d60e09765ba8fa",
-    ".agents/scripts/heavy-container.mjs": "c783d7beb1dbcb084efb180e7a7655657758118c6b2f0f832b69d1f5d0cb8ba5",
-    ".agents/scripts/heavy-run.mjs": "7d5be4e9da7824dc222cdee562f7df70074188799f6c38874000a0c325d2930e",
+    ".agents/scripts/heavy-container.mjs": "05dad38266bf07329ca726cc86b9a4da0ee7b0b6a526cde32acbbdd8676d7c2e",
+    ".agents/scripts/heavy-reuse.mjs": "fa4d4606970abfb20c09eb559307a135b8e9eefc1a42f4fce280363617b7b1bd",
+    ".agents/scripts/heavy-run.mjs": "1753125ed4639218d65752ca4932f203669af5c041093701522bfb99f1a39d92",
     ".agents/scripts/integrate-story.mjs": "94b15420d059bb2eb916f9113b25dbb4245a79dcf0e1cac9ae22fe8228da7078",
     ".agents/scripts/lead-payload.mjs": "ecfd052c28456681f91aa5ee66ec98364c8a43a3b35cb807cce48b5adf7e19ea",
     ".agents/scripts/move-worker-contract.mjs": "845af62c1ce3b598d53e8a4d37fed44c4e66abcd1452b21cf811aa3b3653dd24",
@@ -129,5 +130,5 @@
     }
   },
   "schema": "agent-kit-lock-v1",
-  "version": "0.3.2"
+  "version": "0.4.0"
 }
