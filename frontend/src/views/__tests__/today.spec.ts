@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as accountApi from '../../api/account'
+import * as authApi from '../../api/auth'
 import * as challengesApi from '../../api/challenges'
 import * as eventsApi from '../../api/events'
 import * as notebooksApi from '../../api/notebooks'
@@ -119,6 +120,40 @@ async function mountToday() {
   await flushPromises()
   return wrapper
 }
+
+test('Story 7.18 AC-2: opening Today again leaves one registered reset, which runs once', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  vi.spyOn(authApi, 'logout').mockResolvedValue(undefined)
+  const auth = useAuthStore()
+  // This store registers its own reset once; only the resets of the view are counted below.
+  useCompletionConflictsStore()
+  const register = auth.registerPrivateStateReset
+  const registered = new Set<unknown>()
+  let runs = 0
+  vi.spyOn(auth, 'registerPrivateStateReset').mockImplementation((reset) => {
+    const unregister = register((reason) => {
+      runs += 1
+      reset(reason)
+    })
+    registered.add(reset)
+    return () => {
+      registered.delete(reset)
+      unregister()
+    }
+  })
+
+  for (let visit = 0; visit < 2; visit += 1) {
+    const visited = await mountToday()
+    expect(registered.size).toBe(1)
+    visited.unmount()
+    expect(registered.size).toBe(0)
+  }
+  await mountToday()
+  expect(registered.size).toBe(1)
+
+  await auth.logOut()
+  expect(runs).toBe(1)
+})
 
 test('the events section follows the challenge list in reading order and keeps the challenge rows unchanged', async () => {
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })

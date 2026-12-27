@@ -6,8 +6,8 @@ use App\Modules\Challenges\Domain\Progress\WeekEvaluation;
 use App\Modules\Challenges\Domain\Progress\WeeklyStreak;
 
 /**
- * Weekly streak of a challenge through the shared engine. The default challenge starts on
- * Monday 2026-09-07 with a 3/7 target, so counting_from is that day.
+ * Weekly streak of a challenge through the engine function the summary uses. The default
+ * challenge starts on Monday 2026-09-07 with a 3/7 target, so counting_from is that day.
  *
  * @param  list<string>  $doneDates
  * @param  array<string, int>  $periods
@@ -19,13 +19,16 @@ function weeklyStreakFor(
     ?string $archivedOn = null,
     array $periods = ['2026-09-07' => 3],
 ): WeeklyStreak {
-    return (new ProgressEngine)->weeklyStreak(
+    $streaks = (new ProgressEngine)->streaks(
         startDate: $startDate,
         accountToday: $accountToday,
         archivedOn: $archivedOn,
         timeline: new TargetTimeline($periods),
         doneDates: $doneDates,
     );
+    expect($streaks['unit'])->toBe('week');
+
+    return new WeeklyStreak($streaks['current'], $streaks['longest']['week']);
 }
 
 /** @return list<string> the first $count days of the week starting on $monday */

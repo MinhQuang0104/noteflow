@@ -1,7 +1,7 @@
 ---
 story_id: "7.18"
 title: Dọn code thừa và sửa tài liệu lệch
-status: ready-for-dev
+status: review
 ---
 
 # Story 7.18: Dọn code thừa và sửa tài liệu lệch
@@ -59,3 +59,57 @@ As a chủ tài khoản, I want code không còn phần thừa và tài liệu m
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-9--atomic-backup-restore-with-a-dataset-epoch-proposed
 - ux: docs/ux/ux-spec.md#131-ánh-xạ-ux-10-đã-được-duyệt
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-18/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-18/A-verification-attempt-2.json (sha256:db56bce6873068da4f96709dd09c97c16ef6aafb7e20e03e821247430a8f429a)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-18/A-verification-attempt-2.json (sha256:db56bce6873068da4f96709dd09c97c16ef6aafb7e20e03e821247430a8f429a)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-18/A-verification-attempt-2.json (sha256:db56bce6873068da4f96709dd09c97c16ef6aafb7e20e03e821247430a8f429a)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-18/A-verification-attempt-2.json (sha256:db56bce6873068da4f96709dd09c97c16ef6aafb7e20e03e821247430a8f429a)
+  Canonical disposition: NOT_APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** quy tắc streak thay đổi về sau **When** test streak chạy **Then** test kiểm tra đúng hàm mà ứng dụng dùng, và kết quả streak hiện tại không đổi.
+- Evidenced behavior: **Given** trang Hôm nay được mở nhiều lần **When** chu kỳ dữ liệu đổi **Then** chỉ một lần dọn trạng thái chạy cho trang đang mở.
+- Evidenced behavior: **Given** màn hình và hàm không còn đường dẫn nào dùng **When** ứng dụng được build **Then** chúng không còn trong mã nguồn và mọi đường dẫn đang có vẫn mở được.
+- Evidenced behavior: **Given** một người đọc tài liệu UX hoặc kiến trúc **When** người đó so với ứng dụng **Then** tài liệu nói rõ phím tắt nào có, và mô tả đúng module, truy cập dữ liệu và cách tải tệp sao lưu.
+
+### File List
+
+- backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php
+- backend/tests/Unit/DailyStreakTest.php
+- backend/tests/Unit/ProgressEngineTest.php
+- backend/tests/Unit/WeeklyStreakTest.php
+- docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md
+- docs/ux/ux-spec.md
+- frontend/src/__tests__/asBuiltDocuments.spec.ts
+- frontend/src/api/__tests__/challenges.spec.ts
+- frontend/src/api/__tests__/http.spec.ts
+- frontend/src/api/challenges.ts
+- frontend/src/api/http.ts
+- frontend/src/views/DeepLinkView.vue
+- frontend/src/views/FoundationView.vue
+- frontend/src/views/PrivatePlaceholderView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/today.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+<!-- v4:completion:end -->

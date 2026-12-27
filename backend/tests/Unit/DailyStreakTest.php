@@ -2,10 +2,11 @@
 
 use App\Modules\Challenges\Domain\Progress\DailyStreak;
 use App\Modules\Challenges\Domain\Progress\ProgressEngine;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
 
 /**
- * Daily streak of a 7/7 challenge through the shared engine. The default challenge starts on
- * Monday 2026-09-07, so counting_from is that day; 2026-09-13 is a Sunday.
+ * Daily streak of a 7/7 challenge through the engine function the summary uses. The default
+ * challenge starts on Monday 2026-09-07, so counting_from is that day; 2026-09-13 is a Sunday.
  *
  * @param  list<string>  $doneDates
  */
@@ -15,12 +16,16 @@ function dailyStreakFor(
     string $startDate = '2026-09-07',
     ?string $archivedOn = null,
 ): DailyStreak {
-    return (new ProgressEngine)->dailyStreak(
+    $streaks = (new ProgressEngine)->streaks(
         startDate: $startDate,
         accountToday: $accountToday,
         archivedOn: $archivedOn,
+        timeline: new TargetTimeline([$startDate => 7]),
         doneDates: $doneDates,
     );
+    expect($streaks['unit'])->toBe('day');
+
+    return new DailyStreak($streaks['current'], $streaks['longest']['day']);
 }
 
 /** @return list<string> $count consecutive days from $first */

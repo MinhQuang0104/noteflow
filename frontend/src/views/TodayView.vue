@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -136,10 +136,11 @@ function closeConflictDialog() {
   conflictDialogState.value.open = false
 }
 
-auth.registerPrivateStateReset(() => {
+const unregisterPrivateStateReset = auth.registerPrivateStateReset(() => {
   actionStates.value = {}
   closeConflictDialog()
 })
+onBeforeUnmount(unregisterPrivateStateReset)
 
 function getRowState(challengeId: string): RowActionState {
   return actionStates.value[challengeId] ?? { status: 'idle' }

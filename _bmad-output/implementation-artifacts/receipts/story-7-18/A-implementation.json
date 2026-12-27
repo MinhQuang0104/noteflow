@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "story_id": "7.18",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "6a3ffd106153a571e1ef6687ffa4d236b451870a",
+  "baseline_commit": "769c33806a868965ba609e33c9613e434ad7d641",
+  "subject_digest": "sha256:62a5c50283ffbba5d7d7ffd4dba877587103eed481bc29f644c6787ef404e58c",
+  "created_from_head": "6a3ffd106153a571e1ef6687ffa4d236b451870a",
+  "changed_paths_sha256": "sha256:3ccd7e5b8d407a2a99d91405b0a8935219087d6eea237d0c659de36fbe72250d",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 7.18 worktree, Windows 11; worktree backend-test container; 907 passed, 5927 assertions, no warnings"
+    },
+    {
+      "command": "docker exec -w /workspace/backend noteflow-test-b8759bf34502-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 7.18 worktree, Windows 11; worktree backend-test container; 234 files pass"
+    },
+    {
+      "command": "docker exec -w /workspace/backend noteflow-test-b8759bf34502-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story 7.18 worktree, Windows 11; worktree backend-test container; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 7.18 worktree, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story 7.18 worktree, Windows 11; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 7.18 worktree, Windows 11; 46 files, 1449 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run build",
+      "exit_code": 0,
+      "tool": "vite",
+      "environment": "Story 7.18 worktree, Windows 11; production build succeeded"
+    }
+  ]
+}
