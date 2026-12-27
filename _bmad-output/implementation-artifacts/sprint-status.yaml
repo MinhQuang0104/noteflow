@@ -101,7 +101,7 @@ development_status:
   7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: done
   7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do: review
   7-14-tìm-thấy-từ-đứng-cạnh-dấu-câu: review
-  7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai: review
+  7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai: done
   7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả: ready-for-dev
   7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận: ready-for-dev
   7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch: ready-for-dev
