@@ -1,7 +1,7 @@
 ---
 story_id: "7.16"
 title: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
-status: review
+status: done
 ---
 
 # Story 7.16: Câu báo rõ ràng khi thao tác hỏng hoặc chưa rõ kết quả
@@ -141,4 +141,5 @@ As a chủ tài khoản, I want mọi lỗi được báo bằng tiếng Việt 
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
