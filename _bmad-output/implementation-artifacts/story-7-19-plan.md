@@ -94,7 +94,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-4, T-5, T-6]
     depends_on: [A]
     executor: lead
@@ -112,10 +112,18 @@ slices:
       - today.spec.ts and ChallengeWeekHistory.spec.ts prove that a lost Done and a lost undo are repeated with the same command ID by the main button, by Retry and from the other screen, also after a 429
       - a recorded search proves that no view or component keeps an unknown request outside the store
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including a challenge create whose answer was lost and whose name was edited before the retry
+    baseline_commit: b408c76b6577a6b8f35b7bb6294b7440c9332b33
+    checkpoint_commit: 11c4bf65d5775aa415bca1c40a55c0ec5d4bd58b
+    subject_digest: sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f
+    changed_paths_sha256: sha256:9471313bb57d00ee2a87f53359b0f25120f0d630cf7be2b7181cbcac0c8f73e9
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-19/B-implementation.json
+        digest: sha256:25d3da2d7938edb1d8eff032e082f505f2282132365190570759e59cd88cdcef
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 

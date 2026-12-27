@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "7.19",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "11c4bf65d5775aa415bca1c40a55c0ec5d4bd58b",
+  "baseline_commit": "b408c76b6577a6b8f35b7bb6294b7440c9332b33",
+  "subject_digest": "sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f",
+  "created_from_head": "11c4bf65d5775aa415bca1c40a55c0ec5d4bd58b",
+  "changed_paths_sha256": "sha256:9471313bb57d00ee2a87f53359b0f25120f0d630cf7be2b7181cbcac0c8f73e9",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; full unit suite on the final frontend code: 48 files, 1552 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors on the final frontend code"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors on the final frontend code"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e -Spec challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; focused run on the final code with the new Story 7.19 lost create case on laptop and phone. An earlier focused run of challenges, challenge-target, challenge-archive, challenge-history and done-conflict on the same application code exited 1: 36 passed, 2 failed, both the new case, whose last test-side read of the list got HTML instead of JSON; only that read was changed. It is not the full e2e suite, which belongs to verify_slice"
+    }
+  ]
+}
