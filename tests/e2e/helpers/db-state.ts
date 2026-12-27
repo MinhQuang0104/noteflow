@@ -16,9 +16,9 @@ const testEnv = {
   DB_URL: composeMode ? '' : (process.env.DB_URL || ''),
 }
 
+// The test backend uses CACHE_STORE=array: its cache dies with each process, so there is none to clear.
 export function resetTestDatabase(): void {
   runTestPhp(['db-helper.php', 'reset'], 'helpers', testEnv)
-  runTestPhp(['artisan', 'cache:clear'], 'backend', testEnv)
 }
 
 export interface TestJournalState {
