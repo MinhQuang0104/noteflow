@@ -213,6 +213,46 @@ test.describe('Story 5.1 — Tạo và quản lý event có giờ', () => {
     expect(events[0]).toMatchObject({ name: 'Họp nhóm tuần', row_version: 2 })
   })
 
+  test('Story 7.19 AC-1: a delete whose answer was lost is still unknown after closing and leaving, and its retry is the same request', async ({ page }) => {
+    await loginAsOwner(page)
+    await openCalendar(page)
+    await page.getByTestId('calendar-create-event').click()
+    await fillEvent(page, { name: 'Họp nhóm', startTime: '09:00', endTime: '10:00' })
+    await page.getByTestId('event-form-save').click()
+    await expect(page.getByTestId('calendar-event-name')).toHaveText('Họp nhóm')
+
+    // The connection breaks before the server gets the delete, so the event stays listed.
+    const deletes: string[] = []
+    await page.route('**/api/v1/events/*', async (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback()
+      deletes.push(route.request().postData() ?? '')
+      if (deletes.length === 1) return route.abort('connectionreset')
+      return route.fallback()
+    })
+
+    await page.getByTestId('calendar-event-delete').click()
+    await expect(page.getByTestId('event-delete-error')).toHaveCount(0)
+    await page.getByTestId('event-delete-confirm').click()
+    await expect(page.getByTestId('event-delete-error')).toContainText('Chưa xác định được sự kiện đã bị xóa hay chưa')
+    await page.getByTestId('event-delete-cancel').click()
+    await expect(page.getByTestId('event-delete-dialog')).toHaveCount(0)
+
+    // Another screen and back, without a reload of the page; on a phone the other links are in a menu.
+    await page.locator('a[href="/today"]:visible').first().click()
+    await expect(page).toHaveURL(/\/today$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/calendar$/)
+    await page.getByTestId('calendar-event-delete').click()
+    await expect(page.getByTestId('event-delete-error')).toContainText('Chưa xác định được sự kiện đã bị xóa hay chưa')
+    await page.getByTestId('event-delete-confirm').click()
+    await expect(page.getByTestId('event-delete-dialog')).toHaveCount(0)
+    await expect(page.getByTestId('calendar-empty')).toBeVisible()
+
+    expect(deletes).toHaveLength(2)
+    expect(deletes[1]).toBe(deletes[0])
+    expect(storedEvents()).toHaveLength(0)
+  })
+
   test('AC-4: cancelling a delete changes nothing and confirming hard-deletes the event', async ({ page }) => {
     await loginAsOwner(page)
     await openCalendar(page)

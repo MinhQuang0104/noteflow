@@ -3,17 +3,20 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
-import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, unknownEarlierTry } from '../api/errorMessage'
 import {
   createNotebook,
   deleteNotebook,
-  generateCommandId,
   getNotebooks,
   NotebookApiError,
   renameNotebook,
   type CreateNotebookRequest,
+  type DeleteNotebookRequest,
   type Notebook,
+  type NotebookDeletionResult,
   type NotebookListResult,
+  type NotebookMutationResult,
+  type RenameNotebookRequest,
 } from '../api/notebooks'
 import { getNotebookNotes, type Note, type NoteListResult } from '../api/notes'
 import NoteConflictDialog from '../components/NoteConflictDialog.vue'
@@ -34,6 +37,7 @@ import {
   useSyncStore,
   WRITE_FENCE_MESSAGE,
 } from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
 
 type Pane = 'notebooks' | 'list' | 'editor'
 
@@ -47,6 +51,7 @@ const account = useAccountStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
 const drafts = useNoteDraftsStore()
+const unknownCommands = useUnknownCommandsStore()
 const queryClient = useQueryClient()
 
 const route = inject(routeLocationKey, null)
@@ -324,7 +329,10 @@ function applyLocation(navigated: boolean, leftNoteIn: string | null = null): vo
       flushOpen()
       closeGoneNote(
         known(queryNotebook) ? queryNotebook : list[0]!.id,
-        'Cuốn vở bạn đang mở không còn: nó đã bị xóa trên thiết bị khác.',
+        // Without an answer to a delete of this device nobody knows which device deleted it.
+        unknownCommands.isUnknown(commandKeys.notebookDelete(selected))
+          ? 'Cuốn vở bạn đang mở đã bị xóa.'
+          : 'Cuốn vở bạn đang mở không còn: nó đã bị xóa trên thiết bị khác.',
       )
       return
     }
@@ -998,12 +1006,14 @@ const createNameInvalid = ref(false)
 const isCreateSubmitting = ref(false)
 const createInputRef = ref<HTMLInputElement | null>(null)
 let createEpoch: number | undefined
-/** Creates whose outcome is unknown, by name: the same name in the same data epoch sends exactly that request again. */
-const unknownCreates = new Map<string, Readonly<CreateNotebookRequest>>()
-/** The one of them sent from the form as it is open now: an edited name renames its notebook instead of creating another. */
-let unknownCreateHere: Readonly<CreateNotebookRequest> | null = null
+/** The key of the create without an answer that the open form sent: an edited name renames its notebook instead of creating another. */
+let lostCreateKey: string | null = null
 
 const CREATE_UNKNOWN_MESSAGE = 'Chưa xác định được cuốn vở đã được tạo hay chưa.'
+const RENAME_UNKNOWN_MESSAGE = 'Chưa xác định được cuốn vở đã được đổi tên hay chưa.'
+const DELETE_UNKNOWN_MESSAGE = 'Chưa xác định được cuốn vở đã bị xóa hay chưa.'
+const EARLIER_RENAME_MESSAGE = 'Lần đổi tên trước đã được ghi nhận, nhưng tên vừa nhập chưa được lưu.'
+const RETRY_REPEATS_HINT = 'Hãy kiểm tra kết nối rồi thử lại; lần thử lại gửi đúng yêu cầu cũ trước.'
 
 const NOTEBOOK_ERROR_TEXTS = {
   notFound: 'Cuốn vở không còn tồn tại. Hãy tải lại danh sách.',
@@ -1029,8 +1039,8 @@ function notebookNameProblem(trimmed: string): string | null {
 }
 
 function openCreateForm() {
-  unknownCreateHere = null
-  createEpoch = account.context?.data_epoch
+  lostCreateKey = null
+  createEpoch =account.context?.data_epoch
   showCreateForm.value = true
   createName.value = ''
   createError.value = null
@@ -1085,25 +1095,25 @@ async function handleCreateSubmit() {
   }
   isCreateSubmitting.value = true
 
-  let request: Readonly<CreateNotebookRequest> | null = null
-  let repeats = false
+  const key = commandKeys.notebookCreate(trimmed)
   try {
+    // Asked before the write check, which can bring a new data epoch.
+    const outcomeUnknown = lostCreateKey !== null || unknownCommands.isUnknown(key)
     const held = await notebookFormHeld(createEpoch)
-    const earlier = unknownCreateHere ?? unknownCreates.get(trimmed)
     if (held) {
       // Nothing is sent now, but an earlier try without an answer may have created the notebook.
-      createError.value = earlier && earlier.data_epoch === (createEpoch ?? 1) ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, held) : held
+      createError.value = outcomeUnknown ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, held) : held
       return
     }
     const authGeneration = auth.generation
-    const dataEpoch = account.context?.data_epoch ?? 1
-    repeats = earlier !== undefined && earlier.data_epoch === dataEpoch
-    request = earlier && repeats
-      ? earlier
-      : Object.freeze({ command_id: generateCommandId(), data_epoch: dataEpoch, name: trimmed })
-    const result = await createNotebook(request)
-    settleCreate(request)
-    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+    const { request, result, accepted } = await unknownCommands.send<CreateNotebookRequest, NotebookMutationResult>({
+      key,
+      continues: lostCreateKey,
+      content: { name: trimmed },
+      submit: createNotebook,
+    })
+    lostCreateKey = null
+    if (!accepted) {
       createError.value = droppedResultMessage(authGeneration)
       return
     }
@@ -1114,19 +1124,14 @@ async function handleCreateSubmit() {
     if (request.name !== trimmed) {
       // The name was edited after the create without an answer: that one notebook takes the new name.
       try {
-        const renamed = await renameNotebook(notebook.id, {
-          command_id: generateCommandId(),
-          data_epoch: dataEpoch,
-          base_version: notebook.row_version,
-          name: trimmed,
-        })
-        if (!(await sync.recordMutationAck(renamed.account_revision, renamed.data_epoch, authGeneration))) {
+        const renamed = await sendRename(notebook.id, trimmed, notebook.row_version)
+        if (!renamed.accepted) {
           createError.value = droppedResultMessage(authGeneration)
           return
         }
-        notebook = renamed.notebook
+        notebook = renamed.result.notebook
       } catch (error) {
-        renameProblem = notebookErrorMessage(error)
+        renameProblem = isUnknownOutcome(error) ? `${RENAME_UNKNOWN_MESSAGE} ${RETRY_REPEATS_HINT}` : notebookErrorMessage(error)
         renameRefusesName = refusesName(error)
       }
     }
@@ -1153,16 +1158,15 @@ async function handleCreateSubmit() {
     renameNameInvalid.value = renameRefusesName
   } catch (error) {
     createNameInvalid.value = refusesName(error)
-    if (request && isUnknownOutcome(error)) {
-      unknownCreates.set(request.name, request)
-      unknownCreateHere = request
+    // The first lost create of this form stays the one to repeat, whatever name was typed since then.
+    lostCreateKey = [lostCreateKey, key].find((candidate) => candidate !== null && unknownCommands.isUnknown(candidate)) ??
+      (isUnknownOutcome(error) ? key : null)
+    if (isUnknownOutcome(error)) {
       createError.value = `${CREATE_UNKNOWN_MESSAGE} Hãy kiểm tra kết nối rồi thử lại; lần thử lại không tạo thêm cuốn vở.`
       void queryClient.invalidateQueries({ queryKey: ['notebooks'] })
-    } else if (repeats && !settlesEarlierTry(error)) {
-      createError.value = `${CREATE_UNKNOWN_MESSAGE} ${notebookErrorMessage(error)}`
     } else {
-      if (request) settleCreate(request)
-      createError.value = notebookErrorMessage(error)
+      const reason = notebookErrorMessage(error)
+      createError.value = lostCreateKey === null ? reason : unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, reason)
     }
   } finally {
     isCreateSubmitting.value = false
@@ -1171,10 +1175,20 @@ async function handleCreateSubmit() {
   }
 }
 
-/** The create has a final answer: the same name typed again is a new notebook. */
-function settleCreate(request: Readonly<CreateNotebookRequest>) {
-  if (unknownCreates.get(request.name) === request) unknownCreates.delete(request.name)
-  if (unknownCreateHere === request) unknownCreateHere = null
+/** Renames a notebook, after a lost rename of it was repeated; each acknowledged name is shown at once. */
+function sendRename(id: string, name: string, baseVersion: number, onAcknowledged?: (notebook: Notebook) => void) {
+  return unknownCommands.send<RenameNotebookRequest, NotebookMutationResult>({
+    key: commandKeys.notebookRename(id),
+    content: { name, base_version: baseVersion },
+    submit: (request) => renameNotebook(id, request),
+    versionOf: (result) => result.notebook.row_version,
+    onAcknowledged: ({ notebook }) => {
+      editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
+        notebooks: old.notebooks.map((nb) => (nb.id === notebook.id ? notebook : nb)),
+      }))
+      onAcknowledged?.(notebook)
+    },
+  })
 }
 
 // Rename notebook state
@@ -1208,12 +1222,20 @@ const lostRename = computed(() => {
   return { name: renameName.value, refusal: renameError.value?.replace(EPOCH_FORM_HINT, '').trim() }
 })
 
+/** A rename of the open form, or of one closed before, has no known outcome. */
+let renameUnknown = false
+
 function startRename(notebook: Notebook) {
+  // A lost rename is shown with the version it was based on, so that saving the form as it opens is exactly its retry.
+  const lost = unknownCommands.requestOf<RenameNotebookRequest>(commandKeys.notebookRename(notebook.id))
+  renameUnknown = lost !== null
   renameEpoch.value = account.context?.data_epoch
   renamingId.value = notebook.id
-  renameBaseVersion.value = notebook.row_version
-  renameName.value = notebook.name
-  renameError.value = null
+  renameBaseVersion.value = lost?.base_version ?? notebook.row_version
+  renameName.value = lost?.name ?? notebook.name
+  renameError.value = lost
+    ? `${RENAME_UNKNOWN_MESSAGE} Tên của lần đó được điền sẵn và sẽ được gửi lại đúng như cũ trước.`
+    : null
   renameNameInvalid.value = false
   void nextTick(() => {
     renameInputEl.value?.focus()
@@ -1238,33 +1260,40 @@ async function handleRenameSubmit(notebook: Notebook) {
   droppedResultNotice.value = null
   isRenameSubmitting.value = true
 
+  let earlierSaved = false
   try {
     const held = await notebookFormHeld(renameEpoch.value)
     if (held) {
-      renameError.value = held
+      renameError.value = renameUnknown ? unknownEarlierTry(RENAME_UNKNOWN_MESSAGE, held) : held
       return
     }
     const authGeneration = auth.generation
-    const result = await renameNotebook(notebook.id, {
-      command_id: generateCommandId(),
-      data_epoch: account.context?.data_epoch ?? 1,
-      base_version: renameBaseVersion.value,
-      name: trimmed,
+    const { accepted } = await sendRename(notebook.id, trimmed, renameBaseVersion.value, (acknowledged) => {
+      earlierSaved = true
+      renameBaseVersion.value = acknowledged.row_version
+      // The notebook was there, so a lost create with its name was applied: that name is a new notebook from now on.
+      unknownCommands.settle(commandKeys.notebookCreate(notebook.name))
     })
-    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+    renameUnknown = false
+    if (!accepted) {
       droppedResultNotice.value = droppedResultMessage(authGeneration)
       return
     }
 
-    editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
-      notebooks: old.notebooks.map((nb) => (nb.id === result.notebook.id ? result.notebook : nb)),
-    }))
-
     renamingId.value = null
     renameName.value = ''
   } catch (error) {
-    renameError.value = notebookErrorMessage(error)
+    renameUnknown = isUnknownOutcome(error) || unknownCommands.isUnknown(commandKeys.notebookRename(notebook.id))
     renameNameInvalid.value = refusesName(error)
+    if (isUnknownOutcome(error)) {
+      renameError.value = `${RENAME_UNKNOWN_MESSAGE} ${RETRY_REPEATS_HINT}`
+      void queryClient.invalidateQueries({ queryKey: ['notebooks'] })
+    } else {
+      const reason = notebookErrorMessage(error)
+      renameError.value = renameUnknown
+        ? unknownEarlierTry(RENAME_UNKNOWN_MESSAGE, reason)
+        : earlierSaved ? `${EARLIER_RENAME_MESSAGE} ${reason}` : reason
+    }
   } finally {
     isRenameSubmitting.value = false
     if (renameNameInvalid.value) void nextTick(() => renameInputEl.value?.focus())
@@ -1327,6 +1356,8 @@ onBeforeUnmount(() => {
 const UNSAVED_NEW_NOTES_MESSAGE = 'Cuốn vở này có ghi chú mới chưa lưu trên thiết bị này nên chưa thể xóa. Hãy lưu ghi chú đó rồi thử lại.'
 
 let deleteEpoch: number | undefined
+/** An earlier delete of the notebook in the dialog has no known outcome; confirming sends exactly that request again. */
+const deleteUnknown = ref(false)
 
 function handleDeleteClick(notebook: Notebook) {
   delete actionErrors.value[notebook.id]
@@ -1345,6 +1376,7 @@ function handleDeleteClick(notebook: Notebook) {
   }
 
   deleteEpoch = account.context?.data_epoch
+  deleteUnknown.value = unknownCommands.isUnknown(commandKeys.notebookDelete(notebook.id))
   notebookToDelete.value = notebook
   isConfirmDialogOpen.value = true
   void nextTick(() => {
@@ -1386,18 +1418,19 @@ async function handleConfirmDelete() {
       return
     }
     if (held) {
-      actionErrors.value[target.id] = held
+      actionErrors.value[target.id] = deleteUnknown.value ? unknownEarlierTry(DELETE_UNKNOWN_MESSAGE, held) : held
       isConfirmDialogOpen.value = false
       notebookToDelete.value = null
       return
     }
     const authGeneration = auth.generation
-    const result = await deleteNotebook(target.id, {
-      command_id: generateCommandId(),
-      data_epoch: account.context?.data_epoch ?? 1,
-      base_version: target.row_version,
+    const { accepted } = await unknownCommands.send<DeleteNotebookRequest, NotebookDeletionResult>({
+      key: commandKeys.notebookDelete(target.id),
+      content: { base_version: target.row_version },
+      submit: (request) => deleteNotebook(target.id, request),
     })
-    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+    unknownCommands.settle(commandKeys.notebookCreate(target.name))
+    if (!accepted) {
       droppedResultNotice.value = droppedResultMessage(authGeneration)
       isConfirmDialogOpen.value = false
       notebookToDelete.value = null
@@ -1429,7 +1462,15 @@ async function handleConfirmDelete() {
       el?.focus()
     }
   } catch (error) {
-    actionErrors.value[target.id] = notebookErrorMessage(error)
+    if (isUnknownOutcome(error)) {
+      actionErrors.value[target.id] = `${DELETE_UNKNOWN_MESSAGE} ${RETRY_REPEATS_HINT}`
+      void queryClient.invalidateQueries({ queryKey: ['notebooks'] })
+    } else {
+      const reason = notebookErrorMessage(error)
+      actionErrors.value[target.id] = unknownCommands.isUnknown(commandKeys.notebookDelete(target.id))
+        ? unknownEarlierTry(DELETE_UNKNOWN_MESSAGE, reason)
+        : reason
+    }
     isConfirmDialogOpen.value = false
     notebookToDelete.value = null
   } finally {
@@ -2068,6 +2109,14 @@ async function retryLoad() {
       </h3>
       <p class="mt-2 text-sm text-slate-600">
         Bạn có chắc chắn muốn xóa cuốn vở <strong class="font-semibold text-slate-900">{{ notebookToDelete?.name }}</strong> không? Thao tác này không thể hoàn tác.
+      </p>
+      <p
+        v-if="deleteUnknown"
+        role="alert"
+        data-testid="confirm-delete-unknown"
+        class="mt-2 rounded-md bg-rose-50 p-2 text-xs text-rose-700"
+      >
+        {{ DELETE_UNKNOWN_MESSAGE }} Lần xóa trước không nhận được phản hồi; xóa lại sẽ gửi đúng yêu cầu đó.
       </p>
       <div class="mt-6 flex justify-end gap-3">
         <button
