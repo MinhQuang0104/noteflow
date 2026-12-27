@@ -1,7 +1,7 @@
 ---
 story_id: "7.17"
 title: Danh sách ghi chú và giao diện dễ tiếp cận
-status: review
+status: done
 ---
 
 # Story 7.17: Danh sách ghi chú và giao diện dễ tiếp cận
@@ -129,4 +129,5 @@ As a chủ tài khoản, I want danh sách ghi chú nhớ đúng chỗ, dùng đ
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
