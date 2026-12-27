@@ -99,7 +99,12 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     return (find(key)?.request as Readonly<TRequest> | undefined) ?? null
   }
 
-  /** The outcome of a request became known in another way, for example because the owner changed the item it created. */
+  /**
+   * The outcome of a request became known in another way, for example because the
+   * owner changed the item it created. Known limit: a lost create is matched by
+   * its content alone, so an older item with identical content also settles it,
+   * and the same content sent again is then a new create.
+   */
   function settle(key: string): void {
     commands.delete(key)
   }

@@ -1141,8 +1141,11 @@ async function handleCreateSubmit() {
       await restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
     } else {
       editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
-        notebooks: [...old.notebooks.filter((nb) => nb.id !== notebook.id), notebook],
+        notebooks: old.notebooks.some((nb) => nb.id === notebook.id)
+          ? withAcknowledged(old.notebooks, notebook)
+          : [...old.notebooks, notebook],
       }))
+      if (outcomeUnknown) void restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
     }
 
     createName.value = ''
@@ -1175,17 +1178,31 @@ async function handleCreateSubmit() {
   }
 }
 
+/**
+ * The list with an acknowledged notebook. The answer to a repeated request is the
+ * one of its first try, so a newer row stays, and so does the note count, which
+ * changes without a new row_version. After a repeat the list is also read again.
+ */
+function withAcknowledged(notebooks: Notebook[], acknowledged: Notebook): Notebook[] {
+  return notebooks.map((nb) => (nb.id === acknowledged.id && nb.row_version <= acknowledged.row_version
+    ? { ...acknowledged, note_count: nb.note_count }
+    : nb))
+}
+
 /** Renames a notebook, after a lost rename of it was repeated; each acknowledged name is shown at once. */
 function sendRename(id: string, name: string, baseVersion: number, onAcknowledged?: (notebook: Notebook) => void) {
+  const key = commandKeys.notebookRename(id)
+  const repeats = unknownCommands.isUnknown(key)
   return unknownCommands.send<RenameNotebookRequest, NotebookMutationResult>({
-    key: commandKeys.notebookRename(id),
+    key,
     content: { name, base_version: baseVersion },
     submit: (request) => renameNotebook(id, request),
     versionOf: (result) => result.notebook.row_version,
     onAcknowledged: ({ notebook }) => {
       editCachedList<NotebookListResult>(queryClient, ['notebooks'], (old) => ({
-        notebooks: old.notebooks.map((nb) => (nb.id === notebook.id ? notebook : nb)),
+        notebooks: withAcknowledged(old.notebooks, notebook),
       }))
+      if (repeats) void restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
       onAcknowledged?.(notebook)
     },
   })
@@ -1289,6 +1306,10 @@ async function handleRenameSubmit(notebook: Notebook) {
       renameError.value = `${RENAME_UNKNOWN_MESSAGE} ${RETRY_REPEATS_HINT}`
       void queryClient.invalidateQueries({ queryKey: ['notebooks'] })
     } else {
+      // The form opened again is based on the listed version, so a conflict needs the current one.
+      if (error instanceof NotebookApiError && error.status === 409) {
+        void restartQueries(queryClient, { queryKey: ['notebooks'], exact: true })
+      }
       const reason = notebookErrorMessage(error)
       renameError.value = renameUnknown
         ? unknownEarlierTry(RENAME_UNKNOWN_MESSAGE, reason)

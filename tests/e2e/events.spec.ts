@@ -185,7 +185,7 @@ test.describe('Story 5.1 — Tạo và quản lý event có giờ', () => {
 
   test('Story 7.16 AC-3: a create whose answer was lost and an edited retry leave exactly one event', async ({ page }) => {
     await loginAsOwner(page)
-    await openCalendar(page)
+    const today = await openCalendar(page)
 
     // The server stores the event, but its answer never reaches the page.
     let lost = 0
@@ -203,14 +203,22 @@ test.describe('Story 5.1 — Tạo và quản lý event có giờ', () => {
     expect(lost).toBe(1)
     expect(storedEvents().map((event) => event.name)).toEqual(['Họp nhóm'])
 
-    await page.getByTestId('event-form-name').fill('Họp nhóm tuần')
+    await fillEvent(page, { name: 'Họp nhóm tuần', startTime: '13:15', endTime: '14:45', description: 'Phòng B' })
     await page.getByTestId('event-form-save').click()
     await expect(page.getByTestId('event-form')).toHaveCount(0)
     await expect(page.getByTestId('calendar-event-name')).toHaveText('Họp nhóm tuần')
+    await expect(page.getByTestId('calendar-event-when')).toHaveText('13:15 – 14:45')
 
     const events = storedEvents()
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ name: 'Họp nhóm tuần', row_version: 2 })
+    // 13:15 and 14:45 in UTC+07:00 are 06:15 and 07:45 UTC of the same date.
+    expect(events[0]).toMatchObject({
+      name: 'Họp nhóm tuần',
+      description: 'Phòng B',
+      starts_at: `${today}T06:15:00Z`,
+      ends_at: `${today}T07:45:00Z`,
+      row_version: 2,
+    })
   })
 
   test('Story 7.19 AC-1: a delete whose answer was lost is still unknown after closing and leaving, and its retry is the same request', async ({ page }) => {

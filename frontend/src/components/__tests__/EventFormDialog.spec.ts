@@ -622,6 +622,35 @@ test('Story 7.19 AC-4: a new form repeats a cancelled lost create only for the s
   expect(update).not.toHaveBeenCalled()
 })
 
+test('Story 7.19 AC-3: a time edited after a lost create, also after a refused repeat, is saved on the one created event', async () => {
+  const created = { ...savedEvent, row_version: 1 }
+  const updated = { ...created, start_local: '2026-09-20T13:15', end_local: '2026-09-20T14:45', row_version: 2 }
+  const create = vi.spyOn(eventsApi, 'createEvent')
+    .mockRejectedValueOnce(lost())
+    .mockRejectedValueOnce(tooMany())
+    .mockResolvedValueOnce(mutationResult(created))
+  const update = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue(mutationResult(updated))
+  const wrapper = mountForm()
+  await fill(wrapper, { name: 'Họp nhóm', 'start-time': '09:00', 'end-time': '10:00', description: 'Phòng A' })
+  await save(wrapper)
+  await fill(wrapper, { 'start-date': '2026-09-20', 'start-time': '13:15', 'end-date': '2026-09-20', 'end-time': '14:45' })
+  expect(await save(wrapper)).toContain(UNKNOWN)
+  await save(wrapper)
+
+  expect(create.mock.calls[0]![0]).toMatchObject({ start_local: '2026-09-19T09:00', end_local: '2026-09-19T10:00' })
+  expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(update).toHaveBeenCalledExactlyOnceWith(created.id, expect.objectContaining({
+    base_version: 1,
+    name: 'Họp nhóm',
+    start_local: '2026-09-20T13:15',
+    end_local: '2026-09-20T14:45',
+    description: 'Phòng A',
+  }))
+  expect(wrapper.emitted('saved')).toEqual([[updated]])
+  wrapper.unmount()
+})
+
 test('Story 7.19 AC-3: an open form whose lost create was invalid creates the event with the corrected content', async () => {
   const create = vi.spyOn(eventsApi, 'createEvent')
     .mockRejectedValueOnce(lost())

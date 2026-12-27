@@ -2054,6 +2054,7 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     const view = await setupCreate('Vở mới')
     await view.submit()
     await view.type('Vở đã sửa')
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, created('Vở đã sửa', 2)] })
     await view.submit()
 
     expect(create).toHaveBeenCalledTimes(2)
@@ -2072,6 +2073,7 @@ describe('Story 7.16: notebook create with a lost answer', () => {
     const view = await setupCreate('Vở mới')
     await view.submit()
     await view.type('Vở đã sửa')
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, regularNotebook, created('Vở mới')] })
     await view.submit()
 
     expect(create).toHaveBeenCalledTimes(2)
@@ -2229,6 +2231,105 @@ describe('Story 7.19: notebook requests with a lost answer', () => {
     expect(text).toContain('Lần đổi tên trước đã được ghi nhận')
     expect(text).toContain('Quá nhiều yêu cầu')
     expect(text).not.toContain(RENAME_UNKNOWN)
+  })
+
+  const conflict = () => new NotebookApiError('Conflict', 409, {
+    code: 'version_conflict',
+    message: 'Conflict',
+    resource_id: id,
+    current_version: 5,
+    current_snapshot: { ...regularNotebook, name: 'Tên từ máy khác', row_version: 5 },
+  })
+
+  /** A view whose list was read again after another device changed the notebook; later reads stay open. */
+  async function mountWithNewerList(newer: Notebook) {
+    const view = await mountWorkspace()
+    const list = vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({ notebooks: [defaultNotebook, newer] })
+    await queryClient.refetchQueries({ queryKey: ['notebooks'] })
+    await flushPromises()
+    list.mockClear()
+    list.mockReturnValue(new Promise(() => {}))
+    const row = () => queryClient.getQueryData<notebooksApi.NotebookListResult>(['notebooks'])!.notebooks.find((nb) => nb.id === newer.id)
+    return { ...view, list, row }
+  }
+
+  test.each([
+    ['a newer name', { name: 'Tên từ máy khác', row_version: 5, note_count: 3 }, { name: 'Tên từ máy khác', row_version: 5, note_count: 3 }],
+    ['a newer note count', { name: 'Một', row_version: 2, note_count: 3 }, { name: 'Một', row_version: 2, note_count: 3 }],
+    ['an older name', { name: 'Dự án Alpha', row_version: 1, note_count: 3 }, { name: 'Một', row_version: 2, note_count: 3 }],
+  ])('F-1: the replayed answer of a lost rename does not put back %s, and the list is read again', async (_label, listed, expected) => {
+    vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+    await rename('Một')
+
+    const view = await mountWithNewerList({ ...regularNotebook, ...listed })
+    await view.click(`rename-notebook-button-${id}`)
+    await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    await flushPromises()
+
+    expect(view.row()).toMatchObject(expected)
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
+  })
+
+  test('F-1: the replayed answer of a lost create does not put back an older name or note count, and the list is read again', async () => {
+    vi.spyOn(notebooksApi, 'createNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Vở mới', 1, 'nb-new'))
+    await create('Vở mới')
+
+    const newer = { ...regularNotebook, id: 'nb-new', name: 'Tên từ máy khác', row_version: 2, note_count: 3 }
+    const view = await mountWithNewerList(newer)
+    await view.click('create-notebook-button')
+    await view.wrapper.get('[data-testid="create-notebook-name-input"]').setValue('Vở mới')
+    await view.wrapper.get('[data-testid="create-notebook-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(view.row()).toEqual(newer)
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
+  })
+
+  test('F-1: after a conflict the form opened again is based on the version of the list read again', async () => {
+    const send = vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValueOnce(answer('Một', 2))
+      .mockRejectedValueOnce(conflict())
+      .mockResolvedValueOnce(answer('Hai', 6))
+    await rename('Một')
+
+    const view = await mountWorkspace()
+    vi.mocked(notebooksApi.getNotebooks).mockResolvedValue({
+      notebooks: [defaultNotebook, { ...regularNotebook, name: 'Tên từ máy khác', row_version: 5 }],
+    })
+    const submit = async () => {
+      await view.wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue('Hai')
+      await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+      await flushPromises()
+    }
+    await view.click(`rename-notebook-button-${id}`)
+    await submit()
+    expect(view.wrapper.get(`[data-testid="rename-notebook-error-${id}"]`).text()).toContain('đã thay đổi ở nơi khác')
+    await view.click(`rename-notebook-cancel-${id}`)
+    await view.click(`rename-notebook-button-${id}`)
+    await submit()
+
+    expect(send.mock.calls.map(([, request]) => [request.name, request.base_version]))
+      .toEqual([['Một', 1], ['Một', 1], ['Hai', 2], ['Hai', 5]])
+    view.wrapper.unmount()
+  })
+
+  test('F-1: a conflict of a rename without an earlier try reads the list again', async () => {
+    vi.spyOn(notebooksApi, 'renameNotebook')
+      .mockRejectedValue(conflict())
+    const view = await mountWithNewerList(regularNotebook)
+    await view.click(`rename-notebook-button-${id}`)
+    await view.wrapper.get(`[data-testid="rename-notebook-name-input-${id}"]`).setValue('Hai')
+    await view.wrapper.get(`[data-testid="rename-notebook-form-${id}"]`).trigger('submit')
+    await flushPromises()
+    expect(view.list).toHaveBeenCalled()
+    view.wrapper.unmount()
   })
 
   test('AC-1: a lost delete is still unknown in the dialog opened again and is repeated unchanged, also after a 429', async () => {
