@@ -1,7 +1,7 @@
 ---
 story_id: "7.15"
 title: Từ chối đúng dữ liệu đầu vào sai
-status: review
+status: done
 ---
 
 # Story 7.15: Từ chối đúng dữ liệu đầu vào sai
@@ -163,4 +163,5 @@ As a chủ tài khoản, I want server từ chối dữ liệu sai bằng lý do
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
