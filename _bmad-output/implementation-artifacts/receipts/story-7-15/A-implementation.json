@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "story_id": "7.15",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "2493fbea67fb51cc7cb96626bc4a839c5246236f",
+  "baseline_commit": "5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b",
+  "subject_digest": "sha256:6e65115695e223a7a2db7d47096aca25db360f0baa90532928b4dacce8764669",
+  "created_from_head": "2493fbea67fb51cc7cb96626bc4a839c5246236f",
+  "changed_paths_sha256": "sha256:12f0ba909a667bde63db8311976b0303ab8d4141350fbe42960cdda7295131ee",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "Pest",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; Compose test profile, PHP 8.4, PostgreSQL; 881 passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; Compose test profile, laptop and phone projects; 224 passed, 30 skipped"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; host Node; 46 files, 1258 passed"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "OpenAPI validator",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; host Node"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "OpenAPI type generation check",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; host Node"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; host Node"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "frontend lint",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; host Node"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-5d8a341f3b5c-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "Pint",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; backend-test container; 234 files"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-5d8a341f3b5c-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "Composer static analysis",
+      "environment": "Windows 11, story worktree, uncommitted slice A on 5ec1a9c3; backend-test container"
+    }
+  ]
+}

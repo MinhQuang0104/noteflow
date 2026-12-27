@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useBackupImportStore } from '../../stores/backupImport'
 import { useJournalDraftsStore } from '../../stores/journalDrafts'
 import { useNoteDraftsStore } from '../../stores/noteDrafts'
-import { useSyncStore } from '../../stores/sync'
+import { useSyncStore, type SyncStatus } from '../../stores/sync'
 import AppShell from '../AppShell.vue'
 
 const page = { template: '<div />' }
@@ -61,6 +61,9 @@ describe('AppShell unsaved drafts', () => {
       routes: [
         { path: '/notes', component: page },
         { path: '/today', component: page },
+        { path: '/challenges', component: page },
+        { path: '/challenges/:id', component: page },
+        { path: '/settings', component: page },
         { path: '/sign-in', component: page, meta: { public: true } },
       ],
     })
@@ -223,6 +226,60 @@ describe('AppShell unsaved drafts', () => {
     expect(logOut).toHaveBeenCalledTimes(1)
   })
 
+  async function expireSession() {
+    vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+    await useAuthStore().refreshSession()
+    await flushPromises()
+  }
+
+  function unsavedJournal(text: string) {
+    journalDrafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-11-28', journal: 'cũ', journal_version: 1 })
+    journalDrafts.setDraftText('challenge-a', '2026-11-28', text)
+  }
+
+  const unsavedLine = () => wrapper!.find('[data-testid="session-expired-unsaved"]')
+
+  it('Story 7.13: the expired gate links to the sign-in page with the current path and its query', async () => {
+    await mountShell('/notes?notebook=nb-1&note=note-9&pane=editor')
+
+    await expireSession()
+
+    await wrapper!.get('#session-expired-gate a').trigger('click')
+    await flushPromises()
+    const route = wrapper!.vm.$router.currentRoute.value
+    expect(route.path).toBe('/sign-in')
+    expect(route.query).toEqual({ redirect: '/notes?notebook=nb-1&note=note-9&pane=editor' })
+  })
+
+  it.each(['note', 'journal'])('Story 7.13: the expired gate says that a %s draft is unsaved without its content, and unload asks', async (kind) => {
+    await mountShell()
+    if (kind === 'note') unsavedNote('nội dung bí mật')
+    else unsavedJournal('nội dung bí mật')
+
+    await expireSession()
+
+    expect(unsavedLine().text()).toBe('Còn thay đổi chưa lưu trong tab này. Hãy đăng nhập lại ở đây, đừng tải lại hoặc đóng trang.')
+    expect(wrapper!.html()).not.toContain('bí mật')
+    expect(wrapper!.html()).not.toContain('owner@example.test')
+    expect(fireBeforeUnload()).toBe(true)
+
+    // The draft is still only in this tab while the owner signs in.
+    await wrapper!.vm.$router.push('/sign-in')
+    expect(fireBeforeUnload()).toBe(true)
+  })
+
+  it('Story 7.13: the expired gate neither speaks of unsaved changes nor asks before unload without a draft to keep', async () => {
+    await mountShell()
+    journalDrafts.hydrate({ challenge_id: 'challenge-a', local_date: '2026-11-28', journal: 'đã lưu', journal_version: 1 })
+    noteDrafts.createDraft('notebook-1')
+
+    await expireSession()
+
+    expect(wrapper!.find('#session-expired-gate').exists()).toBe(true)
+    expect(unsavedLine().exists()).toBe(false)
+    expect(fireBeforeUnload()).toBe(false)
+  })
+
   /** Real store saves, stopped at the preflight so that each attempted save is counted once. */
   function watchSaves() {
     return vi.spyOn(sync, 'reconcileBeforeWrite').mockReturnValue(new Promise(() => {}))
@@ -284,6 +341,66 @@ describe('AppShell unsaved drafts', () => {
     sync.syncStatus = 'synced'
     await flushPromises()
     expect(flushAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('Story 7.17 AC-5: announces only the changes to and from offline and error, never a normal poll', async () => {
+    sync.syncStatus = 'synced'
+    await mountShell()
+    const live = () => wrapper!.get('[data-testid="sync-announcement"]')
+    const shown = () => wrapper!.get('[data-testid="sync-status"]')
+    expect([live().attributes('role'), live().attributes('aria-live')]).toEqual(['status', 'polite'])
+    expect([shown().attributes('role'), shown().attributes('aria-live')]).toEqual([undefined, undefined])
+
+    const heard: string[] = []
+    const observer = new MutationObserver(() => heard.push(live().text()))
+    observer.observe(live().element, { childList: true, characterData: true, subtree: true })
+    const pass = async (...statuses: SyncStatus[]) => {
+      for (const status of statuses) {
+        sync.syncStatus = status
+        await flushPromises()
+      }
+    }
+
+    await pass('syncing', 'synced', 'syncing')
+    expect(shown().text()).toContain('Đang đồng bộ')
+    await pass('synced')
+    expect(shown().text()).toContain('Đã đồng bộ')
+    expect(live().text()).toBe('')
+    expect(heard).toEqual([])
+
+    // An error that repeats on every poll is announced once.
+    await pass('syncing', 'error', 'syncing', 'error')
+    expect(shown().text()).toContain('Lỗi đồng bộ')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.'])
+    await pass('syncing', 'synced', 'syncing', 'synced')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.', 'Đã đồng bộ lại.'])
+
+    sync.isOnline = false
+    await pass('paused')
+    expect(shown().text()).toContain('Ngoại tuyến')
+    sync.isOnline = true
+    await pass('syncing', 'synced', 'syncing', 'synced')
+    expect(heard).toEqual(['Đồng bộ bị lỗi.', 'Đã đồng bộ lại.', 'Đang ngoại tuyến.', 'Đã đồng bộ lại.'])
+    observer.disconnect()
+  })
+
+  it.each([
+    ['/today', '/today'],
+    ['/notes?notebook=nb-1&note=note-9', '/notes'],
+    ['/challenges', '/challenges'],
+    ['/challenges/challenge-a', '/challenges'],
+    ['/settings', '/settings'],
+  ])('Story 7.17 AC-5: on %s only the section %s is marked as open', async (path, section) => {
+    await mountShell(path)
+    const current = wrapper!.findAll('#primary-navigation [aria-current="page"]')
+    expect(current.map((link) => link.attributes('href'))).toEqual([section])
+  })
+
+  it('Story 7.17 AC-6: the pulse of the sync sign stops when the owner prefers less motion', async () => {
+    await mountShell()
+    sync.syncStatus = 'syncing'
+    await flushPromises()
+    expect(wrapper!.get('[data-testid="sync-status"] .animate-pulse').classes()).toContain('motion-reduce:animate-none')
   })
 
   it('flushes when the write state reopens, and sends nothing while it is closed or offline', async () => {

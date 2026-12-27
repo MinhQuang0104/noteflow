@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 
 import * as challengesApi from '../api/challenges'
 import type { JournalMutationResult, JournalSnapshot, SaveJournalRequest } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, fieldErrorMessage, unknownEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore, type PrivateStateResetReason } from './auth'
 import { useSyncStore } from './sync'
@@ -13,6 +14,8 @@ export type JournalConflictChoice = 'local' | 'server'
 export type JournalDraftErrorKind =
   | 'preflight'
   | 'network'
+  /** Refused for now (an expired CSRF token, too many requests): the same text can be sent again at once. */
+  | 'temporary'
   | 'validation'
   | 'conflict'
   | 'blocked'
@@ -124,9 +127,16 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   /** Drafts held by the write fence, by resource key; each is saved once the fence is released in its epoch. */
   const heldByFence = new Set<string>()
 
+  /** Why nothing is saved now; an earlier try of the command without an answer may have been saved all the same. */
+  function notSavedReason(record: JournalDraftRecord, reason: string): string {
+    return record.pendingCommand?.outcomeUnknown
+      ? unknownEarlierTry('Chưa xác định được kết quả của lần lưu trước.', reason)
+      : reason
+  }
+
   function holdForFence(key: string, record: JournalDraftRecord, reason: string): void {
     heldByFence.add(key)
-    record.error = { kind: 'preflight', message: reason }
+    record.error = { kind: 'preflight', message: notSavedReason(record, reason) }
     record.status = record.pendingCommand === null ? 'dirty' : 'blocked'
   }
 
@@ -436,14 +446,14 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     if (status === 422) {
       record.pendingCommand = null
-      const message = apiError?.validation?.errors?.journal?.[0] ?? 'Dữ liệu nhật ký không hợp lệ.'
+      const message = fieldErrorMessage(apiError?.validation?.errors?.journal, 'Dữ liệu nhật ký không hợp lệ.')
       record.error = { kind: 'validation', message }
       record.status = 'error'
       return
     }
 
     if (status === 423) {
-      const message = apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Hãy đồng bộ rồi thử lại.'
+      const message = apiErrorMessage(error)
       const pending = record.pendingCommand
       if (pending?.resolution && !pending.outcomeUnknown) {
         // Refused and never applied: either side can be chosen again, with a new command.
@@ -451,23 +461,46 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
         return
       }
       // An earlier try of this command may have been applied; this refusal says nothing about it.
-      record.error = { kind: 'blocked', message }
+      record.error = { kind: 'blocked', message: notSavedReason(record, message) }
       record.status = 'blocked'
       return
     }
 
     if (status === 401 || status === 403) {
-      record.error = { kind: 'unauthorized', message: 'Phiên làm việc không còn hợp lệ. Hãy đăng nhập lại.' }
+      record.error = {
+        kind: 'unauthorized',
+        message: notSavedReason(record, 'Phiên làm việc không còn hợp lệ. Hãy đăng nhập lại.'),
+      }
       record.status = 'blocked'
       return
     }
 
-    if (status !== null && status >= 400 && status < 500) {
-      record.pendingCommand = null
-      record.error = {
-        kind: 'unexpected',
-        message: apiError?.message ?? 'Không thể lưu nhật ký. Hãy kiểm tra nội dung rồi thử lại.',
+    if (status === 419 || status === 429) {
+      const message = status === 419
+        ? 'Phiên bảo mật đã hết hạn nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy thử lại.'
+        : 'Quá nhiều yêu cầu nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy chờ một lát rồi thử lại.'
+      const pending = record.pendingCommand
+      // Refused before it was applied, so the next save is a new command. Only a command that an
+      // earlier try may have applied is kept: this refusal says nothing about that try.
+      if (pending && !pending.outcomeUnknown) {
+        if (pending.resolution) {
+          cancelResolution(record, message)
+          return
+        }
+        record.pendingCommand = null
       }
+      record.error = {
+        kind: 'temporary',
+        message: record.pendingCommand ? `Chưa xác định được kết quả của lần lưu trước. ${apiErrorMessage(error)}` : message,
+      }
+      record.status = 'error'
+      return
+    }
+
+    // A 408 leaves the outcome unknown, like a lost answer.
+    if (status !== null && status >= 400 && status < 500 && status !== 408) {
+      record.pendingCommand = null
+      record.error = { kind: 'unexpected', message: apiErrorMessage(error, CHALLENGE_ERROR_TEXTS) }
       record.status = 'error'
       return
     }
@@ -501,7 +534,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       return
     }
     if (!preflight.allowed) {
-      record.error = { kind: 'preflight', message: preflight.reason ?? 'Chưa thể lưu nhật ký. Hãy thử lại sau.' }
+      record.error = {
+        kind: 'preflight',
+        message: notSavedReason(record, preflight.reason ?? 'Chưa thể lưu nhật ký. Hãy thử lại sau.'),
+      }
       record.status = 'blocked'
       return
     }
@@ -524,7 +560,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       return
     }
     if (account.status !== 'ready' || !account.context || account.context.write_state !== 'open') {
-      record.error = { kind: 'preflight', message: 'Ngữ cảnh tài khoản chưa sẵn sàng để ghi.' }
+      record.error = { kind: 'preflight', message: notSavedReason(record, 'Ngữ cảnh tài khoản chưa sẵn sàng để ghi.') }
       record.status = 'blocked'
       return
     }
@@ -678,7 +714,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     const record = key ? drafts.value[key] : undefined
     if (!key || !record || (!isDirtyRecord(record) && !record.pendingCommand)) return Promise.resolve()
     if (record.requiresReconciliation || record.status === 'conflict' || record.status === 'quarantined') return Promise.resolve()
-    if (record.status === 'error' && !record.pendingCommand && record.error?.kind !== 'network') return Promise.resolve()
+    if (
+      record.status === 'error' && !record.pendingCommand &&
+      record.error?.kind !== 'network' && record.error?.kind !== 'temporary'
+    ) return Promise.resolve()
     if (record.authGeneration !== auth.generation) {
       record.requiresReconciliation = true
       quarantine(record, 'Bản nháp thuộc phiên xác thực cũ. Hãy tải lại và đối chiếu dữ liệu trước khi tiếp tục.')
@@ -885,9 +924,13 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     },
   )
 
+  /** The owner whose session expired last; only that owner's drafts count as retained. */
+  const expiredOwnerId = ref<number | null>(null)
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
     heldByFence.clear()
     if (reason === 'session_expired') {
+      expiredOwnerId.value = auth.owner?.id ?? expiredOwnerId.value
       for (const record of Object.values(drafts.value)) {
         record.requiresReconciliation = true
         if (needsAttention(record)) {
@@ -904,8 +947,15 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   }
 
   function hasUnsavedDrafts(): boolean {
-    if (!auth.owner) return false
-    const ownerId = auth.owner.id
+    return auth.owner ? ownerNeedsAttention(auth.owner.id) : false
+  }
+
+  /** After the session expired and until the next login: whether it left drafts that would be lost with this page. */
+  function hasRetainedDrafts(): boolean {
+    return !auth.owner && expiredOwnerId.value !== null && ownerNeedsAttention(expiredOwnerId.value)
+  }
+
+  function ownerNeedsAttention(ownerId: number): boolean {
     return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record)) ||
       Object.values(quarantinedDrafts.value).some(record => record.ownerId === ownerId)
   }
@@ -930,5 +980,6 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     resolveConflict,
     reset,
     hasUnsavedDrafts,
+    hasRetainedDrafts,
   }
 })

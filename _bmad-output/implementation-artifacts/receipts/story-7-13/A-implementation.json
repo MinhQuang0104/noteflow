@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "story_id": "7.13",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "baseline_commit": "2be9c65c2199f0238b57a9f9513666bc891014b4",
+  "subject_digest": "sha256:f3d16aec6200bd62873851151e1697039c2be03044c2b9f01065122a9c7a3c64",
+  "created_from_head": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; Docker test project; 811 passed, 5285 assertions, no warnings"
+    },
+    {
+      "command": "docker exec -w /workspace/backend <backend-test> vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; backend-test container; 232 files pass"
+    },
+    {
+      "command": "docker exec -w /workspace/backend <backend-test> composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; backend-test container; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; 46 files, 1254 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-13, Windows 11, final code of the slice; Third full run, on the same code as the second. Run 1 failed: 8 new routing tests by a fault of the test (fixed) and once backup-preflight.spec.ts:61 (sign-in page shown after a login). Run 2 failed once: note-conflict.spec.ts:250 (note list still loading after 5 s). Neither of the two came back; their cause is not known"
+    }
+  ]
+}

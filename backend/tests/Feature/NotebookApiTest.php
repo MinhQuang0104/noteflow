@@ -60,6 +60,25 @@ test('a non-owner identity is forbidden on every notebook endpoint', function ()
     $this->actingAs($user)->deleteJson("/api/v1/notebooks/{$id}", notebookCommand(['base_version' => 1]))->assertForbidden();
 });
 
+test('Story 7.15 AC-1: notebook writes refuse a name that is not valid UTF-8 and text in an integer field with 422', function () {
+    $owner = notebookApiOwner();
+    $id = $this->actingAs($owner)->postJson('/api/v1/notebooks', notebookCommand(['name' => 'Vở']))->assertCreated()->json('notebook.id');
+
+    foreach ([
+        ['POST', '/api/v1/notebooks', ['name' => 'X'], ['data_epoch']],
+        ['PATCH', "/api/v1/notebooks/{$id}", ['base_version' => 1, 'name' => 'X'], ['data_epoch', 'base_version']],
+        ['DELETE', "/api/v1/notebooks/{$id}", ['base_version' => 1], ['data_epoch', 'base_version']],
+    ] as [$method, $url, $body, $fields]) {
+        $this->actingAs($owner)->json($method, $url.'?a%FF=1', notebookCommand($body))
+            ->assertUnprocessable()->assertJsonPath('errors', ['a?' => ['The a? field is not allowed.']]);
+        foreach ($fields as $field) {
+            $this->actingAs($owner)->json($method, $url, notebookCommand([...$body, $field => '1']))
+                ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+        }
+    }
+    expect(DB::table('notebooks')->where('id', $id)->value('name'))->toBe('Vở');
+});
+
 test('AC-1: the list returns exactly one labelled default notebook first with private no-store caching', function () {
     $owner = notebookApiOwner();
     $this->actingAs($owner)->postJson('/api/v1/notebooks', notebookCommand(['name' => 'Công việc']))->assertCreated();

@@ -1,8 +1,11 @@
 <?php
 
+use App\Modules\Challenges\Domain\Progress\DailyStreak;
 use App\Modules\Challenges\Domain\Progress\ProgressEngine;
+use App\Modules\Challenges\Domain\Progress\StreakAnchor;
 use App\Modules\Challenges\Domain\Progress\TargetTimeline;
 use App\Modules\Challenges\Domain\Progress\WeekEvaluation;
+use App\Modules\Challenges\Domain\Progress\WeeklyStreak;
 
 /** @param  list<string>  $doneDates */
 function evaluateProgressWeek(
@@ -126,28 +129,13 @@ test('a running warm-up week stays in_progress with warm_up and a Monday start h
         ->and($monday->toArray())->toBe(['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => false]);
 });
 
-test('the weekly streak rejects malformed bounds', function () {
-    $engine = new ProgressEngine;
-    $timeline = new TargetTimeline(['2026-09-07' => 3]);
-
-    expect(fn () => $engine->weeklyStreak('2026-09-07', '2026/09/30', null, $timeline, []))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $engine->weeklyStreak('2026-09-07', '2026-09-30', '30-09-2026', $timeline, []))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $engine->weeklyStreak('not-a-date', '2026-09-30', null, $timeline, []))->toThrow(InvalidArgumentException::class);
-});
-
-test('the daily streak rejects malformed bounds and never changes the weekly evaluation of the same days', function () {
-    $engine = new ProgressEngine;
-
-    expect(fn () => $engine->dailyStreak('2026-09-07', '2026/09/30', null, []))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $engine->dailyStreak('2026-09-07', '2026-09-30', '30-09-2026', []))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $engine->dailyStreak('not-a-date', '2026-09-30', null, []))->toThrow(InvalidArgumentException::class);
-
+test('the daily streak never changes the weekly evaluation of the same days', function () {
     // A 7/7 week with a missed Thursday: the daily streak breaks, the week is 6/7 not_met.
     $done = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-11', '2026-09-12', '2026-09-13'];
-    $streak = $engine->dailyStreak('2026-09-07', '2026-09-14', null, $done);
+    $streaks = progressStreaks(['2026-09-07' => 7], $done, '2026-09-14');
     $week = evaluateProgressWeek('2026-09-07', $done, accountToday: '2026-09-14', startDate: '2026-09-07', periods: ['2026-09-07' => 7]);
 
-    expect([$streak->current, $streak->longest])->toBe([3, 3])
+    expect([$streaks['current'], $streaks['longest']['day']])->toBe([3, 3])
         ->and($week->toArray())->toBe(['done_days' => 6, 'target_days' => 7, 'status' => 'not_met', 'warm_up' => false]);
 });
 
@@ -242,5 +230,88 @@ test('streaks before counting_from are zero in the current unit and an archive d
 
 test('streaks reject malformed bounds', function () {
     expect(fn () => progressStreaks(['2026-09-07' => 3], [], '2026/09/21'))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => progressStreaks(['2026-09-07' => 3], [], '2026-09-21', '2026-09-07', '21-09-2026'))->toThrow(InvalidArgumentException::class);
+        ->and(fn () => progressStreaks(['2026-09-07' => 3], [], '2026-09-21', '2026-09-07', '21-09-2026'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => progressStreaks(['2026-09-07' => 3], [], '2026-09-21', 'not-a-date'))->toThrow(InvalidArgumentException::class);
 });
+
+/**
+ * The streaks as they were read before the Done days were grouped by week: every week and every
+ * daily segment is evaluated against the whole list of Done days.
+ *
+ * @param  array<string, int>  $periods
+ * @param  list<string>  $doneDates
+ */
+function ungroupedStreaks(array $periods, array $doneDates, string $accountToday, string $startDate, ?string $archivedOn): array
+{
+    $engine = new ProgressEngine;
+    $timeline = new TargetTimeline($periods);
+    $lastDay = min($accountToday, $archivedOn ?? $accountToday);
+    $unit = $timeline->unitForWeek(TargetTimeline::mondayOf($lastDay));
+    $longest = ['week' => null, 'day' => null];
+    $longest[$unit] = 0;
+
+    $segments = [];
+    $previousUnit = null;
+    for ($week = StreakAnchor::countingFrom($startDate); $week <= $lastDay; $week = TargetTimeline::nextMondayAfter($week)) {
+        $weekUnit = $timeline->unitForWeek($week);
+        if ($weekUnit !== $previousUnit) {
+            $segments[] = [];
+        }
+        $segments[array_key_last($segments)][] = $week;
+        $previousUnit = $weekUnit;
+    }
+
+    $current = 0;
+    foreach ($segments as $weeks) {
+        $segmentUnit = $timeline->unitForWeek($weeks[0]);
+        if ($segmentUnit === 'day') {
+            $end = (new DateTimeImmutable(end($weeks)))->modify('+6 days')->format('Y-m-d');
+            $streak = DailyStreak::fromDays($doneDates, $weeks[0], min($end, $lastDay), $lastDay);
+        } else {
+            $streak = WeeklyStreak::fromWeeks(array_map(
+                fn (string $week): WeekEvaluation => $engine->evaluateWeek($week, $startDate, $lastDay, $archivedOn, $timeline, $doneDates),
+                $weeks,
+            ), $weeks[0]);
+        }
+        $longest[$segmentUnit] = max($longest[$segmentUnit] ?? 0, $streak->longest);
+        $current = $streak->current;
+    }
+
+    $finalWeekStatus = $archivedOn !== null && $unit === 'week'
+        ? $engine->evaluateWeek(TargetTimeline::mondayOf($archivedOn), $startDate, $lastDay, $archivedOn, $timeline, $doneDates)->status
+        : null;
+
+    return ['unit' => $unit, 'current' => $current, 'longest' => $longest, 'final_week_status' => $finalWeekStatus];
+}
+
+test('grouping the Done days by week gives the same streaks as the whole list over five years of generated days', function (array $periods, ?string $archivedOn) {
+    // Wednesday 2021-09-08 to Tuesday 2026-09-08, with the warm-up week and days after the bounds.
+    $start = new DateTimeImmutable('2021-09-08');
+    $accountToday = '2026-09-08';
+
+    foreach ([55, 80, 97] as $percent) {
+        $done = [];
+        for ($offset = 0; $offset <= 1840; $offset++) {
+            $date = $start->modify("+{$offset} days")->format('Y-m-d');
+            if (crc32("{$percent}|{$date}") % 100 < $percent) {
+                $done[] = $date;
+            }
+        }
+        // The result depends neither on the order of the days nor on a repeated day.
+        $shuffled = [...array_reverse($done), ...array_slice($done, 0, 50)];
+        $expected = ungroupedStreaks($periods, $done, $accountToday, '2021-09-08', $archivedOn);
+
+        expect(progressStreaks($periods, $done, $accountToday, '2021-09-08', $archivedOn))->toBe($expected)
+            ->and(progressStreaks($periods, $shuffled, $accountToday, '2021-09-08', $archivedOn))->toBe($expected)
+            // Nothing is counted when the challenge was archived in its warm-up week; otherwise there are real runs.
+            ->and(max($expected['longest']) > 1)->toBe($archivedOn !== '2021-09-10');
+    }
+})->with([
+    'weekly target' => [['2021-09-08' => 4]],
+    'daily target' => [['2021-09-08' => 7]],
+    'changing targets and units' => [['2021-09-08' => 3, '2022-03-07' => 5, '2023-01-02' => 7, '2023-10-02' => 4, '2025-02-03' => 7, '2026-03-02' => 5]],
+])->with([
+    'active' => [null],
+    'archived mid-week' => ['2025-06-11'],
+    'archived in the warm-up week' => ['2021-09-10'],
+]);

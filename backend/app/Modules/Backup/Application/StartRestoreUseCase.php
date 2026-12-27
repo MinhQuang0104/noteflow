@@ -30,9 +30,9 @@ use Throwable;
  */
 final readonly class StartRestoreUseCase
 {
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
 
-    private const FINGERPRINT_PATTERN = '/^[0-9a-f]{64}$/';
+    private const FINGERPRINT_PATTERN = '/^[0-9a-f]{64}$/D';
 
     public function __construct(
         private BackupValidator $validator,

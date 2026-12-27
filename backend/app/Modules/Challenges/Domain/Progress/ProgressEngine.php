@@ -73,75 +73,8 @@ final readonly class ProgressEngine
     }
 
     /**
-     * The weekly streak of one unit over the whole history, from counting_from to the week of
-     * the last counted day (account-today, or archived_on when earlier), each week evaluated
-     * with the target in effect for it. The summary uses streaks(), which splits the history
-     * at unit switches.
-     * Recalculated from facts on every call, so a backfill or undo in any week changes it.
-     *
-     * @param  iterable<string>  $doneDates  local dates whose stored state is Done
-     */
-    public function weeklyStreak(
-        string $startDate,
-        string $accountToday,
-        ?string $archivedOn,
-        TargetTimeline $timeline,
-        iterable $doneDates,
-    ): WeeklyStreak {
-        $countingFrom = StreakAnchor::countingFrom($startDate);
-        if (! ChallengeDayWindow::isCalendarDate($accountToday)
-            || ($archivedOn !== null && ! ChallengeDayWindow::isCalendarDate($archivedOn))) {
-            throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
-        }
-        $lastDay = min($accountToday, $archivedOn ?? $accountToday);
-        if ($lastDay < $countingFrom) {
-            return new WeeklyStreak(0, 0);
-        }
-
-        $done = [];
-        foreach ($doneDates as $date) {
-            $done[] = $date;
-        }
-        $last = new DateTimeImmutable($lastDay);
-        $lastWeekStart = $last->modify('-'.((int) $last->format('N') - 1).' days')->format('Y-m-d');
-
-        $weeks = [];
-        for ($week = $countingFrom; $week <= $lastWeekStart; $week = (new DateTimeImmutable($week))->modify('+7 days')->format('Y-m-d')) {
-            $weeks[] = $this->evaluateWeek($week, $startDate, $accountToday, $archivedOn, $timeline, $done);
-        }
-
-        return WeeklyStreak::fromWeeks($weeks, $countingFrom);
-    }
-
-    /**
-     * The daily streak of one unit over the whole history, from counting_from to the last
-     * counted day (account-today, or archived_on when earlier), ignoring week boundaries. The
-     * summary uses streaks(), which splits the history at unit switches. Recalculated from facts on every
-     * call, so a backfill or undo of any day changes it. The weekly evaluation of the same
-     * days is unaffected. An archived challenge is read as of archived_on (FR-042): an archive
-     * day that is not Done keeps the streak up to the day before, like today.
-     *
-     * @param  iterable<string>  $doneDates  local dates whose stored state is Done
-     */
-    public function dailyStreak(
-        string $startDate,
-        string $accountToday,
-        ?string $archivedOn,
-        iterable $doneDates,
-    ): DailyStreak {
-        $countingFrom = StreakAnchor::countingFrom($startDate);
-        if (! ChallengeDayWindow::isCalendarDate($accountToday)
-            || ($archivedOn !== null && ! ChallengeDayWindow::isCalendarDate($archivedOn))) {
-            throw new InvalidArgumentException('Progress bounds must be Y-m-d dates.');
-        }
-
-        $asOf = self::asOf($accountToday, $archivedOn);
-
-        return DailyStreak::fromDays($doneDates, $countingFrom, $asOf, $asOf);
-    }
-
-    /**
-     * The streaks of the summary across target changes (FR-021, FR-022). The weeks from
+     * The streaks of the summary across target changes (FR-021, FR-022), recalculated from facts
+     * on every call, so a backfill or undo of any day changes them. The weeks from
      * counting_from to the week of the last counted day (account-today, or archived_on when
      * earlier) split into unit segments: consecutive weeks whose target in effect has the same
      * unit (week for 1–6/7, day for 7/7) form one segment. A change within 1–6/7 stays in the
@@ -179,15 +112,17 @@ final readonly class ProgressEngine
         $longest = [TargetTimeline::UNIT_WEEK => null, TargetTimeline::UNIT_DAY => null];
         $longest[$unit] = 0;
 
-        $done = [];
+        // Grouped once by the Monday of their week, so that each week reads only its own days.
+        $doneByWeek = [];
         foreach ($doneDates as $date) {
-            $done[] = $date;
+            $doneByWeek[TargetTimeline::mondayOf($date)][] = $date;
         }
 
         $finalWeekStatus = null;
         if ($archivedOn !== null && $unit === TargetTimeline::UNIT_WEEK) {
             // The week holding archived_on always ends on or after it: met or tracking_ended.
-            $finalWeekStatus = $this->evaluateWeek(TargetTimeline::mondayOf($archivedOn), $startDate, $lastDay, $archivedOn, $timeline, $done)->status;
+            $archiveWeek = TargetTimeline::mondayOf($archivedOn);
+            $finalWeekStatus = $this->evaluateWeek($archiveWeek, $startDate, $lastDay, $archivedOn, $timeline, $doneByWeek[$archiveWeek] ?? [])->status;
         }
         if ($lastDay < $countingFrom) {
             return ['unit' => $unit, 'current' => 0, 'longest' => $longest, 'final_week_status' => $finalWeekStatus];
@@ -210,10 +145,11 @@ final readonly class ProgressEngine
             $first = $segment['weeks'][0];
             if ($segment['unit'] === TargetTimeline::UNIT_DAY) {
                 $segmentEnd = min((new DateTimeImmutable(end($segment['weeks'])))->modify('+6 days')->format('Y-m-d'), $lastDay);
-                $streak = DailyStreak::fromDays($done, $first, $segmentEnd, $lastDay);
+                $segmentDays = array_merge(...array_map(fn (string $week): array => $doneByWeek[$week] ?? [], $segment['weeks']));
+                $streak = DailyStreak::fromDays($segmentDays, $first, $segmentEnd, $lastDay);
             } else {
                 $streak = WeeklyStreak::fromWeeks(array_map(
-                    fn (string $week): WeekEvaluation => $this->evaluateWeek($week, $startDate, $lastDay, $archivedOn, $timeline, $done),
+                    fn (string $week): WeekEvaluation => $this->evaluateWeek($week, $startDate, $lastDay, $archivedOn, $timeline, $doneByWeek[$week] ?? []),
                     $segment['weeks'],
                 ), $first);
             }

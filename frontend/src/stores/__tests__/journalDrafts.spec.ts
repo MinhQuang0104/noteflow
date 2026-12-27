@@ -245,6 +245,130 @@ describe('useJournalDraftsStore', () => {
     })
   })
 
+  it.each([
+    [404, undefined, 'không còn tồn tại'],
+    [400, undefined, 'không được chấp nhận'],
+    [423, undefined, 'tạm khóa ghi'],
+    [422, { journal: ['The journal field must be a string.'] }, 'Dữ liệu nhật ký không hợp lệ.'],
+    [422, { local_date: ['The day must be from the challenge start date to the account-today date.'] }, 'Dữ liệu nhật ký không hợp lệ.'],
+  ])('Story 7.16 AC-1: a save refused with %i keeps the text and gives a Vietnamese reason', async (status, errors, reason) => {
+    vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValue(new challengesApi.ChallengeApiError(
+      'Challenge not found', status, undefined, errors ? { message: 'Validation failed', errors } : undefined,
+    ))
+    drafts.hydrate(snapshot('challenge-a', 'original', 1))
+    drafts.setDraftText('challenge-a', DATE, 'mine')
+
+    await drafts.save('challenge-a', DATE)
+
+    const record = drafts.getDraft('challenge-a', DATE)
+    expect(record?.text).toBe('mine')
+    expect(record?.error?.message).toContain(reason)
+    expect(record?.error?.message).not.toMatch(/Challenge not found|Validation|The /)
+  })
+
+  describe('Story 7.13: a save refused for now', () => {
+    const refusal = (status: number) => new challengesApi.ChallengeApiError('Refused', status)
+
+    beforeEach(() => {
+      let sequence = 0
+      vi.mocked(challengesApi.generateCommandId).mockImplementation(() => `command-${++sequence}`)
+      drafts.hydrate(snapshot('challenge-a', 'original', 1))
+      drafts.setDraftText('challenge-a', DATE, 'mine')
+    })
+
+    it.each([419, 429])('sends again after %i without an edit and with a new command', async (status) => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation('challenge-a', 'mine', 2))
+
+      await drafts.save('challenge-a', DATE)
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
+        text: 'mine', status: 'error', error: { kind: 'temporary' }, pendingCommand: null,
+      })
+
+      await drafts.save('challenge-a', DATE)
+      expect(save.mock.calls.map((call) => call[2].command_id)).toEqual(['command-1', 'command-2'])
+      expect(save.mock.calls[1]?.[2]).toMatchObject({ base_version: 1, journal: 'mine' })
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'mine', status: 'saved' })
+    })
+
+    it('sends the same command again after 408', async () => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+        .mockRejectedValueOnce(refusal(408))
+        .mockResolvedValueOnce(mutation('challenge-a', 'mine', 2))
+
+      await drafts.save('challenge-a', DATE)
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'mine', status: 'error', error: { kind: 'network' } })
+
+      await drafts.save('challenge-a', DATE)
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(save.mock.calls[1]).toEqual(save.mock.calls[0])
+      expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('saved')
+    })
+
+    it.each([419, 429])('a %i after a try with a lost answer keeps the command, because that try may be saved', async (status) => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation('challenge-a', 'mine', 2))
+
+      for (let i = 0; i < 3; i += 1) await drafts.save('challenge-a', DATE)
+
+      expect(save.mock.calls.map((call) => call[2].command_id)).toEqual(['command-1', 'command-1', 'command-1'])
+      expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('saved')
+    })
+
+    it.each([true, false])('Story 7.16: a held save after a lost answer says that the earlier try is unknown (fenced: %s)', async (fenced) => {
+      vi.spyOn(challengesApi, 'saveChallengeJournal').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await drafts.save('challenge-a', DATE)
+      vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValueOnce({
+        allowed: false, fenced, reason: 'Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại và chưa được lưu.',
+      })
+      await drafts.save('challenge-a', DATE)
+
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({
+        text: 'mine',
+        status: 'blocked',
+        error: { message: 'Chưa xác định được kết quả của lần lưu trước. Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại.' },
+      })
+    })
+
+    it.each([419, 429])('a conflict choice refused with %i can be made again with a new command', async (status) => {
+      const save = vi.spyOn(challengesApi, 'saveChallengeJournal')
+        .mockRejectedValueOnce(versionConflict(snapshot('challenge-a', 'theirs', 5)))
+        .mockRejectedValueOnce(refusal(status))
+        .mockResolvedValueOnce(mutation('challenge-a', 'mine', 6))
+      await drafts.save('challenge-a', DATE)
+
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 5, 1)
+      expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'mine', status: 'conflict', pendingCommand: null })
+      // A plain save never passes the open conflict.
+      await drafts.save('challenge-a', DATE)
+      expect(save).toHaveBeenCalledTimes(2)
+
+      await drafts.resolveConflict('challenge-a', DATE, 'local', 5, 1)
+      expect(save.mock.calls[2]?.[2]).toMatchObject({ command_id: 'command-3', base_version: 5, journal: 'mine' })
+      expect(drafts.getDraft('challenge-a', DATE)?.status).toBe('saved')
+    })
+  })
+
+  it('Story 7.13: tells only an expired session about its own retained drafts', async () => {
+    drafts.hydrate(snapshot('challenge-a', 'original', 1))
+    drafts.setDraftText('challenge-a', DATE, 'private draft')
+    expect(drafts.hasRetainedDrafts()).toBe(false)
+
+    vi.spyOn(authApi, 'getSession').mockResolvedValue(null)
+    await auth.refreshSession()
+    expect(drafts.hasRetainedDrafts()).toBe(true)
+
+    // Another owner signs in and that session ends as well, without a draft of its own.
+    auth.owner = { id: 43, name: 'Other owner', email: 'other@example.test' }
+    auth.status = 'authenticated'
+    expect(drafts.hasRetainedDrafts()).toBe(false)
+    await auth.refreshSession()
+    expect(drafts.hasRetainedDrafts()).toBe(false)
+  })
+
   it('does not apply a late acknowledgement after the authentication generation changes', async () => {
     const response = deferred<challengesApi.JournalMutationResult>()
     vi.spyOn(challengesApi, 'saveChallengeJournal').mockReturnValue(response.promise)
@@ -1003,7 +1127,7 @@ describe('useJournalDraftsStore', () => {
         status: 'conflict',
         pendingCommand: null,
         conflictSnapshot: { journal_version: 2 },
-        error: { message: 'Tài khoản đang tạm khóa ghi.' },
+        error: { message: expect.stringContaining('Tài khoản đang tạm khóa ghi.') },
       })
 
       save.mockResolvedValueOnce(mutation('challenge-a', 'server text', 3))

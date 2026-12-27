@@ -15,7 +15,6 @@ use App\Modules\Events\Domain\Exceptions\InvalidEventException;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
@@ -42,12 +41,7 @@ final class EventController extends Controller
         /** @var array<string, mixed> $parameters */
         $parameters = $request->query->all();
 
-        $errors = [];
-        foreach (array_keys($parameters) as $field) {
-            if ($field !== 'from' && $field !== 'to') {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-        }
+        $errors = self::unknownNameErrors($parameters, ['from', 'to']);
         foreach (['from', 'to'] as $field) {
             if (! array_key_exists($field, $parameters)) {
                 $errors[$field] = ["The {$field} field is required."];
@@ -59,7 +53,7 @@ final class EventController extends Controller
         $from = $parameters['from'] ?? null;
         $to = $parameters['to'] ?? null;
         if ($errors !== [] || ! is_string($from) || ! is_string($to)) {
-            return $this->validationError($errors);
+            return self::validationFailed($errors);
         }
 
         return $this->handle(fn (): JsonResponse => response()->json(
@@ -218,24 +212,17 @@ final class EventController extends Controller
         $content = $request->getContent();
         $payload = $content === '' ? [] : json_decode($content, true);
         if (! is_array($payload) || ($payload !== [] && array_is_list($payload))) {
-            return $this->validationError(['request' => ['The request body must be a JSON object.']]);
+            return self::validationFailed(['request' => ['The request body must be a JSON object.']]);
         }
 
         /** @var array<string, mixed> $payload */
         $contentFields = $withContent ? ['name', 'start_local', 'end_local', 'description'] : [];
-        $unexpected = array_diff(array_keys($payload), [...array_keys($rules), ...$contentFields]);
-        if ($unexpected !== []) {
-            $errors = [];
-            foreach ($unexpected as $field) {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-
-            return $this->validationError($errors);
+        $unknown = self::unknownNameErrors($payload, [...array_keys($rules), ...$contentFields]);
+        if ($unknown !== []) {
+            return self::validationFailed($unknown);
         }
 
-        $validator = Validator::make($payload, $rules);
-        /** @var array<string, list<string>> $errors */
-        $errors = $validator->errors()->toArray();
+        $errors = self::ruleErrors($payload, $rules);
 
         if ($withContent) {
             foreach (['name', 'start_local', 'end_local'] as $field) {
@@ -253,7 +240,7 @@ final class EventController extends Controller
             }
         }
 
-        return $errors === [] ? $payload : $this->validationError($errors);
+        return $errors === [] ? $payload : self::validationFailed($errors);
     }
 
     /**
@@ -290,7 +277,7 @@ final class EventController extends Controller
             return $action();
         } catch (InvalidEventException $e) {
             if ($e->isFieldError()) {
-                return $this->validationError($e->errors);
+                return self::validationFailed($e->errors);
             }
 
             $status = $e->reason === InvalidEventException::WRITE_FENCE_ACTIVE ? 423 : 409;
@@ -300,17 +287,6 @@ final class EventController extends Controller
                 'message' => $e->getMessage(),
             ], $status, ['Content-Type' => 'application/problem+json']);
         }
-    }
-
-    /**
-     * @param  array<string, list<string>>  $errors
-     */
-    private function validationError(array $errors): JsonResponse
-    {
-        return response()->json([
-            'message' => 'Validation failed',
-            'errors' => $errors,
-        ], 422);
     }
 
     private function notFound(): JsonResponse

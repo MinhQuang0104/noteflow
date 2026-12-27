@@ -191,9 +191,42 @@ test('a failed cancel keeps the pending target with a message and a retry reuses
     await flushPromises()
   }
 
-  expect(mounted.get('#challenge-target-error').text()).toBe('Mất kết nối.')
+  expect(mounted.get('#challenge-target-error').text()).toContain('Chưa xác định được kết quả')
   expect(mounted.get('#challenge-target-pending').text()).toContain('5 ngày/tuần')
   expect(cancel.mock.calls[1]![1].command_id).toBe(cancel.mock.calls[0]![1].command_id)
+})
+
+test('Story 7.16 AC-5: a pending target that took effect before the cancel is shown as the current one, with a notice', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  const answer = ack(null, 2)
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  vi.spyOn(challengesApi, 'cancelPendingTarget')
+    .mockResolvedValue({ ...answer, challenge: { ...answer.challenge, target_days: 5 } })
+  // The refetch after the acknowledgement does not land: the answer itself brings the new target.
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const mounted = await mountEditor()
+  expect(mounted.get('#challenge-target-current').text()).toContain('3 ngày/tuần')
+
+  await mounted.get('#challenge-target-cancel').trigger('click')
+  await flushPromises()
+
+  expect(mounted.get('#challenge-target-current').text()).toBe('Mục tiêu hiện tại: 5 ngày/tuần')
+  expect(mounted.find('#challenge-target-pending').exists()).toBe(false)
+  const notice = mounted.get('#challenge-target-applied')
+  expect(notice.attributes('role')).toBe('status')
+  expect(notice.text()).toContain('5 ngày/tuần đã có hiệu lực')
+})
+
+test('Story 7.16 AC-5: a cancel in time says nothing about a target that took effect', async () => {
+  serverPending = { target_days: 5, effective_from: effectiveFrom }
+  vi.spyOn(challengesApi, 'cancelPendingTarget').mockImplementation(async () => ack(null, 2))
+  const mounted = await mountEditor()
+
+  await mounted.get('#challenge-target-cancel').trigger('click')
+  await flushPromises()
+
+  expect(mounted.get('#challenge-target-current').text()).toContain('3 ngày/tuần')
+  expect(mounted.find('#challenge-target-applied').exists()).toBe(false)
 })
 
 test('sends nothing when the write preflight refuses', async () => {
@@ -205,6 +238,31 @@ test('sends nothing when the write preflight refuses', async () => {
 
   expect(set).not.toHaveBeenCalled()
   expect(mounted.get('#challenge-target-error').text()).toBe('Không thể kết nối mạng.')
+})
+
+test('Story 7.16: a lost target change stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+  const unknown = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
+  const set = vi.spyOn(challengesApi, 'setPendingTarget').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const mounted = await mountEditor()
+  await submitTarget(mounted, '5')
+
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submitTarget(mounted, '5')
+  expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Không có mạng.`)
+
+  set.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submitTarget(mounted, '5')
+  expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.`)
+
+  // Another target is another command, whose only try is refused.
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submitTarget(mounted, '4')
+  expect(mounted.get('#challenge-target-error').text()).toBe('Không có mạng.')
+
+  set.mockImplementationOnce(async () => ack(5, 2))
+  await submitTarget(mounted, '5')
+  expect(set.mock.calls[2]).toEqual(set.mock.calls[0])
+  expect(mounted.find('#challenge-target-error').exists()).toBe(false)
 })
 
 type Send = (targetDays: number | null) => Promise<'applied' | 'not-applied' | 'gone'>

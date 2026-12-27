@@ -265,7 +265,8 @@ function dayNumber(date: string): number {
       Đang tải challenge đã Done của tháng…
     </p>
 
-    <table role="grid" aria-label="Lịch tháng" class="w-full table-fixed border-collapse">
+    <!-- Below sm the table also takes most of the panel's side padding: at 320 px "chọn" needs it. -->
+    <table role="grid" aria-label="Lịch tháng" class="-mx-3 w-[calc(100%+1.5rem)] table-fixed border-collapse sm:mx-0 sm:w-full">
       <thead>
         <tr role="row">
           <th v-for="label in weekdayLabels" :key="label" role="columnheader" scope="col" class="pb-2 text-xs font-semibold text-slate-500">
@@ -275,7 +276,7 @@ function dayNumber(date: string): number {
       </thead>
       <tbody>
         <tr v-for="(week, index) in weeks" :key="index" role="row">
-          <td v-for="date in week" :key="date" role="gridcell" class="p-0.5" :aria-selected="date === selectedDate">
+          <td v-for="date in week" :key="date" role="gridcell" class="p-px sm:p-0.5" :aria-selected="date === selectedDate">
             <button
               type="button"
               :data-date="date"
@@ -283,10 +284,10 @@ function dayNumber(date: string): number {
               :tabindex="date === focusedDate ? 0 : -1"
               :aria-label="dayName(date)"
               :aria-current="date === today ? 'date' : undefined"
-              class="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-lg border px-1.5 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 sm:min-h-20"
+              class="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-lg border px-0 py-1 sm:px-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 sm:min-h-20"
               :class="[
                 date === selectedDate ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600' : 'border-slate-200 bg-white hover:bg-slate-50',
-                date.slice(0, 7) === monthStart.slice(0, 7) ? 'text-slate-900' : 'text-slate-400',
+                date.slice(0, 7) === monthStart.slice(0, 7) ? 'text-slate-900' : 'text-slate-600',
               ]"
               @click="emit('select', date)"
               @keydown="onKeydown($event, date)"
@@ -301,7 +302,7 @@ function dayNumber(date: string): number {
               </span>
               <span
                 v-if="gridFocused && date === focusedDate && doneOf(date).length > 0"
-                class="text-[0.7rem] leading-tight text-slate-700"
+                class="text-[0.7rem] leading-tight wrap-anywhere text-slate-700"
                 aria-hidden="true"
                 data-testid="calendar-day-done-names"
               >{{ doneOf(date).map((entry) => entry.name).join(', ') }}</span>

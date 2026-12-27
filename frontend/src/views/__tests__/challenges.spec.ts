@@ -288,6 +288,74 @@ test('AC2 — create form rejects invalid target days and retains valid input', 
   expect(createSpy).not.toHaveBeenCalled()
 })
 
+test('Story 7.15 AC-3: a create with a description over 5,000 characters shows the error at the field and sends nothing', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  const createSpy = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Validation failed', 422, undefined, {
+      message: 'Validation failed',
+      errors: { description: ['Mô tả tối đa 5000 ký tự.'] },
+    }),
+  )
+  const router = createTestRouter()
+  await router.push('/challenges')
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Mô tả dài')
+  await wrapper.get('#create-description').setValue('ữ'.repeat(5001))
+  expect(wrapper.find('#create-description-error').exists()).toBe(false)
+
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(createSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#create-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+  expect(wrapper.get('#create-description').attributes('aria-invalid')).toBe('true')
+  expect(wrapper.get('#create-description').attributes('aria-describedby')).toBe('create-description-error')
+
+  // 5,000 code points are sent, also when each one takes two UTF-16 units; a server refusal lands at the same field.
+  await wrapper.get('#create-description').setValue('😀'.repeat(5000))
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(createSpy).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('#create-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+})
+
+test('Story 7.15 AC-3: an edit with a description over 5,000 characters shows the error at the field and sends nothing', async () => {
+  const challenge = {
+    id: 'c1111111-2026-4444-9999-000000000001',
+    name: 'Đọc sách',
+    description: 'a'.repeat(5001),
+    start_date: '2026-09-19',
+    target_days: 5,
+    row_version: 1,
+    created_at: '2026-09-19T10:00:00Z',
+    updated_at: '2026-09-19T10:00:00Z',
+  }
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [listItem(challenge)] })
+  const updateSpy = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockResolvedValue({
+    challenge: { ...challenge, description: 'a'.repeat(5000), row_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  })
+  const router = createTestRouter()
+  await router.push(`/challenges/${challenge.id}`)
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('Đọc sách mới')
+
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(updateSpy).not.toHaveBeenCalled()
+  expect(wrapper.get('#edit-description-error').text()).toBe('Mô tả tối đa 5000 ký tự.')
+  expect(wrapper.get('#edit-description').attributes('aria-invalid')).toBe('true')
+
+  await wrapper.get('#edit-description').setValue('a'.repeat(5000))
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+  expect(updateSpy).toHaveBeenCalledTimes(1)
+})
+
 test('AC1 & AC3 — creates valid challenge and allows editing name/description while preserving start_date and target', async () => {
   const mockChallenge = {
     id: 'c1111111-2026-4444-9999-000000000001',
@@ -729,13 +797,37 @@ test('finding 5: fail-closed and disable mutation when account context is not re
   })
   await flushPromises()
 
-  expect(wrapper.get('#account-status-alert').text()).toContain('tạm khóa ghi (locked_for_import)')
+  expect(wrapper.get('#account-status-alert').text()).toContain('tạm khóa ghi')
   expect(submitBtn.attributes('disabled')).toBeDefined()
 
   await wrapper.get('form').trigger('submit.prevent')
   await flushPromises()
   expect(createSpy).not.toHaveBeenCalled()
-  expect(wrapper.text()).toContain('tạm khóa ghi (locked_for_import)')
+  expect(wrapper.text()).toContain('tạm khóa ghi')
+  // Story 7.16 AC-1: the state of the account is never printed as a code.
+  expect(wrapper.text()).not.toContain('locked_for_import')
+})
+
+test.each([
+  ['a lost answer', () => new TypeError('Failed to fetch'), '[role="alert"]','Chưa xác định được kết quả'],
+  ['a 429', () => new challengesApi.ChallengeApiError('Too Many Attempts.', 429), '[role="alert"]','Quá nhiều yêu cầu'],
+  ['an English field error', () => new challengesApi.ChallengeApiError('Validation failed', 422, undefined, {
+    message: 'Validation failed', errors: { name: ['Challenge name must be non-empty and less than 255 characters.'] },
+  }), '#create-name-error', 'Tên challenge'],
+] as const)('Story 7.16 AC-1: a create that ends with %s is explained in Vietnamese', async (_label, error, target, reason) => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
+  vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(error())
+  const router = createTestRouter()
+  await router.push('/challenges')
+  const wrapper = mount(ChallengesView, { global: { plugins: [[VueQueryPlugin, { queryClient }], router] } })
+  await flushPromises()
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  await wrapper.get('form').trigger('submit.prevent')
+  await flushPromises()
+
+  expect(wrapper.get(target).text()).toContain(reason)
+  expect(wrapper.text()).not.toMatch(/Failed to fetch|Too Many|must be non-empty|Validation failed/)
 })
 
 test('AC4 — failed background refetch does not destroy existing challenge list and shows actionable retry banner', async () => {
@@ -1150,7 +1242,7 @@ test('after a version_conflict during archive, the list is refetched, challenge 
   }))
 
   // Message displayed
-  expect(wrapper.text()).toContain('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.text()).toContain('Challenge đã thay đổi ở nơi khác nên chưa được lưu trữ.')
 
   // Challenge remains active in the list
   expect(wrapper.text()).toContain('1 challenge')
@@ -1236,6 +1328,59 @@ async function restoreChallenges(list: challengesApi.Challenge[]): Promise<boole
   await flushPromises()
   return completed
 }
+
+test.each(['create', 'edit'] as const)('Story 7.17 AC-5: an empty name in the %s form focuses the field, marked invalid and described by its error', async (form) => {
+  const { wrapper } = await mountStory(form === 'edit' ? `/challenges/${storyA.id}` : '/challenges')
+  await wrapper.get(form === 'edit' ? '#edit-challenge-btn' : '#create-challenge-btn').trigger('click')
+  const name = wrapper.get(`#${form}-name`)
+  const description = wrapper.get(`#${form}-description`)
+  expect(name.attributes('aria-invalid')).toBe('false')
+  expect(name.attributes('aria-describedby')).toBeUndefined()
+
+  // Two fields are wrong: the first one takes the focus.
+  await name.setValue('  ')
+  await description.setValue('a'.repeat(5001))
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(document.activeElement).toBe(name.element)
+  expect(name.attributes('aria-invalid')).toBe('true')
+  expect(name.attributes('aria-describedby')).toBe(`${form}-name-error`)
+  expect(wrapper.get(`#${form}-name-error`).text()).toBe('Tên challenge không được để trống.')
+
+  await name.setValue('Có tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(document.activeElement).toBe(description.element)
+  expect(name.attributes('aria-invalid')).toBe('false')
+  wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: a target the server refuses focuses its field, marked invalid and described by its error', async () => {
+  vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(
+    new challengesApi.ChallengeApiError('Validation failed', 422, undefined, { message: 'Validation failed', errors: { target_days: ['Sai mục tiêu.'] } }),
+  )
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Có tên')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  const target = wrapper.get('#create-target')
+  expect(document.activeElement).toBe(target.element)
+  expect(target.attributes('aria-invalid')).toBe('true')
+  expect(target.attributes('aria-describedby')).toBe('create-target-error')
+  wrapper.unmount()
+})
+
+test('Story 7.17 AC-5: the two challenge lists are chosen with pressed buttons', async () => {
+  const { wrapper } = await mountStory('/challenges')
+  const pressed = () => ['active', 'archived'].map((list) => wrapper.get(`#${list}-challenges-tab`).attributes('aria-pressed'))
+  expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+  expect(pressed()).toEqual(['true', 'false'])
+  await wrapper.get('#archived-challenges-tab').trigger('click')
+  expect(pressed()).toEqual(['false', 'true'])
+  wrapper.unmount()
+})
 
 test('Story 7.11: an unsaved journal of a challenge the restored data does not have is listed, copied and discarded', async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
@@ -1689,7 +1834,7 @@ test('Story 7.9: Back to another challenge does not show the archive failure of 
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
   await wrapper.get('#archive-dialog-cancel').trigger('click')
-  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được B')
+  expect(wrapper.get('#archive-general-error').text()).toContain('Chưa xác định được kết quả')
 
   router.back()
   await flushPromises()
@@ -1710,7 +1855,7 @@ test('Story 7.9: a challenge created after a failed archive does not show the ar
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
   await wrapper.get('#archive-dialog-cancel').trigger('click')
-  expect(wrapper.get('#archive-general-error').text()).toBe('Không lưu trữ được A')
+  expect(wrapper.get('#archive-general-error').text()).toContain('Chưa xác định được kết quả')
 
   await wrapper.get('#create-challenge-btn').trigger('click')
   await wrapper.get('#create-name').setValue('Challenge C')
@@ -1798,6 +1943,142 @@ test('Story 7.9: a lost archive answer is no longer shown as a failure once the 
   wrapper.unmount()
 })
 
+test.each([
+  [true, 'Chưa xác định được challenge đã được lưu trữ hay chưa.'],
+  [false, 'Challenge chưa được lưu trữ.'],
+])('Story 7.16: an epoch change that closes the archive dialog (lost answer: %s) says "%s"', async (lostAnswer, expected) => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#archive-challenge-btn').trigger('click')
+  if (lostAnswer) {
+    await wrapper.get('#archive-dialog-confirm').trigger('click')
+    await flushPromises()
+  }
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  await flushPromises()
+
+  expect(wrapper.find('#challenge-archive-dialog').exists()).toBe(false)
+  expect(wrapper.get('#archive-general-error').text()).toContain(expected)
+  wrapper.unmount()
+})
+
+const CREATE_UNKNOWN = 'Chưa xác định được challenge đã được tạo hay chưa.'
+const EDIT_UNKNOWN = 'Chưa xác định được thay đổi đã được lưu hay chưa.'
+
+/** Opens the create form of a new challenge and submits it once. */
+async function submitNewChallenge() {
+  const { wrapper } = await mountStory('/challenges')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  await submit()
+  return { wrapper, submit }
+}
+
+function restoreDuringPreflight() {
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockImplementationOnce(async () => {
+    useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+    return { allowed: true }
+  })
+}
+
+test('Story 7.16: a lost create stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const { wrapper, submit } = await submitNewChallenge()
+
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Không có mạng.`)
+
+  create.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Quá nhiều yêu cầu.`)
+
+  // A refusal that settles the earlier try ends it.
+  create.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Validation failed', 422))
+  await submit()
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a lost create stays unknown when the retry finds a new data epoch, and is not sent into it', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const { wrapper, submit } = await submitNewChallenge()
+
+  restoreDuringPreflight()
+  await submit()
+  expect(wrapper.text()).toContain(CREATE_UNKNOWN)
+  expect(wrapper.text()).not.toContain('Challenge chưa được tạo')
+  await submit()
+  expect(wrapper.text()).toContain(`${CREATE_UNKNOWN} Dữ liệu máy chủ đã chuyển chu kỳ mới`)
+  expect(create).toHaveBeenCalledTimes(1)
+
+  // A form that is started again knows nothing of the earlier create.
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain('Không có mạng.')
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  wrapper.unmount()
+})
+
+test('Story 7.16: a first create refused by an epoch change keeps its text', async () => {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge')
+  restoreDuringPreflight()
+  const { wrapper } = await submitNewChallenge()
+  expect(wrapper.text()).toContain('Challenge chưa được tạo. ')
+  expect(wrapper.text()).not.toContain(CREATE_UNKNOWN)
+  expect(create).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('Story 7.16: a lost metadata edit stays unknown through a refused preflight, a 429 and an epoch change', async () => {
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  await submit()
+
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await submit()
+  expect(wrapper.text()).toContain(`${EDIT_UNKNOWN} Không có mạng.`)
+  update.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).toContain(`${EDIT_UNKNOWN} Quá nhiều yêu cầu.`)
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+
+  // Another content is another command: its refusal is no unknown outcome.
+  await wrapper.get('#edit-name').setValue('A tên khác')
+  update.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await submit()
+  expect(wrapper.text()).not.toContain(EDIT_UNKNOWN)
+
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  restoreDuringPreflight()
+  await submit()
+  expect(wrapper.text()).toContain(EDIT_UNKNOWN)
+  expect(update).toHaveBeenCalledTimes(3)
+  wrapper.unmount()
+})
+
 test('Story 7.9: the archive dialog without a sent command closes when another device archived the challenge', async () => {
   const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
   await wrapper.get('#archive-challenge-btn').trigger('click')
@@ -1870,7 +2151,7 @@ test('when archive fails with challenge_archived, refetches both active and arch
   expect(getArchivedSpy).toHaveBeenCalledTimes(2)
 
   // Message displayed
-  expect(wrapper.text()).toContain('Challenge đã được lưu trữ trên thiết bị khác.')
+  expect(wrapper.text()).toContain('Challenge đã được lưu trữ nên không thể thay đổi.')
 
   // Detail now reflects archived state: shows archived label, no edit/archive buttons
   expect(wrapper.find('[data-testid="challenge-archived-label"]').exists()).toBe(true)

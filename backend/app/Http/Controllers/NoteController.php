@@ -21,7 +21,6 @@ use App\Modules\Notes\Domain\NoteLabel;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
@@ -59,12 +58,7 @@ final class NoteController extends Controller
         /** @var array<string, mixed> $parameters */
         $parameters = $request->query->all();
 
-        $errors = [];
-        foreach (array_keys($parameters) as $field) {
-            if ($field !== 'q') {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-        }
+        $errors = self::unknownNameErrors($parameters, ['q']);
 
         $text = $parameters['q'] ?? null;
         $error = $this->searchQueryError(array_key_exists('q', $parameters), $text);
@@ -73,7 +67,7 @@ final class NoteController extends Controller
         }
 
         if ($errors !== [] || ! is_string($text)) {
-            return $this->validationError($errors);
+            return self::validationFailed($errors);
         }
 
         return response()->json([
@@ -291,24 +285,16 @@ final class NoteController extends Controller
         $content = $request->getContent();
         $payload = $content === '' ? [] : json_decode($content, true);
         if (! is_array($payload) || ($payload !== [] && array_is_list($payload))) {
-            return $this->validationError(['request' => ['The request body must be a JSON object.']]);
+            return self::validationFailed(['request' => ['The request body must be a JSON object.']]);
         }
 
         /** @var array<string, mixed> $payload */
-        $allowed = [...array_keys($rules), ...$contentFields];
-        $unexpected = array_diff(array_keys($payload), $allowed);
-        if ($unexpected !== []) {
-            $errors = [];
-            foreach ($unexpected as $field) {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-
-            return $this->validationError($errors);
+        $unknown = self::unknownNameErrors($payload, [...array_keys($rules), ...$contentFields]);
+        if ($unknown !== []) {
+            return self::validationFailed($unknown);
         }
 
-        $validator = Validator::make($payload, $rules);
-        /** @var array<string, list<string>> $errors */
-        $errors = $validator->errors()->toArray();
+        $errors = self::ruleErrors($payload, $rules);
 
         foreach ($contentFields as $field) {
             $error = $this->contentError($field, $payload);
@@ -317,7 +303,7 @@ final class NoteController extends Controller
             }
         }
 
-        return $errors === [] ? $payload : $this->validationError($errors);
+        return $errors === [] ? $payload : self::validationFailed($errors);
     }
 
     /**
@@ -368,7 +354,7 @@ final class NoteController extends Controller
                 return $this->problem($e->reason, $e->getMessage(), 422);
             }
 
-            return $this->validationError([$e->field => [$e->getMessage()]]);
+            return self::validationFailed([$e->field => [$e->getMessage()]]);
         }
     }
 
@@ -378,17 +364,6 @@ final class NoteController extends Controller
             'code' => $code,
             'message' => $message,
         ], $status, ['Content-Type' => 'application/problem+json']);
-    }
-
-    /**
-     * @param  array<string, list<string>>  $errors
-     */
-    private function validationError(array $errors): JsonResponse
-    {
-        return response()->json([
-            'message' => 'Validation failed',
-            'errors' => $errors,
-        ], 422);
     }
 
     private function notFound(string $message): JsonResponse

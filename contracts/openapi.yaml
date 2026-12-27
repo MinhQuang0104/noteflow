@@ -2540,6 +2540,8 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null means no description.
         target_days:
           type: integer
           minimum: 1
@@ -2570,6 +2572,8 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null clears it.
     ArchiveChallengeRequest:
       type: object
       additionalProperties: false
@@ -3724,17 +3728,23 @@ components:
           minimum: 1
         name:
           type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '.*\S.*'
           description: Trimmed by the server; required with at most 200 characters after trimming.
         description:
           type: string
           nullable: true
+          maxLength: 5000
           description: Trimmed by the server; at most 5000 characters; blank or null means no description.
         start_local:
           type: string
-          description: Account-local start, YYYY-MM-DDTHH:MM.
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local start, YYYY-MM-DDTHH:MM, from year 1900 on.
         end_local:
           type: string
-          description: Account-local end, YYYY-MM-DDTHH:MM, after the start.
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start and from year 1900 on.
     UpdateEventRequest:
       type: object
       additionalProperties: false
@@ -3759,17 +3769,23 @@ components:
           description: The row_version the client last saw for the event.
         name:
           type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '.*\S.*'
           description: Trimmed by the server; required with at most 200 characters after trimming.
         description:
           type: string
           nullable: true
+          maxLength: 5000
           description: Trimmed by the server; at most 5000 characters; blank or null clears it.
         start_local:
           type: string
-          description: Account-local start, YYYY-MM-DDTHH:MM.
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local start, YYYY-MM-DDTHH:MM, from year 1900 on.
         end_local:
           type: string
-          description: Account-local end, YYYY-MM-DDTHH:MM, after the start.
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start and from year 1900 on.
     DeleteEventRequest:
       type: object
       additionalProperties: false

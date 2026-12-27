@@ -1,0 +1,676 @@
+{
+  "schema_version": 1,
+  "story_id": "7.14",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "baseline_commit": "613b98cdefc20472fa117e4c4c8722220d080434",
+  "subject_digest": "sha256:7258260b8da107aa53aea5fed2c59ff116016ecf348e3ab61996de8bc7fc7768",
+  "created_from_head": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+  "commands": [
+    {
+      "command": "check:note-search-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-14\",\"docker_project\":\"noteflow-test-4158a8da8117\",\"os\":\"Windows 11\",\"postgres\":\"17\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-14\",\"docker_project\":\"noteflow-test-4158a8da8117\",\"os\":\"Windows 11\",\"postgres\":\"17\"}"
+    },
+    {
+      "command": "check:phpstan",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-14\",\"docker_project\":\"noteflow-test-4158a8da8117\",\"os\":\"Windows 11\",\"postgres\":\"17\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "tests/e2e/note-search.spec.ts"
+    ],
+    "matchedPaths": [
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "tests/e2e/note-search.spec.ts"
+    ],
+    "coveredPaths": [
+      "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+      "backend/tests/Feature/NoteSearchApiTest.php",
+      "backend/tests/Feature/NoteSearchTest.php",
+      "tests/e2e/note-search.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "tests/e2e/note-search.spec.ts"
+        ],
+        "matchedPaths": [
+          "tests/e2e/note-search.spec.ts"
+        ],
+        "coveredPaths": [
+          "tests/e2e/note-search.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/note-search.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:40347f604dcf787d8d0fa81a5a9cfe305eaf1be588dbd439a2d21dee2045e029"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:4a30797e5a7b97bccd733862db069a6c2e7ec6cdbcbd8f5d961f89d7bc2de1ae"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:9ce9c4055ad92a99f7c4da8ed7fbb993e05c374253906bd40a538dc653a110f6"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:3383a1fa120a164ba5878a7a67cfe20fb981de619856223ce47df33f9b59c97e"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php",
+          "tests/e2e/note-search.spec.ts"
+        ],
+        "matchedPaths": [
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php"
+        ],
+        "coveredPaths": [
+          "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+          "backend/tests/Feature/NoteSearchApiTest.php",
+          "backend/tests/Feature/NoteSearchTest.php"
+        ],
+        "unmatchedPaths": [
+          "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+          "tests/e2e/note-search.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+            "backend/tests/Feature/NoteSearchApiTest.php",
+            "backend/tests/Feature/NoteSearchTest.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b34a4c696517555caaa529c9b4d1d971fde1e3e068c8eee4f8d2b0c39a754f8d"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-4158a8da8117-backend-test-1  Healthy",
+            "evidence_ref": "sha256:a7d2163e57c307b692a13a251e5ea1de70e1eca0641822601611b2de88052daf"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:5923ece3ea09b42e10742167b08c025481230fc515a1afb08cdb40d9706ad0df"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:40347f604dcf787d8d0fa81a5a9cfe305eaf1be588dbd439a2d21dee2045e029",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:4a30797e5a7b97bccd733862db069a6c2e7ec6cdbcbd8f5d961f89d7bc2de1ae",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:9ce9c4055ad92a99f7c4da8ed7fbb993e05c374253906bd40a538dc653a110f6",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:3383a1fa120a164ba5878a7a67cfe20fb981de619856223ce47df33f9b59c97e",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b34a4c696517555caaa529c9b4d1d971fde1e3e068c8eee4f8d2b0c39a754f8d",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-4158a8da8117-backend-test-1  Healthy",
+        "evidence_ref": "sha256:a7d2163e57c307b692a13a251e5ea1de70e1eca0641822601611b2de88052daf",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:5923ece3ea09b42e10742167b08c025481230fc515a1afb08cdb40d9706ad0df",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "note-search-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9158,
+      "command_digest": "sha256:f7c1fdc6695334f4758f52b035969f3635ec7ebf32dcb9573e399f31b8b0666d",
+      "output_digest": "sha256:b7de2e98f69ec327dd28cb26dc784cb34b1673055a15c36e697620ecd860ab20",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteSearchApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest is unauthenticated and a non-owner is forbidden\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.69s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: the owner finds a saved note with an accent and case-insensit\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.15s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query without a match returns an empty list\u001b[39m\u001b[90m                       \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1, AC-2: the owner finds a word next to a slash and a part of an\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query of 200 characters is accepted and one of 201 characters is\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown query parameter is a 422 naming that parameter\u001b[39m\u001b[90m           \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90",
+      "subject": {
+        "commit": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c454f45dae1ad9cbff0a6b1e86f1430d0c8893c423ef16e8b8c5347a3958781a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:03.721Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-035f78e6eae6d7aa09146b2bab0bc8b080468829d494b743",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-035f78e6eae6d7aa09146b2bab0bc8b080468829d494b743.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "tests/e2e/note-search.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2288,
+      "command_digest": "sha256:b6f2e318175567cff8ea4befd8f5b4978a0e892ff9062c6653db57fc322af427",
+      "output_digest": "sha256:cad14a0d6c4f8e5655ab0cfde61224799e9b0046dd426c974628d713057754fb",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  .....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 233 files",
+      "subject": {
+        "commit": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:519a98ffd663e34a324e17fd88899d346407f0f0115d1dbc2d0158c40312add9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:13.278Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-62d570bd0f69b6a805b1fd829097651c0ea04166df8c501e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-62d570bd0f69b6a805b1fd829097651c0ea04166df8c501e.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "tests/e2e/note-search.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "phpstan",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2310,
+      "command_digest": "sha256:1f4545afe2aa5563d9ef81c3452f74c515e0f61402e8243da11e63a465a44a52",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:aca54c726eb5a97ac0a56b284f11ba3473c5d944868bad869f22714fcfadb126"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:15.955Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-0580b299e7d5a0db4ea52597e6f5307ef172a9c2321d376a",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-0580b299e7d5a0db4ea52597e6f5307ef172a9c2321d376a.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php",
+        "backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php",
+        "backend/tests/Feature/NoteSearchApiTest.php",
+        "backend/tests/Feature/NoteSearchTest.php",
+        "tests/e2e/note-search.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "note-search-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9158,
+      "command_digest": "sha256:f7c1fdc6695334f4758f52b035969f3635ec7ebf32dcb9573e399f31b8b0666d",
+      "output_digest": "sha256:b7de2e98f69ec327dd28cb26dc784cb34b1673055a15c36e697620ecd860ab20",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\NoteSearchApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest is unauthenticated and a non-owner is forbidden\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.69s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: the owner finds a saved note with an accent and case-insensit\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.15s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query without a match returns an empty list\u001b[39m\u001b[90m                       \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1, AC-2: the owner finds a word next to a slash and a part of an\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-4: a query of punctuation only returns an empty list, not an err\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing, blank or whitespace-only query is a 422 validation error\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma query of 200 characters is accepted and one of 201 characters is\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown query parameter is a 422 naming that parameter\u001b[39m\u001b[90m           \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90",
+      "subject": {
+        "kind": "commit",
+        "value": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/NoteSearchTest.php",
+          "backend/tests/Feature/NoteSearchApiTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c454f45dae1ad9cbff0a6b1e86f1430d0c8893c423ef16e8b8c5347a3958781a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:03.721Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-035f78e6eae6d7aa09146b2bab0bc8b080468829d494b743",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-035f78e6eae6d7aa09146b2bab0bc8b080468829d494b743.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2288,
+      "command_digest": "sha256:b6f2e318175567cff8ea4befd8f5b4978a0e892ff9062c6653db57fc322af427",
+      "output_digest": "sha256:cad14a0d6c4f8e5655ab0cfde61224799e9b0046dd426c974628d713057754fb",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  .....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 233 files",
+      "subject": {
+        "kind": "commit",
+        "value": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:519a98ffd663e34a324e17fd88899d346407f0f0115d1dbc2d0158c40312add9"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:13.278Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-62d570bd0f69b6a805b1fd829097651c0ea04166df8c501e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-62d570bd0f69b6a805b1fd829097651c0ea04166df8c501e.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "phpstan",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2310,
+      "command_digest": "sha256:1f4545afe2aa5563d9ef81c3452f74c515e0f61402e8243da11e63a465a44a52",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "db710168995c446b86e1c40f498587c0ea61a5c5"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-14",
+        "docker_project": "noteflow-test-4158a8da8117",
+        "os": "Windows 11",
+        "postgres": "17"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-14-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:aca54c726eb5a97ac0a56b284f11ba3473c5d944868bad869f22714fcfadb126"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T06:25:15.955Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-0580b299e7d5a0db4ea52597e6f5307ef172a9c2321d376a",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-14\\.agent-state\\v4-observations\\events\\hook-check_finished-0580b299e7d5a0db4ea52597e6f5307ef172a9c2321d376a.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4",
+      "AC-5"
+    ],
+    "evidence_refs": [
+      "note-search-tests",
+      "pint",
+      "phpstan"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:b1e2411fc7985d2a79dd0dfa2d7265935c7b5ac8c0a82ef52abec3cb518bb020"
+}

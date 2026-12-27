@@ -51,13 +51,20 @@ final class BackupValidator
 
     public const TARGET_DAYS_MAX = 7;
 
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+    /** The only timezone PostgreSQL lets an account hold (account_states_fixed_timezone, D-01). */
+    public const TIMEZONE = 'Asia/Ho_Chi_Minh';
 
-    private const DATE_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})$/';
+    /** 2000-01-01T00:00:00Z, the instant PostgreSQL counts a timestamp from. */
+    private const POSTGRES_EPOCH = 946684800;
 
-    private const INSTANT_PATTERN = '/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$/';
+    // The D modifier keeps $ from matching before a trailing newline.
+    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
 
-    private const SHA256_PATTERN = '/^[0-9a-f]{64}$/';
+    private const DATE_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})$/D';
+
+    private const INSTANT_PATTERN = '/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$/D';
+
+    private const SHA256_PATTERN = '/^[0-9a-f]{64}$/D';
 
     /**
      * @param  array<mixed>  $snapshot  The decoded backup file (json_decode with associative arrays).
@@ -83,7 +90,7 @@ final class BackupValidator
         $this->assertNotes($data['notes'], $data['notebooks']);
         $challenges = $this->assertChallenges($data['challenges']);
         $this->assertTargetPeriods($data['challenge_target_periods'], $challenges, $accountDate);
-        $this->assertDailyRecords($data['challenge_daily_records'], $challenges);
+        $this->assertDailyRecords($data['challenge_daily_records'], $challenges, $accountDate);
         $this->assertEvents($data['events']);
     }
 
@@ -99,7 +106,7 @@ final class BackupValidator
         $this->assertExactFields($snapshot, self::TOP_LEVEL_FIELDS, '$');
 
         $this->assertInstant($snapshot['exported_at'], '$.exported_at');
-        if (! is_string($snapshot['timezone']) || ! in_array($snapshot['timezone'], DateTimeZone::listIdentifiers(), true)) {
+        if ($snapshot['timezone'] !== self::TIMEZONE) {
             throw new InvalidBackupException(InvalidBackupException::INVALID_TIMEZONE, '$.timezone');
         }
         if (! is_string($snapshot['payload_sha256']) || preg_match(self::SHA256_PATTERN, $snapshot['payload_sha256']) !== 1) {
@@ -298,10 +305,14 @@ final class BackupValidator
     }
 
     /**
+     * One record per challenge and day, from the start date to the archive
+     * date and never after the account date of exported_at: a day that has not
+     * come yet cannot have a Done or a journal.
+     *
      * @param  list<array<string, mixed>>  $records
      * @param  array<string, array{start_date: string, archived_on: ?string}>  $challenges
      */
-    private function assertDailyRecords(array $records, array $challenges): void
+    private function assertDailyRecords(array $records, array $challenges, string $accountDate): void
     {
         $seen = [];
         foreach ($records as $index => $record) {
@@ -329,6 +340,9 @@ final class BackupValidator
                 || ($challenge['archived_on'] !== null && $localDate > $challenge['archived_on'])) {
                 throw new InvalidBackupException(InvalidBackupException::RECORD_OUTSIDE_CHALLENGE_RANGE, $path.'.local_date');
             }
+            if ($localDate > $accountDate) {
+                throw new InvalidBackupException(InvalidBackupException::RECORD_AFTER_EXPORT_DATE, $path.'.local_date');
+            }
         }
     }
 
@@ -348,10 +362,25 @@ final class BackupValidator
             $this->assertInstant($event['created_at'], $path.'.created_at');
             $this->assertInstant($event['updated_at'], $path.'.updated_at');
 
-            if ($endsAt <= $startsAt) {
+            if (self::storedSecond($endsAt) <= self::storedSecond($startsAt)) {
                 throw new InvalidBackupException(InvalidBackupException::EVENT_NOT_AFTER_START, $path.'.ends_at');
             }
         }
+    }
+
+    /**
+     * The second PostgreSQL keeps for an instant in a timestamptz(0) column,
+     * counted from its own epoch: rounded to the nearest second, a half away
+     * from 2000-01-01. Two bounds that differ only below that precision would
+     * be stored as equal.
+     */
+    private static function storedSecond(DateTimeImmutable $instant): int
+    {
+        $microseconds = ($instant->getTimestamp() - self::POSTGRES_EPOCH) * 1_000_000 + (int) $instant->format('u');
+
+        return $microseconds >= 0
+            ? intdiv($microseconds + 500_000, 1_000_000)
+            : -intdiv(-$microseconds + 500_000, 1_000_000);
     }
 
     /** @phpstan-assert array<string, mixed> $value */

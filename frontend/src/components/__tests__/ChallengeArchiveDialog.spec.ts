@@ -432,7 +432,7 @@ test('Story 7.9: a version changed while the dialog is open sends the version it
 
   expect(archiveSpy).toHaveBeenCalledTimes(1)
   expect(archiveSpy).toHaveBeenCalledWith(challengeId, expect.objectContaining({ base_version: baseVersion }))
-  expect(wrapper.get('#archive-dialog-error').text()).toContain('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('đã thay đổi ở nơi khác')
   expect(wrapper.emitted('success')).toBeUndefined()
   // The version the owner saw is gone: only a dialog opened again can archive.
   expect(wrapper.get('#archive-dialog-confirm').attributes('disabled')).toBeDefined()
@@ -449,6 +449,9 @@ test('Story 7.9: a retry after a lost answer sends the identical command and rep
 
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
+  // Story 7.16 AC-1: neither done nor failed, and no English text.
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('Chưa xác định được kết quả')
+  expect(wrapper.text()).not.toContain('Failed to fetch')
   await wrapper.setProps({ baseVersion: 4 })
   await wrapper.get('#archive-dialog-confirm').trigger('click')
   await flushPromises()
@@ -459,6 +462,91 @@ test('Story 7.9: a retry after a lost answer sends the identical command and rep
   expect(archiveSpy.mock.calls[1]).toEqual(archiveSpy.mock.calls[0])
   expect(archiveSpy.mock.calls[2]).toEqual(archiveSpy.mock.calls[0])
   expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+})
+
+const ARCHIVE_UNKNOWN = 'Chưa xác định được challenge đã được lưu trữ hay chưa.'
+
+async function confirmArchive(wrapper: VueWrapper): Promise<string> {
+  await wrapper.get('#archive-dialog-confirm').trigger('click')
+  await flushPromises()
+  const error = wrapper.find('#archive-dialog-error')
+  return error.exists() ? error.text() : ''
+}
+
+test.each([
+  ['a refused preflight', 'Không có mạng.', () => {
+    vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+    return () => {}
+  }],
+  ['a held write fence', 'Chưa rõ kết quả khôi phục.', () =>
+    useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')],
+])('Story 7.16: after a lost answer %s leaves the outcome unknown and the next retry sends the identical command', async (_label, reason, hold) => {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(archivedResult)
+  const wrapper = mountAttached()
+  await confirmArchive(wrapper)
+
+  const release = hold()
+  const held = await confirmArchive(wrapper)
+  expect(held).toBe(`${ARCHIVE_UNKNOWN} ${reason}`)
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+  release()
+
+  await confirmArchive(wrapper)
+  expect(archiveSpy).toHaveBeenCalledTimes(2)
+  expect(archiveSpy.mock.calls[1]).toEqual(archiveSpy.mock.calls[0])
+  expect(wrapper.emitted('success')).toEqual([[archivedResult]])
+})
+
+test('Story 7.16: after a lost answer an epoch change leaves the outcome unknown and sends nothing', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge').mockRejectedValue(new TypeError('Failed to fetch'))
+  const wrapper = mountAttached()
+  await confirmArchive(wrapper)
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+
+  expect(await confirmArchive(wrapper)).toBe(`${ARCHIVE_UNKNOWN} ${EPOCH_CHANGED_MESSAGE}`)
+  expect(archiveSpy).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['401', () => new challengesApi.ChallengeApiError('Unauthenticated.', 401), 'đăng nhập lại'],
+  ['419', () => new challengesApi.ChallengeApiError('CSRF token mismatch.', 419), 'Phiên bảo mật đã hết hạn'],
+  ['429', () => new challengesApi.ChallengeApiError('Too Many Attempts.', 429), 'Quá nhiều yêu cầu'],
+  ['stale_data_epoch', () => new challengesApi.ChallengeApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }), 'Hãy tải lại'],
+])('Story 7.16: a repeat refused with %s keeps the unknown outcome and the command', async (_label, error, reason) => {
+  vi.spyOn(useSyncStore(), 'recordMutationAck').mockResolvedValue(true)
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(error())
+    .mockResolvedValueOnce(archivedResult)
+  const wrapper = mountAttached()
+  await confirmArchive(wrapper)
+
+  const refused = await confirmArchive(wrapper)
+  expect(refused).toContain(ARCHIVE_UNKNOWN)
+  expect(refused).toContain(reason)
+  expect(wrapper.emitted('error')![1]![0]).toBe(refused)
+  expect((wrapper.vm as unknown as { hasUnknownOutcome: () => boolean }).hasUnknownOutcome()).toBe(true)
+
+  await confirmArchive(wrapper)
+  expect(archiveSpy).toHaveBeenCalledTimes(3)
+  expect(archiveSpy.mock.calls[1]).toEqual(archiveSpy.mock.calls[0])
+  expect(archiveSpy.mock.calls[2]).toEqual(archiveSpy.mock.calls[0])
+})
+
+test('Story 7.16: a repeat refused after the server looked for the command settles the earlier try', async () => {
+  const archiveSpy = vi.spyOn(challengesApi, 'archiveChallenge')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Not found', 404))
+    .mockRejectedValueOnce(new challengesApi.ChallengeApiError('Not found', 404))
+  const wrapper = mountAttached()
+  await confirmArchive(wrapper)
+
+  expect(await confirmArchive(wrapper)).not.toContain('Chưa xác định')
+  await confirmArchive(wrapper)
+  expect(archiveSpy.mock.calls[2]![1].command_id).not.toBe(archiveSpy.mock.calls[0]![1].command_id)
 })
 
 test('Story 7.9: a definitive refusal ends the command, so the next confirm is a new one', async () => {
@@ -515,7 +603,7 @@ test('shows error message and keeps dialog open when archive fails', async () =>
 
   expect(archiveSpy).toHaveBeenCalledTimes(1)
   expect(wrapper.find('[role="alert"]').exists()).toBe(true)
-  expect(wrapper.get('#archive-dialog-error').text()).toBe('Xung đột phiên bản dữ liệu.')
+  expect(wrapper.get('#archive-dialog-error').text()).toContain('đã thay đổi ở nơi khác')
   expect(wrapper.emitted('success')).toBeUndefined()
   expect(wrapper.emitted('close')).toBeUndefined()
 })

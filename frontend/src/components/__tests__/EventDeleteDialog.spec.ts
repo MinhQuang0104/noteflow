@@ -183,16 +183,98 @@ test('confirming sends one delete at the saved version and invalidates every eve
   wrapper.unmount()
 })
 
-test('a failed delete keeps the event and says so, without invalidating', async () => {
-  vi.spyOn(eventsApi, 'deleteEvent').mockRejectedValue(new Error('offline'))
+const UNKNOWN = 'Chưa xác định được sự kiện đã bị xóa hay chưa.'
+
+async function confirmDelete(wrapper: ReturnType<typeof mountDialog>): Promise<string> {
+  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
+  await flushPromises()
+  const error = wrapper.find('[data-testid="event-delete-error"]')
+  return error.exists() ? error.text() : ''
+}
+
+test('Story 7.16 AC-1: a refused delete keeps the event and gives the reason in Vietnamese, without invalidating', async () => {
+  vi.spyOn(eventsApi, 'deleteEvent').mockRejectedValue(new eventsApi.EventApiError('Too Many Attempts.', 429))
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
   const wrapper = mountDialog()
 
-  await wrapper.get('[data-testid="event-delete-confirm"]').trigger('click')
-  await flushPromises()
+  const text = await confirmDelete(wrapper)
 
-  expect(wrapper.get('[data-testid="event-delete-error"]').text()).toContain('được giữ nguyên')
+  expect(text).toContain('Sự kiện chưa bị xóa và được giữ nguyên.')
+  expect(text).toContain('Quá nhiều yêu cầu')
+  expect(text).not.toContain('Too Many')
   expect(wrapper.emitted('deleted')).toBeUndefined()
   expect(invalidate).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test.each([
+  ['a lost answer', () => new TypeError('Failed to fetch')],
+  ['a server error', () => new eventsApi.EventApiError('Server Error', 500)],
+  ['an unreadable acknowledgement', () => new eventsApi.EventApiError('Contract', 200)],
+])('Story 7.16 AC-2: %s is shown as unknown, the events are loaded again and the retry sends the identical command', async (_label, error) => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(error())
+    .mockResolvedValueOnce({ deleted_event_id: savedEvent.id, account_revision: 5, data_epoch: 2 })
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const wrapper = mountDialog()
+
+  const text = await confirmDelete(wrapper)
+  expect(text).toContain(UNKNOWN)
+  expect(text).not.toContain('được giữ nguyên')
+  expect(wrapper.emitted('deleted')).toBeUndefined()
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['events'] })
+
+  // A refreshed event never changes the command that waits for its answer.
+  await wrapper.setProps({ event: { ...savedEvent, row_version: 9 } })
+  await confirmDelete(wrapper)
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+  expect(wrapper.emitted('deleted')).toEqual([[savedEvent.id]])
+  wrapper.unmount()
+})
+
+test('Story 7.16 AC-2: a repeat refused with stale_data_epoch leaves the outcome unknown and nothing goes into the new epoch', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('Epoch', 409, { code: 'stale_data_epoch', message: 'Epoch' }))
+  const wrapper = mountDialog()
+  await confirmDelete(wrapper)
+
+  const refused = await confirmDelete(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Hãy tải lại')
+  expect(refused).not.toContain('chưa bị xóa')
+  expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0])
+
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 3 }
+  const held = await confirmDelete(wrapper)
+  expect(held).toContain(UNKNOWN)
+  expect(held).toContain(EPOCH_CHANGED_MESSAGE)
+  expect(remove).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+test('Story 7.16 AC-2: a refusal of the repeat says nothing about the first try, so the outcome stays unknown', async () => {
+  const remove = vi.spyOn(eventsApi, 'deleteEvent')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new eventsApi.EventApiError('CSRF token mismatch.', 419))
+    .mockResolvedValueOnce({ deleted_event_id: savedEvent.id, account_revision: 5, data_epoch: 2 })
+  const wrapper = mountDialog()
+  await confirmDelete(wrapper)
+
+  const refused = await confirmDelete(wrapper)
+  expect(refused).toContain(UNKNOWN)
+  expect(refused).toContain('Phiên bảo mật đã hết hạn')
+  expect(refused).not.toContain('được giữ nguyên')
+
+  vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  const held = await confirmDelete(wrapper)
+  expect(held).toContain(UNKNOWN)
+  expect(held).toContain('Không có mạng.')
+
+  await confirmDelete(wrapper)
+  expect(remove).toHaveBeenCalledTimes(3)
+  expect(remove.mock.calls[2]).toEqual(remove.mock.calls[0])
+  expect(wrapper.emitted('deleted')).toHaveLength(1)
   wrapper.unmount()
 })

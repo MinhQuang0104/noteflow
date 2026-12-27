@@ -381,6 +381,22 @@ test('a body that is not JSON and invalid query parameters are refused with no o
         ->and(DB::table('account_states')->where('owner_id', $owner->id)->value('write_state'))->toBe('open');
 });
 
+test('Story 7.15 AC-1: an encoded newline after a value and a name that is not valid UTF-8 never give 500', function () {
+    $owner = biaOwner();
+    $this->actingAs($owner);
+    $bytes = biaFile();
+
+    $this->getJson('/api/v1/backup/imports/'.BIA_OPERATION.'%0A')
+        ->assertNotFound()->assertJsonPath('code', 'import_operation_not_found');
+    $response = biaImport($bytes, ["a\xFF" => '1'])->assertStatus(422);
+    expect($response->json('errors'))->toBe(['a?' => ['The a? parameter is not allowed.']])
+        ->and(DB::table('backup_import_operations')->count())->toBe(0);
+
+    // The framework trims query values, so this is the operation without the newline.
+    biaImport($bytes, ['operation_id' => BIA_OPERATION."\n"])->assertOk()->assertJsonPath('operation_id', BIA_OPERATION);
+    expect(DB::table('backup_import_operations')->pluck('id')->all())->toBe([BIA_OPERATION]);
+});
+
 test('a failed replacement returns failed and leaves the previous data', function () {
     $owner = biaOwner();
     $this->actingAs($owner);

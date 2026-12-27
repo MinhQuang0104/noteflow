@@ -15,8 +15,10 @@ const props = withDefaults(
     clientRevision: number
     busy?: boolean
     error?: string | null
+    /** The choice already sent whose outcome is unknown: only this one can be confirmed, which sends it again. */
+    lockedChoice?: NoteConflictChoice | null
   }>(),
-  { busy: false, error: null },
+  { busy: false, error: null, lockedChoice: null },
 )
 
 const emit = defineEmits<{
@@ -149,6 +151,9 @@ watch(() => [props.savedContentVersion, props.clientRevision], () => {
   recoverDisabledFocus()
   selectedChoice.value = null
 })
+watch(() => props.lockedChoice, (locked) => {
+  if (locked) selectedChoice.value = locked
+}, { immediate: true })
 
 onMounted(open)
 
@@ -238,6 +243,9 @@ onBeforeUnmount(() => {
 
       <fieldset :disabled="busy" class="space-y-3">
         <legend class="font-medium">Chọn bản ghi chú sẽ giữ lại</legend>
+        <p v-if="lockedChoice" id="note-conflict-locked" data-testid="note-conflict-locked" class="text-sm text-amber-900">
+          Lựa chọn trước đã được gửi nhưng chưa rõ kết quả, nên chưa thể đổi sang bản kia.
+        </p>
         <label
           for="note-conflict-choice-local"
           class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 p-3 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50"
@@ -248,6 +256,8 @@ onBeforeUnmount(() => {
             type="radio"
             name="note-conflict-choice"
             value="local"
+            :disabled="lockedChoice === 'saved'"
+            :aria-describedby="lockedChoice === 'saved' ? 'note-conflict-locked' : undefined"
             data-testid="note-conflict-choice-local"
             class="mt-1 accent-indigo-700"
           >
@@ -266,6 +276,8 @@ onBeforeUnmount(() => {
             type="radio"
             name="note-conflict-choice"
             value="saved"
+            :disabled="lockedChoice === 'local'"
+            :aria-describedby="lockedChoice === 'local' ? 'note-conflict-locked' : undefined"
             data-testid="note-conflict-choice-saved"
             class="mt-1 accent-indigo-700"
           >

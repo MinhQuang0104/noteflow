@@ -1,7 +1,7 @@
 ---
 story_id: "7.15"
 title: Từ chối đúng dữ liệu đầu vào sai
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.15: Từ chối đúng dữ liệu đầu vào sai
@@ -70,3 +70,98 @@ As a chủ tài khoản, I want server từ chối dữ liệu sai bằng lý do
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-15--phptypescript-api-contract-ownership-adopted
 - ux: docs/ux/ux-spec.md#84-challenge-biểu-mẫu-và-hành-động-có-hậu-quả
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-15/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-15/A-verification.json (sha256:8f227e3e8de1a816bc5e1df0ed6c38a3d1a187a9228f691e438cdf8e12d22739)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** yêu cầu có ngày năm 0000, mã challenge viết hoa, tên tham số không phải UTF-8 hoặc mã có ký tự xuống dòng **When** server nhận yêu cầu **Then** server trả lỗi 4xx đúng contract, hoặc xử lý đúng mã viết hoa, và không trả lỗi 500.
+- Evidenced behavior: **Given** người dùng nhập sự kiện có năm trước 1900 **When** người dùng lưu **Then** sự kiện bị từ chối và lỗi hiện ở ô ngày giờ tương ứng.
+- Evidenced behavior: **Given** người dùng nhập mô tả challenge dài hơn 5.000 ký tự **When** người dùng lưu **Then** yêu cầu bị từ chối và lỗi hiện ở ô mô tả.
+- Evidenced behavior: **Given** bản sao lưu có múi giờ tài khoản không hỗ trợ, sự kiện có hai mốc trùng nhau khi làm tròn đến giây, hoặc ghi nhận sau ngày xuất **When** người dùng kiểm tra tệp **Then** tệp bị từ chối trước khi xác nhận với lý do rõ.
+- Evidenced behavior: **Given** một câu lệnh cơ sở dữ liệu thất bại khi lưu nội dung **When** server ghi log **Then** log có mã lỗi và đường dẫn, không có tiêu đề, nội dung ghi chú, nhật ký hay sự kiện.
+- Evidenced behavior: **Given** dữ liệu được khôi phục trong lúc danh sách challenge đang được đọc **When** server trả lời **Then** danh sách là một trạng thái nhất quán, không lỗi 500.
+
+### File List
+
+- backend/app/Http/Controllers/BackupImportController.php
+- backend/app/Http/Controllers/ChallengeCompletionController.php
+- backend/app/Http/Controllers/ChallengeCompletionRangeController.php
+- backend/app/Http/Controllers/ChallengeController.php
+- backend/app/Http/Controllers/ChallengeJournalController.php
+- backend/app/Http/Controllers/ChallengeProgressController.php
+- backend/app/Http/Controllers/ChallengeTargetController.php
+- backend/app/Http/Controllers/ChallengeWeekDaysController.php
+- backend/app/Http/Controllers/Controller.php
+- backend/app/Http/Controllers/EventController.php
+- backend/app/Http/Controllers/NoteController.php
+- backend/app/Http/Controllers/NotebookController.php
+- backend/app/Modules/Backup/Application/ReconcileImportOperation.php
+- backend/app/Modules/Backup/Application/StartRestoreUseCase.php
+- backend/app/Modules/Backup/Domain/BackupValidator.php
+- backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php
+- backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php
+- backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php
+- backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php
+- backend/app/Modules/Events/Domain/EventInterval.php
+- backend/bootstrap/app.php
+- backend/tests/Contract/ChallengeContractTest.php
+- backend/tests/Contract/EventContractTest.php
+- backend/tests/Contract/NoteContractTest.php
+- backend/tests/Contract/NotebookContractTest.php
+- backend/tests/Contract/OpenApiResponseValidator.php
+- backend/tests/Feature/BackupImportApiTest.php
+- backend/tests/Feature/BackupRestoreConcurrencyTest.php
+- backend/tests/Feature/BackupRestoreFailureTest.php
+- backend/tests/Feature/BackupRoundTripTest.php
+- backend/tests/Feature/ChallengeApiTest.php
+- backend/tests/Feature/ChallengeCompletionApiTest.php
+- backend/tests/Feature/ChallengeJournalApiTest.php
+- backend/tests/Feature/CompletionRangeApiTest.php
+- backend/tests/Feature/EventApiTest.php
+- backend/tests/Feature/NoteApiTest.php
+- backend/tests/Feature/NotebookApiTest.php
+- backend/tests/Feature/QueryErrorLogTest.php
+- backend/tests/Unit/BackupValidatorTest.php
+- backend/tests/Unit/ChallengeDayWindowTest.php
+- backend/tests/Unit/EventIntervalTest.php
+- contracts/openapi.yaml
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- tests/e2e/challenges.spec.ts
+- tests/e2e/events.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

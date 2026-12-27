@@ -223,6 +223,30 @@ function brtDerivedResults(int $ownerId): array
     return brtWithoutVersions($results);
 }
 
+test('Story 7.15 AC-4: data stored before the new limits can still be exported and restored', function () {
+    $owner = brtOwner();
+    brtSeedDataset($owner);
+    $longDescription = str_repeat('ữ', 5001);
+    DB::table('events')->insert([
+        'id' => '6a000000-0000-4000-8000-000000000033', 'owner_id' => $owner->id, 'name' => 'Trước 1900', 'description' => null,
+        'starts_at' => '1850-06-01 03:00:00+00', 'ends_at' => '1850-06-01 04:00:00+00', 'row_version' => 1,
+        'created_at' => '2026-12-21 00:00:00+00', 'updated_at' => '2026-12-21 00:00:00+00',
+    ]);
+    DB::table('challenges')->where('id', BRT_ACTIVE)->update(['description' => $longDescription]);
+    DB::table('challenge_daily_records')->where('challenge_id', BRT_ACTIVE)->where('local_date', '2026-12-03')->update(['journal' => '   ']);
+
+    $exported = app(ExportBackupQuery::class)->execute($owner->id)['snapshot'];
+    $bytes = json_encode($exported, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $started = app(StartRestoreUseCase::class)->execute($owner->id, '6d000000-0000-4000-8000-000000000002', 2, hash('sha256', $bytes), $bytes);
+    $operation = app(ReplaceDatasetUseCase::class)->execute($owner->id, '6d000000-0000-4000-8000-000000000002', $started['snapshot']);
+
+    expect($operation->status)->toBe(ImportOperation::STATUS_SUCCEEDED)
+        ->and(app(ExportBackupQuery::class)->execute($owner->id)['snapshot']['data'])->toBe($exported['data'])
+        ->and(DB::table('challenges')->where('id', BRT_ACTIVE)->value('description'))->toBe($longDescription)
+        ->and(DB::table('challenge_daily_records')->where('challenge_id', BRT_ACTIVE)->where('local_date', '2026-12-03')->value('journal'))->toBe('   ')
+        ->and(DB::table('events')->where('name', 'Trước 1900')->count())->toBe(1);
+});
+
 test('a restored export exports again to the same data and digest and gives the same derived results', function () {
     $owner = brtOwner();
     brtSeedDataset($owner);

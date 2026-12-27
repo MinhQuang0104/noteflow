@@ -2,6 +2,7 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import { apiErrorMessage, fieldErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
 import {
   createEvent,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -11,6 +12,8 @@ import {
   isEventVersionConflict,
   updateEvent,
   type CalendarEvent,
+  type CreateEventRequest,
+  type UpdateEventRequest,
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
@@ -35,7 +38,16 @@ const auth = useAuthStore()
 const sync = useSyncStore()
 const queryClient = useQueryClient()
 
-const isEdit = computed(() => Boolean(props.event))
+/** One save as it was sent; it is never changed afterwards. */
+type SaveCommand =
+  | { readonly kind: 'create'; readonly payload: Readonly<CreateEventRequest> }
+  | { readonly kind: 'update'; readonly id: string; readonly payload: Readonly<UpdateEventRequest> }
+
+type EventValues = Pick<CreateEventRequest, 'name' | 'start_local' | 'end_local'> & { description: string | null }
+
+/** The event a save updates: the edited one, or the one this form already created; null while it is still to be created. */
+const targetId = ref<string | null>(props.event?.id ?? null)
+const isEdit = computed(() => targetId.value !== null)
 
 function datePart(local: string): string {
   return local.slice(0, 10)
@@ -60,7 +72,8 @@ const submitted = ref(false)
 const serverErrors = ref<Partial<Record<FieldKey, string>>>({})
 const generalError = ref<string | null>(null)
 const conflict = ref<CalendarEvent | null>(null)
-let commandId: string | null = null
+/** A save whose outcome is unknown; the next save sends exactly this one again before anything new. */
+let unknownSave: SaveCommand | null = null
 /** The form belongs to the data it was opened on: after a restore it is never sent. */
 const openedEpoch = account.context?.data_epoch
 
@@ -81,15 +94,22 @@ function codePointLength(value: string): number {
 const startLocal = computed(() => (startDate.value && startTime.value ? `${startDate.value}T${startTime.value}` : ''))
 const endLocal = computed(() => (endDate.value && endTime.value ? `${endDate.value}T${endTime.value}` : ''))
 
+/** The server refuses a start or end in an earlier year. ISO dates compare in calendar order. */
+const MIN_DATE = '1900-01-01'
+
 /** Checks that need no server: shown beside their field, an end not after the start live. */
 const clientErrors = computed<Partial<Record<FieldKey, string>>>(() => {
   const errors: Partial<Record<FieldKey, string>> = {}
   const trimmed = name.value.trim()
   if (submitted.value && trimmed === '') errors.name = 'Nhập tên sự kiện.'
   else if (codePointLength(trimmed) > EVENT_NAME_MAX_LENGTH) errors.name = `Tên sự kiện tối đa ${EVENT_NAME_MAX_LENGTH} ký tự.`
+  // The early-year checks wait for a submit: a year being typed passes through small values.
   if (submitted.value && !startLocal.value) errors.start = 'Nhập ngày và giờ bắt đầu.'
+  else if (submitted.value && startDate.value < MIN_DATE) errors.start = 'Thời gian bắt đầu phải từ năm 1900 trở đi.'
   if (!endLocal.value) {
     if (submitted.value) errors.end = 'Nhập ngày và giờ kết thúc.'
+  } else if (submitted.value && endDate.value < MIN_DATE) {
+    errors.end = 'Thời gian kết thúc phải từ năm 1900 trở đi.'
   } else if (startLocal.value && endLocal.value <= startLocal.value) {
     errors.end = 'Thời gian kết thúc phải sau thời gian bắt đầu.'
   }
@@ -109,12 +129,6 @@ function clearServerError(field: FieldKey): void {
     delete rest[field]
     serverErrors.value = rest
   }
-}
-
-function touch(field: FieldKey): void {
-  clearServerError(field)
-  // An edit changes what the server would see, so the earlier attempt's command is not replayed.
-  commandId = null
 }
 
 function focusFirstInvalid(): void {
@@ -140,16 +154,64 @@ function applyServerValidation(errors: Record<string, string[]>): void {
     end_local: 'end',
     description: 'description',
   }
-  const unplaced: string[] = []
+  const fallbacks: Record<FieldKey, string> = {
+    name: 'Tên sự kiện không hợp lệ.',
+    start: 'Thời gian bắt đầu không hợp lệ.',
+    end: 'Thời gian kết thúc không hợp lệ.',
+    description: 'Mô tả không hợp lệ.',
+  }
+  const unplaced = new Set<string>()
   for (const [field, messages] of Object.entries(errors)) {
     const key = map[field]
-    const message = messages[0]
-    if (!message) continue
-    if (key) next[key] = message
-    else unplaced.push(message)
+    if (messages.length === 0) continue
+    if (key) next[key] = fieldErrorMessage(messages, fallbacks[key])
+    else unplaced.add(fieldErrorMessage(messages, 'Dữ liệu sự kiện không hợp lệ.'))
   }
   serverErrors.value = next
-  generalError.value = unplaced.length > 0 ? unplaced.join(' ') : null
+  generalError.value = unplaced.size > 0 ? [...unplaced].join(' ') : null
+}
+
+const EDITS_NOT_SAVED = 'Lần lưu trước đã được ghi nhận, nhưng phần sửa sau đó chưa được lưu.'
+
+/** Why the form is not saved now; an earlier try without an answer may have been saved all the same. */
+function notSaved(reason: string): string {
+  return unknownSave
+    ? unknownEarlierTry('Chưa xác định được sự kiện đã được lưu hay chưa.', reason)
+    : `Chưa lưu được sự kiện. ${reason}`
+}
+
+function newCommand(values: EventValues, dataEpoch: number): SaveCommand {
+  const common = { command_id: generateCommandId(), data_epoch: dataEpoch, ...values }
+  return targetId.value === null
+    ? Object.freeze({ kind: 'create' as const, payload: Object.freeze(common) })
+    : Object.freeze({ kind: 'update' as const, id: targetId.value, payload: Object.freeze({ ...common, base_version: baseVersion.value }) })
+}
+
+/** Sends one command; an acknowledged event is what the next save of this form updates. */
+async function send(command: SaveCommand): Promise<CalendarEvent> {
+  try {
+    const result = command.kind === 'create'
+      ? await createEvent(command.payload)
+      : await updateEvent(command.id, command.payload)
+    unknownSave = null
+    targetId.value = result.event.id
+    baseVersion.value = result.event.row_version
+    await queryClient.invalidateQueries({ queryKey: ['events'] })
+    if (auth.status === 'authenticated') {
+      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    }
+    return result.event
+  } catch (err: unknown) {
+    if (isUnknownOutcome(err)) unknownSave = command
+    else if (settlesEarlierTry(err)) unknownSave = null
+    throw err
+  }
+}
+
+function hasValues(command: SaveCommand, values: EventValues): boolean {
+  const { payload } = command
+  return payload.name === values.name && payload.start_local === values.start_local &&
+    payload.end_local === values.end_local && (payload.description ?? null) === values.description
 }
 
 async function submit(): Promise<void> {
@@ -168,69 +230,72 @@ async function submit(): Promise<void> {
   // new data epoch still loading) holds the save: nothing is sent, the input stays.
   if (sync.writeFenceHeld) {
     busy.value = false
-    generalError.value = `Chưa lưu được sự kiện. ${sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`
+    generalError.value = notSaved(sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
     return
   }
   const writeCheck = await sync.reconcileBeforeWrite()
   if (!writeCheck.allowed) {
     busy.value = false
-    generalError.value = `Chưa lưu được sự kiện. ${writeCheck.reason ?? WRITE_FENCE_MESSAGE}`
+    generalError.value = notSaved(writeCheck.reason ?? WRITE_FENCE_MESSAGE)
     return
   }
   if (account.context?.data_epoch !== openedEpoch) {
     busy.value = false
-    generalError.value = `Chưa lưu được sự kiện. ${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`
+    generalError.value = notSaved(`${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`)
     return
   }
-  commandId ??= generateCommandId()
-  const common = {
-    command_id: commandId,
-    data_epoch: account.context?.data_epoch ?? 1,
+  const dataEpoch = account.context?.data_epoch ?? 1
+  const authGeneration = auth.generation
+  const values: EventValues = {
     name: name.value.trim(),
     start_local: startLocal.value,
     end_local: endLocal.value,
+    description: description.value.trim() === '' ? null : description.value,
   }
-  const text = description.value.trim() === '' ? null : description.value
 
+  let earlierSaved = false
   try {
-    const result = props.event
-      ? await updateEvent(props.event.id, { ...common, base_version: baseVersion.value, description: text })
-      : await createEvent({ ...common, description: text })
-    commandId = null
-    await queryClient.invalidateQueries({ queryKey: ['events'] })
-    if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
+    let saved: CalendarEvent | null = null
+    if (unknownSave) {
+      // First the unchanged command without an answer; what was edited since then follows as an update of its event.
+      const repeated = unknownSave
+      const event = await send(repeated)
+      if (hasValues(repeated, values)) {
+        saved = event
+      } else if (auth.generation !== authGeneration || account.context?.data_epoch !== openedEpoch) {
+        busy.value = false
+        generalError.value = `${EDITS_NOT_SAVED} ${EPOCH_CHANGED_MESSAGE} ${EPOCH_FORM_HINT}`
+        return
+      }
+      earlierSaved = true
     }
+    saved ??= await send(newCommand(values, dataEpoch))
     busy.value = false
-    emit('saved', result.event)
+    emit('saved', saved)
   } catch (err: unknown) {
     busy.value = false
+    if (isUnknownOutcome(err)) {
+      generalError.value = notSaved('Dữ liệu bạn nhập vẫn được giữ. Hãy kiểm tra kết nối rồi lưu lại; lần lưu lại không tạo thêm sự kiện.')
+      await queryClient.invalidateQueries({ queryKey: ['events'] })
+      return
+    }
     if (isEventVersionConflict(err) && err.problem) {
       // The event changed elsewhere: keep every entered value, show what is saved and base the next save on it.
-      commandId = null
       conflict.value = err.problem.current_snapshot
       baseVersion.value = err.problem.current_version
       return
     }
     if (err instanceof EventApiError && err.status === 422 && err.validation) {
-      commandId = null
       applyServerValidation(err.validation.errors)
       await nextTick()
       focusFirstInvalid()
       return
     }
     if (err instanceof EventApiError && err.status === 404) {
-      commandId = null
       generalError.value = 'Sự kiện không còn tồn tại. Hãy hủy và tải lại lịch.'
       return
     }
-    if (err instanceof EventApiError) {
-      // A state problem (stale epoch, write fence, reused key) was not applied; keep the input.
-      if (err.problem) commandId = null
-      generalError.value = `Chưa lưu được sự kiện. ${err.message}`
-      return
-    }
-    generalError.value = 'Chưa lưu được sự kiện vì lỗi kết nối. Dữ liệu bạn nhập vẫn được giữ; hãy thử lại.'
+    generalError.value = earlierSaved ? `${EDITS_NOT_SAVED} ${apiErrorMessage(err)}` : notSaved(apiErrorMessage(err))
   }
 }
 
@@ -340,7 +405,7 @@ function borderFor(field: FieldKey): string {
           :aria-invalid="errorFor('name') ? 'true' : 'false'"
           :aria-describedby="errorFor('name') ? 'event-form-name-error' : undefined"
           :class="[inputClass, borderFor('name')]"
-          @input="touch('name')"
+          @input="clearServerError('name')"
         >
         <p v-if="errorFor('name')" id="event-form-name-error" data-testid="event-form-name-error" class="mt-1 text-xs text-rose-700">
           {{ errorFor('name') }}
@@ -355,11 +420,12 @@ function borderFor(field: FieldKey): string {
             id="event-form-start-date"
             v-model="startDate"
             type="date"
+            :min="MIN_DATE"
             data-testid="event-form-start-date"
             :aria-invalid="errorFor('start') ? 'true' : 'false'"
             :aria-describedby="errorFor('start') ? 'event-form-start-error' : undefined"
             :class="[inputClass, borderFor('start')]"
-            @input="touch('start')"
+            @input="clearServerError('start')"
           >
         </div>
         <div>
@@ -372,7 +438,7 @@ function borderFor(field: FieldKey): string {
             :aria-invalid="errorFor('start') ? 'true' : 'false'"
             :aria-describedby="errorFor('start') ? 'event-form-start-error' : undefined"
             :class="[inputClass, borderFor('start')]"
-            @input="touch('start')"
+            @input="clearServerError('start')"
           >
         </div>
         <p v-if="errorFor('start')" id="event-form-start-error" data-testid="event-form-start-error" class="col-span-2 text-xs text-rose-700">
@@ -388,11 +454,12 @@ function borderFor(field: FieldKey): string {
             id="event-form-end-date"
             v-model="endDate"
             type="date"
+            :min="MIN_DATE"
             data-testid="event-form-end-date"
             :aria-invalid="errorFor('end') ? 'true' : 'false'"
             :aria-describedby="errorFor('end') ? 'event-form-end-error' : undefined"
             :class="[inputClass, borderFor('end')]"
-            @input="touch('end')"
+            @input="clearServerError('end')"
           >
         </div>
         <div>
@@ -405,7 +472,7 @@ function borderFor(field: FieldKey): string {
             :aria-invalid="errorFor('end') ? 'true' : 'false'"
             :aria-describedby="errorFor('end') ? 'event-form-end-error' : undefined"
             :class="[inputClass, borderFor('end')]"
-            @input="touch('end')"
+            @input="clearServerError('end')"
           >
         </div>
         <p v-if="errorFor('end')" id="event-form-end-error" data-testid="event-form-end-error" class="col-span-2 text-xs text-rose-700">
@@ -423,7 +490,7 @@ function borderFor(field: FieldKey): string {
           :aria-invalid="errorFor('description') ? 'true' : 'false'"
           :aria-describedby="errorFor('description') ? 'event-form-description-error' : undefined"
           :class="[inputClass, borderFor('description')]"
-          @input="touch('description')"
+          @input="clearServerError('description')"
         />
         <p v-if="errorFor('description')" id="event-form-description-error" data-testid="event-form-description-error" class="mt-1 text-xs text-rose-700">
           {{ errorFor('description') }}

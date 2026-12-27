@@ -1,7 +1,7 @@
 ---
 story_id: "7.14"
 title: Tìm thấy từ đứng cạnh dấu câu
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.14: Tìm thấy từ đứng cạnh dấu câu
@@ -60,3 +60,51 @@ As a chủ tài khoản, I want tìm được từ dính với dấu gạch ché
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-10--database-native-saved-note-search-proposed
 - ux: docs/ux/ux-spec.md#83-tìm-kiếm
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-14/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json (sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json (sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json (sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json (sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-14/A-verification.json (sha256:c7bdc65ba4ccf235b75675373d110a37e923ba3bae5d1a8ae4261963407fb127)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** ghi chú có “Hiệp ước Anh/Pháp”, “Đã xong.Tiếp theo” hoặc “họp 24/12” **When** người dùng tìm “pháp”, “tiếp” hoặc “24” **Then** ghi chú đó có trong kết quả.
+- Evidenced behavior: **Given** ghi chú có email hoặc địa chỉ web **When** người dùng tìm một phần của nó hoặc toàn bộ **Then** ghi chú đó có trong kết quả.
+- Evidenced behavior: **Given** những lượt tìm đang đúng, gồm chữ hoa, dấu tiếng Việt và nhiều từ **When** người dùng tìm lại **Then** kết quả và thứ tự ưu tiên tiêu đề vẫn như trước, và một phần của từ vẫn không khớp.
+- Evidenced behavior: **Given** từ khóa chỉ gồm dấu câu **When** người dùng tìm **Then** client nhận danh sách trống, không phải lỗi.
+- Evidenced behavior: **Given** dữ liệu có 5.000 ghi chú **When** người dùng tìm **Then** kết quả vẫn dùng index và nằm trong giới hạn thời gian đang được test.
+
+### File List
+
+- backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php
+- backend/database/migrations/2026_12_25_010000_add_search_normalizer_v2.php
+- backend/tests/Feature/NoteSearchApiTest.php
+- backend/tests/Feature/NoteSearchTest.php
+- tests/e2e/note-search.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

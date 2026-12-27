@@ -14,15 +14,18 @@ use DateTimeZone;
  * or device timezone. A local time that does not exist in that timezone (a
  * spring-forward gap) is rejected; an ambiguous one (an autumn overlap) takes
  * the earlier instant. The end must be strictly after the start; an interval
- * may cross midnight.
+ * may cross midnight. New input starts at year 1900 (MIN_YEAR).
  */
 final readonly class EventInterval
 {
     public const LOCAL_FORMAT = 'Y-m-d\TH:i';
 
-    private const LOCAL_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/';
+    /** The first year an event or a range may use; stored events before it stay readable. */
+    public const MIN_YEAR = 1900;
 
-    private const DATE_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})$/';
+    private const LOCAL_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/D';
+
+    private const DATE_PATTERN = '/^(\d{4})-(\d{2})-(\d{2})$/D';
 
     private function __construct(
         public DateTimeImmutable $startsAt,
@@ -130,6 +133,12 @@ final readonly class EventInterval
         return $year >= 1 && checkdate($month, $day, $year);
     }
 
+    /** True when a valid YYYY-MM-DD date or YYYY-MM-DDTHH:MM date-time is before MIN_YEAR. */
+    public static function isBeforeMinYear(string $local): bool
+    {
+        return (int) substr($local, 0, 4) < self::MIN_YEAR;
+    }
+
     /**
      * The first instant of an account-local day. When midnight itself does not
      * exist (a gap at midnight) the day starts at the first local time after it.
@@ -171,6 +180,10 @@ final readonly class EventInterval
         $instant = self::instantOf($local, $zone, $problem);
         if ($problem === 'malformed') {
             $errors[$field] = ["Thời gian {$label} không hợp lệ."];
+        } elseif (self::isBeforeMinYear($local)) {
+            $errors[$field] = ["Thời gian {$label} phải từ năm ".self::MIN_YEAR.' trở đi.'];
+
+            return null;
         } elseif ($problem === 'nonexistent') {
             $errors[$field] = ["Giờ {$label} không tồn tại ở múi giờ {$zone->getName()} do chuyển giờ."];
         }

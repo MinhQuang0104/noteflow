@@ -13,13 +13,20 @@ import {
   type CompletionSnapshot,
   type WeekEvaluation,
 } from '../api/challenges'
+import {
+  apiErrorMessage,
+  CHALLENGE_ERROR_TEXTS,
+  isUnknownOutcome,
+  settlesEarlierTry,
+  unknownEarlierTry,
+} from '../api/errorMessage'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
 import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
-import { EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
 
 const props = defineProps<{
   challengeId: string
@@ -59,7 +66,11 @@ interface DayActionState {
   message?: string
   /** A read showed the intended state while the change was still being saved. */
   seenSaved?: boolean
+  /** A sent try of this command has no known outcome: the server may have applied it. */
+  outcomeUnknown?: boolean
 }
+
+const DAY_UNKNOWN_MESSAGE = 'Chưa xác định được ngày này đã được ghi hay chưa.'
 
 const weekStart = ref(props.initialWeekStart)
 const selectedDate = ref<string | null>(props.accountDate)
@@ -228,7 +239,7 @@ const mutationBlockedReason = computed<string | null>(() => {
     return 'Chưa thể ghi nhận: ngữ cảnh tài khoản chưa sẵn sàng.'
   }
   if (account.context.write_state !== 'open') {
-    return `Chưa thể ghi nhận: tài khoản đang tạm khóa ghi (${account.context.write_state}).`
+    return 'Chưa thể ghi nhận: tài khoản đang tạm khóa ghi.'
   }
   // An unknown restore outcome or an epoch reset still loading holds the write as well.
   if (sync.writeFenceHeld) {
@@ -296,9 +307,18 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
   const current = actionStates.value[key]
   if (current?.status === 'saving') return
 
+  /** The same change was sent before without a known outcome; a refusal that sends nothing keeps that command. */
+  const unknownTry = current?.status === 'failed' && current.outcomeUnknown && current.isDone === isDone ? current : null
+  const keepUnknown = (state: DayActionState, reason: string) =>
+    setFailed(challengeId, date, start, { ...state, message: unknownEarlierTry(DAY_UNKNOWN_MESSAGE, reason) })
+
   const context = account.context
   if (mutationBlockedReason.value || !context) {
     const message = mutationBlockedReason.value ?? 'Chưa thể ghi nhận.'
+    if (unknownTry) {
+      keepUnknown(unknownTry, message)
+      return
+    }
     // Nothing was sent. A refused retry stays the same command; any other change never takes over an earlier ID.
     setFailed(challengeId, date, start, retry?.status === 'failed'
       ? { ...retry, message }
@@ -337,6 +357,12 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     return
   }
   if (!writeCheck.allowed || account.context?.data_epoch !== context.data_epoch) {
+    if (unknownTry) {
+      keepUnknown(unknownTry, writeCheck.allowed
+        ? EPOCH_CHANGED_MESSAGE
+        : writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
+      return
+    }
     setFailed(challengeId, date, start, {
       ...command,
       message: `Chưa thể ghi nhận. ${writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
@@ -407,8 +433,15 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     }
     const message = error instanceof ChallengeApiError && error.status === 422
       ? 'Ngày này không thể ghi Done. Đang tải lại trạng thái mới nhất.'
-      : error instanceof Error && error.message ? error.message : 'Lưu thất bại.'
-    setFailed(challengeId, date, start, { ...command, message })
+      : apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+    const unknown = isUnknownOutcome(error)
+    // A refused repeat that does not settle the earlier try leaves it unknown.
+    const staysUnknown = !unknown && unknownTry?.commandId === commandId && !settlesEarlierTry(error)
+    setFailed(challengeId, date, start, {
+      ...command,
+      message: staysUnknown ? unknownEarlierTry(DAY_UNKNOWN_MESSAGE, message) : message,
+      outcomeUnknown: unknown || staysUnknown,
+    })
     if (error instanceof ChallengeApiError && error.status === 422) {
       void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
     }
@@ -647,22 +680,23 @@ async function retryLoad(): Promise<void> {
         Chưa có ngày hoàn thành.
       </p>
 
-      <ol class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Các ngày trong tuần">
+      <ol class="-mx-3 mt-4 grid grid-cols-7 gap-0.5 sm:mx-0 sm:gap-1.5" aria-label="Các ngày trong tuần">
         <li v-for="(day, index) in days" :key="day.local_date">
           <button
             type="button"
             :data-testid="`history-day-${day.local_date}`"
             :aria-label="dayLabel(day, index)"
             :aria-pressed="selectedDate === day.local_date ? 'true' : 'false'"
-            class="flex w-full flex-col items-center rounded-lg border px-1 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            class="flex w-full flex-col items-center rounded-lg border px-0 py-2 text-center text-xs sm:px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             :class="[
               selectedDate === day.local_date ? 'ring-2 ring-indigo-500' : '',
-              day.is_done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700',
-              day.editable ? '' : 'bg-slate-50 text-slate-400',
+              day.is_done
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : day.editable ? 'border-slate-200 bg-white text-slate-700' : 'border-slate-200 bg-slate-50 text-slate-600',
             ]"
             @click="selectDay(day)"
           >
-            <span class="font-semibold">{{ weekdayLabel(index).replace('Thứ ', 'T').replace('Chủ Nhật', 'CN') }}</span>
+            <span class="font-semibold">{{ index < 6 ? `T${index + 2}` : 'CN' }}</span>
             <span>{{ day.local_date.slice(8) }}</span>
             <span aria-hidden="true" class="mt-0.5 h-4">
               {{ day.is_done ? '✓' : day.editable ? '' : '–' }}{{ day.has_journal ? '✎' : '' }}
@@ -693,7 +727,7 @@ async function retryLoad(): Promise<void> {
               ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 focus-visible:outline-amber-600'
               : selectedDay.is_done
                 ? 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-600'
-                : 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:outline-emerald-600'"
+                : 'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-600'"
             @click="mutationBlockedReason ? undefined : handleAction()"
           >
             {{ isSelectedSaving ? 'Đang lưu…' : hasSelectedConflict ? 'Chọn trạng thái' : selectedDay.is_done ? 'Bỏ Done' : 'Đánh dấu Done' }}

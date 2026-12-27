@@ -9,7 +9,6 @@ export type TodayCompletion = components['schemas']['TodayCompletion']
 export type CompletionSnapshot = components['schemas']['CompletionSnapshot']
 export type CompletionMutationResult = components['schemas']['CompletionMutationResult']
 export type MarkCompletionRequest = components['schemas']['MarkCompletionRequest']
-export type ChallengeDetailResult = components['schemas']['ChallengeDetailResult']
 export type ChallengeMutationResult = components['schemas']['ChallengeMutationResult']
 export type JournalSnapshot = components['schemas']['JournalSnapshot']
 export type JournalReadResult = components['schemas']['JournalReadResult']
@@ -295,10 +294,6 @@ export async function getChallenges(): Promise<ChallengeListResult> {
 /** Archived challenges, newest archive date first. */
 export async function getArchivedChallenges(): Promise<ChallengeListResult> {
   return requestJson<ChallengeListResult>('/api/v1/challenges?status=archived')
-}
-
-export async function getChallenge(id: string): Promise<ChallengeDetailResult> {
-  return requestJson<ChallengeDetailResult>(`/api/v1/challenges/${encodeURIComponent(id)}`)
 }
 
 export async function createChallenge(payload: CreateChallengeRequest): Promise<ChallengeMutationResult> {
