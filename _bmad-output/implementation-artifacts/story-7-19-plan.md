@@ -25,7 +25,7 @@ risk:
   flags: [concurrency, idempotency]
 slices:
   - id: A
-    status: checkpointed
+    status: pending
     task_refs: [T-1, T-2, T-3, T-6]
     depends_on: []
     executor: lead
@@ -42,14 +42,26 @@ slices:
       - EventDeleteDialog.spec.ts, EventFormDialog.spec.ts and notes.spec.ts run the table of T-6 for the event delete, update and create and for the notebook create, rename and delete
       - EventFormDialog.spec.ts and notes.spec.ts prove that a new form with the same content repeats the lost create and with other content creates a new item
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including an event delete whose answer was lost, closed and opened again
-    baseline_commit: e7e2c2697f751cd49180fb35d484f73e3435eb87
-    checkpoint_commit: f62e8f85f27a129362e292940d6e11945d746815
-    subject_digest: sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f
-    changed_paths_sha256: sha256:7a595d2294eaf17e8f62a669455dcdd71a2d04d08affb0f83fce59cf6efb76d1
-    receipt_refs:
-      implementation:
-        path: _bmad-output/implementation-artifacts/receipts/story-7-19/A-implementation.json
-        digest: sha256:6ce1e12d293b710c3f5add2df40fcd10a4f01a879393343ba1b5d11b71f676f0
+    attempt_history:
+      - attempt_id: 1
+        status: checkpointed
+        baseline_commit: e7e2c2697f751cd49180fb35d484f73e3435eb87
+        checkpoint_commit: f62e8f85f27a129362e292940d6e11945d746815
+        subject_digest: sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f
+        changed_paths_sha256: sha256:7a595d2294eaf17e8f62a669455dcdd71a2d04d08affb0f83fce59cf6efb76d1
+        receipt_refs:
+          implementation:
+            path: _bmad-output/implementation-artifacts/receipts/story-7-19/A-implementation.json
+            digest: sha256:6ce1e12d293b710c3f5add2df40fcd10a4f01a879393343ba1b5d11b71f676f0
+    current_attempt:
+      attempt_id: 2
+      receipt_refs:
+        implementation:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-19/A-implementation-attempt-2.json
+        verification:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json
+        review:
+          path: _bmad-output/implementation-artifacts/receipts/story-7-19/A-review-attempt-2.json
   - id: B
     status: pending
     task_refs: [T-4, T-5, T-6]
@@ -72,7 +84,7 @@ slices:
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: verify_slice
+  kind: implement_slice
   target: A
 ---
 
