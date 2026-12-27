@@ -25,7 +25,7 @@ risk:
   flags: [time_invariant]
 slices:
   - id: A
-    status: pending
+    status: checkpointed
     task_refs: [T-1, T-2, T-3, T-4]
     depends_on: []
     executor: lead
@@ -45,10 +45,18 @@ slices:
       - a recorded search proves the removed files and functions have no use, and npm run build in frontend passes
       - a recorded check proves every link from the Story files to the two documents still resolves
       - powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including foundation.spec.ts and routing.spec.ts
+    baseline_commit: 769c33806a868965ba609e33c9613e434ad7d641
+    checkpoint_commit: 6a3ffd106153a571e1ef6687ffa4d236b451870a
+    subject_digest: sha256:62a5c50283ffbba5d7d7ffd4dba877587103eed481bc29f644c6787ef404e58c
+    changed_paths_sha256: sha256:3ccd7e5b8d407a2a99d91405b0a8935219087d6eea237d0c659de36fbe72250d
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-18/A-implementation.json
+        digest: sha256:346fa57e86eb94ef291fb1dc2750d66f816f81ec7f448c74b106ad2aa80b2c1c
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: A
 ---
 
