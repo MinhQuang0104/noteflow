@@ -1,7 +1,7 @@
 ---
 story_id: "7.19"
 title: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
-status: ready-for-dev
+status: in-progress
 ---
 
 # Story 7.19: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
