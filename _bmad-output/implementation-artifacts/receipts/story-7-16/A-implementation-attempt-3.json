@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "story_id": "7.16",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 3,
+  "checkpoint_commit": "f36b252c167bf01f0add9dd816ada2692d9c58ef",
+  "baseline_commit": "99f1ec634ba9964ea98cad05f3d852279f25b88d",
+  "subject_digest": "sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51",
+  "created_from_head": "f36b252c167bf01f0add9dd816ada2692d9c58ef",
+  "changed_paths_sha256": "sha256:ece91a874c57a903112f12b0dee8295463edf08a58a07fc0bc2de2028886cd48",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree, Windows 11, Node; attempt 3 change in place; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree, Windows 11, Node; attempt 3 change in place; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; attempt 3 change; 47 files, 1373 passed, 0 failed; afterwards one array access in ChallengeArchiveDialog.spec.ts was rewritten for type-check"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run ChallengeArchiveDialog",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; rerun after that rewrite; 32 passed, 0 failed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree, Docker Compose, final attempt 3 change in place, before the checkpoint; full suite 226 passed, 0 failed, 30 skipped"
+    }
+  ]
+}

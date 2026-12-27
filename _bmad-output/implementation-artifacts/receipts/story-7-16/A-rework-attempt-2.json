@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.16",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "9d76b794c46a61fafb78b463d841ed376534b356",
+  "checkpoint_commit": "b03e70213cdf56ff2e0e728636f0751887aadb2b",
+  "implementation_receipt_digest": "sha256:7805203d2d62e53c32b15554ee6e87c122861f7691bd47378cc56829c4fa60e3",
+  "rework_paths": [
+    "frontend/src/api/__tests__/errorMessage.spec.ts",
+    "frontend/src/api/errorMessage.ts",
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/ChallengeProgressSummary.vue",
+    "frontend/src/components/ChallengeTargetEditor.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/EventDeleteDialog.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/NoteConflictDialog.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+    "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/stores/__tests__/completionConflicts.spec.ts",
+    "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/completionConflicts.ts",
+    "frontend/src/stores/journalDrafts.ts",
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/journal.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/events.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": false
+  },
+  "findings": [
+    {
+      "id": "L-A-1",
+      "class": "VALID",
+      "summary": "The Plan e2e obligation (scripts/local.ps1 e2e, full suite) fails at verify of slice A: 223 passed, 1 failed, 2 did not run. The failure is tests/e2e/cross-device-sync.spec.ts:207 [laptop] (AC3 & AD-8, reconcile before write respects write_state): line 233 still expects an alert with the raw text locked_for_import, which AC-1 and T-1 remove from the screen on purpose. The product is right. Fix the test only, no product change: in line 233 replace hasText: 'locked_for_import' by hasText: 'tạm khóa ghi'; keep the setTestAccountWriteState call of line 216 and everything else, and keep the line endings of the file. A trial of exactly this change passed all 10 laptop tests of the file at bbed7e0b, with the 2 that did not run. The Lead adds the file to the slice scope by Plan maintenance before the rework starts. Then run the full e2e suite (scripts/local.ps1 e2e) before the checkpoint and confirm 0 failed.",
+      "paths": [
+        "tests/e2e/cross-device-sync.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:bf4e73cb7230577a3dc7750ff2302fadcc7f3e911c667be1865a2ef4385bdba6"
+}

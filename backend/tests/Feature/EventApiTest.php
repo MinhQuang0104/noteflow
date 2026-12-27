@@ -228,6 +228,76 @@ test('range parameters are validated on their field', function () {
     $this->actingAs($owner)->getJson('/api/v1/events?from=2026-12-01&to=2027-01-12')->assertOk()->assertJsonPath('events', []);
 });
 
+test('Story 7.15 AC-2: years before 1900 are refused on their field on create, update and range, and 1900 is accepted', function () {
+    $owner = eventApiOwner();
+    $id = $this->actingAs($owner)->postJson('/api/v1/events', eventApiCreate())->assertCreated()->json('event.id');
+
+    foreach (['1899-12-31T10:00', '0001-01-01T10:00'] as $early) {
+        $this->actingAs($owner)->postJson('/api/v1/events', eventApiCreate(['start_local' => $early]))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', ['start_local' => ['Thời gian bắt đầu phải từ năm 1900 trở đi.']]);
+        $this->actingAs($owner)->patchJson("/api/v1/events/{$id}", eventApiUpdate(['end_local' => $early]))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', ['end_local' => ['Thời gian kết thúc phải từ năm 1900 trở đi.']]);
+    }
+    foreach (['1899-12-31', '0001-01-01'] as $early) {
+        $this->actingAs($owner)->getJson("/api/v1/events?from={$early}&to=1900-01-02")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', ['from' => ['Ngày bắt đầu phải từ năm 1900 trở đi.']]);
+        $this->actingAs($owner)->getJson("/api/v1/events?from=1900-01-01&to={$early}")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', ['to' => ['Ngày kết thúc phải từ năm 1900 trở đi.']]);
+    }
+    $this->actingAs($owner)->getJson('/api/v1/events?from=0000-01-01&to=0000-01-02')
+        ->assertUnprocessable()->assertJsonValidationErrors(['from', 'to']);
+
+    $first = $this->actingAs($owner)->postJson('/api/v1/events', eventApiCreate(['start_local' => '1900-01-01T00:00', 'end_local' => '1900-01-01T01:00']))
+        ->assertCreated()
+        ->assertJsonPath('event.start_local', '1900-01-01T00:00');
+    $this->actingAs($owner)->getJson('/api/v1/events?from=1900-01-01&to=1900-01-02')
+        ->assertOk()
+        ->assertJsonPath('events.0.id', $first->json('event.id'))
+        ->assertJsonPath('events.0.local_dates', ['1900-01-01']);
+});
+
+test('Story 7.15 AC-2: a stored event before 1900 is still readable', function () {
+    $owner = eventApiOwner();
+    $id = (string) Str::uuid();
+    DB::table('events')->insert([
+        'id' => $id, 'owner_id' => $owner->id, 'name' => 'Rất cũ', 'description' => null,
+        'starts_at' => '1850-06-01 03:00:00+00', 'ends_at' => '1850-06-01 04:00:00+00', 'row_version' => 1,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->actingAs($owner)->getJson("/api/v1/events/{$id}")->assertOk()->assertJsonPath('event.name', 'Rất cũ');
+});
+
+test('Story 7.15 AC-1: a parameter name that is not valid UTF-8 never gives 500', function () {
+    $owner = eventApiOwner();
+
+    $response = $this->actingAs($owner)->getJson('/api/v1/events?from=2026-12-01&to=2026-12-02&a%FF=1')->assertUnprocessable();
+    expect(array_keys($response->json('errors')))->toBe(['a?']);
+    // The write endpoints read the JSON body only, so a query parameter is not one of their fields.
+    $this->actingAs($owner)->postJson('/api/v1/events?a%FF=1', eventApiCreate())->assertCreated();
+});
+
+test('Story 7.15 AC-1: integer fields accept only JSON integers', function () {
+    $owner = eventApiOwner();
+    $id = $this->actingAs($owner)->postJson('/api/v1/events', eventApiCreate())->json('event.id');
+
+    $this->actingAs($owner)->postJson('/api/v1/events', eventApiCreate(['data_epoch' => '1']))
+        ->assertUnprocessable()->assertJsonPath('errors', ['data_epoch' => ['The data_epoch field must be a JSON integer.']]);
+    foreach (['data_epoch', 'base_version'] as $field) {
+        foreach (['1', true] as $value) {
+            $this->actingAs($owner)->patchJson("/api/v1/events/{$id}", eventApiUpdate([$field => $value]))
+                ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+            $this->actingAs($owner)->deleteJson("/api/v1/events/{$id}", eventApiDelete([$field => $value]))
+                ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+        }
+    }
+    expect(eventApiRevision($owner))->toBe(1);
+});
+
 test('every problem code is answered as problem details without mutation', function () {
     $owner = eventApiOwner();
     $commandId = (string) Str::uuid();

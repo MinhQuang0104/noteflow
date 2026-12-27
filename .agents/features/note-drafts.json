@@ -12,8 +12,8 @@
     "frontend/src/stores/sync.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/stores/noteDrafts.ts": "ffa20cc5c814315ea717039e1a5f024f806fa802",
-    "frontend/src/stores/__tests__/noteDrafts.spec.ts": "5cb500529caf499f238c8af018c5e92b77aa987e",
+    "frontend/src/stores/noteDrafts.ts": "03c3970a18d6128161e311a22c1a6cc0a046780b",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts": "3d0a242cbf0b08f8e513ce8bdd0cde3b8d9a6b27",
     "frontend/src/api/notes.ts": "e067c3f37d0e62ff80e1e8b98001f57c6a5973b0",
     "frontend/src/stores/sync.ts": "089b0fefe1d104f7b19aa300ba0c9a5573ffbe22"
   }

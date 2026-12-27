@@ -1,0 +1,913 @@
+{
+  "schema_version": 1,
+  "story_id": "7.18",
+  "slice_id": "A",
+  "kind": "verification",
+  "attempt_id": 2,
+  "checkpoint_commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+  "baseline_commit": "64eade1829798fe081c56d8b3885b66ff481fdae",
+  "subject_digest": "sha256:62a5c50283ffbba5d7d7ffd4dba877587103eed481bc29f644c6787ef404e58c",
+  "created_from_head": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+  "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+  "commands": [
+    {
+      "command": "check:streak-progress-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:build",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"backend_container\":\"noteflow-test-b8759bf34502-backend-test-1\",\"checkout\":\"story-7-18 worktree\",\"os\":\"Windows 11\"}"
+    }
+  ],
+  "canonical": {
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+    ],
+    "matchedPaths": [],
+    "coveredPaths": [],
+    "unmatchedPaths": [
+      "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+    ],
+    "applicability": "NOT_APPLICABLE",
+    "status": "INCOMPLETE",
+    "complete": false,
+    "checks": [],
+    "escalationReasons": [
+      "NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "streak-progress-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3631,
+      "command_digest": "sha256:4fad94404bf8b9e89d2c23847204ccf4ad2c5d5df49eb65dc6abad7fcd4b7b88",
+      "output_digest": "sha256:cc9b76d80fdf76d5a22f08979f25e12c9938ae427f796579b3217e5945f0d0ef",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.04s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\DailyStreakTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mconsecutive Done days count across a Sunday to Monday boundary\u001b[39m\u001b[90m      \u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtoday Done adds one day\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtoday not Done keeps the streak up to yesterday until today ends\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mone fully missed day before today resets the current streak to zero\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before counting_from neither add to nor break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe longest daily streak is kept across a break\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma backfill of a missed day restores the run and an undo breaks it\u001b[3",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:a51a42c462eab4e45b3f0be0c654e23f44809d52aa686fefc3c228791af65ca6"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:22.030Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-445fb250bf36ede8c60618ec913397a397d58a849f6d1c63",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-445fb250bf36ede8c60618ec913397a397d58a849f6d1c63.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1973,
+      "command_digest": "sha256:9d4bcd30e92a67f03ca33d867eec505ad76fe8cefab7a84f9f0251ea04745531",
+      "output_digest": "sha256:32c6f1c4a7dc645881c8eb99a266f2eeabc1c8918f8c72f506ab4599f3998650",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ......\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 234 files",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:185f77e03ce247098dab6d249d352d571cb028997fe53c0eec6307cb0f97ad77"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:25.987Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-868dd39b59c943a693bedcffa3eded1f21839733c97064ae",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-868dd39b59c943a693bedcffa3eded1f21839733c97064ae.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1999,
+      "command_digest": "sha256:64705164e9944d8328a31a015ca794414338c593f47f8a6ca9d1cb74b665aaf8",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f0063db1034e13b0d9b06a6f224252ea61399c502e73ac9e052c8b70df97091"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:28.290Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-1e066779c250c1572a82d7047cce0796258fb3cade6c9c74",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-1e066779c250c1572a82d7047cce0796258fb3cade6c9c74.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10947,
+      "command_digest": "sha256:76b1c108037ec8a1f82cc889f17dff8ff77c6dfc6b2e21b8c77f9ad57d5ee937",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:30.625Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c0909e9987345b54705cccdaa7199eaa5988d166b543a075",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-c0909e9987345b54705cccdaa7199eaa5988d166b543a075.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3798,
+      "command_digest": "sha256:45f70c458461cc971336cf3d92aee350c73f01afa391b91fd7a3ef464e93c9f2",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:41.927Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fb0ba59dbf3717094e04e797c255043425cf47b9c029943d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-fb0ba59dbf3717094e04e797c255043425cf47b9c029943d.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 38210,
+      "command_digest": "sha256:e5adfeb93bc7f9802d23d41273b5f59ecbc1c0b1d0f52f2c5091eea599f5af76",
+      "output_digest": "sha256:71b4a92fa5f9f9e2ef02eb72945e4736905d07aa52dc05b246328feb7f49cae5",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-18/frontend\n\n\n Test Files  47 passed (47)\n      Tests  1462 passed (1462)\n   Start at  09:07:47\n   Duration  37.12s (environment 68%, tests 20%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 47 times · 69.62s total, 68% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:46.098Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8846e8898c9f85ad6165bd9a8988840619dd586f0101d529",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-8846e8898c9f85ad6165bd9a8988840619dd586f0101d529.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "build",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11702,
+      "command_digest": "sha256:e6e09aac18e9226f6090c7044f6e04d5262d006d711e48c7c26b59cd1b4633e8",
+      "output_digest": "sha256:5098befcd45fcf4dff8cdf80736475445bde0bf3a4a6e7b493b64dc26403e8c6",
+      "diagnostic_excerpt": "> frontend@0.0.0 build\n> run-p type-check \"build-only {@}\" --\n\n\n> frontend@0.0.0 type-check\n> vue-tsc --build\n\n\n> frontend@0.0.0 build-only\n> vite build\n\n\u001b[36mvite v8.3.0 \u001b[32mbuilding client environment for production...\u001b[36m\u001b[39m\ntransforming...\n✓ 158 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                   0.38 kB │ gzip:   0.26 kB\ndist/assets/index-oZ7YZwJt.css   38.38 kB │ gzip:   7.91 kB\ndist/assets/index-C4GjCIML.js   497.20 kB │ gzip: 138.90 kB\n\n\u001b[32m✓ built in 830ms\u001b[39m",
+      "subject": {
+        "commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:6e2b9b924610c1b2ffacb3b7a5449581af335f81f10669f4d5547242a35c3fab"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:08:24.621Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-23ce902fa8bd3b128ac12deceeef5e3e33477f64705022e6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-23ce902fa8bd3b128ac12deceeef5e3e33477f64705022e6.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/__tests__/asBuiltDocuments.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "streak-progress-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3631,
+      "command_digest": "sha256:4fad94404bf8b9e89d2c23847204ccf4ad2c5d5df49eb65dc6abad7fcd4b7b88",
+      "output_digest": "sha256:cc9b76d80fdf76d5a22f08979f25e12c9938ae427f796579b3217e5945f0d0ef",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ArchiveFreezeTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 1–6/7 archive week that met its target adds one week, frozen as t\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.04s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet 1–6/7 archive week is tracking_ended and neither adds nor breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unmet archive week stays tracking_ended when archived on its Sunday\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mweeks that ended before the archive week are judged normally\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day that is Done counts\u001b[39m\u001b[90m                               \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma 7/7 archive day not Done keeps the streak up to the day before\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90m7/7 missed days before the archive day still break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive in the warm-up week gives 0\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe unit-switch boundary still applies to an archived challenge\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man active challenge has no final week status\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma tracking_ended week may only be the last week of a weekly streak\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\DailyStreakTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mconsecutive Done days count across a Sunday to Monday boundary\u001b[39m\u001b[90m      \u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtoday Done adds one day\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mtoday not Done keeps the streak up to yesterday until today ends\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mone fully missed day before today resets the current streak to zero\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before counting_from neither add to nor break the streak\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe longest daily streak is kept across a break\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma backfill of a missed day restores the run and an undo breaks it\u001b[3",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:a51a42c462eab4e45b3f0be0c654e23f44809d52aa686fefc3c228791af65ca6"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:22.030Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-445fb250bf36ede8c60618ec913397a397d58a849f6d1c63",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-445fb250bf36ede8c60618ec913397a397d58a849f6d1c63.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1973,
+      "command_digest": "sha256:9d4bcd30e92a67f03ca33d867eec505ad76fe8cefab7a84f9f0251ea04745531",
+      "output_digest": "sha256:32c6f1c4a7dc645881c8eb99a266f2eeabc1c8918f8c72f506ab4599f3998650",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ......\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 234 files",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:185f77e03ce247098dab6d249d352d571cb028997fe53c0eec6307cb0f97ad77"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:25.987Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-868dd39b59c943a693bedcffa3eded1f21839733c97064ae",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-868dd39b59c943a693bedcffa3eded1f21839733c97064ae.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1999,
+      "command_digest": "sha256:64705164e9944d8328a31a015ca794414338c593f47f8a6ca9d1cb74b665aaf8",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:5f0063db1034e13b0d9b06a6f224252ea61399c502e73ac9e052c8b70df97091"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:28.290Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-1e066779c250c1572a82d7047cce0796258fb3cade6c9c74",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-1e066779c250c1572a82d7047cce0796258fb3cade6c9c74.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10947,
+      "command_digest": "sha256:76b1c108037ec8a1f82cc889f17dff8ff77c6dfc6b2e21b8c77f9ad57d5ee937",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:30.625Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c0909e9987345b54705cccdaa7199eaa5988d166b543a075",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-c0909e9987345b54705cccdaa7199eaa5988d166b543a075.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3798,
+      "command_digest": "sha256:45f70c458461cc971336cf3d92aee350c73f01afa391b91fd7a3ef464e93c9f2",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:41.927Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fb0ba59dbf3717094e04e797c255043425cf47b9c029943d",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-fb0ba59dbf3717094e04e797c255043425cf47b9c029943d.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 38210,
+      "command_digest": "sha256:e5adfeb93bc7f9802d23d41273b5f59ecbc1c0b1d0f52f2c5091eea599f5af76",
+      "output_digest": "sha256:71b4a92fa5f9f9e2ef02eb72945e4736905d07aa52dc05b246328feb7f49cae5",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-18/frontend\n\n\n Test Files  47 passed (47)\n      Tests  1462 passed (1462)\n   Start at  09:07:47\n   Duration  37.12s (environment 68%, tests 20%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 47 times · 69.62s total, 68% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:07:46.098Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8846e8898c9f85ad6165bd9a8988840619dd586f0101d529",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-8846e8898c9f85ad6165bd9a8988840619dd586f0101d529.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "build",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11702,
+      "command_digest": "sha256:e6e09aac18e9226f6090c7044f6e04d5262d006d711e48c7c26b59cd1b4633e8",
+      "output_digest": "sha256:5098befcd45fcf4dff8cdf80736475445bde0bf3a4a6e7b493b64dc26403e8c6",
+      "diagnostic_excerpt": "> frontend@0.0.0 build\n> run-p type-check \"build-only {@}\" --\n\n\n> frontend@0.0.0 type-check\n> vue-tsc --build\n\n\n> frontend@0.0.0 build-only\n> vite build\n\n\u001b[36mvite v8.3.0 \u001b[32mbuilding client environment for production...\u001b[36m\u001b[39m\ntransforming...\n✓ 158 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                   0.38 kB │ gzip:   0.26 kB\ndist/assets/index-oZ7YZwJt.css   38.38 kB │ gzip:   7.91 kB\ndist/assets/index-C4GjCIML.js   497.20 kB │ gzip: 138.90 kB\n\n\u001b[32m✓ built in 830ms\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "d1d3d619bee3e423a18883774a0edc2a49a845a7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "backend_container": "noteflow-test-b8759bf34502-backend-test-1",
+        "checkout": "story-7-18 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-18-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:6e2b9b924610c1b2ffacb3b7a5449581af335f81f10669f4d5547242a35c3fab"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-27T02:08:24.621Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-23ce902fa8bd3b128ac12deceeef5e3e33477f64705022e6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-18\\.agent-state\\v4-observations\\events\\hook-check_finished-23ce902fa8bd3b128ac12deceeef5e3e33477f64705022e6.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "JUDGMENT_TIME_INVARIANT",
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "streak-progress-tests",
+      "pint",
+      "analyse",
+      "type-check",
+      "lint",
+      "unit",
+      "build"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:7d49068415389dcca6795ac356f9f91a5df9e2734271c35e4cd1e2a6d923e31b"
+}

@@ -1,0 +1,2039 @@
+{
+  "schema_version": 1,
+  "story_id": "7.13",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "baseline_commit": "2be9c65c2199f0238b57a9f9513666bc891014b4",
+  "subject_digest": "sha256:f3d16aec6200bd62873851151e1697039c2be03044c2b9f01065122a9c7a3c64",
+  "created_from_head": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:frontend-unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:owner-auth",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    },
+    {
+      "command": "check:auth-contract",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/routes/web.php",
+      "backend/tests/Contract/AuthResponseContractTest.php",
+      "backend/tests/Feature/OwnerAuthenticationTest.php",
+      "docs/deployment/edge-security-checklist.md",
+      "frontend/src/__tests__/App.spec.ts",
+      "frontend/src/api/__tests__/auth.spec.ts",
+      "frontend/src/api/auth.ts",
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/auth.ts",
+      "frontend/src/stores/journalDrafts.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/LoginView.vue",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "frontend/src/views/__tests__/login.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts",
+      "tests/e2e/routing.spec.ts"
+    ],
+    "matchedPaths": [
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/auth.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/ChallengeJournalEditor.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/router/__tests__/router.spec.ts",
+      "frontend/src/router/index.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/__tests__/journal.spec.ts",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "backend/routes/web.php",
+      "backend/tests/Contract/AuthResponseContractTest.php",
+      "backend/tests/Feature/OwnerAuthenticationTest.php",
+      "docs/deployment/edge-security-checklist.md",
+      "frontend/src/__tests__/App.spec.ts",
+      "frontend/src/api/__tests__/auth.spec.ts",
+      "frontend/src/api/auth.ts",
+      "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+      "frontend/src/stores/auth.ts",
+      "frontend/src/stores/journalDrafts.ts",
+      "frontend/src/views/LoginView.vue",
+      "frontend/src/views/__tests__/login.spec.ts",
+      "tests/e2e/routing.spec.ts"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/index.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/index.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/index.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a9b1cbe4c4fee5edfb9d4785cee3d53874e8a0fa3e3dc98f4d2025f74b2bc72d"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:556d21523b0bda6f4dfc8f4e94c5c57d707ec34efcacedad431f8e3d996cfc61"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/auth.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/stores/auth.ts",
+            "frontend/src/views/__tests__/journal.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:93d742f3bdc245fc1612b4f6aa11792b9b8cc8aa454e2a436dc77374e8c26c83"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:5ff967ede85475e53f54ce163f5db3be7e46a0c58040fb074bd13bb02b4e8f55"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:0819d8bfc44124f425800becf923a0b87a9908ca5bcb783a9bc9cc7354932421"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "today-view",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/auth.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/auth.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/auth.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:8e9eb79d7b58cce8dfe1baa522de954bb5c97947c44984c231b7b45ddca03a62"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:2236f77645281bfeb68c85623be999c303423c0d88da5b92017ec34cbb20f867"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/AppShell.vue",
+            "frontend/src/components/NoteEditor.vue",
+            "frontend/src/components/__tests__/AppShell.spec.ts",
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts",
+            "frontend/src/views/__tests__/notes.spec.ts",
+            "tests/e2e/note-autosave.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b1709f85ad208c246117fa2a04034ac4a3c1ec60ce21c7c052fdb5dd36383a6c"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:7caff9c260784fb8830da7155bf78307f5da9fded7cfec7087d147eb77fac411"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:861d8fbc344ac4238b24dd39ada96780dd7681ce988395480669f12318da1d20"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/views/__tests__/journal.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeJournalEditor.vue",
+            "frontend/src/views/__tests__/journal.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b84718b7ab91791462a91846706fb6ce9627c3c377c7c3f5ae590755989afb91"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:7caff9c260784fb8830da7155bf78307f5da9fded7cfec7087d147eb77fac411"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  8 passed (8)",
+            "evidence_ref": "sha256:b53b28bcfd7d997deff8ecedde2f725a67a4ea7daff4ef359062e0be8767c263"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+            "frontend/src/stores/noteDrafts.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b841753430e8815e318e9c5b4fb7de517f4178f6652f6abdbbf797dfce1a1b97"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:7caff9c260784fb8830da7155bf78307f5da9fded7cfec7087d147eb77fac411"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "calendar-view",
+        "changedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/router/__tests__/router.spec.ts",
+          "frontend/src/router/index.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/routes/web.php",
+          "backend/tests/Contract/AuthResponseContractTest.php",
+          "backend/tests/Feature/OwnerAuthenticationTest.php",
+          "docs/deployment/edge-security-checklist.md",
+          "frontend/src/__tests__/App.spec.ts",
+          "frontend/src/api/__tests__/auth.spec.ts",
+          "frontend/src/api/auth.ts",
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/ChallengeJournalEditor.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/auth.ts",
+          "frontend/src/stores/journalDrafts.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/views/LoginView.vue",
+          "frontend/src/views/__tests__/journal.spec.ts",
+          "frontend/src/views/__tests__/login.spec.ts",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/routing.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/router/__tests__/router.spec.ts",
+            "frontend/src/router/index.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b35d96745e542488b641f1498cece87a0dcc777ea9f2e95d840d14ee2fb986fa"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:7caff9c260784fb8830da7155bf78307f5da9fded7cfec7087d147eb77fac411"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  5 passed (5)",
+            "evidence_ref": "sha256:dafb1a84271ac50889d4e613c3797386ee7ff6e797f95c2979334642ac2ebefd"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a9b1cbe4c4fee5edfb9d4785cee3d53874e8a0fa3e3dc98f4d2025f74b2bc72d",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:c5a17da7195eb3357578e1cf7eeb9ccd2d363fc959a9dafd485bd572efe76622",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "today-view",
+          "notes-view",
+          "challenge-history-view",
+          "note-drafts",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:556d21523b0bda6f4dfc8f4e94c5c57d707ec34efcacedad431f8e3d996cfc61",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:93d742f3bdc245fc1612b4f6aa11792b9b8cc8aa454e2a436dc77374e8c26c83",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:5ff967ede85475e53f54ce163f5db3be7e46a0c58040fb074bd13bb02b4e8f55",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:0819d8bfc44124f425800becf923a0b87a9908ca5bcb783a9bc9cc7354932421",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:8e9eb79d7b58cce8dfe1baa522de954bb5c97947c44984c231b7b45ddca03a62",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:2236f77645281bfeb68c85623be999c303423c0d88da5b92017ec34cbb20f867",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b1709f85ad208c246117fa2a04034ac4a3c1ec60ce21c7c052fdb5dd36383a6c",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:7caff9c260784fb8830da7155bf78307f5da9fded7cfec7087d147eb77fac411",
+        "recipe_refs": [
+          "notes-view",
+          "challenge-history-view",
+          "note-drafts",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:861d8fbc344ac4238b24dd39ada96780dd7681ce988395480669f12318da1d20",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b84718b7ab91791462a91846706fb6ce9627c3c377c7c3f5ae590755989afb91",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  8 passed (8)",
+        "evidence_ref": "sha256:b53b28bcfd7d997deff8ecedde2f725a67a4ea7daff4ef359062e0be8767c263",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b841753430e8815e318e9c5b4fb7de517f4178f6652f6abdbbf797dfce1a1b97",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b35d96745e542488b641f1498cece87a0dcc777ea9f2e95d840d14ee2fb986fa",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  5 passed (5)",
+        "evidence_ref": "sha256:dafb1a84271ac50889d4e613c3797386ee7ff6e797f95c2979334642ac2ebefd",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11482,
+      "command_digest": "sha256:047671a4e8c2729dd1eb5ca4e7ec58584e0d40bb2fde861af990e8b71cf2ebf7",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:26.761Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d966281eaefc218de4c19525906c9092f1fc17ae05d0832e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-d966281eaefc218de4c19525906c9092f1fc17ae05d0832e.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4120,
+      "command_digest": "sha256:3674e630f0bf39eb550387bc6476ec6ec79a4f3762f5aecccee1db234372bab7",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:38.590Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-62a70a928ba96df49bba199589b5a267a041e198af3227ac",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-62a70a928ba96df49bba199589b5a267a041e198af3227ac.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 41846,
+      "command_digest": "sha256:4b1047cd7fe5c3da4230eda248e7b393d3047d77ca983357482f00c24d1325bf",
+      "output_digest": "sha256:2119ea3d844c678f0910494eb5954a97705acedc157ffba0e443373275e272aa",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-13/frontend\n\n\n Test Files  46 passed (46)\n      Tests  1254 passed (1254)\n   Start at  12:47:44\n   Duration  40.65s (environment 71%, tests 17%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 46 times · 78.17s total, 71% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:43.065Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fb2e1f606efc2d6c384410e8c4614e6c11c7554197d025e4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-fb2e1f606efc2d6c384410e8c4614e6c11c7554197d025e4.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3034,
+      "command_digest": "sha256:67ac2f1ea098cc41dc55dc28f5a3c66d64d1b3091da9f6266626a131017db28a",
+      "output_digest": "sha256:5de3042bc93c3ad1d97efbdc7f6411c191e540eb4b2cea47df4e9f76b334e50e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 232 files",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f65e3e18e7000d98b322cb7bb5a166a65b798177e1f591b099dcf81552859c8a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:25.359Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8996aa47b21d9a7fb49fbda6a8c61a900f863702ef2e7ebe",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-8996aa47b21d9a7fb49fbda6a8c61a900f863702ef2e7ebe.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2413,
+      "command_digest": "sha256:9be5ce68d6971fe3082648f48aff74df4ca49922eeffe2bf459fa673da8f1049",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:20247ef553dbac01c1646d8b09e13e9ca25ae1d479057be12d59a771ba2f6f61"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:28.852Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e4b29ffc8d2429c3c9ae3fa7192cf9c8e02efa040a1599ae",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-e4b29ffc8d2429c3c9ae3fa7192cf9c8e02efa040a1599ae.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "owner-auth",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7766,
+      "command_digest": "sha256:b8f76758fcc10dd1abd23444de578b31bb76d75e887d277546f546e3863bcdee",
+      "output_digest": "sha256:39bcfa7e8e92b13968eec8885bbbc5697dc02f9693f14f1ee682671863704100",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\OwnerAuthenticationTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlocal same-origin proxy hosts are configured as stateful Sanctum cl\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.61s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe provisioned owner can log in and receives a rotated session\u001b[39m\u001b[90m     \u001b[39m \u001b[90m0.18s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogin falls back to today when the requested destination is not a p\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: an owner who is already signed in can log in again and\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: a wrong password in a signed-in session is refused and\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.30s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: login attempts of a signed-in session are throttled\u001b[39m\u001b[90m     \u001b[39m \u001b[90m1.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: login of a signed-in session is csrf protected\u001b[39m\u001b[90m          \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mvalid credentials for a non owner are rejected without creating a s\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.28s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogin rejects non-string email payloads with validation errors\u001b[39m\u001b[90m      \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mprivate session data is protected and never cacheable\u001b[39m\u001b[90m               \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non owner session cannot cross the owner admission boundary\u001b[39m\u001b[90m       \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogout invalidates the current session and regenerates the csrf tok\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mpublic account creation and password reset routes do not exist with\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mpublic account creation and password reset routes do not exist with\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/OwnerAuthenticationTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:b80be389f89527a2d40a96a46fc2e4dd1c936796bad9fef98e491dd4af00c3e7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:31.646Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-9c688fa85e04527ef240403806bf3afe3a50bd59bcf6056c",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-9c688fa85e04527ef240403806bf3afe3a50bd59bcf6056c.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "auth-contract",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5978,
+      "command_digest": "sha256:53d50b4d701c9ebc3961e4ec8c83412d2709c30aafbc3feda4a7ca3f898ebac7",
+      "output_digest": "sha256:47053c2bf5b15d29f3470bf15c96f1b75f07bcb5ee55b2d7b4decf8d1264f4a0",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Contract\\AuthResponseContractTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real login response satisfies the OpenAPI contract\u001b[39m\u001b[90m              \u001b[39m \u001b[90m0.84s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: the login response of a signed-in session satisfies the\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.14s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mauthenticated and unauthenticated session responses satisfy the Ope\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.28s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90minvalid and throttled login responses satisfy the OpenAPI contract\u001b[39m\u001b[90m  \u001b[39m \u001b[90m1.20s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real logout response satisfies the OpenAPI contract\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogout unauthenticated and csrf-expired responses satisfy the OpenA\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.17s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real csrf-expired response satisfies the OpenAPI contract\u001b[39m\u001b[90m       \u001b[39m \u001b[90m0.12s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m7 passed\u001b[39;22m\u001b[90m (8 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m5.49s\u001b[39m",
+      "subject": {
+        "commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Contract/AuthResponseContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:6763558ca73b82d987e0e8e9c98de0966666d3358a6ac2d215de9a3ea680901c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:39.782Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-10230647b4ad7edde3132715e87612f8bf787e03a6ea0a84",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-10230647b4ad7edde3132715e87612f8bf787e03a6ea0a84.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/routes/web.php",
+        "backend/tests/Contract/AuthResponseContractTest.php",
+        "backend/tests/Feature/OwnerAuthenticationTest.php",
+        "docs/deployment/edge-security-checklist.md",
+        "frontend/src/__tests__/App.spec.ts",
+        "frontend/src/api/__tests__/auth.spec.ts",
+        "frontend/src/api/auth.ts",
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/auth.ts",
+        "frontend/src/stores/journalDrafts.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/login.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/routing.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11482,
+      "command_digest": "sha256:047671a4e8c2729dd1eb5ca4e7ec58584e0d40bb2fde861af990e8b71cf2ebf7",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:26.761Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d966281eaefc218de4c19525906c9092f1fc17ae05d0832e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-d966281eaefc218de4c19525906c9092f1fc17ae05d0832e.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4120,
+      "command_digest": "sha256:3674e630f0bf39eb550387bc6476ec6ec79a4f3762f5aecccee1db234372bab7",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:38.590Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-62a70a928ba96df49bba199589b5a267a041e198af3227ac",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-62a70a928ba96df49bba199589b5a267a041e198af3227ac.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 41846,
+      "command_digest": "sha256:4b1047cd7fe5c3da4230eda248e7b393d3047d77ca983357482f00c24d1325bf",
+      "output_digest": "sha256:2119ea3d844c678f0910494eb5954a97705acedc157ffba0e443373275e272aa",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-13/frontend\n\n\n Test Files  46 passed (46)\n      Tests  1254 passed (1254)\n   Start at  12:47:44\n   Duration  40.65s (environment 71%, tests 17%, import 8%, transform 4%)\n\nEnvironment  jsdom was created 46 times · 78.17s total, 71% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c7687ad338eca384f16e4f8e4dea308a95f6108be099a96e0b48aa98d264537b"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:47:43.065Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fb2e1f606efc2d6c384410e8c4614e6c11c7554197d025e4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-fb2e1f606efc2d6c384410e8c4614e6c11c7554197d025e4.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3034,
+      "command_digest": "sha256:67ac2f1ea098cc41dc55dc28f5a3c66d64d1b3091da9f6266626a131017db28a",
+      "output_digest": "sha256:5de3042bc93c3ad1d97efbdc7f6411c191e540eb4b2cea47df4e9f76b334e50e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 232 files",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f65e3e18e7000d98b322cb7bb5a166a65b798177e1f591b099dcf81552859c8a"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:25.359Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8996aa47b21d9a7fb49fbda6a8c61a900f863702ef2e7ebe",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-8996aa47b21d9a7fb49fbda6a8c61a900f863702ef2e7ebe.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2413,
+      "command_digest": "sha256:9be5ce68d6971fe3082648f48aff74df4ca49922eeffe2bf459fa673da8f1049",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:20247ef553dbac01c1646d8b09e13e9ca25ae1d479057be12d59a771ba2f6f61"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:28.852Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e4b29ffc8d2429c3c9ae3fa7192cf9c8e02efa040a1599ae",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-e4b29ffc8d2429c3c9ae3fa7192cf9c8e02efa040a1599ae.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "owner-auth",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7766,
+      "command_digest": "sha256:b8f76758fcc10dd1abd23444de578b31bb76d75e887d277546f546e3863bcdee",
+      "output_digest": "sha256:39bcfa7e8e92b13968eec8885bbbc5697dc02f9693f14f1ee682671863704100",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\OwnerAuthenticationTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlocal same-origin proxy hosts are configured as stateful Sanctum cl\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.61s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe provisioned owner can log in and receives a rotated session\u001b[39m\u001b[90m     \u001b[39m \u001b[90m0.18s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogin falls back to today when the requested destination is not a p\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: an owner who is already signed in can log in again and\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: a wrong password in a signed-in session is refused and\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.30s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: login attempts of a signed-in session are throttled\u001b[39m\u001b[90m     \u001b[39m \u001b[90m1.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: login of a signed-in session is csrf protected\u001b[39m\u001b[90m          \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mvalid credentials for a non owner are rejected without creating a s\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.28s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogin rejects non-string email payloads with validation errors\u001b[39m\u001b[90m      \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mprivate session data is protected and never cacheable\u001b[39m\u001b[90m               \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma non owner session cannot cross the owner admission boundary\u001b[39m\u001b[90m       \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogout invalidates the current session and regenerates the csrf tok\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mpublic account creation and password reset routes do not exist with\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mpublic account creation and password reset routes do not exist with\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/OwnerAuthenticationTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:b80be389f89527a2d40a96a46fc2e4dd1c936796bad9fef98e491dd4af00c3e7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:31.646Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-9c688fa85e04527ef240403806bf3afe3a50bd59bcf6056c",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-9c688fa85e04527ef240403806bf3afe3a50bd59bcf6056c.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "auth-contract",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 5978,
+      "command_digest": "sha256:53d50b4d701c9ebc3961e4ec8c83412d2709c30aafbc3feda4a7ca3f898ebac7",
+      "output_digest": "sha256:47053c2bf5b15d29f3470bf15c96f1b75f07bcb5ee55b2d7b4decf8d1264f4a0",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Contract\\AuthResponseContractTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real login response satisfies the OpenAPI contract\u001b[39m\u001b[90m              \u001b[39m \u001b[90m0.84s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mStory 7.13: the login response of a signed-in session satisfies the\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.14s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mauthenticated and unauthenticated session responses satisfy the Ope\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.28s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90minvalid and throttled login responses satisfy the OpenAPI contract\u001b[39m\u001b[90m  \u001b[39m \u001b[90m1.20s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real logout response satisfies the OpenAPI contract\u001b[39m\u001b[90m             \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mlogout unauthenticated and csrf-expired responses satisfy the OpenA\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.17s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe real csrf-expired response satisfies the OpenAPI contract\u001b[39m\u001b[90m       \u001b[39m \u001b[90m0.12s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m7 passed\u001b[39;22m\u001b[90m (8 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m5.49s\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "b41f230a4eb16e81f73a73a410f2defdf433f6dc"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-7-13 worktree, Windows 11, Docker test project noteflow-test-c5838040b660"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Contract/AuthResponseContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-13-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:6763558ca73b82d987e0e8e9c98de0966666d3358a6ac2d215de9a3ea680901c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-26T05:48:39.782Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-10230647b4ad7edde3132715e87612f8bf787e03a6ea0a84",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-13\\.agent-state\\v4-observations\\events\\hook-check_finished-10230647b4ad7edde3132715e87612f8bf787e03a6ea0a84.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_SECURITY_AUTH",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4",
+      "T-5",
+      "T-6",
+      "T-7"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4",
+      "AC-5"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "frontend-unit",
+      "pint",
+      "analyse",
+      "owner-auth",
+      "auth-contract"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:bd76c0acc035dc668e5de7d33749513966cbdef32d0965574300a3e2a9a555c6"
+}

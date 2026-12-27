@@ -1,6 +1,6 @@
 {
   "blocks": {},
-  "commit": "686ec3518ddcd1a125d8d868c1c3ac2a27e00bb3",
+  "commit": "1c5c259842f3269be34750c022693472c87da640",
   "managed": {
     ".agents/context/context-routing.md": "3b38c11d72d4d966c929e80b5e46425318e3ec34bc993843070f239bf754c5f2",
     ".agents/context/verification-context.md": "253fbcee9697729d8a9f0ee823f6dde5862eda3a9acf187b87304d5f147c30f8",
@@ -45,7 +45,7 @@
     ".agents/scripts/story-setup.mjs": "ae830a54b8e8dda1377f362631a6e275e03e80ee6f4f3a9edf6f7f2f4123e8d4",
     ".agents/scripts/v4-action-kernel.mjs": "a79d149e02c0bf62f8986a3e379802ce67bc1a2a237f51a7e4ad652bc1057352",
     ".agents/scripts/v4-ai-review-history.mjs": "c655a06464d6d277ac3e67cae5c7b474eaf7a7da46c91acf2aa61347cf2efd31",
-    ".agents/scripts/v4-ai-reviewer.mjs": "99017736eb1a9b7aadc9f422543687a3e5d780c7b6afa7eabea27eb65654f8c7",
+    ".agents/scripts/v4-ai-reviewer.mjs": "fb6160ad9fb7036557ff739ff42fcfb6265a03d8d18fc390f525336ed6eb9ddf",
     ".agents/scripts/v4-chain-anchors.mjs": "206de001842e335867f07821fa0fa2fbbfd605c14f11c6f4dc8e2a134e2c8099",
     ".agents/scripts/v4-chain-authorization.mjs": "79973e99ffa136cff7d634f7995f96c12a87a8cb7db160464f705899c9e8fadf",
     ".agents/scripts/v4-chain.mjs": "cfd31154cc2b7d7f2685ef9e381d9c7c4d79ba5ceee98598d6d2c3acc140966f",
@@ -129,5 +129,5 @@
     }
   },
   "schema": "agent-kit-lock-v1",
-  "version": "0.3.1"
+  "version": "0.3.2"
 }

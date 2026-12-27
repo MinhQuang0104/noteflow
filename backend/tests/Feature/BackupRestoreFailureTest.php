@@ -110,7 +110,7 @@ function brfOwner(): User
     return $owner;
 }
 
-function brfFile(string $timezone = 'Asia/Ho_Chi_Minh'): string
+function brfFile(): string
 {
     $data = [
         'notebooks' => [
@@ -135,7 +135,7 @@ function brfFile(string $timezone = 'Asia/Ho_Chi_Minh'): string
         'format' => 'noteflow-backup',
         'schema_version' => 1,
         'exported_at' => '2026-12-21T09:00:00Z',
-        'timezone' => $timezone,
+        'timezone' => 'Asia/Ho_Chi_Minh',
         'counts' => array_map(count(...), $data),
         'payload_sha256' => CanonicalJson::sha256($data),
         'data' => $data,
@@ -255,11 +255,22 @@ test('a constraint violation inside the replacement rolls everything back and fa
     $before = brfStoredFacts($owner->id);
     $observed = brfObserveRollback($owner->id, BRF_FIRST);
 
-    // BackupValidator accepts any IANA zone; PostgreSQL keeps the account on
-    // the fixed Asia/Ho_Chi_Minh zone (D-01), so the last update of the
-    // replacement violates account_states_fixed_timezone after every fact
-    // was already inserted.
-    $operation = brfRestore($owner, brfFile('Asia/Bangkok'), BRF_FIRST);
+    // BackupValidator refuses every file PostgreSQL would refuse, so the
+    // violation comes from inside: a row that takes the ID of the backup's
+    // daily-record challenge makes a later insert of the replacement fail.
+    app()->instance(RestoreFaultInjector::class, new class implements RestoreFaultInjector
+    {
+        public function beforeReplacement(int $ownerId, string $operationId): void {}
+
+        public function afterDeletes(int $ownerId, string $operationId): void
+        {
+            DB::table('challenges')->insert([
+                'id' => '3b000000-0000-4000-8000-000000000021', 'owner_id' => $ownerId, 'name' => 'Trùng ID', 'description' => null,
+                'start_date' => '2026-12-01', 'archived_on' => null, 'row_version' => 1, 'created_at' => '2026-12-01 01:00:00', 'updated_at' => '2026-12-01 01:00:00',
+            ]);
+        }
+    });
+    $operation = brfRestore($owner, brfFile(), BRF_FIRST);
 
     expect($observed->seen)->toBe([['write_state' => 'locked_for_import', 'active' => BRF_FIRST, 'status' => 'pending']])
         ->and(brfStoredFacts($owner->id))->toBe($before)

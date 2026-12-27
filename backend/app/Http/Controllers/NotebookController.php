@@ -19,7 +19,6 @@ use App\Modules\Notes\Domain\Exceptions\WriteFenceActiveException;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 final class NotebookController extends Controller
@@ -129,28 +128,15 @@ final class NotebookController extends Controller
      */
     private function validateBody(Request $request, array $rules, bool $withName): ?JsonResponse
     {
-        $unexpected = array_diff(array_keys($request->all()), array_keys($rules));
-        if ($unexpected !== []) {
-            $errors = [];
-            foreach ($unexpected as $field) {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-
-            return $this->validationError($errors);
-        }
-
-        $validator = Validator::make($request->all(), $rules);
-        if ($validator->fails()) {
-            /** @var array<string, list<string>> $errors */
-            $errors = $validator->errors()->toArray();
-
-            return $this->validationError($errors);
+        $errors = self::unknownNameErrors($request->all(), array_keys($rules)) ?: self::ruleErrors($request->all(), $rules);
+        if ($errors !== []) {
+            return self::validationFailed($errors);
         }
 
         if ($withName) {
             $name = trim((string) $request->input('name'));
             if ($name === '' || mb_strlen($name) > 255) {
-                return $this->validationError(['name' => [(new InvalidNotebookNameException)->getMessage()]]);
+                return self::validationFailed(['name' => [(new InvalidNotebookNameException)->getMessage()]]);
             }
         }
 
@@ -181,7 +167,7 @@ final class NotebookController extends Controller
                 'current_snapshot' => $e->currentSnapshot,
             ], 409, ['Content-Type' => 'application/problem+json']);
         } catch (InvalidNotebookNameException $e) {
-            return $this->validationError(['name' => [$e->getMessage()]]);
+            return self::validationFailed(['name' => [$e->getMessage()]]);
         }
     }
 
@@ -191,17 +177,6 @@ final class NotebookController extends Controller
             'code' => $code,
             'message' => $message,
         ], $status, ['Content-Type' => 'application/problem+json']);
-    }
-
-    /**
-     * @param  array<string, list<string>>  $errors
-     */
-    private function validationError(array $errors): JsonResponse
-    {
-        return response()->json([
-            'message' => 'Validation failed',
-            'errors' => $errors,
-        ], 422);
     }
 
     private function notFound(): JsonResponse

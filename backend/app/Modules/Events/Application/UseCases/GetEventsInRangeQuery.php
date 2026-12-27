@@ -42,9 +42,13 @@ final readonly class GetEventsInRangeQuery
         $errors = [];
         if (! EventInterval::isDate($from)) {
             $errors['from'] = ['Ngày bắt đầu phải có dạng YYYY-MM-DD.'];
+        } elseif (EventInterval::isBeforeMinYear($from)) {
+            $errors['from'] = ['Ngày bắt đầu phải từ năm '.EventInterval::MIN_YEAR.' trở đi.'];
         }
         if (! EventInterval::isDate($to)) {
             $errors['to'] = ['Ngày kết thúc phải có dạng YYYY-MM-DD.'];
+        } elseif (EventInterval::isBeforeMinYear($to)) {
+            $errors['to'] = ['Ngày kết thúc phải từ năm '.EventInterval::MIN_YEAR.' trở đi.'];
         }
         if ($errors !== []) {
             throw InvalidEventException::fields($errors);

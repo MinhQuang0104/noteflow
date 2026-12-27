@@ -26,7 +26,7 @@ test.describe('Story 2.5 — Lưu trữ challenge', () => {
 
     // Click "Quay lại đang hoạt động"
     await page.locator('#back-to-active-btn').click()
-    await expect(page.locator('#active-challenges-tab')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('#active-challenges-tab')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('archive a challenge after confirmation, leaves active list and Today at once, appears under "Đã lưu trữ" after reload, day before can be backfilled and journal edited, day after offers no action, and no reopen action exists', async ({

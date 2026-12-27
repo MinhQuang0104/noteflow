@@ -90,6 +90,34 @@ test('Done over HTTP records account-today once and returns the shared projectio
         ->and((int) DB::table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(1);
 });
 
+test('Story 7.15 AC-1: Done with an upper-case challenge ID is stored once under the lower-case ID', function () {
+    $owner = completionApiOwner();
+    $id = completionApiChallenge($owner);
+    $command = completionApiPayload();
+    $done = ['challenge_id' => $id, 'local_date' => '2026-09-21', 'is_done' => true, 'completion_version' => 1];
+
+    $this->actingAs($owner)->putJson('/api/v1/challenges/'.strtoupper($id).'/completions/2026-09-21', $command)
+        ->assertOk()->assertJsonPath('completion', $done);
+    // The same command under the lower-case ID is a replay, not another request.
+    $replay = $this->actingAs($owner)->putJson("/api/v1/challenges/{$id}/completions/2026-09-21", $command)
+        ->assertOk()->assertJsonPath('account_revision', 1);
+
+    expect($replay->json('completion'))->toEqual($done)
+        ->and(DB::table('challenge_daily_records')->pluck('challenge_id')->all())->toBe([$id])
+        ->and(DB::table('mutation_commands')->count())->toBe(1);
+});
+
+test('Story 7.15 AC-1: data_epoch and base_completion_version accept only JSON integers', function () {
+    $owner = completionApiOwner();
+    $url = '/api/v1/challenges/'.completionApiChallenge($owner).'/completions/2026-09-21';
+
+    foreach (['data_epoch', 'base_completion_version'] as $field) {
+        $this->actingAs($owner)->putJson($url, [...completionApiPayload(), $field => '1'])
+            ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+    }
+    expect(DB::table('challenge_daily_records')->count())->toBe(0);
+});
+
 test('Done over HTTP replays an identical command and rejects a reused command ID', function () {
     $owner = completionApiOwner();
     $id = completionApiChallenge($owner);

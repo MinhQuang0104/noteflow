@@ -14,11 +14,11 @@
     "frontend/src/stores/auth.ts"
   ],
   "anchor_blobs": {
-    "frontend/src/views/TodayView.vue": "c1a768a4a1c84df9e47b575a0a22a3c47597a9f0",
-    "frontend/src/views/__tests__/today.spec.ts": "c0e8895f052ea9bc645fa0b79b1e793bb6f4b288",
+    "frontend/src/views/TodayView.vue": "24b208fffd000ee61ecb51f59e2b0f02300566a3",
+    "frontend/src/views/__tests__/today.spec.ts": "cebeda40f4cf1fda7cbffdf23e5f907ab4844655",
     "frontend/src/views/__tests__/account-time.spec.ts": "c9b185d2dd20c1b6061e52e67693bc47dfdeb2a3",
-    "frontend/src/api/challenges.ts": "b7d8130bf7ed30ecebfe1f2ef6ea1dd76226cb86",
+    "frontend/src/api/challenges.ts": "0f9503fac3bcd343876b5714adc367aa103efb04",
     "frontend/src/stores/account.ts": "d182dbf43b69fe5c0c1ee166c1eb427113bfe94e",
-    "frontend/src/stores/auth.ts": "cea30a6f19cc2b404c3bb117d2cfb51417d22c76"
+    "frontend/src/stores/auth.ts": "1d27354c60ecb33e581af39e06b6f4169aeea247"
   }
 }

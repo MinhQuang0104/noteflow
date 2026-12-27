@@ -527,7 +527,7 @@ test('clicking confirm in history conflict dialog calls completionConflicts.reso
 
   // Dialog stays open with error (F-26B-1)
   expect(w.find('#completion-conflict-dialog').exists()).toBe(true)
-  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Mạng bị lỗi khi gửi resolution')
+  expect(w.get('[data-testid="completion-conflict-error"]').text()).toContain('Chưa xác định được kết quả')
 })
 
 test('Story 7.9: the late result of one day changes nothing in the conflict dialog of another day', async () => {
@@ -701,7 +701,8 @@ test('a failed change keeps the latest saved state and retries the same command'
   await w.get('#history-action-btn').trigger('click')
   await flushPromises()
 
-  expect(w.get('#history-error-status').text()).toBe('Failed to fetch')
+  expect(w.get('#history-error-status').text()).toContain('Chưa xác định được kết quả')
+  expect(w.text()).not.toContain('Failed to fetch')
   expect(w.get('#history-selected-state').text()).toBe('Chưa Done')
 
   await w.get('#history-retry-btn').trigger('click')
@@ -724,6 +725,8 @@ test('does not send a change while account writes are blocked', async () => {
   await w.get('#history-action-btn').trigger('click')
   await flushPromises()
   expect(mark).not.toHaveBeenCalled()
+  expect(w.text()).toContain('tạm khóa ghi')
+  expect(w.text()).not.toContain('locked_for_import')
 })
 
 test('does not send a change while the local restore outcome is unknown, and sends it once released', async () => {
@@ -1163,6 +1166,38 @@ test('a retry of an unknown outcome keeps its ID and base version, also when the
   await press(w, '#history-retry-btn')
   expect(mark).toHaveBeenCalledTimes(2)
   expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+})
+
+test('Story 7.16: a lost day change stays unknown through a refused preflight, a held fence and a 429', async () => {
+  const unknown = 'Chưa xác định được ngày này đã được ghi hay chưa.'
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const w = await mountHistory()
+  await select(w, '2026-09-17')
+  await press(w, '#history-action-btn')
+
+  const preflight = vi.spyOn(useSyncStore(), 'reconcileBeforeWrite')
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Không có mạng.`)
+
+  // Pressing Done again instead of the retry changes nothing about the earlier try.
+  preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+  await press(w, '#history-action-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Không có mạng.`)
+
+  const release = useSyncStore().registerWriteBlocker(() => 'Chưa rõ kết quả khôi phục.')
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text().startsWith(unknown)).toBe(true)
+  release()
+  await flushPromises()
+
+  mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await press(w, '#history-retry-btn')
+  expect(w.get('#history-error-status').text()).toBe(`${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.`)
+  mark.mockImplementationOnce(async (_id, date, req) => stored(ack(date, req.is_done, 1)))
+  await press(w, '#history-retry-btn')
+  expect(w.find('#history-error-status').exists()).toBe(false)
+  expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
 })
 
 test('the not-applied text and an error disappear once the saved state is the intended one', async () => {

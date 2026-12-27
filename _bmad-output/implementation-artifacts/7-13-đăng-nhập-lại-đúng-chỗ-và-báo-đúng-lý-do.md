@@ -1,7 +1,7 @@
 ---
 story_id: "7.13"
 title: Đăng nhập lại đúng chỗ và báo đúng lý do
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.13: Đăng nhập lại đúng chỗ và báo đúng lý do
@@ -66,3 +66,70 @@ As a chủ tài khoản, I want đăng nhập lại được ở mọi tab, quay
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-14--client-navigation-and-private-cache-lifecycle-proposed
 - ux: docs/ux/ux-spec.md#11-error-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-13/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-13/A-verification.json (sha256:57ed84a9c73a81f07fbb1d8baf799c986eb54185b7a282cf63da19ea41f4bc0c)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-13/A-verification.json (sha256:57ed84a9c73a81f07fbb1d8baf799c986eb54185b7a282cf63da19ea41f4bc0c)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-13/A-verification.json (sha256:57ed84a9c73a81f07fbb1d8baf799c986eb54185b7a282cf63da19ea41f4bc0c)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-13/A-verification.json (sha256:57ed84a9c73a81f07fbb1d8baf799c986eb54185b7a282cf63da19ea41f4bc0c)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-13/A-verification.json (sha256:57ed84a9c73a81f07fbb1d8baf799c986eb54185b7a282cf63da19ea41f4bc0c)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** phiên hết hạn ở hai tab và người dùng đã đăng nhập lại ở một tab **When** người dùng đăng nhập ở tab kia **Then** đăng nhập thành công mà không cần tải lại trang, và bản nháp trong tab còn nguyên.
+- Evidenced behavior: **Given** đăng nhập bị giới hạn số lần, hoặc server lỗi **When** client nhận phản hồi **Then** client nói phải chờ hoặc server đang lỗi, và chỉ báo sai email hoặc mật khẩu khi server từ chối thông tin đăng nhập.
+- Evidenced behavior: **Given** người dùng đang ở một ghi chú, ngày hoặc challenge khi phiên hết hạn hoặc khi mở liên kết **When** đăng nhập xong **Then** client mở đúng màn hình đó; địa chỉ ngoài ứng dụng bị bỏ qua và về Hôm nay.
+- Evidenced behavior: **Given** phiên đã hết hạn và còn bản nháp chưa lưu **When** màn hình hết phiên hiện **Then** màn hình nói còn thay đổi chưa lưu mà không lộ tên hay nội dung, và trình duyệt hỏi trước khi tải lại hoặc đóng trang.
+- Evidenced behavior: **Given** lưu nhật ký hoặc ghi chú bị từ chối tạm thời vì token hết hạn hoặc quá nhiều yêu cầu **When** người dùng bấm lưu lại **Then** client gửi lại và không yêu cầu sửa nội dung.
+
+### File List
+
+- backend/routes/web.php
+- backend/tests/Contract/AuthResponseContractTest.php
+- backend/tests/Feature/OwnerAuthenticationTest.php
+- docs/deployment/edge-security-checklist.md
+- frontend/src/__tests__/App.spec.ts
+- frontend/src/api/__tests__/auth.spec.ts
+- frontend/src/api/auth.ts
+- frontend/src/components/AppShell.vue
+- frontend/src/components/ChallengeJournalEditor.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/router/__tests__/router.spec.ts
+- frontend/src/router/index.ts
+- frontend/src/stores/__tests__/journalDrafts.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/auth.ts
+- frontend/src/stores/journalDrafts.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/LoginView.vue
+- frontend/src/views/__tests__/journal.spec.ts
+- frontend/src/views/__tests__/login.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/note-autosave.spec.ts
+- tests/e2e/routing.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

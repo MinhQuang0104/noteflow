@@ -50,3 +50,9 @@ test('malformed or impossible dates are never inside the window', function () {
     expect(ChallengeDayWindow::isCalendarDate('2024-02-29'))->toBeTrue()
         ->and(ChallengeDayWindow::isCalendarDate('2026-02-29'))->toBeFalse();
 });
+
+test('Story 7.15 AC-1: year 0000 is not a calendar date and year 0001 is', function () {
+    expect(ChallengeDayWindow::isCalendarDate('0000-01-03'))->toBeFalse()
+        ->and(ChallengeDayWindow::isCalendarDate('0000-12-31'))->toBeFalse()
+        ->and(ChallengeDayWindow::isCalendarDate('0001-01-01'))->toBeTrue();
+});
