@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "story_finalization",
+  "story_id": "7.18",
+  "story_normative_digest": "sha256:99861bee1db876c6de86a44316ec36ead7ca45eca589a33bccf14bdf323f4bae",
+  "upstream_epic_digest": "sha256:00e71090a8d926e66514552d91ad6db8c03428565fa681d8ebdfd2754fdd538d",
+  "prepared_from_head": "c1947229941f65c5f1f0df47432c3cc0d196def2",
+  "slice_set_digest": "sha256:b9462a73cb1ad2dcf05bc3f144b8c3afc46389bd4d811236398bca8a666083b4",
+  "receipt_set_digest": "sha256:6c518a3328c13a6f0fca451eef5c06ed8dd613ffb1db4c6730366ab63d5364e1",
+  "ac_coverage_digest": "sha256:06ffa644c4d926b52323e4e3f934511e3506f12ca448cf2c26248e75f0fad5fb",
+  "canonical_disclosures_digest": "sha256:581619a88d9d883797f67706bb9eeed65482557a35c3b3e63a86df29b4dc0c64",
+  "scope_path_count": 16,
+  "scope_paths_digest": "sha256:50780f8001b0e7d2d05827a8166df0f5d6ab5fb7f76cfdedeb7732410a2a7bce",
+  "implementation_commit_set_digest": "sha256:779b1a54e146118ca04086893e925260728cf08cb0d2ca2376be2ede6902dcea",
+  "final_scoped_tree_digest": "sha256:5bb554eaceb21f30f338913205d356a74a10b51432ab1a9ef32325c9fd72c656",
+  "done_gate_disposition": "SATISFIED_WITH_DISCLOSURES",
+  "lifecycle_from": "in-progress",
+  "lifecycle_target": "review",
+  "slice_summaries": [
+    {
+      "id": "A",
+      "status": "reviewed",
+      "checkpoint": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    }
+  ]
+}

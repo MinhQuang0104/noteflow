@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:00e71090a8d926e66514552d91ad6db8c03428565fa681d8ebdfd2754fdd538d
 sprint_key: 7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch
-lifecycle_snapshot: in-progress
-execution_status: in-progress
+lifecycle_snapshot: review
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -98,8 +98,17 @@ slices:
         independent: true
 blockers: []
 unresolved_questions: []
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-7-18/finalization.json
+  receipt_digest: sha256:c35ac75799a635941039ea1092e63e549cfe353e437707bdd645bd42e6bfd526
+  done_gate_disposition: SATISFIED_WITH_DISCLOSURES
+  scope_paths_digest: sha256:50780f8001b0e7d2d05827a8166df0f5d6ab5fb7f76cfdedeb7732410a2a7bce
+  implementation_commit_set_digest: sha256:779b1a54e146118ca04086893e925260728cf08cb0d2ca2376be2ede6902dcea
+  final_scoped_tree_digest: sha256:5bb554eaceb21f30f338913205d356a74a10b51432ab1a9ef32325c9fd72c656
+  prepared_from_head: c1947229941f65c5f1f0df47432c3cc0d196def2
+human_approval: null
 next_action:
-  kind: finalize_story
+  kind: complete_story
   target: story
 ---
 
