@@ -1,7 +1,7 @@
 ---
 story_id: "7.14"
 title: Tìm thấy từ đứng cạnh dấu câu
-status: review
+status: done
 ---
 
 # Story 7.14: Tìm thấy từ đứng cạnh dấu câu
@@ -106,4 +106,5 @@ As a chủ tài khoản, I want tìm được từ dính với dấu gạch ché
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
