@@ -1,7 +1,7 @@
 ---
 story_id: "7.13"
 title: Đăng nhập lại đúng chỗ và báo đúng lý do
-status: review
+status: done
 ---
 
 # Story 7.13: Đăng nhập lại đúng chỗ và báo đúng lý do
@@ -131,4 +131,5 @@ As a chủ tài khoản, I want đăng nhập lại được ở mọi tab, quay
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
