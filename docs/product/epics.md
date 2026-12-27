@@ -1083,3 +1083,23 @@ As a chủ tài khoản, I want code không còn phần thừa và tài liệu m
 **Given** màn hình và hàm không còn đường dẫn nào dùng **When** ứng dụng được build **Then** chúng không còn trong mã nguồn và mọi đường dẫn đang có vẫn mở được.
 
 **Given** một người đọc tài liệu UX hoặc kiến trúc **When** người đó so với ứng dụng **Then** tài liệu nói rõ phím tắt nào có, và mô tả đúng module, truy cập dữ liệu và cách tải tệp sao lưu.
+
+### Story 7.19: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
+
+As a chủ tài khoản, I want ứng dụng nhớ mọi yêu cầu ghi chưa rõ kết quả dù tôi đóng hộp thoại, đổi màn hình hay sửa nội dung, So that tôi không tạo trùng dữ liệu và không bị báo sai là chưa lưu.
+
+**Maps to PRD:** FR-003, FR-009, FR-020, FR-024, FR-031; NFR-005, NFR-006. **Depends on:** Story 7.16.
+
+**Acceptance Criteria:**
+
+**Given** yêu cầu xóa, sửa, đổi mục tiêu, lưu trữ, Done hoặc đổi tên cho một mục mất phản hồi **When** người dùng đóng hộp thoại hoặc sang màn hình khác rồi quay lại làm tiếp việc đó **Then** client vẫn nói chưa xác định được kết quả, và lần thử lại gửi đúng yêu cầu cũ.
+
+**Given** yêu cầu trước cho một mục chưa rõ kết quả **When** người dùng gửi nội dung khác cho cùng việc đó **Then** client gửi lại yêu cầu cũ để biết kết quả rồi mới gửi nội dung mới, và không báo xung đột do chính thay đổi trước của người dùng.
+
+**Given** yêu cầu tạo challenge hoặc sự kiện mất phản hồi **When** người dùng gửi lại từ form đang mở, có hoặc không sửa nội dung, kể cả sau một lần bị từ chối **Then** chỉ có một challenge hoặc sự kiện được tạo và nó mang tên, thời gian và mô tả vừa sửa; nếu mục tiêu của challenge đã được sửa, client nói challenge được tạo với mục tiêu nào và cách đổi mục tiêu.
+
+**Given** form tạo đã bị hủy sau khi mất phản hồi **When** người dùng mở form mới **Then** gửi đúng nội dung cũ không tạo thêm mục nào, còn gửi nội dung khác tạo một mục mới.
+
+**Given** Done hoặc bỏ Done của một ngày mất phản hồi ở Hôm nay hoặc ở lịch sử tuần **When** người dùng bấm lại ở một trong hai nơi, hoặc lần thử lại bị từ chối vì quá nhiều yêu cầu **Then** ngày đó vẫn được báo là chưa rõ kết quả cho tới khi server trả lời yêu cầu cũ, và chỉ được ghi một lần.
+
+**Given** dữ liệu được khôi phục từ bản sao lưu, hoặc người dùng đăng xuất **When** người dùng ghi tiếp **Then** yêu cầu cũ không được gửi vào dữ liệu mới, và sau khi đăng xuất nội dung của nó không còn trong ứng dụng.
