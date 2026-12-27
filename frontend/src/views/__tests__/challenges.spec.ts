@@ -427,7 +427,7 @@ test('AC1 & AC3 — creates valid challenge and allows editing name/description 
   )
 })
 
-test('create command_id: retains command_id across unknown-outcome retry of identical canonical create payload, allocates new ID when payload changes', async () => {
+test('create command_id: retains command_id across unknown-outcome retries of an open form, also when its payload changes', async () => {
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
   const createSpy = vi.spyOn(challengesApi, 'createChallenge')
 
@@ -472,11 +472,11 @@ test('create command_id: retains command_id across unknown-outcome retry of iden
   await flushPromises()
 
   expect(createSpy).toHaveBeenCalledTimes(3)
-  const thirdCommandId = createSpy.mock.calls[2]![0].command_id
-  expect(thirdCommandId).not.toBe(firstCommandId)
+  // Story 7.19: the form belongs to its lost create, which is repeated unchanged first.
+  expect(createSpy.mock.calls[2]).toEqual(createSpy.mock.calls[0])
 })
 
-test('update command_id: retains command_id across unknown-outcome retry of identical canonical update payload, allocates new ID when name or description changes', async () => {
+test('update command_id: a lost update is repeated unchanged until it is answered, then other content follows with a new ID', async () => {
   const mockChallenge = {
     id: 'c1111111-2026-4444-9999-000000000001',
     name: 'Đọc sách 30 phút',
@@ -526,35 +526,38 @@ test('update command_id: retains command_id across unknown-outcome retry of iden
   const secondCommandId = updateSpy.mock.calls[1]![1].command_id
   expect(secondCommandId).toBe(firstCommandId)
 
-  // 3. User changes description after unknown outcome -> must allocate a new command_id
+  // 3. User changes description after unknown outcome -> the lost update is still repeated first
   await wrapper.get('#edit-description').setValue('Mỗi buổi tối trước khi ngủ')
   updateSpy.mockRejectedValueOnce(new Error('Third network failure'))
   await wrapper.get('form').trigger('submit.prevent')
   await flushPromises()
 
   expect(updateSpy).toHaveBeenCalledTimes(3)
-  const thirdCommandId = updateSpy.mock.calls[2]![1].command_id
-  expect(thirdCommandId).not.toBe(firstCommandId)
+  expect(updateSpy.mock.calls[2]).toEqual(updateSpy.mock.calls[0])
 
-  // 4. User changes name after unknown outcome -> must allocate another new command_id
+  // 4. The repeat is answered -> the new content follows on the returned version with a new command_id
   await wrapper.get('#edit-name').setValue('Đọc sách 60 phút')
   updateSpy.mockResolvedValueOnce({
+    challenge: { ...mockChallenge, name: 'Đọc sách 45 phút', description: 'Mỗi buổi sáng và tối', row_version: 2 },
+    account_revision: 2,
+    data_epoch: 1,
+  }).mockResolvedValueOnce({
     challenge: {
       ...mockChallenge,
       name: 'Đọc sách 60 phút',
       description: 'Mỗi buổi tối trước khi ngủ',
-      row_version: 2,
+      row_version: 3,
     },
-    account_revision: 2,
+    account_revision: 3,
     data_epoch: 1,
   })
   await wrapper.get('form').trigger('submit.prevent')
   await flushPromises()
 
-  expect(updateSpy).toHaveBeenCalledTimes(4)
-  const fourthCommandId = updateSpy.mock.calls[3]![1].command_id
-  expect(fourthCommandId).not.toBe(thirdCommandId)
-  expect(fourthCommandId).not.toBe(firstCommandId)
+  expect(updateSpy).toHaveBeenCalledTimes(5)
+  expect(updateSpy.mock.calls[3]).toEqual(updateSpy.mock.calls[0])
+  expect(updateSpy.mock.calls[4]![1]).toMatchObject({ name: 'Đọc sách 60 phút', base_version: 2 })
+  expect(updateSpy.mock.calls[4]![1].command_id).not.toBe(firstCommandId)
 })
 
 test('does not retarget an edit to a newly selected challenge while preflight is pending', async () => {
@@ -2065,17 +2068,213 @@ test('Story 7.16: a lost metadata edit stays unknown through a refused preflight
   expect(wrapper.text()).toContain(`${EDIT_UNKNOWN} Quá nhiều yêu cầu.`)
   expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
 
-  // Another content is another command: its refusal is no unknown outcome.
+  // Story 7.19: another content does not answer what became of the earlier one.
   await wrapper.get('#edit-name').setValue('A tên khác')
   update.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
   await submit()
-  expect(wrapper.text()).not.toContain(EDIT_UNKNOWN)
+  expect(wrapper.text()).toContain(EDIT_UNKNOWN)
+  expect(update.mock.calls[2]).toEqual(update.mock.calls[0])
 
   await wrapper.get('#edit-name').setValue('A đổi tên')
   restoreDuringPreflight()
   await submit()
   expect(wrapper.text()).toContain(EDIT_UNKNOWN)
   expect(update).toHaveBeenCalledTimes(3)
+  wrapper.unmount()
+})
+
+const createdD: challengesApi.Challenge = {
+  ...storyA, id: 'c7900000-0000-4000-8000-000000000004', name: 'Đọc sách', description: null, target_days: 1,
+}
+const mutation = (challenge: challengesApi.Challenge, dataEpoch = 1): challengesApi.ChallengeMutationResult => ({
+  challenge, account_revision: 2, data_epoch: dataEpoch,
+})
+const tooMany = () => new challengesApi.ChallengeApiError('Too Many Attempts.', 429)
+
+/** Loses one create of "Đọc sách" with target 1 and keeps its form open. */
+async function loseCreate() {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const create = vi.spyOn(challengesApi, 'createChallenge').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata')
+  return { create, update, ...await submitNewChallenge() }
+}
+
+async function reopenCreate(wrapper: Awaited<ReturnType<typeof mountStory>>['wrapper'], name: string) {
+  await wrapper.get('#create-cancel-btn').trigger('click')
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue(name)
+}
+
+test('Story 7.19 AC-3: a lost create whose form was edited, also after a 429, creates one challenge and saves name and description as one edit', async () => {
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+  const { create, update, wrapper, submit } = await loseCreate()
+  await wrapper.get('#create-name').setValue('Đọc truyện')
+  create.mockRejectedValueOnce(tooMany())
+  await submit()
+  expect(wrapper.text()).toContain(CREATE_UNKNOWN)
+
+  await wrapper.get('#create-description').setValue('Buổi tối')
+  await wrapper.get('#create-target').setValue(5)
+  create.mockResolvedValueOnce(mutation(createdD))
+  const saved = { ...createdD, name: 'Đọc truyện', description: 'Buổi tối', row_version: 2 }
+  update.mockResolvedValueOnce(mutation(saved))
+  await submit()
+
+  expect(create).toHaveBeenCalledTimes(3)
+  for (const call of create.mock.calls) expect(call).toEqual(create.mock.calls[0])
+  expect(update).toHaveBeenCalledExactlyOnceWith(createdD.id, expect.objectContaining({
+    name: 'Đọc truyện', description: 'Buổi tối', base_version: 1,
+  }))
+  // The target is never changed by itself: the owner reads which one it has and where to change it.
+  expect(set).not.toHaveBeenCalled()
+  expect(wrapper.get('#challenge-detail-name').text()).toBe('Đọc truyện')
+  const notice = wrapper.get('#created-target-notice').text()
+  expect(notice).toContain('được tạo với mục tiêu 1 ngày/tuần')
+  expect(notice).toContain('5 ngày/tuần')
+  expect(notice).toContain('tuần sau')
+
+  // The notice belongs to this challenge only.
+  await wrapper.findAll('li a')[0]!.trigger('click')
+  await flushPromises()
+  expect(wrapper.find('#created-target-notice').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-3: the first content sent again after an edit is just the lost create', async () => {
+  const { create, update, wrapper, submit } = await loseCreate()
+  await wrapper.get('#create-name').setValue('Đọc truyện')
+  create.mockRejectedValueOnce(tooMany())
+  await submit()
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  create.mockResolvedValueOnce(mutation(createdD))
+  await submit()
+
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  expect(update).not.toHaveBeenCalled()
+  expect(wrapper.find('#create-name').exists()).toBe(false)
+  expect(wrapper.find('#created-target-notice').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test.each([
+  ['refused', () => tooMany(), 'Quá nhiều yêu cầu'],
+  ['lost', () => new TypeError('Failed to fetch'), EDIT_UNKNOWN],
+])('Story 7.19 AC-3: a %s edit after the repeated create goes on in the edit form and creates nothing more', async (_label, error, text) => {
+  const { create, update, wrapper, submit } = await loseCreate()
+  await wrapper.get('#create-name').setValue('Đọc truyện')
+  create.mockResolvedValueOnce(mutation(createdD))
+  update.mockRejectedValueOnce(error())
+  await submit()
+
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('Đọc truyện')
+  expect(wrapper.get('[role="alert"]').text()).toContain('Challenge đã được tạo')
+  expect(wrapper.get('[role="alert"]').text()).toContain(text)
+
+  update.mockResolvedValueOnce(mutation({ ...createdD, name: 'Đọc truyện', row_version: 2 }))
+  await submit()
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(update.mock.calls[1]![1]).toMatchObject({ name: 'Đọc truyện', base_version: 1 })
+  expect(update.mock.calls[1]![1].command_id === update.mock.calls[0]![1].command_id).toBe(text === EDIT_UNKNOWN)
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-4: in a new form the same content repeats the lost create, and other content creates a new challenge', async () => {
+  const { create, wrapper, submit } = await loseCreate()
+  await reopenCreate(wrapper, 'Chạy bộ')
+  create.mockResolvedValueOnce(mutation({ ...createdD, id: 'c7900000-0000-4000-8000-000000000005', name: 'Chạy bộ' }))
+  await submit()
+  expect(create.mock.calls[1]![0]).toMatchObject({ name: 'Chạy bộ' })
+  expect(create.mock.calls[1]![0].command_id).not.toBe(create.mock.calls[0]![0].command_id)
+
+  await wrapper.get('#create-challenge-btn').trigger('click')
+  await wrapper.get('#create-name').setValue('Đọc sách')
+  create.mockResolvedValueOnce(mutation(createdD))
+  await submit()
+  expect(create.mock.calls[2]).toEqual(create.mock.calls[0])
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-6: a lost create is never sent into a new data epoch, also with the same content', async () => {
+  const { create, wrapper, submit } = await loseCreate()
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  await flushPromises()
+  await wrapper.get('#create-epoch-rebase-btn').trigger('click')
+  await flushPromises()
+  create.mockResolvedValueOnce(mutation(createdD, 2))
+  await submit()
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(create.mock.calls[1]![0].data_epoch).toBe(2)
+  expect(create.mock.calls[1]![0].command_id).not.toBe(create.mock.calls[0]![0].command_id)
+  wrapper.unmount()
+})
+
+/** Loses one rename of challenge A to "A đổi tên", then leaves its form. */
+async function loseEdit() {
+  vi.spyOn(useSyncStore(), 'reconcileBeforeWrite').mockResolvedValue({ allowed: true })
+  const update = vi.spyOn(challengesApi, 'updateChallengeMetadata').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const { wrapper } = await mountStory(`/challenges/${storyA.id}`)
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+  }
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  await submit()
+  await wrapper.get('#edit-cancel-btn').trigger('click')
+  return { update, wrapper, submit }
+}
+
+test('Story 7.19 AC-1: a lost edit is still unknown in a form opened again and repeated unchanged, also after a 429', async () => {
+  const { update, wrapper, submit } = await loseEdit()
+  // The list already shows the applied edit: it is the owner's own change, not one of another device.
+  queryClient.setQueryData(['challenges'], { challenges: [{ ...storyA, name: 'A đổi tên', row_version: 2 }, storyB].map(listItem) })
+  await flushPromises()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  expect(wrapper.text()).toContain(EDIT_UNKNOWN)
+  expect(wrapper.text()).not.toContain('vừa được cập nhật ở thiết bị khác')
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('A đổi tên')
+
+  update.mockRejectedValueOnce(tooMany())
+  await submit()
+  expect(wrapper.text()).toContain(EDIT_UNKNOWN)
+  update.mockResolvedValueOnce(mutation({ ...storyA, name: 'A đổi tên', row_version: 2 }))
+  await submit()
+  expect(update).toHaveBeenCalledTimes(3)
+  for (const call of update.mock.calls) expect(call).toEqual(update.mock.calls[0])
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-2: other content after a lost edit follows on the version of its repeat, without a conflict', async () => {
+  const { update, wrapper, submit } = await loseEdit()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  await wrapper.get('#edit-name').setValue('A tên khác')
+  update
+    .mockResolvedValueOnce(mutation({ ...storyA, name: 'A đổi tên', row_version: 2 }))
+    .mockResolvedValueOnce(mutation({ ...storyA, name: 'A tên khác', row_version: 3 }))
+  await submit()
+  expect(update.mock.calls[1]).toEqual(update.mock.calls[0])
+  expect(update.mock.calls[2]![1]).toMatchObject({ name: 'A tên khác', base_version: 2 })
+  expect(wrapper.find('#conflict-alert').exists()).toBe(false)
+  expect(wrapper.find('#edit-name').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Story 7.19 AC-6: a lost edit is not shown in a new data epoch and never sent there', async () => {
+  const { update, wrapper, submit } = await loseEdit()
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  await flushPromises()
+  await wrapper.get('#edit-challenge-btn').trigger('click')
+  expect(wrapper.text()).not.toContain(EDIT_UNKNOWN)
+  expect((wrapper.get('#edit-name').element as HTMLInputElement).value).toBe('Challenge A')
+  await wrapper.get('#edit-name').setValue('A đổi tên')
+  update.mockResolvedValueOnce(mutation({ ...storyA, name: 'A đổi tên', row_version: 2 }, 2))
+  await submit()
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(update.mock.calls[1]![1].data_epoch).toBe(2)
+  expect(update.mock.calls[1]![1].command_id).not.toBe(update.mock.calls[0]![1].command_id)
   wrapper.unmount()
 })
 

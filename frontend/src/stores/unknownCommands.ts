@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { watch } from 'vue'
+import { shallowReactive, watch } from 'vue'
 
-import { generateCommandId } from '../api/challenges'
+import { generateCommandId, markChallengeCompletion, type CompletionMutationResult } from '../api/challenges'
 import { isUnknownOutcome, settlesEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore } from './auth'
@@ -56,8 +56,33 @@ export interface EventContent {
   readonly description?: string | null
 }
 
+export interface ChallengeContent {
+  readonly name: string
+  readonly description?: string | null
+  readonly target_days: number
+}
+
+/** Done or undo of one day, with the version of that day it is based on. */
+export interface DayRequest extends CommandRequest {
+  readonly base_version: number
+  readonly is_done: boolean
+}
+
+/** Sends the Done or undo of one day, the same way from every screen. */
+export function submitDay(challengeId: string, localDate: string) {
+  return ({ base_version, ...request }: Readonly<DayRequest>): Promise<CompletionMutationResult> =>
+    markChallengeCompletion(challengeId, localDate, { ...request, base_completion_version: base_version })
+}
+
 /** One key per item and operation. A create has no item yet, so its content stands for it. */
 export const commandKeys = {
+  challengeCreate: (challenge: ChallengeContent) =>
+    `challenge:create:${JSON.stringify([challenge.name, challenge.description ?? null, challenge.target_days])}`,
+  challengeUpdate: (id: string) => `challenge:${id}:update`,
+  /** Setting and cancelling the pending target are one operation: the later one replaces the earlier one. */
+  challengeTarget: (id: string) => `challenge:${id}:target`,
+  challengeArchive: (id: string) => `challenge:${id}:archive`,
+  challengeDay: (id: string, localDate: string) => `challenge:${id}:day:${localDate}`,
   eventCreate: (event: EventContent) =>
     `event:create:${JSON.stringify([event.name, event.start_local, event.end_local, event.description ?? null])}`,
   eventUpdate: (id: string) => `event:${id}:update`,
@@ -78,8 +103,8 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
   const auth = useAuthStore()
   const account = useAccountStore()
   const sync = useSyncStore()
-  /** Requests on their way or without an answer. */
-  const commands = new Map<string, KeptCommand>()
+  /** Requests on their way or without an answer; reactive, so a screen sees one settled by another screen. */
+  const commands = shallowReactive(new Map<string, KeptCommand>())
 
   const ownerId = () => auth.owner?.id ?? null
   const dataEpoch = () => account.context?.data_epoch ?? 1
@@ -107,6 +132,15 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
    */
   function settle(key: string): void {
     commands.delete(key)
+  }
+
+  /** True when a read shows the day as its kept request asked for, on a version after its base: that outcome is known. */
+  function isDayApplied(
+    challengeId: string,
+    day: { readonly local_date: string; readonly is_done: boolean; readonly completion_version: number },
+  ): boolean {
+    const request = requestOf<DayRequest>(commandKeys.challengeDay(challengeId, day.local_date))
+    return request !== null && request.is_done === day.is_done && day.completion_version > request.base_version
   }
 
   async function transmit<TRequest extends CommandRequest, TResult extends CommandResult>(
@@ -203,5 +237,5 @@ export const useUnknownCommandsStore = defineStore('unknownCommands', () => {
     if (reason === 'logout') commands.clear()
   })
 
-  return { isUnknown, requestOf, settle, send }
+  return { isUnknown, requestOf, isDayApplied, settle, send }
 })

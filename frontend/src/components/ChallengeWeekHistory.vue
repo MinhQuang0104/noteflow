@@ -4,12 +4,11 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
   ChallengeApiError,
-  generateCommandId,
   getChallengeWeekDays,
-  markChallengeCompletion,
   type ChallengeListResult,
   type ChallengeWeekDay,
   type ChallengeWeekDaysResult,
+  type CompletionMutationResult,
   type CompletionSnapshot,
   type WeekEvaluation,
 } from '../api/challenges'
@@ -17,7 +16,6 @@ import {
   apiErrorMessage,
   CHALLENGE_ERROR_TEXTS,
   isUnknownOutcome,
-  settlesEarlierTry,
   unknownEarlierTry,
 } from '../api/errorMessage'
 import CompletionConflictDialog from './CompletionConflictDialog.vue'
@@ -27,6 +25,7 @@ import { useAuthStore } from '../stores/auth'
 import { completionConflictSnapshot, useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
 import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { commandKeys, submitDay, useUnknownCommandsStore, type DayRequest } from '../stores/unknownCommands'
 
 const props = defineProps<{
   challengeId: string
@@ -44,6 +43,7 @@ const auth = useAuthStore()
 const sync = useSyncStore()
 const completionConflicts = useCompletionConflictsStore()
 const journalDrafts = useJournalDraftsStore()
+const unknownCommands = useUnknownCommandsStore()
 const queryClient = useQueryClient()
 
 const weekdayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as const
@@ -57,16 +57,17 @@ const notEditableLabels: Record<NonNullable<ChallengeWeekDay['not_editable_reaso
 const conflictMessage =
   'Thao tác chưa được áp dụng vì trạng thái đã thay đổi trên thiết bị khác. Đang hiển thị trạng thái đã lưu mới nhất.'
 
+/** What a day shows about its last action. A request without an answer is kept by the unknownCommands store alone. */
 interface DayActionState {
   status: 'saving' | 'saved' | 'failed' | 'conflict'
   isDone: boolean
-  baseVersion: number
   dataEpoch: number
-  commandId: string
+  /** The click this state belongs to. */
+  attempt?: number
   message?: string
   /** A read showed the intended state while the change was still being saved. */
   seenSaved?: boolean
-  /** A sent try of this command has no known outcome: the server may have applied it. */
+  /** The failure shown leaves the outcome open: the server may have applied the change. */
   outcomeUnknown?: boolean
 }
 
@@ -75,6 +76,7 @@ const DAY_UNKNOWN_MESSAGE = 'Chưa xác định được ngày này đã đượ
 const weekStart = ref(props.initialWeekStart)
 const selectedDate = ref<string | null>(props.accountDate)
 const actionStates = ref<Record<string, DayActionState>>({})
+let attempts = 0
 const undoDialogDay = ref<ChallengeWeekDay | null>(null)
 const conflictDialogDay = ref<ChallengeWeekDay | null>(null)
 const conflictDialogBusy = ref(false)
@@ -119,19 +121,29 @@ const {
 watch(
   weekData,
   (data) => {
-    if (data) completionConflicts.observeWeekDays(props.challengeId, data)
+    if (!data) return
+    completionConflicts.observeWeekDays(props.challengeId, data)
+    settleFromWeek(props.challengeId, data)
   },
   { immediate: true },
 )
 
-/** A failed change whose intended state was read back has its final result: its error and command ID never come back. */
+/** A change whose intended state was read back has its final result: its error and its request never come back. */
 function settleFromWeek(challengeId: string, data: ChallengeWeekDaysResult): void {
   for (const day of data.days) {
     const key = stateKey(challengeId, day.local_date)
+    const commandKey = commandKeys.challengeDay(challengeId, day.local_date)
     const state = actionStates.value[key]
-    if (!state || state.isDone !== day.is_done) continue
-    if (state.status === 'failed') delete actionStates.value[key]
-    else if (state.status === 'saving') state.seenSaved = true
+    const applied = unknownCommands.isDayApplied(challengeId, day)
+    if (state?.status === 'saving') {
+      // A running change brings its own answer; this read counts only if that answer is lost or refused.
+      if (state.isDone === day.is_done && (applied || !unknownCommands.isUnknown(commandKey))) state.seenSaved = true
+      continue
+    }
+    if (applied) unknownCommands.settle(commandKey)
+    if (state?.status === 'failed' && state.isDone === day.is_done && !unknownCommands.isUnknown(commandKey)) {
+      delete actionStates.value[key]
+    }
   }
 }
 
@@ -151,6 +163,7 @@ function setFailed(challengeId: string, date: string, start: string, state: Omit
   const current = actionStates.value[key]
   const seenSaved = current?.status === 'saving' && current.seenSaved && account.context?.data_epoch === state.dataEpoch
   if (seenSaved) {
+    unknownCommands.settle(commandKeys.challengeDay(challengeId, date))
     delete actionStates.value[key]
     return
   }
@@ -192,9 +205,22 @@ const statusBadgeClass = computed<string>(() => {
 const selectedDay = computed<ChallengeWeekDay | null>(
   () => days.value.find((day) => day.local_date === selectedDate.value) ?? null,
 )
-const selectedState = computed<DayActionState | null>(() =>
-  selectedDate.value ? actionStates.value[stateKey(props.challengeId, selectedDate.value)] ?? null : null,
-)
+/** The request of the selected day that still waits for an answer, sent from here or from Today. */
+const lostRequest = computed(() => selectedDate.value
+  ? unknownCommands.requestOf<DayRequest>(commandKeys.challengeDay(props.challengeId, selectedDate.value))
+  : null)
+const selectedState = computed<DayActionState | null>(() => {
+  if (!selectedDate.value) return null
+  const state = actionStates.value[stateKey(props.challengeId, selectedDate.value)]
+  if (state || !lostRequest.value) return state ?? null
+  return {
+    status: 'failed',
+    isDone: lostRequest.value.is_done,
+    dataEpoch: lostRequest.value.data_epoch,
+    outcomeUnknown: true,
+    message: `${DAY_UNKNOWN_MESSAGE} Lần gửi trước chưa nhận được phản hồi; thử lại sẽ gửi đúng yêu cầu đó.`,
+  }
+})
 const isSelectedSaving = computed(() => selectedState.value?.status === 'saving')
 
 const selectedDayConflict = computed(() => {
@@ -299,53 +325,71 @@ function writeWeekDay(challengeId: string, start: string, snapshot: CompletionSn
   })
 }
 
-async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: DayActionState): Promise<void> {
+/** Shows an acknowledged change in the week and in the list; the late answer of a repeated command never replaces a newer state of the day. */
+function writeCompletion(challengeId: string, start: string, result: CompletionMutationResult): void {
+  const { completion } = result
+  const shown = queryClient.getQueryData<ChallengeWeekDaysResult>(weekQueryKey(challengeId, start))
+    ?.days.find((day) => day.local_date === completion.local_date)
+  if (shown && shown.completion_version > completion.completion_version) return
+  writeWeekDay(challengeId, start, completion)
+  queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
+    if (!old) return old
+    return {
+      ...old,
+      challenges: old.challenges.map((item) =>
+        item.id === challengeId
+          ? {
+              ...item,
+              week_progress: result.week_progress,
+              today: item.today.local_date === completion.local_date
+                ? {
+                    local_date: completion.local_date,
+                    is_done: completion.is_done,
+                    completion_version: completion.completion_version,
+                  }
+                : item.today,
+            }
+          : item,
+      ),
+    }
+  })
+}
+
+async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, baseVersion = day.completion_version): Promise<void> {
   const challengeId = props.challengeId
   const date = day.local_date
   const start = weekStart.value
   const key = stateKey(challengeId, date)
+  const commandKey = commandKeys.challengeDay(challengeId, date)
   const current = actionStates.value[key]
   if (current?.status === 'saving') return
 
-  /** The same change was sent before without a known outcome; a refusal that sends nothing keeps that command. */
-  const unknownTry = current?.status === 'failed' && current.outcomeUnknown && current.isDone === isDone ? current : null
-  const keepUnknown = (state: DayActionState, reason: string) =>
-    setFailed(challengeId, date, start, { ...state, message: unknownEarlierTry(DAY_UNKNOWN_MESSAGE, reason) })
-
   const context = account.context
+  const change = { isDone, dataEpoch: context?.data_epoch ?? 0, attempt: ++attempts }
+  /** This day was sent before without a known outcome, in this data epoch or in the one a restore replaced. */
+  const wasUnknown = unknownCommands.isUnknown(commandKey) || (current?.status === 'failed' && current.outcomeUnknown === true)
+  /** Nothing is sent now. An earlier try without an answer stays unknown. */
+  const refuse = (reason: string, refused: string) => setFailed(challengeId, date, start, {
+    ...change,
+    outcomeUnknown: wasUnknown,
+    message: wasUnknown ? unknownEarlierTry(DAY_UNKNOWN_MESSAGE, reason) : refused,
+  })
+
   if (mutationBlockedReason.value || !context) {
     const message = mutationBlockedReason.value ?? 'Chưa thể ghi nhận.'
-    if (unknownTry) {
-      keepUnknown(unknownTry, message)
-      return
-    }
-    // Nothing was sent. A refused retry stays the same command; any other change never takes over an earlier ID.
-    setFailed(challengeId, date, start, retry?.status === 'failed'
-      ? { ...retry, message }
-      : {
-          isDone,
-          baseVersion: day.completion_version,
-          dataEpoch: context?.data_epoch ?? 0,
-          commandId: generateCommandId(),
-          message,
-        })
+    refuse(message, message)
     return
   }
 
-  // A retry of an unknown outcome resends the same command; any other change is a new command.
-  const sameCommand = retry && retry.status === 'failed' && retry.dataEpoch === context.data_epoch
-  const baseVersion = sameCommand ? retry.baseVersion : day.completion_version
-  const commandId = sameCommand ? retry.commandId : generateCommandId()
   const authGeneration = auth.generation
-  const command = { isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
-  actionStates.value[key] = { ...command, status: 'saving' }
+  actionStates.value[key] = { ...change, status: 'saving' }
 
   const isSameSession = () => auth.status === 'authenticated' && auth.generation === authGeneration
   /** The answer belongs to replaced data or to another session: it changes nothing but this day's own state. */
   const dropAnswer = () => {
     if (isSameSession()) {
-      setFailed(challengeId, date, start, { ...command, message: EPOCH_RESULT_DROPPED_MESSAGE })
-    } else if (actionStates.value[key]?.commandId === commandId) {
+      setFailed(challengeId, date, start, { ...change, message: EPOCH_RESULT_DROPPED_MESSAGE })
+    } else if (actionStates.value[key]?.attempt === change.attempt) {
       delete actionStates.value[key]
     }
   }
@@ -357,55 +401,25 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
     return
   }
   if (!writeCheck.allowed || account.context?.data_epoch !== context.data_epoch) {
-    if (unknownTry) {
-      keepUnknown(unknownTry, writeCheck.allowed
-        ? EPOCH_CHANGED_MESSAGE
-        : writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE)
-      return
-    }
-    setFailed(challengeId, date, start, {
-      ...command,
-      message: `Chưa thể ghi nhận. ${writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE}`,
-    })
+    const held = writeCheck.reason ?? sync.writeFenceReason ?? WRITE_FENCE_MESSAGE
+    refuse(writeCheck.allowed ? EPOCH_CHANGED_MESSAGE : held, `Chưa thể ghi nhận. ${held}`)
     return
   }
 
   try {
-    const result = await markChallengeCompletion(challengeId, date, {
-      command_id: commandId,
-      data_epoch: context.data_epoch,
-      is_done: isDone,
-      base_completion_version: baseVersion,
+    // The coordinator decides first whether an answer still counts; a refused one never reaches a cache.
+    const { accepted } = await unknownCommands.send<DayRequest, CompletionMutationResult>({
+      key: commandKey,
+      content: { is_done: isDone, base_version: baseVersion },
+      submit: submitDay(challengeId, date),
+      versionOf: (result) => result.completion.completion_version,
+      onAcknowledged: (result) => writeCompletion(challengeId, start, result),
     })
-    // The coordinator decides first whether this answer still counts; a refused one never reaches a cache.
-    if (!(await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration))) {
+    if (!accepted) {
       dropAnswer()
       return
     }
-
-    writeWeekDay(challengeId, start, result.completion)
-    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
-      if (!old) return old
-      return {
-        ...old,
-        challenges: old.challenges.map((item) =>
-          item.id === challengeId
-            ? {
-                ...item,
-                week_progress: result.week_progress,
-                today: item.today.local_date === result.completion.local_date
-                  ? {
-                      local_date: result.completion.local_date,
-                      is_done: result.completion.is_done,
-                      completion_version: result.completion.completion_version,
-                    }
-                  : item.today,
-              }
-            : item,
-        ),
-      }
-    })
-    actionStates.value[key] = { status: 'saved', isDone, baseVersion, dataEpoch: context.data_epoch, commandId }
+    actionStates.value[key] = { ...change, status: 'saved' }
     void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
   } catch (error: unknown) {
     // A late refusal of replaced data or of another session is no conflict of the data shown now.
@@ -420,14 +434,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
         writeWeekDay(challengeId, start, snapshot)
       }
       completionConflicts.recordConflict(challengeId, date, isDone, snapshot)
-      actionStates.value[key] = {
-        status: 'conflict',
-        isDone,
-        baseVersion,
-        dataEpoch: context.data_epoch,
-        commandId,
-        message: conflictMessage,
-      }
+      actionStates.value[key] = { ...change, status: 'conflict', message: conflictMessage }
       void queryClient.invalidateQueries({ queryKey: weekQueryKey(challengeId, start) })
       return
     }
@@ -436,9 +443,9 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, retry?: 
       : apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
     const unknown = isUnknownOutcome(error)
     // A refused repeat that does not settle the earlier try leaves it unknown.
-    const staysUnknown = !unknown && unknownTry?.commandId === commandId && !settlesEarlierTry(error)
+    const staysUnknown = !unknown && unknownCommands.isUnknown(commandKey)
     setFailed(challengeId, date, start, {
-      ...command,
+      ...change,
       message: staysUnknown ? unknownEarlierTry(DAY_UNKNOWN_MESSAGE, message) : message,
       outcomeUnknown: unknown || staysUnknown,
     })
@@ -475,36 +482,9 @@ async function handleResolveConflict(chosenIsDone: boolean): Promise<void> {
 
   if (outcome.status === 'applied') {
     const result = outcome.result
-    writeWeekDay(challengeId, start, result.completion)
-    queryClient.setQueryData<ChallengeListResult>(['challenges'], (old) => {
-      if (!old) return old
-      return {
-        ...old,
-        challenges: old.challenges.map((item) =>
-          item.id === challengeId
-            ? {
-                ...item,
-                week_progress: result.week_progress,
-                today: item.today.local_date === result.completion.local_date
-                  ? {
-                      local_date: result.completion.local_date,
-                      is_done: result.completion.is_done,
-                      completion_version: result.completion.completion_version,
-                    }
-                  : item.today,
-              }
-            : item,
-        ),
-      }
-    })
+    writeCompletion(challengeId, start, result)
     const key = stateKey(challengeId, day.local_date)
-    actionStates.value[key] = {
-      status: 'saved',
-      isDone: result.completion.is_done,
-      baseVersion: result.completion.completion_version,
-      dataEpoch: result.data_epoch,
-      commandId: '',
-    }
+    actionStates.value[key] = { status: 'saved', isDone: result.completion.is_done, dataEpoch: result.data_epoch }
     if (isStillShown) closeConflictDialog()
     await refetch()
     await queryClient.invalidateQueries({ queryKey: ['challenges'] })
@@ -556,7 +536,9 @@ function retryAction(): void {
   const day = selectedDay.value
   const state = selectedState.value
   if (!day || !state || state.status !== 'failed') return
-  void changeCompletion(day, state.isDone, state)
+  // A request without an answer is repeated exactly; a refused change is sent again on the state shown now.
+  const lost = lostRequest.value
+  void changeCompletion(day, lost?.is_done ?? state.isDone, lost?.base_version)
 }
 
 function closeUndoDialog(): void {

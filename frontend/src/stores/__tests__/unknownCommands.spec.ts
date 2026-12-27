@@ -1,14 +1,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { computed } from 'vue'
 
 import type { AccountContext } from '../../api/account'
 import * as authApi from '../../api/auth'
+import * as challengesApi from '../../api/challenges'
+import type { CompletionMutationResult } from '../../api/challenges'
 import { EventApiError } from '../../api/events'
 import { useAccountStore } from '../account'
 import { useAuthStore } from '../auth'
 import { useSyncStore } from '../sync'
-import { commandKeys, useUnknownCommandsStore } from '../unknownCommands'
+import { commandKeys, submitDay, useUnknownCommandsStore, type DayRequest } from '../unknownCommands'
 
 interface Request {
   command_id: string
@@ -67,6 +70,44 @@ async function lose(name = 'Một', base = 3, key = KEY): Promise<void> {
   submit.mockRejectedValueOnce(lost())
   await expect(update(name, base, key)).rejects.toThrow('Failed to fetch')
 }
+
+describe('Done and undo of one day', () => {
+  const DAY = '2026-12-27'
+  const day = (is_done: boolean, completion_version: number, local_date = DAY) => ({ local_date, is_done, completion_version })
+
+  test('a day is sent with its version as base_completion_version', async () => {
+    const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(lost())
+    await expect(submitDay('c1', DAY)({ command_id: 'k', data_epoch: 2, base_version: 4, is_done: true })).rejects.toThrow('Failed to fetch')
+    expect(mark).toHaveBeenCalledWith('c1', DAY, { command_id: 'k', data_epoch: 2, base_completion_version: 4, is_done: true })
+  })
+
+  test('only a read of that day with the asked state on a newer version shows a lost request as applied', async () => {
+    const store = useUnknownCommandsStore()
+    expect(store.isDayApplied('c1', day(true, 9))).toBe(false)
+    vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(lost())
+    await expect(store.send<DayRequest, CompletionMutationResult>({
+      key: commandKeys.challengeDay('c1', DAY),
+      content: { base_version: 4, is_done: true },
+      submit: submitDay('c1', DAY),
+    })).rejects.toThrow('Failed to fetch')
+
+    expect(store.isDayApplied('c1', day(true, 5))).toBe(true)
+    expect(store.isDayApplied('c1', day(true, 4))).toBe(false)
+    expect(store.isDayApplied('c1', day(false, 5))).toBe(false)
+    expect(store.isDayApplied('c1', day(true, 5, '2026-12-26'))).toBe(false)
+    expect(store.isDayApplied('c2', day(true, 5))).toBe(false)
+  })
+
+  test('a screen that shows a lost request sees it settled elsewhere', async () => {
+    const store = useUnknownCommandsStore()
+    const shown = computed(() => store.isUnknown(KEY))
+    expect(shown.value).toBe(false)
+    await lose()
+    expect(shown.value).toBe(true)
+    store.settle(KEY)
+    expect(shown.value).toBe(false)
+  })
+})
 
 describe('which answers settle a request', () => {
   test.each([
