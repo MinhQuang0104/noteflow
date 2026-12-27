@@ -52,6 +52,8 @@ const isNotePatch = (request: { method(): string; url(): string }) =>
 /**
  * Holds every note save of a page until `release()`: the edit is typed and its
  * request is on the wire, but the server only sees it when the other device is done.
+ * Leave the route in place afterwards, it only passes requests on: page.unroute()
+ * drops a request that starts at the same moment, and the page waits for it forever.
  */
 async function holdSaves(page: Page) {
   let release!: () => void
@@ -113,7 +115,6 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     const refused = pageB.waitForResponse((response) => isNotePatch(response.request()))
     release()
     expect((await refused).status()).toBe(409)
-    await pageB.unroute('**/api/v1/notes/*')
 
     // Both versions are kept, nothing is merged or saved, and no dialog is forced open.
     await expect(pageB.getByTestId('note-conflict-notice')).toBeVisible()
@@ -268,7 +269,6 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     const saved = pageB.waitForResponse((response) => isNotePatch(response.request()))
     release()
     expect((await saved).status()).toBe(200)
-    await pageB.unroute('**/api/v1/notes/*')
 
     // The selection follows the note; the editor keeps its element, focus and caret, so B just types on.
     await expect(pageB.getByTestId('selected-notebook-title')).toHaveText('Sổ học tập')
@@ -331,7 +331,6 @@ test.describe('Story 4.5 — Giải quyết conflict note và remote delete', ()
     const refused = pageB.waitForResponse((response) => isNotePatch(response.request()))
     release()
     expect((await refused).status()).toBe(404)
-    await pageB.unroute('**/api/v1/notes/*')
 
     // The notice names the deletion; the draft stays, read-only, and nothing is sent again.
     await expect(pageB.getByTestId('note-remote-deleted-notice')).toContainText('đã bị xóa ở thiết bị khác')
