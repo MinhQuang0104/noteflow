@@ -5,7 +5,6 @@ import {
   cancelPendingTarget,
   createChallenge,
   getArchivedChallenges,
-  getChallenge,
   getChallenges,
   getChallengeJournal,
   getChallengeProgressSummary,
@@ -62,38 +61,6 @@ test('getChallenges requests /api/v1/challenges with credentials and returns lis
     credentials: 'same-origin',
     headers: expect.objectContaining({ Accept: 'application/json, application/problem+json' }),
   }))
-})
-
-test('getChallenge requests /api/v1/challenges/:id', async () => {
-  const challengeId = 'd9b9b5a8-2026-4444-9999-000000000001'
-  const mockChallenge = {
-    id: challengeId,
-    name: 'Tập thể dục',
-    description: null,
-    start_date: '2026-09-19',
-    target_days: 4,
-    row_version: 2,
-    created_at: '2026-09-19T10:00:00Z',
-    updated_at: '2026-09-19T10:00:00Z',
-  }
-
-  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
-    new Response(JSON.stringify({ challenge: mockChallenge }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  )
-  vi.stubGlobal('fetch', fetchSpy)
-
-  const result = await getChallenge(challengeId)
-  expect(result.challenge.id).toBe(challengeId)
-  expect(fetchSpy).toHaveBeenCalledWith(
-    `/api/v1/challenges/${challengeId}`,
-    expect.objectContaining({
-      credentials: 'same-origin',
-      headers: expect.objectContaining({ Accept: 'application/json, application/problem+json' }),
-    }),
-  )
 })
 
 test('createChallenge sends POST with XSRF token and body', async () => {

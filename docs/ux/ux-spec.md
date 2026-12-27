@@ -13,7 +13,7 @@ Chi tiết tương tác dưới đây cụ thể hóa hướng UX đã duyệt. 
 
 | ID | Mục tiêu UX | Kết quả cần quan sát |
 |---|---|---|
-| UG-01 | Mở app và tiếp tục công việc nhanh | Sau xác thực, đi thẳng đến Hôm nay ở lần đầu hoặc khu vực gần nhất ở các lần sau; không qua trang giới thiệu hay dashboard trung gian. |
+| UG-01 | Mở app và tiếp tục công việc nhanh | Sau xác thực, đi thẳng đến Hôm nay ở lần đầu hoặc khu vực gần nhất ở các lần sau (khôi phục khu vực chưa xây dựng, xem mục 2); không qua trang giới thiệu hay dashboard trung gian. |
 | UG-02 | Tạo ghi chú với ít thao tác | Một lần gọi “Ghi chú mới” mở editor và đặt focus vào nội dung; không bắt nhập tiêu đề hoặc chọn vở trước khi viết. |
 | UG-03 | Editor là trung tâm của Ghi chú | Editor chiếm phần rộng nhất; văn bản thuần túy, ít công cụ và không cần chuyển chế độ xem/sửa. |
 | UG-04 | Tìm và chuyển note nhanh | Chọn note thay nội dung trong cùng workspace; tìm toàn bộ ghi chú bằng từ khóa và mở trực tiếp kết quả. |
@@ -40,6 +40,12 @@ Challenge vẫn là ưu tiên giá trị số 1 theo PRD; editor là trung tâm 
 | UX-08 | Ghi nhanh từ Hôm nay dùng cùng editor | Mở Notes Workspace với note mới trong vở mặc định, không tạo một bản nội dung thứ hai. |
 | UX-09 | Xóa note cần xác nhận | Nêu tên note, vở và việc không có thùng rác; chỉ xóa sau xác nhận. |
 | UX-10 | Bộ shortcut đã đề xuất, không dùng phím đơn toàn cục | Giữ ánh xạ tại mục 13; phải kiểm thử khả năng nhận phím trong trình duyệt thực tế trước khi coi shortcut hoạt động. |
+
+**Phần chưa xây dựng (quyết định của chủ sản phẩm ngày 2026-12-25):** tài liệu được sửa theo ứng dụng, các phần dưới đây không được xây dựng trong MVP. Những chỗ khác trong tài liệu nhắc tới chúng là ý định thiết kế, không phải hành vi đang có.
+
+- **UX-01, khôi phục khu vực và note gần nhất:** chưa xây dựng. Mở ứng dụng không kèm link trực tiếp luôn vào Hôm nay; không có ngữ cảnh điều hướng nào được lưu trên thiết bị.
+- **UX-07, thu gọn thanh bên:** chưa xây dựng. Không có nút thu gọn danh sách vở hoặc danh sách note và không có lựa chọn nào được nhớ. Trên màn hình hẹp, Ghi chú hiện một vùng mỗi lần như mục 12.
+- **UX-10, shortcut toàn cục:** chỉ có Ctrl/Cmd + K; trạng thái từng tổ hợp ở mục 13.1.
 
 ## 3. Information Architecture
 
@@ -81,10 +87,10 @@ Không bổ sung vở nhiều tầng, tag, backlink, AI, rich text, đính kèm,
 ### 4.1. Cấp ứng dụng
 
 - Thanh điều hướng trái giữ thứ tự **Hôm nay → Challenge → Ghi chú → Lịch**; tài khoản/cài đặt ở cuối.
-- Mục đang mở có nhãn và dấu hiệu chọn ngoài màu sắc. Khi thanh thu gọn, icon vẫn có tên truy cập và tooltip khi hover/focus.
+- Mục đang mở có nhãn và dấu hiệu chọn ngoài màu sắc. Khi thanh thu gọn, icon vẫn có tên truy cập và tooltip khi hover/focus. *Chưa xây dựng thanh thu gọn: điều hướng hiện nằm ở đầu trang và luôn hiện nhãn chữ; màn hình hẹp có nút “Mở điều hướng”.*
 - Không bắt quay lại Hôm nay để chuyển giữa các khu vực.
 - Tìm ghi chú có lối vào trong Ghi chú; shortcut có thể gọi từ khu vực khác khi không có dialog chặn. Hủy tìm kiếm trả về ngữ cảnh trước đó; chọn kết quả mở Ghi chú.
-- Lần đầu sau xác thực mở Hôm nay. Lần sau khôi phục khu vực gần nhất trên thiết bị hiện tại. Không khôi phục dialog xóa, xung đột cũ hoặc bước xác nhận nhập backup như một hành động tự chạy.
+- Lần đầu sau xác thực mở Hôm nay. Lần sau khôi phục khu vực gần nhất trên thiết bị hiện tại (*chưa xây dựng: lần nào cũng mở Hôm nay nếu không có link trực tiếp*). Không khôi phục dialog xóa, xung đột cũ hoặc bước xác nhận nhập backup như một hành động tự chạy.
 - Link trực tiếp tới note/challenge/ngày được tôn trọng sau xác thực. Back/Forward trả về ngữ cảnh đã truy cập; gõ văn bản và mỗi lần tự lưu không tạo thêm bước lịch sử điều hướng.
 
 ### 4.2. Cấp cuốn vở và ghi chú
@@ -130,7 +136,7 @@ Chi tiết hiển thị “Chuỗi hiện tại: 2 tuần” hoặc “Chuỗi h
 ### PF-01. Mở ứng dụng và tiếp tục ghi chú
 
 1. Người dùng mở app hoặc link trực tiếp; xác thực nếu cần.
-2. App mở đích trực tiếp, hoặc khôi phục khu vực gần nhất; chưa có lịch sử thì mở Hôm nay.
+2. App mở đích trực tiếp, hoặc khôi phục khu vực gần nhất; chưa có lịch sử thì mở Hôm nay. (Khôi phục ở bước 2 và 3 chưa xây dựng: không có link trực tiếp thì luôn mở Hôm nay.)
 3. Nếu khôi phục Ghi chú, tải đúng vở/note đã lưu, hiển thị editor sẵn sàng khi nội dung có thể sử dụng.
 4. Người dùng tiếp tục nhập; trạng thái tự lưu phản ánh phiên bản hiện tại.
 
@@ -254,7 +260,7 @@ Ba vùng nội dung nằm cạnh app rail. Kích thước khởi điểm cho thi
 - Header thấp, nền trung tính, một màu nhấn cho chọn/hành động chính; lỗi có biểu tượng và chữ đi kèm.
 - Văn bản nội dung có khoảng đệm dễ đọc, xuống dòng tự nhiên. Không kéo editor hẹp thành một “tờ giấy” nhỏ ở giữa màn hình.
 - Mỗi danh sách/editor có vùng cuộn độc lập khi cần; không để cuộn danh sách làm mất vị trí nhập.
-- Thu gọn sidebar giữ editor đang mở và có nút khôi phục dễ thấy; không yêu cầu shortcut để thoát chế độ tập trung.
+- Thu gọn sidebar giữ editor đang mở và có nút khôi phục dễ thấy; không yêu cầu shortcut để thoát chế độ tập trung. *(Chưa xây dựng, xem mục 2.)*
 - Không thêm thanh công cụ định dạng, panel metadata cố định hoặc nhiều tab note trong MVP.
 
 ### 7.2. Các khu vực khác
@@ -379,20 +385,22 @@ Desktop-first nghĩa là tối ưu không gian làm việc và bàn phím trên 
 - Tìm kiếm dùng lớp phủ vừa viewport, trên điện thoại có thể chiếm màn hình; kết quả và ô tìm không bị bàn phím che mất toàn bộ.
 - Dialog dài và so sánh xung đột có cuộn; hai bản đặt cạnh nhau trên desktop, xếp dọc trên điện thoại, đều đọc được đầy đủ.
 - Calendar vẫn có góc nhìn tháng; điều chỉnh số icon mỗi ô theo chỗ trống và +N phản ánh đúng số bị ẩn. Chạm có cùng thông tin như hover.
-- Thu gọn sidebar do viewport tạm thời không ghi đè lựa chọn desktop đã nhớ. Đổi kích thước không tạo editor mới, mất nội dung hoặc đặt lại vị trí đang nhập.
+- Thu gọn sidebar do viewport tạm thời không ghi đè lựa chọn desktop đã nhớ (*chưa xây dựng: không có lựa chọn thu gọn nào được nhớ*). Đổi kích thước không tạo editor mới, mất nội dung hoặc đặt lại vị trí đang nhập.
 
 ## 13. Keyboard Interactions
 
 ### 13.1. Ánh xạ UX-10 đã được duyệt
 
-| Tổ hợp dự kiến | Lệnh | Phạm vi và focus |
-|---|---|---|
-| Ctrl/Cmd + N | Ghi chú mới | Vở hiện tại trong Ghi chú, vở mặc định ở khu vực khác; focus nội dung. |
-| Ctrl/Cmd + K | Tìm ghi chú | Lớp tìm toàn bộ ghi chú; focus ô tìm, đóng về vị trí gọi. |
-| Ctrl/Cmd + Shift + N | Vở mới | Trong Ghi chú; mở biểu mẫu và focus tên vở. |
-| Alt + ↑ / ↓ | Note trước/sau | Trong Notes Workspace khi môi trường cho phép; theo danh sách vở hiện tại, giữ note đích đúng và không vòng lại bất ngờ ở đầu/cuối. |
-| Ctrl/Cmd + 1…4 | Hôm nay / Challenge / Ghi chú / Lịch | Điều hướng khu vực khi không có dialog chặn. |
-| Esc | Đóng lớp trên cùng | Tìm kiếm, menu, tooltip mở rộng hoặc dialog có thể hủy; không xóa nội dung, không coi là hủy một lượt nhập backup đã xác nhận. |
+| Tổ hợp dự kiến | Lệnh | Phạm vi và focus | Trong ứng dụng |
+|---|---|---|---|
+| Ctrl/Cmd + N | Ghi chú mới | Vở hiện tại trong Ghi chú, vở mặc định ở khu vực khác; focus nội dung. | Chưa xây dựng; dùng nút “Ghi chú mới”. |
+| Ctrl/Cmd + K | Tìm ghi chú | Lớp tìm toàn bộ ghi chú; focus ô tìm, đóng về vị trí gọi. | **Có**; nút “Tìm ghi chú” là lối tương đương. |
+| Ctrl/Cmd + Shift + N | Vở mới | Trong Ghi chú; mở biểu mẫu và focus tên vở. | Chưa xây dựng; dùng nút trong Ghi chú. |
+| Alt + ↑ / ↓ | Note trước/sau | Trong Notes Workspace khi môi trường cho phép; theo danh sách vở hiện tại, giữ note đích đúng và không vòng lại bất ngờ ở đầu/cuối. | Chưa xây dựng; ↑/↓ không kèm Alt hoạt động khi danh sách note đang focus (mục 13.2). |
+| Ctrl/Cmd + 1…4 | Hôm nay / Challenge / Ghi chú / Lịch | Điều hướng khu vực khi không có dialog chặn. | Chưa xây dựng; dùng thanh điều hướng. |
+| Esc | Đóng lớp trên cùng | Tìm kiếm, menu, tooltip mở rộng hoặc dialog có thể hủy; không xóa nội dung, không coi là hủy một lượt nhập backup đã xác nhận. | Chỉ trong lớp đang mở (tìm kiếm, menu, dialog); không phải shortcut toàn cục. |
+
+**Trạng thái:** Ctrl/Cmd + K là shortcut toàn cục duy nhất đang có. Theo quyết định của chủ sản phẩm ngày 2026-12-25, các tổ hợp toàn cục khác trong bảng không được xây dựng; bảng giữ lại ánh xạ đã duyệt làm ý định thiết kế.
 
 **Giới hạn môi trường:** Một số tổ hợp đã đề xuất trùng lệnh trình duyệt/hệ điều hành hoặc lệnh soạn thảo; đặc biệt N, Shift+N và 1…4. Phê duyệt UX-10 chốt ý định và ánh xạ mong muốn, chưa chứng minh web app nhận được mọi tổ hợp. Không coi một lệnh đã triển khai thành công nếu trình duyệt thực tế xử lý phím trước ứng dụng. Trước nghiệm thu phải kiểm thử DEP-005 và ghi nhận tổ hợp thay thế khả dụng nếu cần; không quảng bá shortcut chưa hoạt động. Không bổ sung chế độ tùy biến shortcut phức tạp vào MVP để giải quyết vấn đề này.
 
@@ -427,7 +435,7 @@ Các mục dưới đây là hành vi architecture cần hỗ trợ, không ch�
 
 | ID | Quyết định / ràng buộc UX | Hệ quả cần thiết kế | Nguồn |
 |---|---|---|---|
-| AX-01 | Khôi phục khu vực/note và sidebar theo thiết bị | Có ngữ cảnh điều hướng bền qua lần mở app, tách khỏi dữ liệu nội dung; kiểm tra mục còn tồn tại và quyền truy cập; link trực tiếp ưu tiên hơn khôi phục | UX-01, UX-07; FR-001 |
+| AX-01 | Khôi phục khu vực/note và sidebar theo thiết bị (chưa xây dựng, xem mục 2) | Có ngữ cảnh điều hướng bền qua lần mở app, tách khỏi dữ liệu nội dung; kiểm tra mục còn tồn tại và quyền truy cập; link trực tiếp ưu tiên hơn khôi phục | UX-01, UX-07; FR-001 |
 | AX-02 | Editor dùng chung, chuyển note không chờ lưu | Vòng đời bản đang nhập/lượt lưu không phụ thuộc editor đang hiển thị; trạng thái theo danh tính note, xử lý phản hồi đến không đúng thứ tự | UX-02, UX-06, UX-08; FR-029 |
 | AX-03 | Trạng thái lưu chính xác và bảo vệ bản trong phiên | Phân biệt nội dung hiện tại, nội dung đã xác nhận, lỗi và đồng bộ; cảnh báo rời phiên; không coi bộ nhớ trong phiên là lưu ngoại tuyến | FR-003–005; NFR-004–006 |
 | AX-04 | Không ghi đè xung đột giữa hai thiết bị | Nhận biết thay đổi dựa trên bản chưa cập nhật, giữ các nội dung để người dùng chọn, áp dụng kết quả nhất quán; xử lý sửa đối nghịch xóa cần quyết định riêng | FR-004, FR-043; PF-09 |
@@ -460,7 +468,7 @@ Các phụ thuộc trên không chặn việc tạo tài liệu UX này; chúng 
 
 Đây là danh sách kiểm chứng khi có giao diện; chưa phải kết quả kiểm thử phần mềm.
 
-- Lần đầu mở Hôm nay; mở lại đúng khu vực/note trên thiết bị; xử lý được link trực tiếp và mục đã bị xóa.
+- Lần đầu mở Hôm nay; mở lại đúng khu vực/note trên thiết bị (chưa xây dựng, xem mục 2); xử lý được link trực tiếp và mục đã bị xóa.
 - Một lần gọi Ghi chú mới đưa focus vào nội dung và đúng vở; tiêu đề trống lưu được; đóng editor mới chưa nhập không sinh note rác.
 - Sửa A → chuyển B trước khi A lưu → sửa B → quay lại A: cả hai bản đúng; phản hồi đến muộn không đổi nhầm editor hoặc báo lưu sai.
 - Tạo/sửa note → xác nhận đã lưu → tải lại/mở thiết bị khác: văn bản giữ đúng theo AC-002, AC-023.
