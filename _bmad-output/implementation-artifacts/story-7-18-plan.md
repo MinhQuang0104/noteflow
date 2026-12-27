@@ -8,7 +8,7 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:00e71090a8d926e66514552d91ad6db8c03428565fa681d8ebdfd2754fdd538d
 sprint_key: 7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch
-lifecycle_snapshot: review
+lifecycle_snapshot: done
 execution_status: complete
 planning_approval:
   decision: APPROVED
@@ -123,9 +123,7 @@ human_approval:
   approved_commit: "62ccaf736d7e7338fb405c6c253c0081584cfe0d"
   approved_action: "complete_story"
   disclosures_acknowledged: true
-next_action:
-  kind: complete_story
-  target: story
+next_action: null
 ---
 
 # Story 7.18 execution plan

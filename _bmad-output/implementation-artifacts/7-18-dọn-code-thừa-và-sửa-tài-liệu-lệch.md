@@ -1,7 +1,7 @@
 ---
 story_id: "7.18"
 title: Dọn code thừa và sửa tài liệu lệch
-status: review
+status: done
 ---
 
 # Story 7.18: Dọn code thừa và sửa tài liệu lệch
@@ -112,4 +112,5 @@ As a chủ tài khoản, I want code không còn phần thừa và tài liệu m
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
