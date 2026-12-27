@@ -94,7 +94,7 @@ slices:
         vendor: claude
         independent: true
   - id: B
-    status: pending
+    status: checkpointed
     task_refs: [T-4, T-5, T-6]
     depends_on: [A]
     executor: lead
@@ -132,10 +132,18 @@ slices:
           path: _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json
         review:
           path: _bmad-output/implementation-artifacts/receipts/story-7-19/B-review-attempt-2.json
+    baseline_commit: ed30cb20c22d559c7829e96b01025f969dd21ec0
+    checkpoint_commit: d3eea64f8312041258526257cf63bcbc80447e60
+    subject_digest: sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f
+    changed_paths_sha256: sha256:73fb4c0a6931e89eb39c0a8d73d67d38a870d8761593f8ad4160aea3608c3995
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-7-19/B-implementation-attempt-2.json
+        digest: sha256:ae09a0d5eb07009574edc800bfb778632e97edb613ea9238ee9971f726efca22
 blockers: []
 unresolved_questions: []
 next_action:
-  kind: implement_slice
+  kind: verify_slice
   target: B
 ---
 
