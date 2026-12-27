@@ -1,7 +1,7 @@
 ---
 story_id: "7.19"
 title: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
-status: review
+status: done
 ---
 
 # Story 7.19: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
@@ -131,4 +131,5 @@ As a chủ tài khoản, I want ứng dụng nhớ mọi yêu cầu ghi chưa r�
 ### Change Log
 
 - Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
 <!-- v4:completion:end -->
