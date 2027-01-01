@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.1",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "6448a02110ff9e8da9d9e7d4e97f90d296e7dcd0",
+  "checkpoint_commit": "4b8490f037cc49637dcd7f81a0d045ce345b9daa",
+  "implementation_receipt_digest": "sha256:f63576bae5717b975f17798d5b4bff34a585834728826ff5640bb3500f088576",
+  "rework_paths": [
+    "frontend/src/components/BackupExportPanel.vue",
+    "frontend/src/components/__tests__/BackupExportPanel.spec.ts",
+    "frontend/src/views/AccountSettingsView.vue",
+    "frontend/src/views/__tests__/account-time.spec.ts",
+    "tests/e2e/backup-export.spec.ts",
+    "tests/e2e/helpers/db-helper.php"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "L-B-1",
+      "class": "VALID",
+      "summary": "The Plan e2e obligation (scripts/local.ps1 e2e, full suite) failed twice at verify: tests/e2e/challenge-target.spec.ts:61 (Story 3.5, laptop) 'response.json: Response body is not available for a response that was navigated away from'. Trace root cause is a race in that test, not in slice B code: after archiving, the view refetches /progress; the test registers page.waitForResponse('/progress') right after the archived label appears, so it can catch that refetch's response, and the following page.reload() evicts its body. Fix: in tests/e2e/challenge-target.spec.ts, just before `const progressPromise = page.waitForResponse(` (after `await expect(page.locator('#challenge-target-editor')).toHaveCount(0)` following the archive confirm), add `await page.waitForLoadState('networkidle')` so the promise only matches the /progress response of the reload. Change nothing else; this is a soft out-of-scope test path for this slice. Then rerun the full e2e suite (scripts/local.ps1 e2e) and confirm it passes.",
+      "paths": [
+        "tests/e2e/challenge-target.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:d1d13e96771b6eea20957d2e3c2bccec3764198d53a76440995050225c94a2ad"
+}

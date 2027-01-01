@@ -1,0 +1,871 @@
+{
+  "schema_version": 2,
+  "story_id": "7.15",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "2493fbea67fb51cc7cb96626bc4a839c5246236f",
+  "baseline_commit": "5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b",
+  "subject_digest": "sha256:6e65115695e223a7a2db7d47096aca25db360f0baa90532928b4dacce8764669",
+  "created_from_head": "2493fbea67fb51cc7cb96626bc4a839c5246236f",
+  "changed_paths_sha256": "sha256:12f0ba909a667bde63db8311976b0303ab8d4141350fbe42960cdda7295131ee",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "Pest",
+      "environment": "Windows 11, story-7-15-2 worktree at d104d203, Compose test project noteflow-test-5d8a341f3b5c; 881 passed (5784 assertions), 97.25 s, no warnings reported"
+    },
+    {
+      "command": "npm --prefix frontend run contract:generate",
+      "exit_code": 0,
+      "tool": "OpenAPI type generation",
+      "environment": "Windows 11, story-7-15-2 worktree at d104d203, host Node; schema.generated.ts regenerated"
+    },
+    {
+      "command": "git status --porcelain",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "After contract:generate and again after the e2e run: empty output, so no tracked file changed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Windows 11, story-7-15-2 worktree at d104d203 after the slice checkpoint; laptop and phone; 224 passed, 30 skipped, including both Story 7.15 cases (1899 date field, 5,001-character description) on both"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b --head 2493fbea67fb51cc7cb96626bc4a839c5246236f --path backend/app/Http/Controllers/BackupImportController.php --path backend/app/Http/Controllers/ChallengeCompletionController.php --path backend/app/Http/Controllers/ChallengeCompletionRangeController.php --path backend/app/Http/Controllers/ChallengeController.php --path backend/app/Http/Controllers/ChallengeJournalController.php --path backend/app/Http/Controllers/ChallengeProgressController.php --path backend/app/Http/Controllers/ChallengeTargetController.php --path backend/app/Http/Controllers/ChallengeWeekDaysController.php --path backend/app/Http/Controllers/Controller.php --path backend/app/Http/Controllers/EventController.php --path backend/app/Http/Controllers/NoteController.php --path backend/app/Http/Controllers/NotebookController.php --path backend/app/Modules/Backup/Application/ReconcileImportOperation.php --path backend/app/Modules/Backup/Application/StartRestoreUseCase.php --path backend/app/Modules/Backup/Domain/BackupValidator.php --path backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-15-2, win32, Node v24.21.0"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b --head 2493fbea67fb51cc7cb96626bc4a839c5246236f --path backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php --path backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php --path backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php --path backend/app/Modules/Events/Domain/EventInterval.php --path backend/bootstrap/app.php --path backend/tests/Contract/ChallengeContractTest.php --path backend/tests/Contract/EventContractTest.php --path backend/tests/Contract/NoteContractTest.php --path backend/tests/Contract/NotebookContractTest.php --path backend/tests/Contract/OpenApiResponseValidator.php --path backend/tests/Feature/BackupImportApiTest.php --path backend/tests/Feature/BackupRestoreConcurrencyTest.php --path backend/tests/Feature/BackupRestoreFailureTest.php --path backend/tests/Feature/BackupRoundTripTest.php --path backend/tests/Feature/ChallengeApiTest.php --path backend/tests/Feature/ChallengeCompletionApiTest.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-15-2, win32, Node v24.21.0"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 5ec1a9c32f0bafb4064f7ae5e26645f421d2f51b --head 2493fbea67fb51cc7cb96626bc4a839c5246236f --path backend/tests/Feature/ChallengeJournalApiTest.php --path backend/tests/Feature/CompletionRangeApiTest.php --path backend/tests/Feature/EventApiTest.php --path backend/tests/Feature/NoteApiTest.php --path backend/tests/Feature/NotebookApiTest.php --path backend/tests/Feature/QueryErrorLogTest.php --path backend/tests/Unit/BackupValidatorTest.php --path backend/tests/Unit/ChallengeDayWindowTest.php --path backend/tests/Unit/EventIntervalTest.php --path contracts/openapi.yaml --path frontend/src/components/EventFormDialog.vue --path frontend/src/components/__tests__/EventFormDialog.spec.ts --path frontend/src/views/ChallengesView.vue --path frontend/src/views/__tests__/challenges.spec.ts --path tests/e2e/challenges.spec.ts --path tests/e2e/events.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-15-2, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped path. All 48 changed paths are listed in the slice A scope and map to a task: the controllers to T-1, T-3 and T-4; BackupValidator, InvalidBackupException, StartRestoreUseCase and ReconcileImportOperation to T-1 and T-5; EventInterval, GetEventsInRangeQuery and EventFormDialog to T-1 and T-2; ChallengesView to T-3; openapi.yaml to T-3 and T-4; bootstrap/app.php to T-6; GetChallengeListQuery to T-7; the test files to T-8. schema.generated.ts is in scope but unchanged, consistent with a generator whose output has no field descriptions and with the reported contract:check PASS."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 1,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 2,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 3,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 4,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 5,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionController.php",
+      "unit_index": 6,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionRangeController.php",
+      "unit_index": 7,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionRangeController.php",
+      "unit_index": 8,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionRangeController.php",
+      "unit_index": 9,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 10,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 11,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 12,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 13,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 14,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 15,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 16,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 17,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeController.php",
+      "unit_index": 18,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeJournalController.php",
+      "unit_index": 19,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeJournalController.php",
+      "unit_index": 20,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeJournalController.php",
+      "unit_index": 21,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeJournalController.php",
+      "unit_index": 22,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeProgressController.php",
+      "unit_index": 23,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeTargetController.php",
+      "unit_index": 24,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeTargetController.php",
+      "unit_index": 25,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeTargetController.php",
+      "unit_index": 26,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeTargetController.php",
+      "unit_index": 27,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/ChallengeWeekDaysController.php",
+      "unit_index": 28,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/Controller.php",
+      "unit_index": 29,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 30,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 31,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 32,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 33,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 34,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 35,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/EventController.php",
+      "unit_index": 36,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 37,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 38,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 39,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 40,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 41,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 42,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NoteController.php",
+      "unit_index": 43,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NotebookController.php",
+      "unit_index": 44,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NotebookController.php",
+      "unit_index": 45,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NotebookController.php",
+      "unit_index": 46,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Http/Controllers/NotebookController.php",
+      "unit_index": 47,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Application/ReconcileImportOperation.php",
+      "unit_index": 48,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Application/StartRestoreUseCase.php",
+      "unit_index": 49,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 50,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 51,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 52,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 53,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 54,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 55,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "unit_index": 56,
+      "evidence_set_digest": "beb6526ee76566101f0d168e9ec8523604a232cd224f30c94a78aa6ee339bd95"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 0,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 1,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "unit_index": 2,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/ChallengeDayWindow.php",
+      "unit_index": 3,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php",
+      "unit_index": 4,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Events/Domain/EventInterval.php",
+      "unit_index": 5,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Events/Domain/EventInterval.php",
+      "unit_index": 6,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/app/Modules/Events/Domain/EventInterval.php",
+      "unit_index": 7,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/bootstrap/app.php",
+      "unit_index": 8,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/bootstrap/app.php",
+      "unit_index": 9,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 13,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 14,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 15,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 16,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 17,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 18,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 19,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 20,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/EventContractTest.php",
+      "unit_index": 21,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/EventContractTest.php",
+      "unit_index": 22,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/EventContractTest.php",
+      "unit_index": 23,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NoteContractTest.php",
+      "unit_index": 24,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NoteContractTest.php",
+      "unit_index": 25,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NoteContractTest.php",
+      "unit_index": 26,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NotebookContractTest.php",
+      "unit_index": 27,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NotebookContractTest.php",
+      "unit_index": 28,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/NotebookContractTest.php",
+      "unit_index": 29,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/OpenApiResponseValidator.php",
+      "unit_index": 30,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Contract/OpenApiResponseValidator.php",
+      "unit_index": 31,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupImportApiTest.php",
+      "unit_index": 32,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+      "unit_index": 33,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+      "unit_index": 34,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreConcurrencyTest.php",
+      "unit_index": 35,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreFailureTest.php",
+      "unit_index": 36,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreFailureTest.php",
+      "unit_index": 37,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRestoreFailureTest.php",
+      "unit_index": 38,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/BackupRoundTripTest.php",
+      "unit_index": 39,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeApiTest.php",
+      "unit_index": 40,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeCompletionApiTest.php",
+      "unit_index": 41,
+      "evidence_set_digest": "e2732ebedb0be049644618cfc6e3768ff24a4f0f77e1a5f82392531ca1014fe0"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeJournalApiTest.php",
+      "unit_index": 0,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Feature/CompletionRangeApiTest.php",
+      "unit_index": 1,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Feature/EventApiTest.php",
+      "unit_index": 2,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Feature/NoteApiTest.php",
+      "unit_index": 3,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Feature/NotebookApiTest.php",
+      "unit_index": 4,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Feature/QueryErrorLogTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Unit/BackupValidatorTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Unit/ChallengeDayWindowTest.php",
+      "unit_index": 7,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "backend/tests/Unit/EventIntervalTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 9,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 10,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 11,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 12,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/components/EventFormDialog.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/components/EventFormDialog.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/components/EventFormDialog.vue",
+      "unit_index": 15,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 17,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 18,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 19,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 20,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 21,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 22,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "tests/e2e/challenges.spec.ts",
+      "unit_index": 24,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    },
+    {
+      "path": "tests/e2e/events.spec.ts",
+      "unit_index": 25,
+      "evidence_set_digest": "827e8ee621721d61a75dbf8047b02a8e3b9f130770ce694d2fc7c1ff61e400ad"
+    }
+  ],
+  "scope_digest": "sha256:dba318932ee0c2b2b7965d31489b0700a3714e8769f58a07e58d9efa5966d577",
+  "risk_context_digest": "sha256:9104e81fcac5a5b1506a0f6becebd241b61a436cefdeb8f110385e15e1e18fc1",
+  "reviewed_commit": "2493fbea67fb51cc7cb96626bc4a839c5246236f",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "7b2323cc-b1f7-4c3b-a306-6c20cb6826cc",
+    "prompt_digest": "sha256:d7c9cea86fd4c645cf8a98c121944c0336d2645edff1681c3c60b86dcc11469e"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "The record_after_export_date rule also runs on export, so an account that already holds a future-dated daily record could not export. The Done and journal write paths refuse days after account-today, so only a tampered or inconsistent file restored by an older version could leave one. AC-4 requires this refusal, and the Plan records the owner's confirmation that BK-06 is done for records after the export date.",
+      "paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "The event range endpoint now refuses dates before 1900, so the calendar can no longer list a stored event from before 1900. T-2 and the verification obligations explicitly require the minimum year for ranges. Such events stay readable by ID and exportable, and tests cover both.",
+      "paths": [
+        "backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:generate, npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        },
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupValidatorTest proves a trailing newline is refused for each pattern, and the three new rules, each with the nearest accepted value, and that a blank journal and a long description still pass",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "BackupRoundTripTest proves a dataset with an event before 1900, a description over 5,000 characters and a blank journal can still be exported and restored",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "the API tests prove a year 0000, an upper-case challenge ID on every challenge route, a parameter name with invalid UTF-8 on every endpoint that refuses unknown parameters, read and write, and an operation ID with an encoded newline never give a 500, and that a Done with an upper-case ID is stored once under the lower-case ID",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "EventIntervalTest and EventApiTest prove 1899-12-31 is refused and 1900-01-01 accepted for start, end and range, and that year 0001 gives 422",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "the contract tests prove every write route refuses the text \"1\" for an integer field and that the request bodies used in the tests match the schemas",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "QueryErrorLogTest forces a database error while a note, a journal and an event are saved and proves the log holds the SQLSTATE and the route and none of the content",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "a test that removes a challenge between the two list reads proves the answer is one consistent state without a 500",
+      "evidence": [
+        {
+          "check": "backend-story-7-15"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including the error at the date field for 1899 and at the description field for 5,001 characters",
+      "evidence": [
+        {
+          "command": 3
+        }
+      ]
+    }
+  ]
+}

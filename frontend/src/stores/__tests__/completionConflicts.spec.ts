@@ -1,7 +1,9 @@
+import { QueryClient } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
+import * as accountApi from '../../api/account'
 import * as authApi from '../../api/auth'
 import * as challengesApi from '../../api/challenges'
 import { useAccountStore } from '../account'
@@ -353,7 +355,7 @@ describe('useCompletionConflictsStore', () => {
 
     const failed = await conflicts.resolve('challenge-a', DATE, true)
 
-    expect(failed).toEqual({ status: 'failed', error: 'Failed to fetch' })
+    expect(failed).toEqual({ status: 'failed', error: expect.stringContaining('Chưa xác định được kết quả') })
     expect(conflicts.getConflict('challenge-a', DATE)).toMatchObject({ status: 'failed', snapshot: saved('challenge-a', false, 2) })
 
     mark.mockResolvedValueOnce(mutation(saved('challenge-a', true, 3)))
@@ -366,6 +368,23 @@ describe('useCompletionConflictsStore', () => {
       is_done: true,
       base_completion_version: 2,
     })
+  })
+
+  it('Story 7.16: a lost choice stays unknown through a refused preflight and a 429, and is repeated unchanged', async () => {
+    const unknown = 'Chưa xác định được lựa chọn đã được lưu hay chưa.'
+    conflicts.recordConflict('challenge-a', DATE, true, saved('challenge-a', false, 2))
+    mark.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await conflicts.resolve('challenge-a', DATE, true)
+
+    preflight.mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
+    expect(await conflicts.resolve('challenge-a', DATE, true)).toEqual({ status: 'failed', error: `${unknown} Không có mạng.` })
+    mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+    expect(await conflicts.resolve('challenge-a', DATE, true))
+      .toEqual({ status: 'failed', error: `${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.` })
+
+    mark.mockResolvedValueOnce(mutation(saved('challenge-a', true, 3)))
+    expect((await conflicts.resolve('challenge-a', DATE, true)).status).toBe('applied')
+    expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
   })
 
   it('sends a new command after a definite rejection', async () => {
@@ -412,5 +431,51 @@ describe('useCompletionConflictsStore', () => {
   it('reports a missing conflict without sending anything', async () => {
     expect(await conflicts.resolve('challenge-a', DATE, true)).toEqual({ status: 'missing' })
     expect(mark).not.toHaveBeenCalled()
+  })
+
+  describe('Story 6.4: restore epoch change', () => {
+    /** Drives the real sync coordinator to a new data epoch, as a poll after a restore does. */
+    async function changeEpoch(nextEpoch: number): Promise<void> {
+      vi.mocked(sync.reconcile).mockRestore()
+      sync.setQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+      sync.lastEpoch = account.context!.data_epoch
+      sync.lastRevision = account.context!.account_revision
+      vi.spyOn(accountApi, 'getAccountContext').mockResolvedValue({ ...account.context!, account_revision: 1, data_epoch: nextEpoch })
+      await sync.reconcile(true)
+      sync.stop()
+    }
+
+    it('drops every conflict of the old epoch as soon as the coordinator reports the new epoch, and never sends it', async () => {
+      const epochsSeen: number[] = []
+      sync.onDataEpochChange(() => epochsSeen.push(Object.keys(conflicts.conflicts).length))
+      conflicts.recordConflict('challenge-a', DATE, true, saved('challenge-a', false, 2))
+      conflicts.recordConflict('challenge-b', OTHER_DATE, false, saved('challenge-b', true, 5, OTHER_DATE))
+
+      await changeEpoch(5)
+
+      // Dropped synchronously with the epoch report, before any cache reset or refetch.
+      expect(epochsSeen).toEqual([0])
+      expect(conflicts.conflicts).toEqual({})
+      expect(await conflicts.resolve('challenge-a', DATE, true)).toEqual({ status: 'missing' })
+      expect(await conflicts.resolve('challenge-b', OTHER_DATE, false)).toEqual({ status: 'missing' })
+      expect(mark).not.toHaveBeenCalled()
+      expect(preflight).not.toHaveBeenCalled()
+    })
+
+    it('never acknowledges an old-epoch resolution whose response arrives after the epoch change', async () => {
+      conflicts.recordConflict('challenge-a', DATE, true, saved('challenge-a', false, 2))
+      const pending = deferred<challengesApi.CompletionMutationResult>()
+      mark.mockReturnValueOnce(pending.promise)
+
+      const resolution = conflicts.resolve('challenge-a', DATE, true)
+      await vi.waitFor(() => expect(mark).toHaveBeenCalledTimes(1))
+      await changeEpoch(5)
+      pending.resolve(mutation(saved('challenge-a', true, 3), 4))
+
+      expect(await resolution).toEqual({ status: 'discarded' })
+      expect(ack).not.toHaveBeenCalled()
+      expect(conflicts.conflicts).toEqual({})
+      expect(mark).toHaveBeenCalledTimes(1)
+    })
   })
 })

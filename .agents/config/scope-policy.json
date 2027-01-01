@@ -1,0 +1,42 @@
+{
+  "schema": "scope-policy-v1",
+  "soft": [
+    "**/*.spec.ts",
+    "**/__tests__/**",
+    "tests/**",
+    "backend/tests/**"
+  ],
+  "hard": [
+    "backend/database/migrations/",
+    "contracts/",
+    ".agents/",
+    ".claude/",
+    "deploy/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".agent-state/",
+    ".orca-contract/",
+    "_bmad-output/implementation-artifacts/"
+  ],
+  "auth": [
+    "backend/app/Auth/",
+    "backend/app/Http/Controllers/Auth/",
+    "backend/app/Http/Middleware/EnsureOwner.php",
+    "backend/app/Http/Requests/LoginRequest.php",
+    "backend/app/Console/Commands/ProvisionOwner.php",
+    "backend/app/Modules/Identity/",
+    "backend/tests/Contract/AuthResponseContractTest.php",
+    "backend/tests/Feature/OwnerAuthenticationTest.php",
+    "backend/tests/Feature/ProvisionOwnerCommandTest.php",
+    "frontend/src/views/LoginView.vue",
+    "**/auth/**",
+    "**/Auth/**",
+    "**/auth.*"
+  ],
+  "flaggedRisk": [
+    "SECURITY_AUTH",
+    "MIGRATION_DESTRUCTIVE",
+    "CONCURRENCY_STATE"
+  ],
+  "hotPathsFile": ".agents/config/hot-paths.json"
+}

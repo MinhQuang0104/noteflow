@@ -41,6 +41,12 @@ flowchart LR
     COMPOSE --> ADAPTERS
 ```
 
+The diagram shows the intended layering. **As built (2026-12-26):**
+
+- Application use cases and queries call the database directly through Laravel's `DB` facade and own their transactions. There are no repository ports and no Eloquent adapters for product data; the `User` model is the only Eloquent model.
+- The only ports are `Identity\Contracts\Clock` and `Backup\Contracts\RestoreFaultInjector`, bound in `AppServiceProvider`.
+- Domain code is plain PHP with one exception: `Challenges\Domain\Exceptions\ChallengeArchivedException` renders its own HTTP response, a 409 `application/problem+json` with `code`, `message` and `archived_on`. Every challenge, completion and journal endpoint therefore answers the same way without catching it.
+
 ## Invariants & Rules
 
 ### AD-1 — One deployable modular monolith [ADOPTED]
@@ -67,13 +73,14 @@ flowchart LR
 - **Prevents:** Today, Calendar, Search, or Backup becoming a second writer of another module's state.
 - **Rule:** `challenges` owns challenges, targets, daily records, and challenge calculations; `notes` owns notebooks, notes, and note search; `calendar` owns events; `identity` owns account context; `backup` orchestrates versioned snapshots. `today` is a read composer. Cross-module writes call the owning application use case.
 - **Read boundary:** Persistence is private to its module. Other modules use typed query ports/DTOs with explicit units, dates and versions. Calendar consumes explicit `isDone`, never daily-row existence. Today and Calendar compose through a shared read snapshot and AccountTimeContext. Backup uses module snapshot/restore ports with one shared transaction rather than normal per-item commands.
+- **As built (2026-12-26):** The backend modules are `Identity`, `Challenges`, `Notes`, `Events` and `Backup` in `backend/app/Modules`. `Events` owns what the rule calls `calendar`. There is no `calendar` or `today` module: the Vue views compose Today from the challenge list and the events range, and Calendar from the events range and the completions range, so the two reads do not share one snapshot. There are no typed query, snapshot or restore ports either: `Backup` reads and replaces the product tables of the other modules directly, each time in one transaction.
 
 ### AD-5 — Authenticated API is the only product write boundary [ADOPTED]
 
 - **Binds:** FR-001–046; NFR-004–008
 - **Prevents:** Browser code bypassing domain validation, authorization, restore locks, or concurrency checks through direct table access.
 - **Rule:** All product reads/writes use Laravel API application services, protected by Sanctum's stateful SPA session authentication and owner authorization. Initialize CSRF via /sanctum/csrf-cookie; send the X-XSRF-TOKEN header on unsafe requests. The session cookie is Secure/HttpOnly; the XSRF token cookie must be readable by the client. Regenerate the session on login, invalidate it on logout. Users/password hashes and sessions are operational identity data outside product backup. Never expose database credentials or require bearer tokens in browser storage.
-- **Admission/privacy:** Only the pre-provisioned owner subject is admitted; signup and anonymous sign-in are disabled. Private API responses use no-store and cannot enter a shared response cache. Unsafe cookie-authenticated requests enforce same-origin/CSRF checks. User content and snippets render as text. Direct backup-byte transfer is the narrow AD-12 exception; only the API authorizes handles and live-data replacement.
+- **Admission/privacy:** Only the pre-provisioned owner subject is admitted; signup and anonymous sign-in are disabled. Private API responses use no-store and cannot enter a shared response cache. Unsafe cookie-authenticated requests enforce same-origin/CSRF checks. User content and snippets render as text. Direct backup-byte transfer is the narrow AD-12 exception; only the API authorizes handles and live-data replacement. As built, this exception is not used: backup bytes also go through the API (AD-12).
 
 ### AD-6 — Versioned, idempotent mutations [ADOPTED]
 
@@ -126,6 +133,7 @@ flowchart LR
 - **Prevents:** Cross-origin session complexity, fragmented releases and partial backups caused by untested runtime limits.
 - **Rule:** Deploy a static Vue build and Laravel/PHP-FPM behind Nginx or equivalent on one HTTPS origin, with managed PostgreSQL nearby. /api, /sanctum and login/logout route to Laravel; only UI routes use SPA history fallback. Serve no Laravel source, .env or private files. Keep staging and production databases/secrets/buckets separate. Provider and budget remain D-04 decisions; Node is a build tool, not a production application server.
 - **Runtime/transfer:** Size PHP-FPM concurrency and PDO PostgreSQL connections against the database limit; migrations use a separate role. Private object storage uses API-authorized short-lived signed handles bound to owner/operation/random key/method, with CORS allowing only the app origin for direct transfer and no bucket listing. Revalidate size/hash and enforce parser limits. Configure PHP/proxy/database timeouts with the execution lease and verify the maximum accepted backup fixture. Cleanup temporary objects on completion or within a proposed 24-hour retention via a scheduler. Operational limits must never cause partial export/restore.
+- **As built (2026-12-26):** There is no object storage, signed handle or temporary object, so nothing needs a retention cleanup. The browser uploads the backup file directly to the API as an `application/json` request body of at most 5 MB (5,242,880 bytes), once for the check (`POST /api/v1/backup/imports/preflight`) and once for the restore (`POST /api/v1/backup/imports`); the file is not stored. The API refuses a larger file with 413 `backup_too_large`, and Nginx allows 6 MB on these routes so that the refusal comes from the API. The export is an attachment response of `GET /api/v1/backup/export`.
 
 ### AD-13 — Relational invariants and target timeline [PROPOSED]
 
@@ -138,6 +146,7 @@ flowchart LR
 - **Binds:** AX-01–04, AX-09; NFR-001–002, NFR-007
 - **Prevents:** Responsive navigation remounting drafts, note selection races, or old private state surviving account/epoch changes.
 - **Rule:** Keep the draft store above responsive route layouts. Selection keys are IDs; the latest navigation request wins and the editor cannot show old content under a new note identity. Deep links take precedence over device-local navigation preferences; validate restored IDs and never restore destructive dialogs. Only non-content navigation/sidebar preferences persist locally. Clear private query state on logout; on restore stop old drafts and refetch before editing. Preserve focus/selection when saved timestamps reorder lists.
+- **As built (2026-12-26):** No navigation or sidebar preference is stored on the device. By owner decision the last open area and a collapsed sidebar are not built (`docs/ux/ux-spec.md`, section 2).
 - **Session/epoch lifecycle:** All private requests and save callbacks capture the current authentication generation and data epoch; discard results from a different generation/epoch. After the unsaved-draft guard, explicit logout stops timers/requests, increments generation and clears both Pinia drafts and query caches. Session expiry locks private UI and stops retries; retain drafts only in memory, invisible until the same owner reauthenticates and epoch/version reconciliation completes. Successful restore quarantines old drafts with retries disabled; never apply a late pre-restore ACK or automatically replay an old draft.
 
 ### AD-15 — PHP/TypeScript API contract ownership [ADOPTED]
@@ -188,8 +197,7 @@ flowchart LR
     B[Vue SPA: Router, Pinia, Vue Query] -->|same-origin API + session + revision polling| N[Laravel modular monolith]
     N -->|PDO / transactions| P[(PostgreSQL 17)]
     N --> A[Sanctum + Laravel sessions]
-    B -->|signed backup transfer| S[Private object storage]
-    N -->|authorize / validate / restore| S
+    B -->|backup file in the request body, at most 5 MB| N
 ```
 
 ```mermaid
@@ -207,8 +215,9 @@ erDiagram
 ```text
 backend/                  # Laravel project
   app/Http/               # controllers, requests, middleware
-  app/Modules/            # Identity, Challenges, Notes, Calendar, Today, Backup
-                          # each has Domain, Application, Infrastructure
+  app/Modules/            # Identity, Challenges, Notes, Events, Backup
+                          # each has Domain and Application; Identity and Backup
+                          # also have Contracts and Infrastructure
   app/Providers/          # composition / dependency bindings
   routes/                 # API, auth routes
   database/migrations/    # constraints, extensions, identity and product tables
@@ -216,9 +225,10 @@ backend/                  # Laravel project
 frontend/                 # create-vue SPA
   src/router/             # Vue Router
   src/stores/             # Pinia in-session drafts
-  src/api/                # contract-generated types, HTTP client, Vue Query
-  src/modules/            # product views/components
-  tests/                  # Vitest component/draft tests
+  src/api/                # contract-generated types and one fetch client per area
+  src/views/              # one view per route
+  src/components/         # shell, panels, dialogs
+  src/**/__tests__/       # Vitest component/draft tests
 contracts/                # OpenAPI and versioned backup schema
 tests/e2e/                # Playwright two-context journeys
 deploy/                   # same-origin routing and runtime configuration
@@ -232,8 +242,8 @@ deploy/                   # same-origin routing and runtime configuration
 | EPIC-002 — daily challenges | `challenges` commands and daily aggregate | AD-2, AD-3, AD-4, AD-6 |
 | EPIC-003 — progress and streak | pure `challenges` domain engine | AD-2, AD-3, AD-11 |
 | EPIC-004 — notes | `notes`, client drafts, Postgres search adapter | AD-4, AD-6, AD-7, AD-10 |
-| EPIC-005 — calendar and Today | `calendar`; `today` read composer | AD-2, AD-3, AD-4, AD-11 |
-| EPIC-006 — backup/restore | `backup`, account write fence, private storage | AD-5, AD-9, AD-12 |
+| EPIC-005 — calendar and Today | `Events` module; Calendar and Today composed in the Vue views | AD-2, AD-3, AD-4, AD-11 |
+| EPIC-006 — backup/restore | `backup`, account write fence, direct upload to the API | AD-5, AD-9, AD-12 |
 
 ## Deferred
 

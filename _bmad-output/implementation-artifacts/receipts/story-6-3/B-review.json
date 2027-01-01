@@ -1,0 +1,295 @@
+{
+  "schema_version": 2,
+  "story_id": "6.3",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a",
+  "baseline_commit": "e783f3620af6dc2a87fa19d9e8ddad040a61d62b",
+  "subject_digest": "sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30",
+  "created_from_head": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a",
+  "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "full backend suite, 806 passed (5257 assertions), no warnings, Docker noteflow-test-8b192d096cde"
+    },
+    {
+      "command": "git diff e783f3620af6dc2a87fa19d9e8ddad040a61d62b HEAD -- tests/e2e/helpers/db-helper.php",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "read-only diff: reset releases write_state to open with no active operation and deletes the owner's backup_import_operations"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base e783f3620af6dc2a87fa19d9e8ddad040a61d62b --head 69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a --path backend/app/Http/Controllers/AccountContextController.php --path backend/app/Http/Controllers/BackupImportController.php --path backend/routes/api.php --path backend/tests/Contract/BackupImportContractTest.php --path backend/tests/Feature/AccountContextTest.php --path backend/tests/Feature/BackupImportApiTest.php --path backend/tests/Feature/WriteFenceTest.php --path contracts/openapi.yaml --path frontend/src/api/__tests__/account.spec.ts --path frontend/src/api/__tests__/backup.spec.ts --path frontend/src/api/backup.ts --path frontend/src/api/schema.generated.ts --path tests/e2e/helpers/db-helper.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path: all 13 changed paths (both controllers, routes/api.php, openapi.yaml, the three Feature tests, the Contract test, schema.generated.ts, backup.ts, backup.spec.ts, account.spec.ts, tests/e2e/helpers/db-helper.php) appear verbatim in slice B scope.paths and map to T-4."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/AccountContextController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 1,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 2,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/app/Http/Controllers/BackupImportController.php",
+      "unit_index": 3,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 4,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Contract/BackupImportContractTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Contract/BackupImportContractTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/AccountContextTest.php",
+      "unit_index": 7,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/AccountContextTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/BackupImportApiTest.php",
+      "unit_index": 9,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/BackupImportApiTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/BackupImportApiTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "backend/tests/Feature/WriteFenceTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 13,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 14,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 15,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/__tests__/account.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/__tests__/account.spec.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/__tests__/backup.spec.ts",
+      "unit_index": 18,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/__tests__/backup.spec.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/backup.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 24,
+      "evidence_set_digest": "7997c2f4a011ff8c7afa80a279337fb5c3cd6bc94d5767d111a4ab83151b1d05"
+    }
+  ],
+  "scope_digest": "sha256:720492ae230effb6f1e349b96d254c1415f718e1548e34257aa380565552cb61",
+  "risk_context_digest": "sha256:4269be525bf350a20ec5f4c223ecb9eac254476abde1043e1b5bac979da97aef",
+  "reviewed_commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "405e9f41-7887-4e71-ac29-3f2b3c3e1ca3",
+    "prompt_digest": "sha256:b5bd582b6c652da072362c7440c339ebfe54753df74f20f027ba587b8a9d9712"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "The no-backup-content-in-log test passes trivially if nothing is logged. That still matches the obligation (no backup content in the log), and the test runs success, injected failure, rejection and invalid-file paths whose content includes BIA_SECRET.",
+      "paths": [
+        "backend/tests/Feature/BackupImportApiTest.php"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "The 422 response's problem+json oneOf could look ambiguous between BackupInvalidProblemDetails and BackupImportProblemDetails. Both have additionalProperties false and disjoint code enums, and BackupImportContractTest validates both the fingerprint-mismatch and backup_invalid 422 responses.",
+      "paths": [
+        "contracts/openapi.yaml",
+        "backend/tests/Contract/BackupImportContractTest.php"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts src/api/__tests__/account.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        },
+        {
+          "check": "lint"
+        },
+        {
+          "check": "unit-api"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportApiTest covers guest 401, a successful import returning succeeded with the new data_epoch and account_revision, a replay of the same operation_id and fingerprint returning the same operation without a second restore, a different fingerprint under the same operation_id as idempotency_key_reused, stale_data_epoch, import_in_progress while another operation is pending, backup_invalid, backup_too_large, GET of an unknown or another owner's operation as not found, GET of a succeeded, failed and interrupted operation, and no backup content in the log",
+      "evidence": [
+        {
+          "check": "backup-import-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "WriteFenceTest sets write_state locked_for_import with an active operation and proves every product mutation endpoint (challenge create, update, archive, completion, journal, pending target set and cancel; notebook create, update and delete; note create, update, move and delete; event create, update and delete) returns 423 write_fence_active and leaves facts and account_revision unchanged, while every read endpoint still answers",
+      "evidence": [
+        {
+          "check": "write-fence-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "AccountContextTest proves active_import_operation_id is null when open and the operation ID while write_state is locked_for_import",
+      "evidence": [
+        {
+          "check": "account-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportContractTest checks every success and problem response of both endpoints and the extended account context against the OpenAPI schemas",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "backup.spec.ts and account.spec.ts prove the import client sends operation_id, data_epoch, fingerprint and the file unchanged, the status client reads an operation by ID, a network failure is reported as an unknown outcome and not as failed, and an account context without active_import_operation_id still parses",
+      "evidence": [
+        {
+          "check": "unit-api"
+        }
+      ]
+    },
+    {
+      "obligation": "tests/e2e/helpers/db-helper.php reset deletes the owner's import operations and restores write_state open with no active operation (inspected in the diff; the full e2e suite is run by Story 6.4)",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

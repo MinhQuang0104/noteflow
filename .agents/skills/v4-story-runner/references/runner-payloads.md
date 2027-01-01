@@ -1,10 +1,37 @@
 # V4 Runner payload recipes
 
-Compact, field-tested recipes (Story 2.2, 2026-11-08) for building Runner
+Compact, field-tested recipes for building Runner
 payload files. They are not an authority source. The action contracts, the
 validated Plan and the kernel stay authoritative, and a kernel refusal always
 wins over this page. Load this page only when you are about to build a Runner
 payload, or when a Runner call fails on payload shape.
+
+## Builder
+
+Build the three Lead payloads with `lead-payload.mjs` from the Story worktree
+instead of a per-Story script; it reads HEAD, the dirty set, the Plan and the
+verify handoff, makes the Plan template and change evidence, and prints the next
+Runner command. It never runs the Runner and never builds an owner operation. Under a valid autopilot or chain authorization it also builds `rework` (`--input {findingsBy, findings, reviewer}`, needs `--lead-generation`) and `extend` (`--minutes N`); both print the next Runner/registry commands including the `record-action` that logs the Lead action.
+
+```
+node .agents/scripts/lead-payload.mjs <implement|verify|review> <story-id> --input <lead.json> [--out <file>] [--lead-generation <n>] [--preview-from <prepare-result.json>]
+```
+
+- `implement` input: `commands` (an optional `environment` prefixes each
+  command's own), `tasks`, `acceptanceCriteria`, `redGreen`, and `worker` for a
+  worker slice.
+- `verify` input: `environmentIdentity`, `checks` (`{ id, classification,
+  argv | npm, referencedPaths?, timeoutMs? }`; `npm: [...]` becomes the
+  `cmd.exe /d /s /c npm …` argv; `classification` is one of `behavioral`
+  (unit, feature and e2e tests), `static` (type-check, lint), `contract`,
+  `map`), `tasks`, `acceptanceCriteria`,
+  `canonicalSelector?`. It writes the owner handoff path below; save the verify
+  result to the printed `resultFile`.
+- `review` input: `judgment`, `vendor`, `answers` (one string or `{ id: answer }`),
+  `commands`, `findings?`, `obligationEvidence` (one evidence list per
+  obligation, in order), `disclosure?`.
+- After `prepare`, rerun the builder with `--preview-from <prepare result>`: a
+  preview is kept only while the rest of the payload is unchanged.
 
 ## Two-step operations
 
@@ -35,8 +62,7 @@ the current slice block, `current_slice` and `next_action`.
 
   Set `next_action` to `verify_slice` for the same slice. Never write
   `complete_story`, `finalize_story`, `human_approval` or `finalization`.
-- **review record.** Follow `verificationTemplate` in
-  `.agents/scripts/v4-verification-fixture.mjs`:
+- **review record.** Write these fields:
   - `current_slice: {{CURRENT_SLICE}}` and slice `status: {{TARGET_STATUS}}`;
   - `receipt_refs.verification` and `receipt_refs.review`, each with
     `{{…_RECEIPT_PATH}}` / `{{…_RECEIPT_DIGEST}}`;
@@ -56,9 +82,9 @@ the current slice block, `current_slice` and `next_action`.
 ## implement_slice payload
 
 ```json
-{ "story_id": "2.2", "slice_id": "B", "action": "implement_slice", "expected_head": "<HEAD>",
+{ "story_id": "1.1", "slice_id": "B", "action": "implement_slice", "expected_head": "<HEAD>",
   "owned_paths": ["<exactly the dirty paths, tracked and untracked, sorted>"],
-  "commands": [{ "command": "npm run type-check", "exit_code": 0, "tool": "vue-tsc", "environment": "<checkout, OS, runtime, result>" }],
+  "commands": [{ "command": "<command>", "exit_code": 0, "tool": "<tool>", "environment": "<checkout, OS, runtime, result>" }],
   "semantic_coverage": { "decision": "COVERED", "task_refs": ["T-3"], "acceptance_criteria": ["AC-1"], "evidence_refs": ["<command strings>"] },
   "selected_tasks": ["T-3"], "selected_acceptance_criteria": ["AC-1"],
   "red_green": { "red": "<failing run before the change>", "green": "<passing run after>" },
@@ -71,15 +97,15 @@ the current slice block, `current_slice` and `next_action`.
   `{ executor: "agy", orca: { run_id, task_id, dispatch_ids: ["ctx_…"] },
   attempt, contract_sha256, worker_report_sha256, lead_vendor }`. Use
   lowercase hex digests without the `sha256:` prefix. Move the contract out of
-  the worktree first (`agy-executor.md` step 6).
+  the worktree first (`worker-executor.md` step 6).
 - `check-slice-implementation.mjs --resume-path` must list **all** dirty paths in
   one call, or it returns `RESUME_SCOPE_MUST_EXACTLY_MATCH_RELEVANT_DIRTY_PATHS`.
 
 ## verify_slice payload
 
 ```json
-{ "story_id": "2.2", "slice_id": "B", "action": "verify_slice", "expected_head": "<HEAD>",
-  "check_specs": [{ "id": "type-check", "argv": ["cmd.exe", "/d", "/s", "/c", "npm", "--prefix", "frontend", "run", "type-check"],
+{ "story_id": "1.1", "slice_id": "B", "action": "verify_slice", "expected_head": "<HEAD>",
+  "check_specs": [{ "id": "type-check", "argv": ["cmd.exe", "/d", "/s", "/c", "npm", "run", "type-check"],
     "classification": "static", "required": true,
     "source": { "kind": "focused-manifest", "path": "<Plan path>" },
     "timeout_ms": 120000, "environment_identity": { "checkout": "…", "os": "…" },
@@ -87,9 +113,10 @@ the current slice block, `current_slice` and `next_action`.
   "semantic_coverage": { "decision": "COVERED", "task_refs": ["T-3"], "acceptance_criteria": ["AC-1"], "evidence_refs": ["type-check"] } }
 ```
 
-- `timeout_ms` may not exceed 120000. A longer check, such as the full E2E
-  suite at about 3 minutes, is run by the Lead after the checkpoint and recorded
-  as a review `commands` entry, never as a check spec.
+- `timeout_ms` may not exceed 120000. A longer check, such as a full end-to-end
+  suite, is run by the Lead after the checkpoint and recorded as a review
+  `commands` entry, never as a check spec. This project's commands and examples
+  are in `.agents/context/project-environment.md`.
 - `REVIEW_REQUIRED` is an in-step outcome. MEDIUM/HIGH always stop there.
 - **Obligation ledger.** `pending.verification_obligations` repeats the slice's
   Plan `verification_obligations`. A LOW NO_REVIEW verify sends
@@ -105,7 +132,7 @@ review `plan_template`:
   and `review.answers` with one `{ id, answer }` for each
   `pending.review_questions` entry. `type` is required (a missing or other
   value is `REVIEWER_INVALID`); `vendor` is `codex` or `claude`; `independent`
-  is `true` exactly when the slice executor is `agy`, otherwise
+  is `true` exactly when the slice executor is a worker (`claude` or `agy`), otherwise
   `REVIEWER_INDEPENDENCE_MISMATCH`;
 - `review.commands` (`{ command, exit_code, tool, environment }`),
   `review.findings` (`[]` when none), and `review.scope_paths` (exactly
@@ -124,7 +151,7 @@ review `plan_template`:
   `prepare-change-evidence.mjs --comparison explicit-pair --base <pending.baseline_commit>
   --head <pending.checkpoint_commit> --path <each changed path>`;
 - `review.scope_digest`: `digestValue({ paths, source })` from
-  `v4-finalization-contract.mjs`, where `paths` are the evidence set paths in
+  `finalization-contract.mjs`, where `paths` are the evidence set paths in
   order and `source` is `evidenceSet.sourceDigest`.
 - **More than 16 changed paths** (`SPLIT_REQUIRED`): split
   `pending.changed_paths` in order into 2–8 consecutive chunks of at most 16
@@ -139,22 +166,53 @@ review `plan_template`:
 `reviewer` (`REWORK_REVIEWER_INVALID` otherwise); the metadata commit adds
 `receipts/story-<id>/<slice>-rework-attempt-<n>.json` with them.
 
+The driver-launched AI reviewer (night chain, `v4-ai-reviewer.mjs`) records with
+`reviewer: { type: 'ai_reviewer', vendor: 'claude', independent: true, model,
+session_id, prompt_digest }`; only the kernel accepts it, and only under a
+covering chain authorization (`AI_REVIEW_NOT_AUTHORIZED` otherwise). A Lead
+payload never carries it. Under a covered chain a `SPEC_AMBIGUITY` finding the
+Lead resolves carries `resolution: { decision, rationale }` (exactly those two
+non-empty strings); the resolution is reported to the owner in the morning.
+
+Owner decision on an AI finding. Only the owner closes a `NEEDS_HUMAN_DECISION`
+finding, by the owner's own rework (`owner-payload.mjs rework`, input
+`{ "findingsBy": "owner", "findings": [...] }`). The finding keeps the id the AI
+history gave it (`R<seq>-<id>`, e.g. `R1-F-2`) and adds
+`owner_decision: { decision, rationale }` (exactly those two non-empty strings).
+It is valid only on `NEEDS_HUMAN_DECISION` under the `human` reviewer
+(`REVIEW_OWNER_DECISION_INVALID` otherwise; `lead-payload.mjs rework` refuses the
+key with `OWNER_DECISION_FORBIDDEN`). The policy then lets that rework proceed
+(`REWORK`, reason `OWNER_DECISIONS_APPLIED`) when VALID findings remain, and a
+`SPEC_AMBIGUITY` finding with the owner's `resolution` counts as resolved. The
+decision is committed in `<slice>-rework-attempt-<n>.json` (an example input is in
+`.agents/context/project-environment.md`).
+
+Review-prep child (chain driver, `AI_REVIEW_REQUIRED`): the child does only the
+verify half. It leaves the exact verify payload and the unchanged verify result at
+the paths `handoffPaths` gives (`.agent-state/v4-scratch/<story>-<slice>-verify.json`
+and `-verify-result.json`; run verify with `--result-out <the result path>`, which
+writes the full result there and prints only a compact summary, never copy stdout
+with the Write tool and never Read a whole result JSON: Grep or Read with offset/limit) and the commands it ran for the Plan verification
+obligations as `.agent-state/v4-scratch/<story>-<slice>-review-commands.json`
+(`[{ command, exit_code, tool, environment }]`). It never records a review and
+never runs `autopilot-status` itself.
+
 A Lead uses `record-review` and may not claim `reviewer.type: human`. A HIGH
 slice, or a MEDIUM slice the Lead implemented, waits for the owner's
-`record-owner-review`. With autopilot off, a `policy: BLOCKED` field in a
+`record-owner-review`, whose payload `owner-payload.mjs` builds from the verify
+handoff (`autopilot.md`, "The verify step"). With autopilot off, a `policy: BLOCKED` field in a
 successful result is advisory only.
 
 ## Environment pitfalls (Windows)
 
 - `npm`, `npx` and `claude` are `.cmd` shims. Call them through
   `cmd.exe /d /s /c …` in argv. `orca.exe` runs directly.
-- In Git Bash, set `MSYS_NO_PATHCONV=1` before
-  `docker exec -w /workspace/backend …`, or the path is rewritten.
-- `scripts/local.ps1 test` takes no filter. For a focused backend run, use
-  `docker exec -w /workspace/backend <worktree backend-test container> php artisan test --filter=<Name>`.
-- A fresh Story worktree needs `npm ci` in `frontend/` (and `tests/e2e/` for
-  E2E). The first `local.ps1 test` also builds and starts the per-worktree test
-  runtime, so warm it before a 120 s check.
-- A started Story keeps its pinned policy: use the scripts in its own checkout,
-  even when the integration branch (`develop`) has newer ones. Integration is the point where the Story adopts
-  the integration branch (`develop`), so `integrate-story.mjs` may come from the canonical checkout.
+- Full suites wait for their turn in the machine-wide heavy test queue; run
+  them in the background, then end the turn until the completion notice.
+  Polling the log or re-arming a watch re-reads the whole session context on
+  every call.
+- Kernel scripts run from the canonical integration-branch checkout by absolute path
+  (`node <kernel>/<script>.mjs`, the spelling the child brief and `lead-payload.mjs` print), with cwd = the
+  Story worktree. The Story's own copy of `.agents/scripts` never executes.
+- The project's own pitfalls (test commands, containers, fresh worktree setup)
+  are in `.agents/context/project-environment.md`.

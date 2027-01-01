@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  *     body: string,
  *     label: string,
  *     row_version: int,
+ *     content_version: int,
+ *     membership_version: int,
  *     created_at: string,
  *     updated_at: string,
  * }
@@ -71,7 +73,7 @@ final readonly class GetNoteListQuery
     {
         return DB::table('notes')
             ->where('owner_id', $ownerId)
-            ->select(['id', 'notebook_id', 'title', 'body', 'row_version', 'created_at', 'updated_at']);
+            ->select(['id', 'notebook_id', 'title', 'body', 'row_version', 'content_version', 'membership_version', 'created_at', 'updated_at']);
     }
 
     /**
@@ -89,6 +91,8 @@ final readonly class GetNoteListQuery
             'body' => $body,
             'label' => NoteLabel::for($title, $body),
             'row_version' => (int) $row->row_version,
+            'content_version' => (int) $row->content_version,
+            'membership_version' => (int) $row->membership_version,
             'created_at' => (new DateTimeImmutable((string) $row->created_at))->format('c'),
             'updated_at' => (new DateTimeImmutable((string) $row->updated_at))->format('c'),
         ];

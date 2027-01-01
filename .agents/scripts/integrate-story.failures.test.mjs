@@ -38,6 +38,21 @@ test('merge conflicts report paths and preserve develop and claim without pushin
   } finally { fixture.cleanup() }
 })
 
+test('an integration check that never left the heavy test queue is reported as such, not as a failed check', () => {
+  const fixture = createIntegrationFixture()
+  try {
+    assertTemporary(fixture.f.root); assertTemporary(fixture.canonical)
+    fixture.setChecks([{ id: 'queued', argv: [process.execPath, '-e',
+      "console.error('HEAVY_RUN ' + JSON.stringify({ status: 'QUEUE_TIMEOUT' }));process.exitCode = 75"] }])
+    const gh = fakeGh()
+    const result = proposeStory(fixture.f.root, '9.1', 1, fixture.canonical, { gh })
+    assert.equal(result.status, 'BLOCKED', JSON.stringify(result))
+    assert.deepEqual(result.reasons, ['INTEGRATION_CHECK_QUEUE_TIMEOUT'])
+    assert.equal(gh.calls.length, 0)
+    cleanScratch(fixture)
+  } finally { fixture.cleanup() }
+})
+
 test('failing integration check retains logs and leaves develop unchanged without pushing', () => {
   const fixture = createIntegrationFixture()
   try {

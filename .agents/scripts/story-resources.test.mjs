@@ -148,3 +148,16 @@ test('concurrent disjoint Stories have exactly one winner for a shared database'
     assert.deepEqual(results.find(item => item.status === 'CONFLICT').reasons, ['RESOURCE_CONFLICT'])
   } finally { f.cleanup() }
 })
+
+test('checkSlice reads the slice scope from the committed Plan, not the claim copy; only conflicts with other claims stop it (V4 loosening P2)', async () => {
+  const f = createRegistryFixture()
+  try {
+    assert.equal(claimStory(f.root, '9.1', options(f.root)).status, 'APPLIED')
+    edit(f, value => value.replace('paths: [src/fixture.txt]', 'paths: [src/fixture.txt, src/brand-new.txt]'))
+    assert.equal((await scope.checkSlice(f.root, '9.1', 'A')).status, 'READY')
+    const record = JSON.parse(readFileSync(registryPaths(f.root, '9.1').record, 'utf8'))
+    writeFileSync(registryPaths(f.root, '9.2').record, JSON.stringify({ ...record, storyId: '9.2', worktree: path.join(f.root, 'other'), declaredScope: ['src/brand-new.txt'], resources: [] }))
+    const result = await scope.checkSlice(f.root, '9.1', 'A')
+    assert.equal(result.status, 'CONFLICT', JSON.stringify(result))
+  } finally { f.cleanup() }
+})

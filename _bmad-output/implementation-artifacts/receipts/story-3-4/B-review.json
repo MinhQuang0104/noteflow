@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "story_id": "3.4",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "b6954c6ae012713e2db00da351f1225519177a5a",
+  "baseline_commit": "8e860d69c5b6af6fac791eefd9f481a8f250e677",
+  "subject_digest": "sha256:1cc52529e888378b9288beaec342a4fb056129d19810bda0a60566e5b604cba7",
+  "created_from_head": "b6954c6ae012713e2db00da351f1225519177a5a",
+  "changed_paths_sha256": "sha256:90c507ddc3dba1ad2376f7ee1dbf606e8f68c566c42a0008380fc56c935d1325",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-4 worktree (feature/story-3-4), Windows 11, Docker Desktop e2e runtime via scripts/local.ps1 e2e; run by the Lead after worker_done on the slice B working tree, byte-identical to the checkpoint b6954c6a (metadata d3d53e23 changes only the Plan and receipt; owner rule: one green run on the identical tree, no rerun on the commit); 93 passed, 5 skipped, 0 failed, including all 10 challenge-streak.spec.ts tests on laptop and phone (new Story 3.4 daily streak real-backend test plus the Story 3.3 weekly streak and 3.2 warm-up tests) and the existing challenge e2e; base 8e860d69 e2e was 91 passed, 5 skipped, 0 failed"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Canonical verification PASS: map, type-check, lint, mapped tests and the 3 focused checks all PASS. Independent Lead review of the Claude worker diff (4 paths, scope gate PASS, no commits; claude-sonnet-5-5 medium): ChallengeProgressSummary now renders the streak list whenever the server reports a unit; for streak_unit day it is named \"Chuỗi theo ngày\" with id challenge-daily-streak and shows \"Chuỗi hiện tại: N ngày\" and \"Kỷ lục: N ngày\", while week keeps the Story 3.3 id, label and \"tuần\" text unchanged; the values still come only from the server summary, so Done, backfill and undo refetch them; \"x/7 ngày tuần này\" stays in the separate list progress element. Specs: the component spec checks the day list text and that no weekly list shows; the view spec checks the daily list beside \"4/7 ngày tuần này\"; the existing 3.3 week specs still pass. The e2e on the real backend seeds 9 consecutive Done days up to yesterday from a start two weeks back (always crossing a Monday), checks 9/9 with today still open (AC-2) and the right week progress, marks yesterday not Done (completion_version 2 upsert) and checks 0 with record 8 (AC-3), then marks today Done through the UI and checks 1 with record 8 and week progress plus one. Red: the 2 new unit tests fail on the base component (33 old pass). No findings. Pilot notes: the Claude worker ran type-check, lint and the focused specs itself after one Lead hint (it first used the npm --prefix form and the PowerShell tool, which its settings do not allow); it stopped once on the claude.ai usage limit and resumed in the same dispatch."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "hunk_index": 0,
+      "body_digest": "sha256:b5b2cbb55765104df910ca70a80bc6b5221502b0dff25943169dfec1de9279e5"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:763c212acf1f21034fce8c360cd3f137315425e786b19b6846bc7708696a6431"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:ba499fc723af1dc7d69a982f77f5f874fc7aa7f65d13bc27133e651ac596bb30"
+    },
+    {
+      "path": "tests/e2e/challenge-streak.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:bd920b7c4f1ec13de78d8c31047170eac76fa82de6235901bb0b5ce570c44f71"
+    }
+  ],
+  "scope_digest": "sha256:42b3bf6b6528fcc3dc46c1c3456e4c3391d1a51933d702e3c73228a5a8b724fb",
+  "risk_context_digest": "sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993",
+  "reviewed_commit": "b6954c6ae012713e2db00da351f1225519177a5a",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummary.spec.ts proves \"Chuỗi hiện tại: N ngày\" and \"Kỷ lục: N ngày\" for a 7/7 challenge with \"x/7 ngày tuần này\" still shown, and the 1–6/7 week display from Story 3.3 unchanged",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (a 7/7 challenge with seeded consecutive days across a week boundary shows the daily streak; today not Done keeps it; a missed day resets it while the weekly progress stays right) and the existing challenge e2e",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

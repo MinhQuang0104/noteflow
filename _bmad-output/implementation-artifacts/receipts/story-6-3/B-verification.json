@@ -1,0 +1,2541 @@
+{
+  "schema_version": 1,
+  "story_id": "6.3",
+  "slice_id": "B",
+  "kind": "verification",
+  "checkpoint_commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a",
+  "baseline_commit": "e783f3620af6dc2a87fa19d9e8ddad040a61d62b",
+  "subject_digest": "sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30",
+  "created_from_head": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a",
+  "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+  "commands": [
+    {
+      "command": "check:backup-import-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:write-fence-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:account-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    },
+    {
+      "command": "check:unit-api",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Http/Controllers/AccountContextController.php",
+      "backend/app/Http/Controllers/BackupImportController.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/BackupImportContractTest.php",
+      "backend/tests/Feature/AccountContextTest.php",
+      "backend/tests/Feature/BackupImportApiTest.php",
+      "backend/tests/Feature/WriteFenceTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/account.spec.ts",
+      "frontend/src/api/__tests__/backup.spec.ts",
+      "frontend/src/api/backup.ts",
+      "frontend/src/api/schema.generated.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "matchedPaths": [
+      "backend/routes/api.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/schema.generated.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "coveredPaths": [
+      "backend/routes/api.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/schema.generated.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "unmatchedPaths": [
+      "backend/app/Http/Controllers/AccountContextController.php",
+      "backend/app/Http/Controllers/BackupImportController.php",
+      "backend/tests/Contract/BackupImportContractTest.php",
+      "backend/tests/Feature/AccountContextTest.php",
+      "backend/tests/Feature/BackupImportApiTest.php",
+      "backend/tests/Feature/WriteFenceTest.php",
+      "frontend/src/api/__tests__/account.spec.ts",
+      "frontend/src/api/__tests__/backup.spec.ts",
+      "frontend/src/api/backup.ts"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:48e034332fe10e5074aa360d2a2c5463e47d62492921b345c2d68dcff239d5d5"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:3822e8b559e48414ce383aa3a39475d3f53967a314f0789794ef7bb801de26a5"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:37560c01beb869bd1982addafd7e27e8dd1d2becc2df48c7640160d0ff61a3ce"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-8b192d096cde-backend-test-1  Healthy",
+            "evidence_ref": "sha256:9256a63e47171e47d5e399a1db3da397f04a294adc63bf39b852ad6fdaf79998"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3960b6b2cef86ca597cc8aaf606d15df06b9cd637d642ddb56eaa0a1c6908c6a"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:6f6661e5c165497541dd0bdaea7ffab2cbf604ea70caad3b793164666bc9aab1"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:5cac7037fc2ad86e57225d096f8978a7d64fa84c8763ba2c0e1dae0a0ae34e52"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b1ce72d181ea2125542b15c191df09e003ae3f975e4647e9b544341fa8eb8056"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:c32cd22106c03eb829815f71dfde3b0e8fe52f72a7edfc4307f76485762efecc"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:6db90607a3598a3c7030fdd2fcc32f187061be097912ae3e7b48206a03b1cc5c"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:9dfa7c7575448bebdd6770952475397e951249df71e400f86f113a67b654fbc7"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-8b192d096cde-backend-test-1  Healthy",
+            "evidence_ref": "sha256:9256a63e47171e47d5e399a1db3da397f04a294adc63bf39b852ad6fdaf79998"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3960b6b2cef86ca597cc8aaf606d15df06b9cd637d642ddb56eaa0a1c6908c6a"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:68275edac54ebec254c16d2b684c5f5e26c241e1fa99da3ce15c0722ff16ee52"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:01effe7b3521afdf82ca649bff93e3f66761774dc6361fad28f26f87c4f543b2"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:648d3ff78f754f45150fd42a0e72593e6a8cadd86c5ac21cf56c75d8d7644a46"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-8b192d096cde-backend-test-1  Healthy",
+            "evidence_ref": "sha256:9256a63e47171e47d5e399a1db3da397f04a294adc63bf39b852ad6fdaf79998"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3960b6b2cef86ca597cc8aaf606d15df06b9cd637d642ddb56eaa0a1c6908c6a"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:98af6abaa5d9f655fd0f4ea8cc28673b41d950234c59e3f79d24505a6b9f0318"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:c3f7caa3aeb32cbe30c7a8e59235be8ad3ef532c86e318eba1387b887aaf9cff"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:f4e6ff970dd826ade9ab9f28b13b88c56099fe2dd35d4d0725c03e79a667dbd1"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-8b192d096cde-backend-test-1  Healthy",
+            "evidence_ref": "sha256:9256a63e47171e47d5e399a1db3da397f04a294adc63bf39b852ad6fdaf79998"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:3960b6b2cef86ca597cc8aaf606d15df06b9cd637d642ddb56eaa0a1c6908c6a"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:33740ca2bac6d31605061fbd8225501942f76c0ca64203a69dee23740c452819"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "calendar-view",
+        "changedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/AccountContextController.php",
+          "backend/app/Http/Controllers/BackupImportController.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/BackupImportContractTest.php",
+          "backend/tests/Feature/AccountContextTest.php",
+          "backend/tests/Feature/BackupImportApiTest.php",
+          "backend/tests/Feature/WriteFenceTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/account.spec.ts",
+          "frontend/src/api/__tests__/backup.spec.ts",
+          "frontend/src/api/backup.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ce85db3022344811686b8cc028da2c86adc793e81fa421ec94e7b8fa03b5728c"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:c32cd22106c03eb829815f71dfde3b0e8fe52f72a7edfc4307f76485762efecc"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  5 passed (5)",
+            "evidence_ref": "sha256:9c86eb9fc6e009cd06f109a181d27f6219832e379f16e69ad4cbd8e4a2bc0568"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:48e034332fe10e5074aa360d2a2c5463e47d62492921b345c2d68dcff239d5d5",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:9e5d779ea2eeef9cfa9762fc710b315dfef283454dae3f027237f4ea3270281d",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-view",
+          "notes-client",
+          "challenges-client",
+          "events-client",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:3822e8b559e48414ce383aa3a39475d3f53967a314f0789794ef7bb801de26a5",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:f92820a3090338401b8151241fdc0ff95895908d8e043525f809b5bf95f54359",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:37560c01beb869bd1982addafd7e27e8dd1d2becc2df48c7640160d0ff61a3ce",
+        "recipe_refs": [
+          "notebooks-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-8b192d096cde-backend-test-1  Healthy",
+        "evidence_ref": "sha256:9256a63e47171e47d5e399a1db3da397f04a294adc63bf39b852ad6fdaf79998",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:3960b6b2cef86ca597cc8aaf606d15df06b9cd637d642ddb56eaa0a1c6908c6a",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:6f6661e5c165497541dd0bdaea7ffab2cbf604ea70caad3b793164666bc9aab1",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:5cac7037fc2ad86e57225d096f8978a7d64fa84c8763ba2c0e1dae0a0ae34e52",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b1ce72d181ea2125542b15c191df09e003ae3f975e4647e9b544341fa8eb8056",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:c32cd22106c03eb829815f71dfde3b0e8fe52f72a7edfc4307f76485762efecc",
+        "recipe_refs": [
+          "notes-view",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:6db90607a3598a3c7030fdd2fcc32f187061be097912ae3e7b48206a03b1cc5c",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:9dfa7c7575448bebdd6770952475397e951249df71e400f86f113a67b654fbc7",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:68275edac54ebec254c16d2b684c5f5e26c241e1fa99da3ce15c0722ff16ee52",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:01effe7b3521afdf82ca649bff93e3f66761774dc6361fad28f26f87c4f543b2",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:648d3ff78f754f45150fd42a0e72593e6a8cadd86c5ac21cf56c75d8d7644a46",
+        "recipe_refs": [
+          "challenges-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:98af6abaa5d9f655fd0f4ea8cc28673b41d950234c59e3f79d24505a6b9f0318",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:c3f7caa3aeb32cbe30c7a8e59235be8ad3ef532c86e318eba1387b887aaf9cff",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:f4e6ff970dd826ade9ab9f28b13b88c56099fe2dd35d4d0725c03e79a667dbd1",
+        "recipe_refs": [
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:33740ca2bac6d31605061fbd8225501942f76c0ca64203a69dee23740c452819",
+        "recipe_refs": [
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ce85db3022344811686b8cc028da2c86adc793e81fa421ec94e7b8fa03b5728c",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  5 passed (5)",
+        "evidence_ref": "sha256:9c86eb9fc6e009cd06f109a181d27f6219832e379f16e69ad4cbd8e4a2bc0568",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-import-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10377,
+      "command_digest": "sha256:d324322dd56b7186a99616e4a256e35c266319187269dee6fbade0b11692cca7",
+      "output_digest": "sha256:64e610c4d8b249418d52a95b3d6db540e53414f0e1ebbf709efc6b8eb23840bb",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\BackupImportApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest cannot import or read an operation\u001b[39m\u001b[90m                          \u001b[39m \u001b[90m0.24s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma successful import returns succeeded with the new data epoch and r\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.22s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma resend with the same operation ID and fingerprint returns the sam\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma different fingerprint under the same operation ID is idempotency_\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale data epoch is refused with no operation and no fence\u001b[39m\u001b[90m        \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma fingerprint that is not the file is refused with no operation and\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man import while another operation is pending is import_in_progress\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man import after an interrupted operation reconciles it and then res\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man invalid file is backup_invalid with no operation and no fence\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma file over 5 MB is backup_too_large and is not read\u001b[39m\u001b[90m                \u001b[39m \u001b[90m0.27s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma body that is not JSON and invalid query parameters are refused wi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma failed replacement returns failed and leaves the previous data\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown operation and another owner's operation are not found\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mGET returns a succeeded, a failed, a live pending and an interrupte\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4306cad01a28a18126a47cb1ca2a16b46516767a0c951383ac208f210ce15d9f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:52:50.774Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-3c686996b247a03a2882e2f7444bc83787d6f328160c0084",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-3c686996b247a03a2882e2f7444bc83787d6f328160c0084.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "write-fence-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4596,
+      "command_digest": "sha256:df26b6b4c3a419828bd88e756487df5e7fb3be3556dd12b444eaca82ce945fe0",
+      "output_digest": "sha256:7eea2afe31fb5512bb8ff8f8f5eaa6ce99440da7133e2cdbed994f2514971a1c",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\WriteFenceTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery product mutation is refused with write_fence_active while a r\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.68s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery mutation request is valid apart from the fence, so the refusa\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.76s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery read endpoint still answers while a restore holds the fence\u001b[39m\u001b[90m   \u001b[39m \u001b[90m0.26s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m3 passed\u001b[39;22m\u001b[90m (107 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m4.15s\u001b[39m",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d67a4e4b09387ead57d77952851d4239528e5ad7520522dedc49150a9feb7900"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:01.446Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fee5fb048732893bd6c9a1c6b096b07ae303a4ed26f55950",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-fee5fb048732893bd6c9a1c6b096b07ae303a4ed26f55950.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "account-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 12084,
+      "command_digest": "sha256:3c6174dc5b69d105ee5ae72288963b574fca6b5ca5add2e0ba1d0807183893ed",
+      "output_digest": "sha256:789bd31a5be84a964a93319cbef5aadc0fdcef256fd36283277d2ccc51ab56bc",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmore than one later target after the account date fails with multip\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.03s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma day before the start date is before_start and a day after account-today is future\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma start date equal to account-today accepts only that day\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\DailyStreakTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe daily streak rejects malformed bounds and a last day after acco\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\EventIntervalTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: account-local start and end in Asia/Ho_Chi_Minh become the ri\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mday helpers use the account timezone\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ProgressEngineTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before the start date, after account-today and after archived_\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.03s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week wholly after account-today counts nothing and is in_progress\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\TargetTimelineT",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8f3fda722f67e8f809a7f44fd1ac9e8c2fd046c918f0700345cd8909e5426089"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:06.352Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-65030101f6d316dd53757ee5fe65dda8ae73f7ebfe023c2b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-65030101f6d316dd53757ee5fe65dda8ae73f7ebfe023c2b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2073,
+      "command_digest": "sha256:b39d635e98aac15caac89be4e6304f591caac28e13ffd06ff3f016e12195361b",
+      "output_digest": "sha256:5de3042bc93c3ad1d97efbdc7f6411c191e540eb4b2cea47df4e9f76b334e50e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 232 files",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7e8c5fc59021fe35eda5d3d4526f092797b9d143069978612487c80f1eeb40a7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:18.761Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-49cda9355c1249dd899cb7967f798f0c049773f225c556df",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-49cda9355c1249dd899cb7967f798f0c049773f225c556df.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2015,
+      "command_digest": "sha256:7a53409ae7097388ef8ab87a43fcdf04ed0ccf42900c7d09578b4b76f71e245f",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c95766cfa546a684200b84f623ba4663e2130443f8277e1dfd9d5414e82db087"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:21.136Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-40da00c9155d872d9e742096d96420c2e241a35ffd77c27b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-40da00c9155d872d9e742096d96420c2e241a35ffd77c27b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2975,
+      "command_digest": "sha256:438db8429f3a9e2fceafad39a945417f971159d2047dbbe86688809416667845",
+      "output_digest": "sha256:396e8298ddcf4ff7bf092cb303ec99ee22ffef5757edb985b3d501fd2ec2562f",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.98.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 73ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:23.450Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5b4b744c8d04f5f3c1853c75a8a603759e899c20eddcfec4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-5b4b744c8d04f5f3c1853c75a8a603759e899c20eddcfec4.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 623,
+      "command_digest": "sha256:d8cc610312b2980f27580fd67d7f987d435eeceb29356fbf278f0036960cf848",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:26.728Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-976611c9bbb64ff3effbc09efc421e078b35d15a764f7ece",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-976611c9bbb64ff3effbc09efc421e078b35d15a764f7ece.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7656,
+      "command_digest": "sha256:f8a54f33baf5f5092c216a7eb37fc002db72b38867640d695b528a0e265f955e",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:27.660Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-88d46f9d55a11994cf66b8795782f44182b5e184e09546d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-88d46f9d55a11994cf66b8795782f44182b5e184e09546d9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3573,
+      "command_digest": "sha256:c32fcf11477ad1cfda5cc4bbd6061addde36e3377fdaf81db3d7acecdea54af7",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:35.612Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e09481847c582a01503f3184cb283c8714fe6b11d4514ac4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-e09481847c582a01503f3184cb283c8714fe6b11d4514ac4.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-api",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2447,
+      "command_digest": "sha256:6ee7da442d593e5b6e93629c15b88d1d511c8eeb76b5f495eb4468815d849c64",
+      "output_digest": "sha256:581c8950ddd2bcfc4b0972654c70d88ef7c0ed7785454a72e27c1c960ee4dbfe",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/backup.spec.ts src/api/__tests__/account.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-3/frontend\n\n\n Test Files  2 passed (2)\n      Tests  68 passed (68)\n   Start at  09:53:40\n   Duration  1.50s (environment 92%, transform 4%, tests 2%, import 1%)",
+      "subject": {
+        "commit": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3e056a67877f3156e0345078391d5d5c3adc9b3a76e6fc3dbf40674f5a12e610"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:39.476Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-87d6cf4577c6728aab81aaf002cb25a5666f7f3d964421f3",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-87d6cf4577c6728aab81aaf002cb25a5666f7f3d964421f3.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/AccountContextController.php",
+        "backend/app/Http/Controllers/BackupImportController.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/BackupImportContractTest.php",
+        "backend/tests/Feature/AccountContextTest.php",
+        "backend/tests/Feature/BackupImportApiTest.php",
+        "backend/tests/Feature/WriteFenceTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/account.spec.ts",
+        "frontend/src/api/__tests__/backup.spec.ts",
+        "frontend/src/api/backup.ts",
+        "frontend/src/api/schema.generated.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:9397200f00c78475b9f80f6d9ae2eef132265ac2bb4c2332e38dccda8d1e4707",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-import-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10377,
+      "command_digest": "sha256:d324322dd56b7186a99616e4a256e35c266319187269dee6fbade0b11692cca7",
+      "output_digest": "sha256:64e610c4d8b249418d52a95b3d6db540e53414f0e1ebbf709efc6b8eb23840bb",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\BackupImportApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma guest cannot import or read an operation\u001b[39m\u001b[90m                          \u001b[39m \u001b[90m0.24s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma successful import returns succeeded with the new data epoch and r\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.22s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma resend with the same operation ID and fingerprint returns the sam\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma different fingerprint under the same operation ID is idempotency_\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale data epoch is refused with no operation and no fence\u001b[39m\u001b[90m        \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma fingerprint that is not the file is refused with no operation and\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man import while another operation is pending is import_in_progress\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man import after an interrupted operation reconciles it and then res\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man invalid file is backup_invalid with no operation and no fence\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma file over 5 MB is backup_too_large and is not read\u001b[39m\u001b[90m                \u001b[39m \u001b[90m0.27s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma body that is not JSON and invalid query parameters are refused wi\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma failed replacement returns failed and leaves the previous data\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown operation and another owner's operation are not found\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mGET returns a succeeded, a failed, a live pending and an interrupte\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.11s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4306cad01a28a18126a47cb1ca2a16b46516767a0c951383ac208f210ce15d9f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:52:50.774Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-3c686996b247a03a2882e2f7444bc83787d6f328160c0084",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-3c686996b247a03a2882e2f7444bc83787d6f328160c0084.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "write-fence-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4596,
+      "command_digest": "sha256:df26b6b4c3a419828bd88e756487df5e7fb3be3556dd12b444eaca82ce945fe0",
+      "output_digest": "sha256:7eea2afe31fb5512bb8ff8f8f5eaa6ce99440da7133e2cdbed994f2514971a1c",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\WriteFenceTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery product mutation is refused with write_fence_active while a r\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.68s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery mutation request is valid apart from the fence, so the refusa\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.76s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery read endpoint still answers while a restore holds the fence\u001b[39m\u001b[90m   \u001b[39m \u001b[90m0.26s\u001b[39m  \n\n  \u001b[90mTests:\u001b[39m    \u001b[32;1m3 passed\u001b[39;22m\u001b[90m (107 assertions)\u001b[39m\n  \u001b[90mDuration:\u001b[39m \u001b[39m4.15s\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d67a4e4b09387ead57d77952851d4239528e5ad7520522dedc49150a9feb7900"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:01.446Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-fee5fb048732893bd6c9a1c6b096b07ae303a4ed26f55950",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-fee5fb048732893bd6c9a1c6b096b07ae303a4ed26f55950.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "account-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 12084,
+      "command_digest": "sha256:3c6174dc5b69d105ee5ae72288963b574fca6b5ca5add2e0ba1d0807183893ed",
+      "output_digest": "sha256:789bd31a5be84a964a93319cbef5aadc0fdcef256fd36283277d2ccc51ab56bc",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmore than one later target after the account date fails with multip\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.03s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma day before the start date is before_start and a day after account-today is future\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma start date equal to account-today accepts only that day\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\DailyStreakTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe daily streak rejects malformed bounds and a last day after acco\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\EventIntervalTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mAC-1: account-local start and end in Asia/Ho_Chi_Minh become the ri\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mday helpers use the account timezone\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ProgressEngineTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mdays before the start date, after account-today and after archived_\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.03s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma week wholly after account-today counts nothing and is in_progress\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\TargetTimelineT",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8f3fda722f67e8f809a7f44fd1ac9e8c2fd046c918f0700345cd8909e5426089"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:06.352Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-65030101f6d316dd53757ee5fe65dda8ae73f7ebfe023c2b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-65030101f6d316dd53757ee5fe65dda8ae73f7ebfe023c2b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2073,
+      "command_digest": "sha256:b39d635e98aac15caac89be4e6304f591caac28e13ffd06ff3f016e12195361b",
+      "output_digest": "sha256:5de3042bc93c3ad1d97efbdc7f6411c191e540eb4b2cea47df4e9f76b334e50e",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ............................................................................\n  ....\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 232 files",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7e8c5fc59021fe35eda5d3d4526f092797b9d143069978612487c80f1eeb40a7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:18.761Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-49cda9355c1249dd899cb7967f798f0c049773f225c556df",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-49cda9355c1249dd899cb7967f798f0c049773f225c556df.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2015,
+      "command_digest": "sha256:7a53409ae7097388ef8ab87a43fcdf04ed0ccf42900c7d09578b4b76f71e245f",
+      "output_digest": "sha256:923a4fbf516d09f9e47de01f9dd15c2616005d5dffab56bc007e2cb4cc65465a",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/116 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 116/116 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c95766cfa546a684200b84f623ba4663e2130443f8277e1dfd9d5414e82db087"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:21.136Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-40da00c9155d872d9e742096d96420c2e241a35ffd77c27b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-40da00c9155d872d9e742096d96420c2e241a35ffd77c27b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2975,
+      "command_digest": "sha256:438db8429f3a9e2fceafad39a945417f971159d2047dbbe86688809416667845",
+      "output_digest": "sha256:396e8298ddcf4ff7bf092cb303ec99ee22ffef5757edb985b3d501fd2ec2562f",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.98.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 73ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:23.450Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5b4b744c8d04f5f3c1853c75a8a603759e899c20eddcfec4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-5b4b744c8d04f5f3c1853c75a8a603759e899c20eddcfec4.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 623,
+      "command_digest": "sha256:d8cc610312b2980f27580fd67d7f987d435eeceb29356fbf278f0036960cf848",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:26.728Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-976611c9bbb64ff3effbc09efc421e078b35d15a764f7ece",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-976611c9bbb64ff3effbc09efc421e078b35d15a764f7ece.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7656,
+      "command_digest": "sha256:f8a54f33baf5f5092c216a7eb37fc002db72b38867640d695b528a0e265f955e",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:27.660Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-88d46f9d55a11994cf66b8795782f44182b5e184e09546d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-88d46f9d55a11994cf66b8795782f44182b5e184e09546d9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3573,
+      "command_digest": "sha256:c32fcf11477ad1cfda5cc4bbd6061addde36e3377fdaf81db3d7acecdea54af7",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:35.612Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-e09481847c582a01503f3184cb283c8714fe6b11d4514ac4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-e09481847c582a01503f3184cb283c8714fe6b11d4514ac4.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-api",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2447,
+      "command_digest": "sha256:6ee7da442d593e5b6e93629c15b88d1d511c8eeb76b5f495eb4468815d849c64",
+      "output_digest": "sha256:581c8950ddd2bcfc4b0972654c70d88ef7c0ed7785454a72e27c1c960ee4dbfe",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/backup.spec.ts src/api/__tests__/account.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-3/frontend\n\n\n Test Files  2 passed (2)\n      Tests  68 passed (68)\n   Start at  09:53:40\n   Duration  1.50s (environment 92%, transform 4%, tests 2%, import 1%)",
+      "subject": {
+        "kind": "commit",
+        "value": "69f34aa506daaf6fc5dd5cc28eb8d8755ebb0d3a"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-3 docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL), Node frontend tooling"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-3-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:3e056a67877f3156e0345078391d5d5c3adc9b3a76e6fc3dbf40674f5a12e610"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T02:53:39.476Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-87d6cf4577c6728aab81aaf002cb25a5666f7f3d964421f3",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-3\\.agent-state\\v4-observations\\events\\hook-check_finished-87d6cf4577c6728aab81aaf002cb25a5666f7f3d964421f3.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-5"
+    ],
+    "evidence_refs": [
+      "backup-import-tests",
+      "write-fence-tests",
+      "account-tests",
+      "pint",
+      "analyse",
+      "contract-validate",
+      "contract-check",
+      "type-check",
+      "lint",
+      "unit-api"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:38e766f529f959c71134b84b847d18febb611edc0acd758948e8173d037c70eb"
+}

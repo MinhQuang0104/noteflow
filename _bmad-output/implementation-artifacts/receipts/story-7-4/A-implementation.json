@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "story_id": "7.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "5a737db11877d8043515763615a613f9ae361fc3",
+  "baseline_commit": "4220cc7e4b23d1663de858f00ba9a93de46cff7e",
+  "subject_digest": "sha256:3de0ba01652ee3ff6fd87b8f6e7d4836aef6514a498b94723a6e0968bad29ac7",
+  "created_from_head": "5a737db11877d8043515763615a613f9ae361fc3",
+  "changed_paths_sha256": "sha256:7dd424a0bf8080694550f839a4dc78695edae4f702c5072317aea0897d0079ae",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent --shard=1/3",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; 15 files, 232 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent --shard=2/3",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; 15 files, 376 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent --shard=3/3",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; 15 files, 315 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-4 worktree, Windows 11, Node, frontend; Compose test profile, before the checkpoint: 188 passed, 18 skipped by viewport"
+    }
+  ]
+}

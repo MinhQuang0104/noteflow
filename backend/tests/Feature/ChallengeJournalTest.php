@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Challenges\Application\Commands\SaveJournalCommand;
 use App\Modules\Challenges\Application\UseCases\SaveJournalUseCase;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalDayException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalTextException;
@@ -277,4 +278,41 @@ test('locked write state and stale epoch reject journal writes without state cha
     expect(fn () => $useCase->execute(journalCommand($owner, $challengeId, '2026-09-20', 'Stale epoch')))
         ->toThrow(StaleDataEpochException::class);
     expect(DB::table('challenge_daily_records')->count())->toBe(0);
+});
+
+test('a journal write after the archive date is rejected as after_archive without a record, version or revision change', function () {
+    $owner = journalOwner();
+    $challengeId = journalChallenge($owner);
+    DB::table('challenges')->where('id', $challengeId)->update(['archived_on' => '2026-09-20', 'row_version' => 2]);
+
+    foreach (['2026-09-21', '2026-09-22'] as $date) {
+        try {
+            app(SaveJournalUseCase::class)->execute(journalCommand($owner, $challengeId, $date, 'Too late'));
+            $this->fail("Expected after_archive for {$date}");
+        } catch (ChallengeArchivedException $exception) {
+            expect($exception->problemCode)->toBe('after_archive')
+                ->and($exception->archivedOn)->toBe('2026-09-20');
+        }
+    }
+
+    expect(DB::table('challenge_daily_records')->count())->toBe(0)
+        ->and((int) DB::table('challenges')->where('id', $challengeId)->value('row_version'))->toBe(2)
+        ->and((int) DB::table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(0)
+        ->and(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('journals from the start date to the archive date stay writable and editable', function () {
+    $owner = journalOwner();
+    $challengeId = journalChallenge($owner);
+    DB::table('challenges')->where('id', $challengeId)->update(['archived_on' => '2026-09-20']);
+    $useCase = app(SaveJournalUseCase::class);
+
+    $first = $useCase->execute(journalCommand($owner, $challengeId, '2026-09-19', 'Start day'));
+    $last = $useCase->execute(journalCommand($owner, $challengeId, '2026-09-20', 'Archive day'));
+    $edit = $useCase->execute(journalCommand($owner, $challengeId, '2026-09-20', 'Archive day, edited', baseVersion: 1));
+
+    expect($first['journal'])->toMatchArray(['local_date' => '2026-09-19', 'journal' => 'Start day', 'journal_version' => 1])
+        ->and($last['journal']['journal_version'])->toBe(1)
+        ->and($edit['journal'])->toMatchArray(['local_date' => '2026-09-20', 'journal' => 'Archive day, edited', 'journal_version' => 2])
+        ->and($edit['account_revision'])->toBe(3);
 });

@@ -1,0 +1,448 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
+import { validateObligationEvidence, validateReviewPayload } from './check-artifact-contract.mjs'
+import { actionFingerprint, reworkDependents } from './v4-action-kernel.mjs'
+import { autopilotInput, exitCodeForStatus, extensionInput, pointerIdle, storyCheckoutState } from './v4-story-runner.mjs'
+import { decideReviewOutcome } from './v4-review-policy.mjs'
+import { isWorkerExecutor, workerDisplayName } from './v4-worker-executors.mjs'
+import { branchKind, loadBranching } from './branching.mjs'
+import { readRegistryRecord, registryPaths } from './story-registry.mjs'
+import { readProvisionalRecord } from './v4-chain-authorization.mjs'
+import { Refusal, buildReworkRequest, changeEvidence, handoffPaths, isObject, kernelPath, kernelScript, planRelative, refuse, reviewPlanTemplate, reworkPlanTemplate, same } from './v4-plan-template.mjs'
+
+export { evidenceChunks, handoffPaths, reviewPlanTemplate, reworkPlanTemplate } from './v4-plan-template.mjs'
+
+// Builds the exact payload and command of an owner operation from the owner's structured
+// choice (Story Canvas SC-8, .agents/docs/v4-story-canvas-design.md §6). It runs from the
+// canonical checkout, never performs the operation and never writes evidence: the caller
+// shows the summary to the owner and runs the returned steps only on the owner's decision.
+// Every refusal here is early feedback; the kernel of the Story's own checkout decides.
+
+const STORY_ID = /^\d+\.\d+$/
+const SHA = /^[0-9a-f]{40,64}$/
+const VENDORS = ['codex', 'claude']
+const JUDGMENTS = ['APPROVE', 'NEED_MORE_EVIDENCE', 'CHANGES_REQUIRED']
+// Every command runs the canonical kernel by absolute path; a Story's branch copy of the scripts never executes.
+const RUNNER = kernelPath('v4-story-runner.mjs')
+const REGISTRY = kernelPath('story-registry.mjs')
+export const PAYLOAD_FILE = '{{PAYLOAD_FILE}}'
+// The budgets the owner granted Stories 2.5, 2.6 and 3.1 (SC-5), plus the ceiling for the Lead's own time extensions (V4 loosening P2,
+// decision Q6: 120 minutes). The kernel default allows no rework and no extension, and an authorization cannot be raised afterwards.
+export const DEFAULT_BUDGETS = Object.freeze({ max_rework_per_slice: 3, max_minutes_per_slice: 120, max_extension_minutes_per_slice: 120 })
+
+const text = value => typeof value === 'string' && value.trim().length > 0
+
+function git(root, args) {
+  const result = spawnSync('git', ['-c', 'core.quotepath=false', '--no-optional-locks', ...args], {
+    cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 16 * 1024 * 1024
+  })
+  if (result.error || result.status === null) throw new Error('GIT_UNAVAILABLE')
+  return result
+}
+
+function gitOutput(root, args, failure) {
+  const result = git(root, args)
+  if (result.status !== 0) throw new Error(failure ?? `GIT_FAILED:${args[0]}`)
+  return result.stdout.trim()
+}
+
+// ---------- Story context ----------
+
+function readPlan(worktree, storyId) {
+  const file = path.join(worktree, planRelative(storyId))
+  if (!existsSync(file)) refuse('INVALID', 'PLAN_MISSING')
+  const source = readFileSync(file, 'utf8')
+  return { source, plan: frontmatter(source) }
+}
+
+function worktreeContext(worktree, storyId, choice) {
+  if (!pointerIdle(worktree)) refuse('BLOCKED', 'V3_POINTER_NOT_IDLE')
+  const checkout = storyCheckoutState(worktree, storyId)
+  if (checkout.status !== 'READY') refuse(checkout.status, checkout.reasons?.[0] ?? 'WRONG_CHECKOUT')
+  const head = gitOutput(worktree, ['rev-parse', 'HEAD'])
+  if (choice.expectedHead !== undefined && choice.expectedHead !== head) refuse('STALE', 'EXPECTED_HEAD_MISMATCH', { head })
+  return { worktree: path.resolve(worktree), head, ...readPlan(worktree, storyId) }
+}
+
+function claimedContext(root, storyId, choice) {
+  const loaded = readRegistryRecord(root, storyId)
+  if (loaded.status !== 'READY') refuse(loaded.status, loaded.reasons[0])
+  const { record } = loaded
+  if (!existsSync(record.worktree)) refuse('BLOCKED', 'WORKTREE_ORPHANED')
+  return { record, ...worktreeContext(record.worktree, storyId, choice) }
+}
+
+function branchWorktree(root, branch) {
+  for (const block of gitOutput(root, ['worktree', 'list', '--porcelain']).split(/\r?\n\r?\n/)) {
+    if (/^branch refs\/heads\/(.+)$/m.exec(block)?.[1] === branch) return /^worktree (.+)$/m.exec(block)?.[1] ?? null
+  }
+  return null
+}
+
+// Night chain: PROVISIONAL_DONE releases the claim, so only the morning Human Gate operations fall back to the
+// provisional record. A claimed Story is handled exactly as everywhere else.
+function gateContext(root, storyId, choice) {
+  const loaded = readRegistryRecord(root, storyId)
+  const record = loaded.reasons?.[0] === 'REGISTRY_CLAIM_REQUIRED' ? readProvisionalRecord(root, storyId) : null
+  if (!record) return claimedContext(root, storyId, choice)
+  const worktree = record.worktree ?? branchWorktree(root, record.branch)
+  if (!worktree || !existsSync(worktree)) refuse('BLOCKED', 'WORKTREE_ORPHANED')
+  return { provisional: true, ...worktreeContext(worktree, storyId, choice) }
+}
+
+function requireClean(context) {
+  if (gitOutput(context.worktree, ['status', '--porcelain', '--untracked-files=all'])) refuse('BLOCKED', 'DIRTY_WORKTREE')
+}
+
+// Disclosures are acknowledged by the approval itself, so only that reason may be open then.
+function requireReadyPlan(context, storyId, { approval = false } = {}) {
+  const checked = validateStoryPlan(context.worktree, storyId)
+  const open = approval && checked.reasons.length > 0 && checked.reasons.every(reason => reason === 'DISCLOSURES_NOT_ACKNOWLEDGED')
+  if (checked.status === 'READY' || open) return
+  refuse(checked.valid ? 'BLOCKED' : checked.status, checked.reasons[0] ?? 'PLAN_NOT_READY', { planReasons: checked.reasons })
+}
+
+const runner = (context, storyId, ...args) =>
+  ({ cwd: context.worktree, script: RUNNER, args: ['run', storyId, '--expected-head', context.head, ...args] })
+const ready = (operation, storyId, context, summary, steps, extra = {}) => ({
+  status: 'READY', reasons: [], operation, storyId, worktree: context.worktree, head: context.head,
+  ...(context.record ? { generation: context.record.generation } : {}), ...(context.provisional ? { provisional: true } : {}), summary, steps, ...extra
+})
+
+// ---------- Verification handoff and change evidence ----------
+
+function readJson(file, missing, invalid) {
+  if (!existsSync(file)) refuse('BLOCKED', missing, { path: file })
+  let value
+  try { value = JSON.parse(readFileSync(file, 'utf8')) } catch { refuse('INVALID', invalid, { path: file }) }
+  return isObject(value) ? value : refuse('INVALID', invalid, { path: file })
+}
+
+function runPrepare(context, storyId, request) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'owner-payload-'))
+  try {
+    const file = path.join(directory, 'prepare.json')
+    writeFileSync(file, JSON.stringify(request))
+    return kernelScript(context.worktree, 'v4-story-runner.mjs', ['run', storyId, '--expected-head', context.head, '--operation', 'prepare', '--input', file])
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+}
+
+/**
+ * `verify` returns its pending evidence only to its caller, so the Lead leaves the verify
+ * payload and the returned result for the owner. The preview is rebuilt with the Story's own
+ * Runner; the recorded check results inside `pending` stay the Lead's statement, as they are
+ * for every `record-review` call.
+ */
+function verifyHandoff(context, storyId, choice) {
+  const { plan, worktree, head } = context
+  const sliceId = plan.current_slice
+  if (plan.next_action?.kind !== 'verify_slice' || plan.next_action?.target !== sliceId) refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
+  const slice = plan.slices?.find(item => item.id === sliceId)
+  if (slice?.status !== 'checkpointed') refuse('BLOCKED', 'SLICE_NOT_CHECKPOINTED')
+  const defaults = handoffPaths(storyId, sliceId)
+  const payload = readJson(path.resolve(worktree, choice.verifyPayload ?? defaults.payload), 'VERIFY_PAYLOAD_MISSING', 'VERIFY_PAYLOAD_INVALID')
+  const result = readJson(path.resolve(worktree, choice.verifyResult ?? defaults.result), 'VERIFY_RESULT_MISSING', 'VERIFY_RESULT_INVALID')
+  if (payload.story_id !== storyId || payload.slice_id !== sliceId || payload.action !== 'verify_slice' || !isObject(payload.preview)) {
+    refuse('INVALID', 'VERIFY_PAYLOAD_INVALID')
+  }
+  const { pending } = result
+  if (result.status !== 'REVIEW_REQUIRED' || !isObject(pending)) refuse('BLOCKED', 'REVIEW_NOT_PENDING')
+  if (payload.expected_head !== head || pending.expected_head !== head) refuse('STALE', 'VERIFY_HANDOFF_STALE')
+  const { fingerprint, ...pendingBody } = pending
+  if (fingerprint !== actionFingerprint(pendingBody)) refuse('INVALID', 'PENDING_EVIDENCE_INVALID')
+  if (pending.preview_fingerprint !== payload.preview.fingerprint || pending.story_id !== storyId || pending.slice_id !== sliceId) {
+    refuse('STALE', 'PENDING_EVIDENCE_STALE')
+  }
+  const request = { ...payload }
+  for (const key of ['preview', 'operation', 'pending', 'review']) delete request[key]
+  const { preview } = payload
+  const rebuilt = runPrepare(context, storyId, { ...request, transaction_id: preview.transaction_id })
+  if (rebuilt.status !== 'READY') refuse(rebuilt.status, rebuilt.reasons?.[0] ?? 'VERIFY_PREVIEW_MISMATCH')
+  if (!same(rebuilt.preview, preview)) refuse('STALE', 'VERIFY_PREVIEW_MISMATCH')
+  if (!same(pending.changed_paths, preview.changed_paths) || pending.checkpoint_commit !== preview.checkpoint_commit ||
+      pending.baseline_commit !== preview.baseline_commit || pending.risk !== preview.risk ||
+      !same(pending.verification_obligations, slice.verification_obligations ?? [])) refuse('STALE', 'PENDING_EVIDENCE_STALE')
+  // The Runner derives the review transaction from the preview's own id.
+  delete request.transaction_id
+  return { sliceId, slice, request: { ...request, preview }, pending }
+}
+
+// ---------- Review inputs ----------
+
+const HUMAN = Object.freeze({ type: 'human', vendor: null, independent: false })
+const autopilotActive = plan => plan.autopilot?.revoked === false
+// The registry fence for the rework steps of a claimed Story. A chain-covered Story needs it as much as a Plan-autopilot one
+// (REGISTRY_CLAIM_REQUIRED otherwise), and the claim's own generation is always correct. Owner approvals stay unfenced.
+const leadFence = context => (Number.isSafeInteger(context.record?.generation) ? ['--lead-generation', String(context.record.generation)] : [])
+
+function reviewPolicy(handoff, plan, findings, reviewer) {
+  const { pending, slice } = handoff
+  return decideReviewOutcome({
+    risk: { level: pending.risk, flags: pending.judgment_flags ?? [] }, executor: slice.executor ?? 'lead', reviewer, findings,
+    verification: pending.verification, focusedEvidence: pending.focused_evidence ?? [],
+    attemptId: slice.current_attempt?.attempt_id ?? 1, autopilot: autopilotActive(plan)
+  })
+}
+
+function reviewSummary(handoff, policy) {
+  const { pending, slice } = handoff
+  return { slice: handoff.sliceId, executor: slice.executor ?? 'lead', risk: pending.risk, attempt: slice.current_attempt?.attempt_id ?? 1,
+    baseline: pending.baseline_commit, checkpoint: pending.checkpoint_commit, changedPaths: pending.changed_paths,
+    verificationStatus: pending.verification_status, policy }
+}
+
+function reviewFindings(choice, judgment, executor, reviewer = HUMAN) {
+  const findings = choice.findings ?? []
+  const errors = validateReviewPayload({ judgment, reviewer, findings }, executor)
+  if (errors.length) refuse(errors[0] === 'REVIEW_FINDINGS_OPEN' ? 'BLOCKED' : 'INVALID', errors[0])
+  return findings
+}
+
+function obligationLedger(choice, handoff, commands) {
+  const { pending, slice } = handoff
+  const refs = choice.obligationEvidence ?? []
+  if (!Array.isArray(refs)) refuse('INVALID', 'PLAN_OBLIGATION_EVIDENCE_INVALID')
+  if (refs.length !== pending.verification_obligations.length) refuse('BLOCKED', 'PLAN_OBLIGATION_UNEVIDENCED')
+  const ledger = pending.verification_obligations.map((obligation, index) => ({ obligation, evidence: refs[index] }))
+  const errors = validateObligationEvidence(ledger, slice.verification_obligations, { checks: pending.focused_evidence ?? [], commands })
+  if (errors.length) refuse(errors[0] === 'PLAN_OBLIGATION_EVIDENCE_INVALID' ? 'INVALID' : 'BLOCKED', errors[0])
+  return ledger
+}
+
+// ---------- Operations ----------
+
+function pin(root, storyId, choice) {
+  return ready('pin', storyId, claimedContext(root, storyId, choice), {}, [])
+}
+
+function claim(root, storyId, choice) {
+  const vendor = choice.leadVendor ?? 'claude'
+  if (!text(choice.worktree) || !path.isAbsolute(choice.worktree) || !existsSync(choice.worktree)) refuse('INVALID', 'WORKTREE_REQUIRED')
+  if (!text(choice.session) || !VENDORS.includes(vendor)) refuse('INVALID', 'CLAIM_INPUT_INVALID')
+  if (registryPaths(choice.worktree, storyId).common !== registryPaths(root, storyId).common) refuse('BLOCKED', 'WRONG_REPOSITORY')
+  const branch = branchKind(loadBranching(), gitOutput(choice.worktree, ['branch', '--show-current']))
+  if (branch.kind !== 'story' || branch.storyId !== storyId) refuse('BLOCKED', 'WRONG_CHECKOUT')
+  const existing = readRegistryRecord(root, storyId)
+  if (existing.status === 'READY') refuse('CONFLICT', 'STORY_ALREADY_CLAIMED', { holder: existing.record.lead })
+  if (existing.reasons[0] !== 'REGISTRY_CLAIM_REQUIRED') refuse(existing.status, existing.reasons[0])
+  const context = worktreeContext(choice.worktree, storyId, choice)
+  requireReadyPlan(context, storyId)
+  const optional = [['--orca-run', choice.orcaRun], ['--lead-terminal', choice.leadTerminal]].flatMap(([flag, value]) => text(value) ? [flag, value] : [])
+  return ready('claim', storyId, context, { leadVendor: vendor, session: choice.session }, [{ id: 'claim', cwd: context.worktree, script: REGISTRY,
+    args: ['claim', storyId, '--worktree', context.worktree, '--lead-vendor', vendor, '--session', choice.session, ...optional] }])
+}
+
+function start(root, storyId, choice) {
+  const context = claimedContext(root, storyId, choice)
+  if (context.plan.next_action?.kind !== 'start_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
+  const checked = kernelScript(context.worktree, 'start-story.mjs', ['check', storyId, '--expected-head', context.head])
+  if (checked.status !== 'READY') refuse(checked.status, checked.reasons?.[0] ?? 'START_NOT_READY', { startReasons: checked.reasons ?? [] })
+  return ready('start', storyId, context, { fingerprint: checked.fingerprint },
+    [{ id: 'start', ...runner(context, storyId, '--start-fingerprint', checked.fingerprint) }])
+}
+
+function authorize(root, storyId, choice) {
+  const context = claimedContext(root, storyId, choice)
+  if (context.plan.autopilot) refuse('BLOCKED', context.plan.autopilot.revoked ? 'AUTOPILOT_REVOKED' : 'AUTOPILOT_ALREADY_AUTHORIZED')
+  if (context.plan.next_action?.kind === 'start_story') refuse('BLOCKED', 'STORY_NOT_STARTED')
+  const authorization = { action: 'authorize_autopilot', story_id: storyId, lead_vendor: context.record.lead.vendor,
+    budgets: { max_slices: context.plan.slices?.length, ...DEFAULT_BUDGETS, ...(choice.budgets ?? {}) } }
+  const accepted = autopilotInput(authorization, storyId, context.plan)
+  if (!accepted) refuse('INVALID', 'AUTOPILOT_INPUT_INVALID')
+  requireReadyPlan(context, storyId)
+  requireClean(context)
+  return ready('authorize', storyId, context, { budgets: accepted.budgets, leadVendor: accepted.lead_vendor },
+    [{ id: 'authorize', ...runner(context, storyId, '--authorize-autopilot', JSON.stringify(authorization)) }])
+}
+
+function extend(root, storyId, choice) {
+  const context = claimedContext(root, storyId, choice)
+  if (!context.plan.autopilot) refuse('BLOCKED', 'NO_AUTOPILOT_AUTHORIZATION')
+  if (context.plan.autopilot.revoked) refuse('BLOCKED', 'AUTOPILOT_REVOKED')
+  const extension = { action: 'extend_autopilot', story_id: storyId, slice_id: context.plan.current_slice, minutes: choice.minutes }
+  const accepted = extensionInput(extension, storyId, context.plan)
+  if (accepted.error) refuse('INVALID', accepted.error)
+  requireReadyPlan(context, storyId)
+  requireClean(context)
+  return ready('extend', storyId, context, { slice: accepted.slice_id, minutes: accepted.minutes },
+    [{ id: 'extend', ...runner(context, storyId, '--extend-autopilot', JSON.stringify(extension)) }])
+}
+
+function takeover(root, storyId, choice) {
+  const vendor = choice.leadVendor ?? 'claude'
+  if (!text(choice.session) || !VENDORS.includes(vendor)) refuse('INVALID', 'CLAIM_INPUT_INVALID')
+  const context = claimedContext(root, storyId, choice)
+  if (choice.session === context.record.lead.sessionId) refuse('INVALID', 'TAKEOVER_SESSION_UNCHANGED')
+  requireReadyPlan(context, storyId)
+  return ready('takeover', storyId, context,
+    { previous: context.record.lead, leadVendor: vendor, session: choice.session, nextGeneration: context.record.generation + 1 },
+    [{ id: 'takeover', cwd: context.worktree, script: REGISTRY, args: ['claim', storyId, '--takeover', '--lead-vendor', vendor, '--session', choice.session] }])
+}
+
+// The canonical copy: a Story pinned before this command existed lacks it.
+function refreshScope(root, storyId, choice) {
+  const context = claimedContext(root, storyId, choice)
+  return ready('refresh-scope', storyId, context, { declaredScope: context.record.declaredScope },
+    [{ id: 'refresh-scope', cwd: root, script: REGISTRY, args: ['refresh-scope', storyId, '--generation', String(context.record.generation)] }])
+}
+
+function reviewForm(root, storyId, choice) {
+  const context = claimedContext(root, storyId, choice)
+  const handoff = verifyHandoff(context, storyId, choice)
+  const { pending } = handoff
+  return ready('review-form', storyId, context, reviewSummary(handoff, reviewPolicy(handoff, context.plan, [], HUMAN)), [], { form: {
+    questions: pending.review_questions, obligations: pending.verification_obligations,
+    checks: (pending.focused_evidence ?? []).map(item => ({ id: item.check_id, status: item.status })),
+    disclosureRequired: pending.verification_status === 'INCOMPLETE', judgments: JUDGMENTS
+  } })
+}
+
+function ownerReview(root, storyId, choice) {
+  if (!JUDGMENTS.includes(choice.judgment)) refuse('INVALID', 'REVIEW_JUDGMENT_REQUIRED')
+  if (!text(choice.decision)) refuse('INVALID', 'OWNER_DECISION_REQUIRED')
+  if (choice.answers !== undefined && !isObject(choice.answers)) refuse('INVALID', 'REVIEW_ANSWERS_INVALID')
+  if (choice.disclosure !== undefined && !text(choice.disclosure)) refuse('INVALID', 'DISCLOSURE_INVALID')
+  if (choice.commands !== undefined && (!Array.isArray(choice.commands) || choice.commands.some(item => !isObject(item) || !text(item.command) ||
+      !Number.isInteger(item.exit_code) || !text(item.tool) || !text(item.environment)))) refuse('INVALID', 'REVIEW_COMMANDS_INVALID')
+  const context = claimedContext(root, storyId, choice)
+  requireClean(context)
+  const handoff = verifyHandoff(context, storyId, choice)
+  const { pending, sliceId, slice } = handoff
+  const executor = slice.executor ?? 'lead'
+  const findings = reviewFindings(choice, choice.judgment, executor)
+  if (choice.judgment === 'CHANGES_REQUIRED' && !findings.length) refuse('INVALID', 'REVIEW_FINDINGS_REQUIRED')
+  const policy = reviewPolicy(handoff, context.plan, findings, HUMAN)
+  const unknown = Object.keys(choice.answers ?? {}).filter(id => !pending.review_questions.some(item => item.id === id))
+  const answers = pending.review_questions.map(item => ({ id: item.id, answer: choice.answers?.[item.id] ?? choice.decision }))
+  if (unknown.length || answers.some(item => !text(item.answer))) refuse('INVALID', 'REVIEW_ANSWERS_INVALID', { unknown })
+  const approve = choice.judgment === 'APPROVE'
+  if (approve && (!['PASS', 'INCOMPLETE'].includes(pending.verification_status) || ['FAIL', 'ERROR'].includes(pending.canonical_status) ||
+      (pending.focused_evidence ?? []).some(item => item.status !== 'PASS'))) refuse('BLOCKED', 'VERIFICATION_NOT_APPROVABLE')
+  if (approve && autopilotActive(context.plan) && policy.decision !== 'APPROVE_ALLOWED') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
+  if (approve && pending.verification_status === 'INCOMPLETE' && !text(choice.disclosure)) refuse('INVALID', 'INCOMPLETE_REVIEW_DISCLOSURE_REQUIRED')
+  const change = changeEvidence(context.worktree, pending, 'owner-payload builder')
+  // The owner's commands come first so that `{ command: <index> }` refs keep their index.
+  const commands = [...(choice.commands ?? []), ...change.commands]
+  const review = { judgment: choice.judgment, reviewer: { ...HUMAN }, answers, commands, findings, scope_paths: pending.changed_paths,
+    pending_fingerprint: pending.fingerprint, change_evidence: change.evidence, scope_digest: change.scopeDigest }
+  const payload = { ...handoff.request, pending, review }
+  if (approve) {
+    const ledger = obligationLedger(choice, handoff, commands)
+    if (ledger.length) review.obligation_evidence = ledger
+    const disclosure = choice.disclosure ??
+      `owner exact-scope review of the ${isWorkerExecutor(executor) ? workerDisplayName(executor) : 'Lead'}-authored ${pending.risk} slice, ${pending.changed_paths.length} changed paths`
+    // One line without template braces; the kernel refuses any token left in the Plan.
+    payload.plan_template = reviewPlanTemplate(context.source, sliceId, disclosure.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim())
+  }
+  return ready('owner-review', storyId, context,
+    { ...reviewSummary(handoff, policy), judgment: choice.judgment, decision: choice.decision, findings, persists: approve },
+    [{ id: 'owner-review', ...runner(context, storyId, '--operation', 'record-owner-review', '--input', PAYLOAD_FILE), payload }])
+}
+
+/** The owner authorizes the rework; the findings are the owner's or the Lead's. */
+function rework(root, storyId, choice) {
+  if (!['owner', 'lead'].includes(choice.findingsBy)) refuse('INVALID', 'FINDINGS_AUTHOR_REQUIRED')
+  if (!Array.isArray(choice.findings) || !choice.findings.length) refuse('INVALID', 'REVIEW_FINDINGS_REQUIRED')
+  const context = claimedContext(root, storyId, choice)
+  requireClean(context)
+  requireReadyPlan(context, storyId)
+  const handoff = verifyHandoff(context, storyId, choice)
+  const { sliceId, slice, pending } = handoff
+  const executor = slice.executor ?? 'lead'
+  const reviewer = choice.findingsBy === 'owner' ? { ...HUMAN }
+    : { type: 'lead', vendor: context.record.lead.vendor, independent: isWorkerExecutor(executor) }
+  const findings = reviewFindings(choice, 'CHANGES_REQUIRED', executor, reviewer)
+  if (reworkDependents(context.plan, sliceId).some(item => item.status !== 'pending')) refuse('BLOCKED', 'REWORK_SUCCESSOR_ALREADY_STARTED')
+  const policy = reviewPolicy(handoff, context.plan, findings, reviewer)
+  if (autopilotActive(context.plan) && policy.decision !== 'REWORK') refuse('BLOCKED', 'AUTOPILOT_POLICY_DENIED', { policy })
+  const payload = buildReworkRequest({ storyId, sliceId, source: context.source, head: context.head, findings, reviewer, policy, paths: pending.changed_paths, prefix: 'owner' })
+  const fence = leadFence(context)
+  const step = operation => ({ id: operation, ...runner(context, storyId, '--operation', operation, '--input', PAYLOAD_FILE, ...fence), payload })
+  return ready('rework', storyId, context, { ...reviewSummary(handoff, policy), findingsBy: choice.findingsBy, findings },
+    [step('prepare-rework'), { ...step('apply-rework'), payloadFrom: { step: 'prepare-rework', field: 'preview', as: 'preview' } }])
+}
+
+const completionCheck = (context, storyId) =>
+  kernelScript(context.worktree, 'check-story-completion.mjs', ['check', storyId, '--expected-head', context.head])
+
+function scopeForm(root, storyId, choice) {
+  const context = gateContext(root, storyId, choice)
+  if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
+  return ready('scope-form', storyId, context, { completion: completionCheck(context, storyId) }, [])
+}
+
+// The owner names the head that was shown, so an approval never covers a later commit.
+function approveScope(root, storyId, choice) {
+  if (choice.disclosuresAcknowledged !== true) refuse('BLOCKED', 'DISCLOSURES_NOT_ACKNOWLEDGED')
+  if (choice.expectedHead === undefined) refuse('INVALID', 'REVIEWED_HEAD_REQUIRED')
+  const context = gateContext(root, storyId, choice)
+  if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
+  if (context.plan.human_approval) refuse('BLOCKED', 'HUMAN_APPROVAL_PRESENT')
+  requireClean(context)
+  requireReadyPlan(context, storyId, { approval: true })
+  return ready('approve-scope', storyId, context, { completion: completionCheck(context, storyId) },
+    [{ id: 'approve-scope', ...runner(context, storyId, '--approve-exact-scope') }])
+}
+
+function complete(root, storyId, choice) {
+  const context = gateContext(root, storyId, choice)
+  if (context.plan.next_action?.kind !== 'complete_story') refuse('BLOCKED', 'NEXT_ACTION_MISMATCH')
+  if (!context.plan.human_approval) refuse('BLOCKED', 'HUMAN_GATE_PENDING')
+  requireClean(context)
+  return ready('complete', storyId, context, { completion: completionCheck(context, storyId) }, [{ id: 'complete', ...runner(context, storyId) }])
+}
+
+const HANDOFF_KEYS = ['verifyPayload', 'verifyResult']
+/** operation -> [builder, accepted choice keys]. `expectedHead` is accepted everywhere. */
+export const OPERATIONS = Object.freeze({
+  pin: [pin, []],
+  claim: [claim, ['worktree', 'session', 'leadVendor', 'orcaRun', 'leadTerminal']],
+  start: [start, []],
+  authorize: [authorize, ['budgets']],
+  extend: [extend, ['minutes']],
+  takeover: [takeover, ['session', 'leadVendor']],
+  'refresh-scope': [refreshScope, []],
+  'review-form': [reviewForm, HANDOFF_KEYS],
+  'owner-review': [ownerReview, [...HANDOFF_KEYS, 'judgment', 'decision', 'answers', 'findings', 'commands', 'obligationEvidence', 'disclosure']],
+  rework: [rework, [...HANDOFF_KEYS, 'findingsBy', 'findings']],
+  'scope-form': [scopeForm, []],
+  'approve-scope': [approveScope, ['disclosuresAcknowledged']],
+  complete: [complete, []]
+})
+
+export function buildOwnerPayload(root, operation, storyId, choice = {}) {
+  try {
+    if (typeof operation !== 'string' || !Object.hasOwn(OPERATIONS, operation)) refuse('INVALID', 'OPERATION_UNKNOWN')
+    if (!STORY_ID.test(storyId ?? '')) refuse('INVALID', 'INVALID_STORY_ID')
+    if (!isObject(choice)) refuse('INVALID', 'CHOICE_INVALID')
+    const [build, keys] = OPERATIONS[operation]
+    const unknown = Object.keys(choice).filter(key => key !== 'expectedHead' && !keys.includes(key))
+    if (unknown.length) refuse('INVALID', 'CHOICE_KEY_UNKNOWN', { unknown })
+    if (choice.expectedHead !== undefined && !SHA.test(choice.expectedHead)) refuse('INVALID', 'INVALID_EXPECTED_HEAD')
+    return build(path.resolve(root), storyId, choice)
+  } catch (error) {
+    return { status: error instanceof Refusal ? error.status : 'ERROR', reasons: [error.message],
+      operation: operation ?? null, storyId: storyId ?? null, ...(error instanceof Refusal ? error.extra : {}) }
+  }
+}
+
+function main(argv) {
+  const [operation, storyId, flag, file, ...rest] = argv
+  if (!operation || !storyId || rest.length || (flag !== undefined && (flag !== '--input' || !file))) return { status: 'INVALID', reasons: ['OWNER_PAYLOAD_USAGE'] }
+  let choice = {}
+  if (file) {
+    try { choice = JSON.parse(readFileSync(path.resolve(file), 'utf8')) } catch { return { status: 'INVALID', reasons: ['CHOICE_INVALID'] } }
+  }
+  return buildOwnerPayload(gitOutput(process.cwd(), ['rev-parse', '--show-toplevel'], 'GIT_ROOT_UNAVAILABLE'), operation, storyId, choice)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  let result
+  try { result = main(process.argv.slice(2)) } catch (error) { result = { status: 'ERROR', reasons: [error.message] } }
+  process.stdout.write(JSON.stringify(result) + '\n')
+  process.exitCode = exitCodeForStatus(result.status)
+}

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
 import { getTestJournalState, resetTestDatabase } from './helpers/db-state'
 
@@ -36,6 +36,160 @@ async function createChallengeWithJournal(pageA: Page, pageB: Page, name: string
 
   return { id, date }
 }
+
+/**
+ * Device B must stay on its old view while device A changes the day. The write preflight reads the
+ * account first, so the account read is frozen at its last answer together with the challenge reads;
+ * releasing lets both reach the server again.
+ */
+async function freezeReads(page: Page) {
+  let frozen: { status: number; contentType: string; body: string } | null = null
+  let latest: { status: number; contentType: string; body: string } | null = null
+  let holdChallenges = false
+
+  await page.route(/\/api\/v1\/account(\?.*)?$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    if (frozen) {
+      return route.fulfill({ status: frozen.status, contentType: frozen.contentType, body: frozen.body })
+    }
+    const response = await route.fetch()
+    latest = {
+      status: response.status(),
+      contentType: response.headers()['content-type'] ?? 'application/json',
+      body: await response.text(),
+    }
+    return route.fulfill({ response, body: latest.body })
+  })
+  await page.route('**/api/v1/challenges**', async (route) => {
+    if (holdChallenges && route.request().method() === 'GET') return
+    await route.continue()
+  })
+
+  return {
+    freeze() {
+      frozen = latest
+      holdChallenges = true
+    },
+    release() {
+      frozen = null
+      holdChallenges = false
+    },
+  }
+}
+
+function shiftDate(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+/** Added to the challenge names of the day before, so that a test can see which list a row comes from. */
+const YESTERDAY_MARK = ' (danh sách hôm qua)'
+
+/** Answers the account and challenge list reads as the server would have the day before, until released. */
+async function answerAsYesterday(page: Page) {
+  let held = true
+  await page.route(/\/api\/v1\/account(\?.*)?$/, async (route) => {
+    if (!held || route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    return route.fulfill({ response, json: { ...body, account_date: shiftDate(body.account_date, -1) } })
+  })
+  await page.route(/\/api\/v1\/challenges$/, async (route) => {
+    if (!held || route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    const challenges = body.challenges.map((item: { name: string; today: { local_date: string } }) => ({
+      ...item,
+      name: item.name + YESTERDAY_MARK,
+      today: { local_date: shiftDate(item.today.local_date, -1), is_done: false, completion_version: 0 },
+    }))
+    return route.fulfill({ response, json: { ...body, challenges } })
+  })
+  return { release: () => { held = false } }
+}
+
+async function closeContexts(...contexts: BrowserContext[]) {
+  await Promise.allSettled(contexts.map((context) => context.close()))
+}
+
+test.describe('Story 7.1 — Done goes to the right day with the right command', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.setTimeout(90_000)
+  test.beforeEach(() => resetTestDatabase())
+
+  test('AC-1: Today kept open across the day change moves to the new day without a reload and Done is stored for it', async ({
+    browser,
+    baseURL,
+  }) => {
+    const contextA = await browser.newContext({ baseURL })
+    const contextB = await browser.newContext({ baseURL })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      const { id, date } = await createChallengeWithJournal(pageA, pageA, 'Qua nửa đêm')
+      const yesterday = shiftDate(date, -1)
+
+      const clock = await answerAsYesterday(pageB)
+      await login(pageB)
+      await expect(pageB.getByRole('heading', { name: yesterday })).toBeVisible()
+      await expect(pageB.getByTestId('challenge-today-state')).toHaveText('Chưa xong')
+      await expect(pageB.getByTestId('challenge-name')).toHaveText('Qua nửa đêm' + YESTERDAY_MARK)
+      await pageB.evaluate(() => { (window as Window & { notReloaded?: boolean }).notReloaded = true })
+
+      clock.release()
+      await expect(pageB.getByRole('heading', { name: date })).toBeVisible({ timeout: 15_000 })
+      // The heading follows the account read; the rows follow their own read a moment later. A Done
+      // clicked in between is refused by design (the row is still about yesterday), so wait for them.
+      await expect(pageB.getByTestId('challenge-name')).toHaveText('Qua nửa đêm', { timeout: 15_000 })
+
+      const write = pageB.waitForResponse((res) => res.request().method() === 'PUT' && /\/completions\//.test(res.url()))
+      await pageB.getByTestId('challenge-done-button').click()
+      expect((await write).url()).toContain(`/completions/${date}`)
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+      expect(await pageB.evaluate(() => (window as Window & { notReloaded?: boolean }).notReloaded)).toBe(true)
+
+      expect(getTestJournalState(id, date)).toMatchObject({ is_done: true, completion_version: 1 })
+      expect(getTestJournalState(id, yesterday)?.is_done ?? false).toBe(false)
+    } finally {
+      await closeContexts(contextA, contextB)
+    }
+  })
+
+  test('AC-3: Done, undone on the other device, then Done again is saved', async ({ browser, baseURL }) => {
+    const contextA = await browser.newContext({ baseURL })
+    const contextB = await browser.newContext({ baseURL })
+    const pageA = await contextA.newPage()
+    const pageB = await contextB.newPage()
+
+    try {
+      await login(pageA)
+      await login(pageB)
+      const { id, date } = await createChallengeWithJournal(pageA, pageA, 'Done lại')
+
+      await pageB.goto('/today')
+      await pageB.getByTestId('challenge-done-button').click()
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+
+      await pageA.goto(`/challenges/${id}`)
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Đã Done')
+      await pageA.locator('#history-action-btn').click()
+      await pageA.locator('#history-undo-confirm').click()
+      await expect(pageA.locator('#history-selected-state')).toHaveText('Chưa Done')
+
+      // The poll of device B shows the undo, without a reload.
+      await expect(pageB.getByTestId('challenge-today-state')).toHaveText('Chưa xong', { timeout: 15_000 })
+      await pageB.getByTestId('challenge-done-button').click()
+      await expect(pageB.getByTestId('challenge-saved-status')).toBeVisible()
+      await expect(pageB.getByTestId('challenge-error-status')).toHaveCount(0)
+      expect(getTestJournalState(id, date)).toMatchObject({ is_done: true, completion_version: 3 })
+    } finally {
+      await closeContexts(contextA, contextB)
+    }
+  })
+})
 
 test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
   test.describe.configure({ mode: 'serial' })
@@ -101,6 +255,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
     const pageA = await contextA.newPage()
     const contextB = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
     const pageB = await contextB.newPage()
+    const readsB = await freezeReads(pageB)
 
     try {
       await login(pageA)
@@ -113,14 +268,8 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
       await expect(pageB.locator('[data-testid="challenge-name"]')).toHaveText('Xung đột chọn Đã xong')
       await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
 
-      // Hold Device B's challenge reads so it doesn't receive Device A's changes
-      let holdBReads = true
-      await pageB.route('**/api/v1/challenges**', async (route) => {
-        if (holdBReads && route.request().method() === 'GET') {
-          return
-        }
-        await route.continue()
-      })
+      // Hold Device B's account and challenge reads so it doesn't receive Device A's changes
+      readsB.freeze()
 
       // Device A marks the day Done and then undoes it in the history
       await pageA.goto(`/challenges/${id}`)
@@ -146,7 +295,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
       expect(conflictRes.status()).toBe(409)
 
       // Unhold reads so resolution and refetches work
-      holdBReads = false
+      readsB.release()
 
       // Device B sees the unapplied warning and "Chọn trạng thái"
       await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).toBeVisible()
@@ -188,8 +337,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
         journal: 'Nhật ký ngày tài khoản',
       })
     } finally {
-      await contextA.close()
-      await contextB.close()
+      await closeContexts(contextA, contextB)
     }
   })
 
@@ -201,6 +349,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
     const pageA = await contextA.newPage()
     const contextB = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
     const pageB = await contextB.newPage()
+    const readsB = await freezeReads(pageB)
 
     try {
       await login(pageA)
@@ -213,14 +362,8 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
       await expect(pageB.locator('[data-testid="challenge-name"]')).toHaveText('Xung đột chọn Chưa xong')
       await expect(pageB.locator('[data-testid="challenge-today-state"]')).toHaveText('Chưa xong')
 
-      // Hold Device B's challenge reads
-      let holdBReads = true
-      await pageB.route('**/api/v1/challenges**', async (route) => {
-        if (holdBReads && route.request().method() === 'GET') {
-          return
-        }
-        await route.continue()
-      })
+      // Hold Device B's account and challenge reads
+      readsB.freeze()
 
       // Device A marks Done then undoes it
       await pageA.goto(`/challenges/${id}`)
@@ -239,7 +382,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
       const conflictRes = await bWrite
       expect(conflictRes.status()).toBe(409)
 
-      holdBReads = false
+      readsB.release()
 
       // Device B sees warning and "Chọn trạng thái"
       await expect(pageB.locator('[data-testid="challenge-conflict-status"]')).toBeVisible()
@@ -271,8 +414,7 @@ test.describe('Story 2.6 — Done conflict resolution and convergence', () => {
         journal: 'Nhật ký ngày tài khoản',
       })
     } finally {
-      await contextA.close()
-      await contextB.close()
+      await closeContexts(contextA, contextB)
     }
   })
 })

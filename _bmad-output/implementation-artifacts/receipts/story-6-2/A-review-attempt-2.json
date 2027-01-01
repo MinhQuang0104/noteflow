@@ -1,0 +1,176 @@
+{
+  "schema_version": 2,
+  "story_id": "6.2",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "baseline_commit": "122f17836c7e882fb2349b34800d9577df1063ab",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "powershell",
+      "environment": "story-6-2 worktree, Windows 11, Docker (726 passed, 4724 assertions)"
+    },
+    {
+      "command": "git diff 7cbfa9ea HEAD -- deploy/nginx/noteflow.conf",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "story-6-2 worktree; shows location for /api/v1/backup/imports with client_max_body_size 6m, no change elsewhere"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 122f17836c7e882fb2349b34800d9577df1063ab --head 3d82297f0eefe3a0608b44362fb199328b8e4e8d --path backend/app/Modules/Backup/Domain/BackupValidator.php --path backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php --path backend/tests/Feature/BackupPreflightApiTest.php --path backend/tests/Unit/BackupValidatorTest.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-2, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "NO_APPLICABLE_RECIPE: no review recipe applies; slice reviewed against the Story acceptance criteria, verification obligations and the prior finding."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "hunk_index": 0,
+      "body_digest": "sha256:25bd037d7fc18111a4238340077faf73ec62bb51643add3c4f9913b845ff6ec3"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "hunk_index": 0,
+      "body_digest": "sha256:3ea4e0c9af83bc3500503f4f27df8280a357fea6bf3a328ff0d44b61457e4ece"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "hunk_index": 1,
+      "body_digest": "sha256:0e9e24d47dade72d8d0f41fbba4c631f57cd0f0adcb09c8d5efed829f8ef75c2"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "hunk_index": 2,
+      "body_digest": "sha256:617d959a0ffa6ae88db23588559d285eca4eca1e5eb5d865021302a827051f25"
+    },
+    {
+      "path": "backend/tests/Feature/BackupPreflightApiTest.php",
+      "hunk_index": 0,
+      "body_digest": "sha256:083a44817d03ac52e1488e762c0f6d7c2116a9ccc94ee14e5d68cbcad827c104"
+    },
+    {
+      "path": "backend/tests/Unit/BackupValidatorTest.php",
+      "hunk_index": 0,
+      "body_digest": "sha256:cb90444b3a3ccd492c7672349b2d61184731e8def7d3c091f46f3958cd575805"
+    }
+  ],
+  "scope_digest": "sha256:508891849ed88e972428adc13a9e32113dd881b2ea2789333a0b441490e099cc",
+  "risk_context_digest": "sha256:5882f66decc89717eab4858616acfb3a39ac67286539c5c9fbd661c664f75496",
+  "reviewed_commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "81c47089-694d-4253-9afe-26e1e315671d",
+    "prompt_digest": "sha256:27aabf3f1bf87b258edb7f25d5cc9e4c02faa0d07abca5ea00f47e9258415b3b"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        },
+        {
+          "check": "backup-preflight-backend"
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "phpstan"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        },
+        {
+          "check": "lint"
+        },
+        {
+          "check": "backup-spec"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupPreflightTest proves a file exported by Story 6.1 passes with the right summary and a fingerprint equal to the SHA-256 of the bytes, that unreadable JSON, a non-backup JSON document, schema_version 2, a missing data section, an edited record without a new hash, a count mismatch and an invalid record each fail with their own reason code, and that after every passing or failing preflight the owner's facts, account_revision, data_epoch and write_state are unchanged and no file is stored",
+      "evidence": [
+        {
+          "check": "backup-preflight-backend"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "BackupPreflightApiTest and BackupPreflightContractTest cover guest 401, a body over 5 MB as 413 backup_too_large, a wrong content type, the 422 backup_invalid reason codes and JSON path, no file content in the log or error message beyond the JSON path, and every success and problem response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backup-preflight-backend"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "backup.spec.ts proves the preflight client rejects a file over 5 MB before upload, sends the bytes unchanged, parses the summary and fingerprint, and surfaces backup_invalid and backup_too_large with their reason",
+      "evidence": [
+        {
+          "check": "backup-spec"
+        }
+      ]
+    },
+    {
+      "obligation": "deploy/nginx/noteflow.conf sets a request body limit of at least 6 MB for /api/v1/backup/imports and keeps the default elsewhere (inspected in the diff)",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

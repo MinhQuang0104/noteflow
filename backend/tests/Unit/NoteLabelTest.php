@@ -26,6 +26,31 @@ test('a note with no non-whitespace text is labelled Không tiêu đề', functi
         ->and(NoteLabel::FALLBACK)->toBe('Không tiêu đề');
 });
 
+// The same table is in frontend/src/stores/__tests__/noteDrafts.spec.ts: the client and the server agree on a blank note.
+test('a character alone is blank or text', function (string $character, bool $blank) {
+    expect(NoteLabel::hasText($character))->toBe(! $blank)
+        ->and(NoteLabel::hasText(" {$character}\n"))->toBe(! $blank);
+})->with([
+    'U+0009 tab' => ["\u{0009}", true],
+    'U+000A line feed' => ["\u{000A}", true],
+    'U+000B vertical tab' => ["\u{000B}", true],
+    'U+000C form feed' => ["\u{000C}", true],
+    'U+000D carriage return' => ["\u{000D}", true],
+    'U+0020 space' => ["\u{0020}", true],
+    'U+0085 next line' => ["\u{0085}", true],
+    'U+00A0 no-break space' => ["\u{00A0}", true],
+    'U+1680 ogham space' => ["\u{1680}", true],
+    'U+180E mongolian vowel separator' => ["\u{180E}", true],
+    'U+2003 em space' => ["\u{2003}", true],
+    'U+2028 line separator' => ["\u{2028}", true],
+    'U+2029 paragraph separator' => ["\u{2029}", true],
+    'U+202F narrow no-break space' => ["\u{202F}", true],
+    'U+3000 ideographic space' => ["\u{3000}", true],
+    'U+200B zero width space' => ["\u{200B}", false],
+    'U+FEFF byte order mark' => ["\u{FEFF}", false],
+    'a letter' => ['a', false],
+]);
+
 test('the label never changes the title or body it is derived from', function () {
     $title = '   ';
     $body = "\nNội dung\n";

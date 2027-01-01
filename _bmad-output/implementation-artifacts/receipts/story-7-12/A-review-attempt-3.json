@@ -1,0 +1,249 @@
+{
+  "schema_version": 2,
+  "story_id": "7.12",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 3,
+  "checkpoint_commit": "18f6515c46fc78397d15081110c2a8a214ddcd5a",
+  "baseline_commit": "73654919592b85f319c5a35154d4579de7834fae",
+  "subject_digest": "sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760",
+  "created_from_head": "18f6515c46fc78397d15081110c2a8a214ddcd5a",
+  "changed_paths_sha256": "sha256:d9391b75cf31595ffc9cdc11dc935ee2590afb15120f207e76e83f076080fc0a",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree at cb87d923, Windows 11, jsdom: 45 files, 1183 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree at cb87d923, after the slice checkpoint, Compose test profile: 209 passed, 29 skipped"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 73654919592b85f319c5a35154d4579de7834fae --head 18f6515c46fc78397d15081110c2a8a214ddcd5a --path frontend/src/components/ChallengeJournalEditor.vue --path frontend/src/components/ChallengeProgressSummary.vue --path frontend/src/components/ChallengeWeekHistory.vue --path frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts --path frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts --path frontend/src/views/__tests__/journal.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-12, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Reviewed by reading only; no tests were run by the reviewer. The attempt 3 diff fixes both earlier findings: the three challenge detail panels show an offline text without data, and the week history and progress summary keep loaded data with an alert and a retry after a failed refetch. Each covered acceptance criterion has a test that asserts its outcome. The type-check, lint, unit and e2e results are the Lead's reports; the Playwright config could not be read, so the phone evidence relies on the reported e2e run."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "84620f1badb6e76f2efad4665095dd2e4aeeb9fe188c405b084bb28174b68f3b"
+    }
+  ],
+  "scope_digest": "sha256:73d9013c220cd13af06513aa706fe1e1135a55cb42abde771d0512a39285df67",
+  "risk_context_digest": "sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385",
+  "reviewed_commit": "18f6515c46fc78397d15081110c2a8a214ddcd5a",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "230e688f-6e88-42ed-9abe-fe754837f5de",
+    "prompt_digest": "sha256:de1988106e1681a2b9363310e28937428ac0b6d263bf54ccd9da68893e21fc35"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "No test covers the failed first load of the journal or its stale-data alert. By reading, ChallengeJournalEditor.vue:288-298 shows the error with a retry and lines 309-315 keep the form with a message. Both conditions are unchanged by this diff, and AC-1 and AC-2 are asserted by other tests, so this does not block.",
+      "paths": [
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/views/__tests__/journal.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "ChallengeTargetEditor renders nothing while its query has no data and shows no error of its own. It makes no empty claim, and ChallengeProgressSummary beside it uses the same query key and reports loading, offline, error and stale states.",
+      "paths": [
+        "frontend/src/components/ChallengeTargetEditor.vue"
+      ]
+    },
+    {
+      "id": "F-3",
+      "class": "FALSE_POSITIVE",
+      "summary": "notes.spec.ts never asserts that the notebooks-empty text appears after an empty success. The guard in NotesView.vue requires loaded data and an empty list, and the empty state of the note list is asserted after an empty success, so the NotesView obligation is met for the notes.",
+      "paths": [
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "the specs of CalendarView, TodayEvents, CalendarMonthGrid, TodayView and NotesView prove with onlineManager offline, with a pending and with a failed first load that no empty text appears, and that it does appear after an empty success",
+      "evidence": [
+        {
+          "check": "unit-story"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "the same specs prove rows and Done buttons stay after a failed refetch, together with a message and a retry",
+      "evidence": [
+        {
+          "check": "unit-story"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts proves the loading, error and not-found texts for a selected ID",
+      "evidence": [
+        {
+          "check": "unit-story"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves a notebook delete leaves the focus on the notebook above also when that notebook has notes, with a cached and with a late list, that a new note still gets the focus, and that a client ID in the location is replaced on the first render",
+      "evidence": [
+        {
+          "check": "unit-story"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including in the phone project a move dialog with 20 notebooks whose confirm button is in the viewport, an event form at 740 by 360 whose title and submit button can be scrolled to, and a challenge chosen from a long list whose heading is visible and focused",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

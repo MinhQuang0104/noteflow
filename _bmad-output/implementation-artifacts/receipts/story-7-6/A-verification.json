@@ -1,0 +1,940 @@
+{
+  "schema_version": 1,
+  "story_id": "7.6",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52",
+  "baseline_commit": "d88db87449f76bb4f3b6bf20824a05aa9fdf89d5",
+  "subject_digest": "sha256:b23e1ce2afcb38a45064fe7431a56e90486f3cbcd813d5d6ba826a762a42e5c1",
+  "created_from_head": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52",
+  "changed_paths_sha256": "sha256:5c01b5bbe622d33a9886c37f11da335f6778a95c273fb963d115a12bcc3b83e9",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-6 worktree\",\"os\":\"Windows 11\",\"runtime\":\"node frontend toolchain\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-6 worktree\",\"os\":\"Windows 11\",\"runtime\":\"node frontend toolchain\"}"
+    },
+    {
+      "command": "check:unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-6 worktree\",\"os\":\"Windows 11\",\"runtime\":\"node frontend toolchain\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/__tests__/sync.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/stores/sync.ts",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts",
+      "tests/e2e/note-move-delete.spec.ts"
+    ],
+    "matchedPaths": [
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/stores/sync.ts",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts",
+      "tests/e2e/note-move-delete.spec.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/components/AppShell.vue",
+      "frontend/src/components/NoteEditor.vue",
+      "frontend/src/components/__tests__/AppShell.spec.ts",
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts",
+      "frontend/src/views/NotesView.vue",
+      "frontend/src/views/__tests__/notes.spec.ts",
+      "tests/e2e/note-autosave.spec.ts",
+      "tests/e2e/note-move-delete.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "frontend/src/stores/__tests__/sync.spec.ts",
+      "frontend/src/stores/sync.ts"
+    ],
+    "derived_coverage": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/sync.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b4917c3f7fcf0a223759e4aea419cd3f872d8e6f367303dc562c25eef1a41077"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:aaea594eff363e3305b9d365f95c13aca8ba0ab2487e4900983ca03376a8e7ce"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:76a215f97cb878f9bc84105f4bde3662deab911e59c96319bc62328298c79b8b"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:a6d53b1f2310cec9b87173aa33ac170487fce6aa9d047d55e421a12cff443acd"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/AppShell.vue",
+            "frontend/src/components/NoteEditor.vue",
+            "frontend/src/components/__tests__/AppShell.spec.ts",
+            "frontend/src/views/NotesView.vue",
+            "frontend/src/views/__tests__/notes.spec.ts",
+            "tests/e2e/note-autosave.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:5758c471a524a466ec2ffbf4ffc2af98fec6d98c4f794efec9bd8945aec19c9a"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:aaea594eff363e3305b9d365f95c13aca8ba0ab2487e4900983ca03376a8e7ce"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:a6893b049ab0f404f70e2cea095c9a14141f28a4533b1ffabaabe4a91eebd808"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  7 passed (7)",
+            "evidence_ref": "sha256:30130eeba0d48eaeed835dc789f891f0141dc321c822a030047e5fa0a0a8e177"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-move-delete-view",
+        "changedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "matchedPaths": [
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "coveredPaths": [
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/note-move-delete.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:8829278c74d0a39cebaa3148dd863c96ac258384693759b0171fb964206ca0f7"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:aaea594eff363e3305b9d365f95c13aca8ba0ab2487e4900983ca03376a8e7ce"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:a6893b049ab0f404f70e2cea095c9a14141f28a4533b1ffabaabe4a91eebd808"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:299e139f7f633b51c22aa2997a2ccdf87d519126f0e09466d5ce5469f1e263ab"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "note-drafts",
+        "changedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts",
+          "frontend/src/stores/sync.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+          "frontend/src/stores/noteDrafts.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/AppShell.vue",
+          "frontend/src/components/NoteEditor.vue",
+          "frontend/src/components/__tests__/AppShell.spec.ts",
+          "frontend/src/stores/__tests__/sync.spec.ts",
+          "frontend/src/stores/sync.ts",
+          "frontend/src/views/NotesView.vue",
+          "frontend/src/views/__tests__/notes.spec.ts",
+          "tests/e2e/note-autosave.spec.ts",
+          "tests/e2e/note-move-delete.spec.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/stores/sync.ts"
+        ],
+        "derived_coverage": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+            "frontend/src/stores/noteDrafts.ts",
+            "frontend/src/stores/sync.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:a97830f79dcd82ab44646d5fcc347b30e5d911e45b13e5ef7646d6931ca2f16d"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:aaea594eff363e3305b9d365f95c13aca8ba0ab2487e4900983ca03376a8e7ce"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:a6893b049ab0f404f70e2cea095c9a14141f28a4533b1ffabaabe4a91eebd808"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b4917c3f7fcf0a223759e4aea419cd3f872d8e6f367303dc562c25eef1a41077",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:aaea594eff363e3305b9d365f95c13aca8ba0ab2487e4900983ca03376a8e7ce",
+        "recipe_refs": [
+          "journal-frontend",
+          "notes-view",
+          "note-move-delete-view",
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:76a215f97cb878f9bc84105f4bde3662deab911e59c96319bc62328298c79b8b",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:a6d53b1f2310cec9b87173aa33ac170487fce6aa9d047d55e421a12cff443acd",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:5758c471a524a466ec2ffbf4ffc2af98fec6d98c4f794efec9bd8945aec19c9a",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:a6893b049ab0f404f70e2cea095c9a14141f28a4533b1ffabaabe4a91eebd808",
+        "recipe_refs": [
+          "notes-view",
+          "note-move-delete-view",
+          "note-drafts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  7 passed (7)",
+        "evidence_ref": "sha256:30130eeba0d48eaeed835dc789f891f0141dc321c822a030047e5fa0a0a8e177",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:8829278c74d0a39cebaa3148dd863c96ac258384693759b0171fb964206ca0f7",
+        "recipe_refs": [
+          "note-move-delete-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:299e139f7f633b51c22aa2997a2ccdf87d519126f0e09466d5ce5469f1e263ab",
+        "recipe_refs": [
+          "note-move-delete-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a97830f79dcd82ab44646d5fcc347b30e5d911e45b13e5ef7646d6931ca2f16d",
+        "recipe_refs": [
+          "note-drafts"
+        ]
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10721,
+      "command_digest": "sha256:08187e78bd1ecceaf76ae6594e6d17fe68b1341ba688b0238d035ab057ad80c0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:16:58.773Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-50c4f0607a224d6cea5f29335c0da6a619bec40f7ef8038b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-50c4f0607a224d6cea5f29335c0da6a619bec40f7ef8038b.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/__tests__/sync.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/note-move-delete.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:5c01b5bbe622d33a9886c37f11da335f6778a95c273fb963d115a12bcc3b83e9",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3905,
+      "command_digest": "sha256:70548e01a4052c4ca4b2de634a1096e28fc0fae1045a474f6d56a9419c01ce95",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:17:09.848Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-835187c99595365f6983c4b6b8da59b91577910b0d0f21d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-835187c99595365f6983c4b6b8da59b91577910b0d0f21d9.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/__tests__/sync.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/note-move-delete.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:5c01b5bbe622d33a9886c37f11da335f6778a95c273fb963d115a12bcc3b83e9",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 37164,
+      "command_digest": "sha256:7a4396dd150096f0ce95f5883b7a532e9a0d6aec0d9f71cf19bcebd31a156b85",
+      "output_digest": "sha256:ac73f4b211f25b1db5c5f0eced904cb3ff0185c2650673a3eb4ccd2b945f134a",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --reporter=dot --silent\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-6/frontend\n\n····················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································�",
+      "subject": {
+        "commit": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:03343fd7a0159f440085deb6912cb3fd9c667560168279b79635468e0b0f93d7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:17:14.076Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-4193b39ddc94db0600afb26e01a53238dee3a66bd686b9d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-4193b39ddc94db0600afb26e01a53238dee3a66bd686b9d9.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/__tests__/sync.spec.ts",
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/sync.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/note-autosave.spec.ts",
+        "tests/e2e/note-move-delete.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:5c01b5bbe622d33a9886c37f11da335f6778a95c273fb963d115a12bcc3b83e9",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10721,
+      "command_digest": "sha256:08187e78bd1ecceaf76ae6594e6d17fe68b1341ba688b0238d035ab057ad80c0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:16:58.773Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-50c4f0607a224d6cea5f29335c0da6a619bec40f7ef8038b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-50c4f0607a224d6cea5f29335c0da6a619bec40f7ef8038b.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3905,
+      "command_digest": "sha256:70548e01a4052c4ca4b2de634a1096e28fc0fae1045a474f6d56a9419c01ce95",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:17:09.848Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-835187c99595365f6983c4b6b8da59b91577910b0d0f21d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-835187c99595365f6983c4b6b8da59b91577910b0d0f21d9.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 37164,
+      "command_digest": "sha256:7a4396dd150096f0ce95f5883b7a532e9a0d6aec0d9f71cf19bcebd31a156b85",
+      "output_digest": "sha256:ac73f4b211f25b1db5c5f0eced904cb3ff0185c2650673a3eb4ccd2b945f134a",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --reporter=dot --silent\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-6/frontend\n\n····················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································�",
+      "subject": {
+        "kind": "commit",
+        "value": "b1e8e2a7b8b3620530d0171c0fe5e38d22431e52"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-6 worktree",
+        "os": "Windows 11",
+        "runtime": "node frontend toolchain"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-6-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:03343fd7a0159f440085deb6912cb3fd9c667560168279b79635468e0b0f93d7"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T15:17:14.076Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-4193b39ddc94db0600afb26e01a53238dee3a66bd686b9d9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-6\\.agent-state\\v4-observations\\events\\hook-check_finished-4193b39ddc94db0600afb26e01a53238dee3a66bd686b9d9.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4",
+      "T-5",
+      "T-6"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4",
+      "AC-5"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:b3bcf38e97d6572e139c9b4cb910a67cac9141b77727684ded6b37f8953a1b27"
+}

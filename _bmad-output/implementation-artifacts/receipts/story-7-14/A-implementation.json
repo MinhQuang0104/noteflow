@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "7.14",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "baseline_commit": "613b98cdefc20472fa117e4c4c8722220d080434",
+  "subject_digest": "sha256:7258260b8da107aa53aea5fed2c59ff116016ecf348e3ab61996de8bc7fc7768",
+  "created_from_head": "db710168995c446b86e1c40f498587c0ea61a5c5",
+  "changed_paths_sha256": "sha256:04fbbea440e94371b8567428c24f6b25e868eed54fec8b8ba75ed2e2084e0426",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-7-14, Windows 11, Docker test project noteflow-test-4158a8da8117, PostgreSQL 17; 827 passed (5400 assertions), no warnings; a missing space in NoteSearchApiTest.php was fixed during this run and that file was rerun afterwards"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4158a8da8117-backend-test-1 php artisan test --filter=NoteSearch",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-7-14, Windows 11, Docker test project noteflow-test-4158a8da8117, PostgreSQL 17; 45 passed (227 assertions), including migration up/down/up and EXPLAIN with 5,000 notes"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4158a8da8117-backend-test-1 php artisan test --filter=NoteSearchApiTest",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-7-14, Windows 11, Docker test project noteflow-test-4158a8da8117, PostgreSQL 17; 18 passed (82 assertions) on the final file"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4158a8da8117-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-7-14, Windows 11, Docker test project noteflow-test-4158a8da8117, PostgreSQL 17; 233 files pass on the final files"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4158a8da8117-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-7-14, Windows 11, Docker test project noteflow-test-4158a8da8117, PostgreSQL 17; no errors"
+    }
+  ]
+}

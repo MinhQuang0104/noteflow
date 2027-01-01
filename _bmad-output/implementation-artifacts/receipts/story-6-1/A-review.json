@@ -1,0 +1,301 @@
+{
+  "schema_version": 2,
+  "story_id": "6.1",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "74e27585cabd511ef101bd86847c4a59a58961db",
+  "baseline_commit": "d911df2fb50d7024de2a14d834411ba1fe2b3f2c",
+  "subject_digest": "sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab",
+  "created_from_head": "74e27585cabd511ef101bd86847c4a59a58961db",
+  "changed_paths_sha256": "sha256:0786a6c364d2eb426bf9ee52041fe08c96537abf523be245d12a5f56ff9d4ff1",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-6-1 worktree; full backend suite 651 passed (4365 assertions), no warnings"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base d911df2fb50d7024de2a14d834411ba1fe2b3f2c --head 74e27585cabd511ef101bd86847c4a59a58961db --path backend/app/Http/Controllers/BackupExportController.php --path backend/app/Modules/Backup/Application/ExportBackupQuery.php --path backend/app/Modules/Backup/Domain/BackupValidator.php --path backend/app/Modules/Backup/Domain/CanonicalJson.php --path backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php --path backend/routes/api.php --path backend/tests/Contract/BackupExportContractTest.php --path backend/tests/Feature/BackupExportApiTest.php --path backend/tests/Feature/BackupExportTest.php --path backend/tests/Unit/BackupValidatorTest.php --path backend/tests/Unit/CanonicalJsonTest.php --path contracts/backup/backup-v1.schema.json --path contracts/openapi.yaml --path frontend/src/api/__tests__/backup.spec.ts --path frontend/src/api/backup.ts --path frontend/src/api/schema.generated.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-1, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path: all 16 changed paths (controller, ExportBackupQuery, BackupValidator, CanonicalJson, InvalidBackupException, routes/api.php, the five backend test files, backup-v1.schema.json, openapi.yaml, backup.spec.ts, backup.ts, schema.generated.ts) appear exactly in slice A scope.paths and map to T-1 (schema, validator, canonical JSON, exception, unit tests), T-2 (export query, BackupExportTest) and T-3 (controller, route, OpenAPI, generated types, client, API/contract/client tests)."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/BackupExportController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Application/ExportBackupQuery.php",
+      "unit_index": 1,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 2,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "unit_index": 3,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/CanonicalJson.php",
+      "unit_index": 4,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "unit_index": 5,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 6,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 7,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Contract/BackupExportContractTest.php",
+      "unit_index": 8,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Feature/BackupExportApiTest.php",
+      "unit_index": 9,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Feature/BackupExportApiTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Feature/BackupExportTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Feature/BackupExportTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Unit/BackupValidatorTest.php",
+      "unit_index": 13,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Unit/BackupValidatorTest.php",
+      "unit_index": 14,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Unit/BackupValidatorTest.php",
+      "unit_index": 15,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "backend/tests/Unit/CanonicalJsonTest.php",
+      "unit_index": 16,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "contracts/backup/backup-v1.schema.json",
+      "unit_index": 17,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 18,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 19,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 20,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "frontend/src/api/__tests__/backup.spec.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "frontend/src/api/backup.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 24,
+      "evidence_set_digest": "cfb4fd491485447bc52f795bcaf607982b16acd862c44c4162a6ac1080f6129e"
+    }
+  ],
+  "scope_digest": "sha256:9dbe0c8c1956075f0d4e9c5d5cae68ade5fbf1dac0b341f8fdb2169f30a3e3ef",
+  "risk_context_digest": "sha256:5882f66decc89717eab4858616acfb3a39ac67286539c5c9fbd661c664f75496",
+  "reviewed_commit": "74e27585cabd511ef101bd86847c4a59a58961db",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "432f221d-86fe-48d1-8a37-2caf57f61e0d",
+    "prompt_digest": "sha256:a6e56747cb43103967f2899c751f2e29d8017bbc171e11f44cbea232989502e4"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "CanonicalJson uses JSON_UNESCAPED_UNICODE without JSON_UNESCAPED_LINE_TERMINATORS, so PHP still writes U+2028 and U+2029 as \\u2028 and \\u2029. The canonical form documented in backup-v1.schema.json ('UTF-8 and slashes unescaped') therefore differs from the bytes that are actually hashed for text containing those characters. Digests are consistent today because only the PHP validator recomputes them, but the published contract under-specifies the canonical form.",
+      "paths": [
+        "backend/app/Modules/Backup/Domain/CanonicalJson.php",
+        "contracts/backup/backup-v1.schema.json"
+      ],
+      "resolution": {
+        "decision": "Define the canonical form as UTF-8 with every character unescaped except what JSON requires: add JSON_UNESCAPED_LINE_TERMINATORS to CanonicalJson::FLAGS and add a CanonicalJsonTest case with U+2028 and U+2029, before Stories 6.2 and 6.3 freeze the format. Alternatively, document the two escapes in the schema description.",
+        "rationale": "Keeps the invariant that payload_sha256 is the SHA-256 of the canonical JSON of data (keys sorted, no insignificant whitespace, UTF-8) exact and reproducible from the published schema, without changing any acceptance criterion; no file exists in the wild yet, so tightening now costs nothing."
+      }
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "T-2 asks for a stable order of created_at then id, but challenge_target_periods are ordered by (challenge_id, effective_from) and challenge_daily_records by (challenge_id, local_date). These are their unique natural keys, and neither has an exported id.",
+      "paths": [
+        "backend/app/Modules/Backup/Application/ExportBackupQuery.php"
+      ],
+      "resolution": {
+        "decision": "Accept ordering by the unique natural key for collections that carry no exported id (target periods and daily records), and keep created_at then id for notebooks, notes, challenges and events.",
+        "rationale": "The order is deterministic and unique, which is what 'stable order' needs for reproducible digests and restore. The product orders these facts by effective date and local date, not by created_at, so AC-1 and AC-2 are unaffected."
+      }
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "backend-pint"
+        },
+        {
+          "check": "backend-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/backup.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-backup-spec"
+        }
+      ]
+    },
+    {
+      "obligation": "CanonicalJsonTest proves sorted keys at every depth, no insignificant whitespace, unescaped UTF-8 and slashes, list order kept, and the same SHA-256 for the same data in any key order",
+      "evidence": [
+        {
+          "check": "backend-backup-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "BackupValidatorTest proves a valid snapshot passes, and that a wrong format marker, an unsupported schema_version, a missing or extra field, a count mismatch, a payload_sha256 mismatch, an invalid timezone, a duplicate ID, zero or two default notebooks, a note in a missing notebook, a record or target of a missing challenge, a target outside 1 to 7, a duplicate record per challenge and date, a first target not effective on start_date, a later target not on a Monday or more than one later target, archived_on before start_date, a record outside start_date to archived_on, an event not ending after it starts and an over-long field each fail with their own reason code and the JSON path of the offending record; a parity test proves backup-v1.schema.json lists exactly the fields the validator accepts",
+      "evidence": [
+        {
+          "check": "backend-backup-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "BackupExportTest proves the snapshot holds every notebook, note, challenge (active and archived), target period, daily record (Done, undone with a journal, journal only) and event of the owner with the timezone, holds no other owner's data, holds no users, sessions, tokens, revision, epoch, write state, ledger, operation or version fields, reads in one REPEATABLE READ read-only transaction (a write committed by another connection after the export transaction started is absent), uses one time context for exported_at and the file name, is accepted by the validator, and leaves account_revision unchanged",
+      "evidence": [
+        {
+          "check": "backend-backup-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "BackupExportApiTest and BackupExportContractTest cover guest 401, the attachment headers and file name in the account-local date, Cache-Control private, no-store, a forced reader or validator failure returning backup_export_failed with no snapshot body, no payload in the log, and every success and problem response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backend-backup-tests"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "backup.spec.ts proves the client returns a file only for a complete response with format \"noteflow-backup\" and schema_version 1, and rejects a problem response, a truncated or unparsable body and a wrong format marker without returning a file",
+      "evidence": [
+        {
+          "check": "frontend-backup-spec"
+        }
+      ]
+    }
+  ]
+}

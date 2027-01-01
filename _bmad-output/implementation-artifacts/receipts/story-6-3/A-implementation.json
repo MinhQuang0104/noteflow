@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "6.3",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a",
+  "baseline_commit": "e62c1f46a2ebfe4ddbb4cb32257755d2b069753f",
+  "subject_digest": "sha256:b2eab70f5f68cf94e78e8017f1c078bbe31e5f47b308e60b51593acab07dde30",
+  "created_from_head": "3fc73b875f4d0488c926616be5e5c94fc75f7e8a",
+  "changed_paths_sha256": "sha256:3630e222c70cb35e605e7358327a9b267f781f661da1254b7d5d7c3d4c779c05",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 6.3 worktree (feature/story-6-3), Windows 11 host, Docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL); full backend suite: 778 passed (4977 assertions), no warnings"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-8b192d096cde-backend-test-1 php artisan test --filter=Backup",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 6.3 worktree (feature/story-6-3), Windows 11 host, Docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL); focused backup suite: 224 passed (937 assertions)"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-8b192d096cde-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 6.3 worktree (feature/story-6-3), Windows 11 host, Docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL); 229 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-8b192d096cde-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story 6.3 worktree (feature/story-6-3), Windows 11 host, Docker test runtime noteflow-test-8b192d096cde (PHP 8.4, PostgreSQL); larastan level 6: no errors"
+    }
+  ]
+}

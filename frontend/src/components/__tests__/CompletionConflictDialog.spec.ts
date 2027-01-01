@@ -121,6 +121,55 @@ test('closes on Escape with no change and returns focus to "Chọn trạng thái
   expect(document.activeElement).toBe(triggerBtn)
 })
 
+/** What the browser does on a repeated system Back: it closes the dialog without a cancel event. */
+async function closeNatively(wrapper: ReturnType<typeof mount>) {
+  const dialog = wrapper.get('dialog').element as HTMLDialogElement
+  dialog.removeAttribute('open')
+  dialog.dispatchEvent(new Event('close'))
+  await flushPromises()
+}
+
+test('Story 7.9: a native close without a cancel event tells the parent once, and the dialog opens again', async () => {
+  const wrapper = mountAttached()
+  await flushPromises()
+
+  await closeNatively(wrapper)
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: false })
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(1)
+
+  await wrapper.setProps({ open: true })
+  await flushPromises()
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  await closeNatively(wrapper)
+  expect(wrapper.emitted('close')).toHaveLength(2)
+})
+
+test('Story 7.9: while busy neither Escape, "Hủy" nor a native close closes the dialog', async () => {
+  const wrapper = mountAttached()
+  await wrapper.setProps({ busy: true })
+
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape' })
+  await wrapper.get('#completion-conflict-close').trigger('click')
+  await wrapper.get('#completion-conflict-cancel').trigger('click')
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.setProps({ busy: false })
+  await wrapper.get('dialog').trigger('keydown', { key: 'Escape', isComposing: true })
+  await closeNatively(wrapper)
+  expect(wrapper.get('dialog').attributes('open')).toBeDefined()
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  await wrapper.get('dialog').trigger('keyup', { key: 'Escape' })
+  await wrapper.get('#completion-conflict-cancel').trigger('click')
+  expect(wrapper.emitted('close')).toHaveLength(1)
+})
+
 test('traps focus inside the dialog using Tab and Shift+Tab', async () => {
   const wrapper = mountAttached()
   await flushPromises()

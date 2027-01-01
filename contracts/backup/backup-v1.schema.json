@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://noteflow.local/contracts/backup/backup-v1.schema.json",
+  "title": "NoteFlow backup, schema version 1",
+  "description": "Documents the backup file format. The PHP BackupValidator (backend/app/Modules/Backup/Domain/BackupValidator.php) is the authority: it also checks counts, payload_sha256, the IANA timezone and the relational and domain rules restore needs, and a parity test keeps the field lists of this schema equal to the fields it accepts. payload_sha256 is the lowercase hex SHA-256 of the canonical JSON of data: object keys sorted by byte order at every depth, list order kept, no insignificant whitespace, UTF-8 and slashes unescaped. The file holds facts only: no user, password, session, token, account_revision, data_epoch, write_state, command ledger, import operation or row/component version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schema_version", "exported_at", "timezone", "counts", "payload_sha256", "data"],
+  "properties": {
+    "format": { "const": "noteflow-backup" },
+    "schema_version": { "const": 1 },
+    "exported_at": { "$ref": "#/$defs/instant", "description": "UTC instant of the one time context the export used." },
+    "timezone": { "type": "string", "minLength": 1, "description": "IANA timezone of the account." },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["notebooks", "notes", "challenges", "challenge_target_periods", "challenge_daily_records", "events"],
+      "properties": {
+        "notebooks": { "$ref": "#/$defs/count" },
+        "notes": { "$ref": "#/$defs/count" },
+        "challenges": { "$ref": "#/$defs/count" },
+        "challenge_target_periods": { "$ref": "#/$defs/count" },
+        "challenge_daily_records": { "$ref": "#/$defs/count" },
+        "events": { "$ref": "#/$defs/count" }
+      }
+    },
+    "payload_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["notebooks", "notes", "challenges", "challenge_target_periods", "challenge_daily_records", "events"],
+      "properties": {
+        "notebooks": { "type": "array", "items": { "$ref": "#/$defs/notebook" } },
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/note" } },
+        "challenges": { "type": "array", "items": { "$ref": "#/$defs/challenge" } },
+        "challenge_target_periods": { "type": "array", "items": { "$ref": "#/$defs/challenge_target_period" } },
+        "challenge_daily_records": { "type": "array", "items": { "$ref": "#/$defs/challenge_daily_record" } },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } }
+      }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "date": { "type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "instant": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$" },
+    "notebook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "is_default", "created_at", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "is_default": { "type": "boolean", "description": "Exactly one notebook of the file is the default." },
+        "created_at": { "$ref": "#/$defs/instant" },
+        "updated_at": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "notebook_id", "title", "body", "created_at", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "notebook_id": { "$ref": "#/$defs/uuid", "description": "A notebook of the same file." },
+        "title": { "type": "string", "maxLength": 255 },
+        "body": { "type": "string", "maxLength": 100000 },
+        "created_at": { "$ref": "#/$defs/instant" },
+        "updated_at": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "start_date", "archived_on", "created_at", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "description": { "type": ["string", "null"] },
+        "start_date": { "$ref": "#/$defs/date" },
+        "archived_on": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }], "description": "Never before start_date." },
+        "created_at": { "$ref": "#/$defs/instant" },
+        "updated_at": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "challenge_target_period": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One period per challenge and effective date; the first is effective on start_date, every later one on a Monday, at most one after the account date of exported_at.",
+      "required": ["challenge_id", "effective_from", "target_days"],
+      "properties": {
+        "challenge_id": { "$ref": "#/$defs/uuid" },
+        "effective_from": { "$ref": "#/$defs/date" },
+        "target_days": { "type": "integer", "minimum": 1, "maximum": 7 }
+      }
+    },
+    "challenge_daily_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One record per challenge and date, between start_date and archived_on.",
+      "required": ["challenge_id", "local_date", "is_done", "journal"],
+      "properties": {
+        "challenge_id": { "$ref": "#/$defs/uuid" },
+        "local_date": { "$ref": "#/$defs/date" },
+        "is_done": { "type": "boolean" },
+        "journal": { "type": ["string", "null"] }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A half-open interval [starts_at, ends_at) that ends after it starts.",
+      "required": ["id", "name", "description", "starts_at", "ends_at", "created_at", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": ["string", "null"], "maxLength": 5000 },
+        "starts_at": { "$ref": "#/$defs/instant" },
+        "ends_at": { "$ref": "#/$defs/instant" },
+        "created_at": { "$ref": "#/$defs/instant" },
+        "updated_at": { "$ref": "#/$defs/instant" }
+      }
+    }
+  }
+}

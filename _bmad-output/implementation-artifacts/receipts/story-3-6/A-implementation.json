@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "3.6",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "74412ed324cf0b1d8da95d159b09f41b6b2dc819",
+  "baseline_commit": "23b84f160ee3b9a37d4a7d89caaaf3fb4270f3a7",
+  "subject_digest": "sha256:c8dfeb276b741e7cec281d5978961eee3fee37d00d5e0b1fd4f0c7ea1199e8ed",
+  "created_from_head": "74412ed324cf0b1d8da95d159b09f41b6b2dc819",
+  "changed_paths_sha256": "sha256:336c6de84aa3c38afa75e49aae08d93a2535d4dcee39b264376a7c2fd225323a",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); full backend suite, run 3 on the checkpoint tree: 401 passed (2917 assertions), no warnings, exit 0"
+    },
+    {
+      "command": "vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); backend-test container, 164 files PASS"
+    },
+    {
+      "command": "composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); backend-test container, no errors"
+    },
+    {
+      "command": "npm run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); frontend, valid"
+    },
+    {
+      "command": "npm run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); frontend, generated types current"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); frontend, 0 errors"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "eslint",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); frontend, 0 problems"
+    },
+    {
+      "command": "npx vitest run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-3-6 (feature/story-3-6), Windows 11, Node 24.21.0; backend in docker test project noteflow-test-3e7e01611162 (PHP/Laravel, PostgreSQL); frontend full unit, 25 files / 364 tests pass incl. src/api/__tests__/challenges.spec.ts"
+    }
+  ]
+}

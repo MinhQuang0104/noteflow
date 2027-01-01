@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
+use League\OpenAPIValidation\Schema\Exception\SchemaMismatch;
 use Tests\Contract\OpenApiResponseValidator;
 
 uses(RefreshDatabase::class);
@@ -25,6 +26,7 @@ function assertNotebookContract(string $method, string $path, TestResponse $resp
         $response->headers->all(),
         $response->getContent(),
     ));
+    notebookContractValidator()->validateRequestBehind($method, $path, $response);
 }
 
 function notebookContractOwner(): User
@@ -50,6 +52,24 @@ function notebookContractCommand(array $overrides = []): array
 {
     return ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, ...$overrides];
 }
+
+test('Story 7.15 AC-1: every notebook write route and its schema refuse text in an integer field', function () {
+    $owner = notebookContractOwner();
+    $id = $this->actingAs($owner)->postJson('/api/v1/notebooks', notebookContractCommand(['name' => 'Vở']))->json('notebook.id');
+
+    foreach ([
+        ['POST', '/api/v1/notebooks', '/api/v1/notebooks', ['name' => 'X'], ['data_epoch']],
+        ['PATCH', '/api/v1/notebooks/{id}', "/api/v1/notebooks/{$id}", ['base_version' => 1, 'name' => 'X'], ['data_epoch', 'base_version']],
+        ['DELETE', '/api/v1/notebooks/{id}', "/api/v1/notebooks/{$id}", ['base_version' => 1], ['data_epoch', 'base_version']],
+    ] as [$method, $path, $url, $body, $fields]) {
+        notebookContractValidator()->validateRequestBody($method, $path, json_encode(notebookContractCommand($body), JSON_THROW_ON_ERROR));
+        foreach ($fields as $field) {
+            $bad = notebookContractCommand([...$body, $field => '1']);
+            assertNotebookContract($method, $path, $this->actingAs($owner)->json($method, $url, $bad), 422);
+            expect(fn () => notebookContractValidator()->validateRequestBody($method, $path, json_encode($bad, JSON_THROW_ON_ERROR)))->toThrow(SchemaMismatch::class);
+        }
+    }
+});
 
 test('list, create, rename and delete success responses satisfy the OpenAPI contract', function () {
     $owner = notebookContractOwner();

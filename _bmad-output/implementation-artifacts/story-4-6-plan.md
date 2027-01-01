@@ -8,8 +8,8 @@ upstream_epic:
   path: docs/product/epics.md
   section_digest: sha256:dfb460edc1fc1a8ecce7f073c9f8c5d9c7c3acc0bb10f88dc3ab20a6496cc38e
 sprint_key: 4-6-tìm-và-mở-note-đã-lưu
-lifecycle_snapshot: ready-for-dev
-execution_status: ready-for-dev
+lifecycle_snapshot: done
+execution_status: complete
 planning_approval:
   decision: APPROVED
   scope: planning
@@ -19,13 +19,13 @@ readiness:
   status: READY
   story_normative_digest: sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f
   dependency_sprint_keys: [4-2-tạo-quick-note-với-title-tùy-chọn, 4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn]
-current_slice: A
+current_slice: B
 risk:
   level: HIGH
   flags: [security, migration, public_contract, shared_boundary]
 slices:
   - id: A
-    status: pending
+    status: reviewed
     task_refs: [T-1, T-2, T-3]
     depends_on: []
     executor: lead
@@ -43,11 +43,42 @@ slices:
       - NoteSearchTest proves the migration keeps existing notes searchable without a backfill step, the normalization routine is immutable and used by both the index and the query, and the GIN index exists on the search vector
       - NoteSearchApiTest and NoteContractTest cover guest 401, a blank or whitespace-only query 422, a query of 200 characters accepted and of 201 characters 422, an unknown query parameter 422 and every success and problem response against the OpenAPI schemas
       - notes.spec.ts proves searchNotes sends the trimmed query, aborts a superseded request through its signal and validates the response shape
+    baseline_commit: fbdf7c7e2299e87df511dce4b0dbba03324924d1
+    checkpoint_commit: 371e3a9984fffd2096317bfaa5f01d003f476682
+    subject_digest: sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5
+    changed_paths_sha256: sha256:7bfe56c058ac6938ba63204f19733de5f16162e8b65eedf112d7b5a3b8d4df8f
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/A-implementation.json
+        digest: sha256:4d25a293502f57683af07d92b85fa8c0cd333164a3d7b0a1da02a1e21c06256b
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/A-verification.json
+        digest: sha256:b57cdbd2fc935eee8c06ac2fcf05834e1d370991dd76125e859a54d4377aeda8
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/A-review.json
+        digest: sha256:aa27909074962b7a5793480fed392e9ac916cd6f69eaea29f0ed11a3b665f696
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent AI review of the HIGH slice, 11 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: 371e3a9984fffd2096317bfaa5f01d003f476682
+      risk_context_digest: sha256:12e96ca9e4e09bf35c4bcbba3df0a43d7b28baae946d3de6a4f741e98ee6b03d
+      reviewer:
+        type: ai_reviewer
+        vendor: claude
+        independent: true
   - id: B
-    status: pending
+    status: reviewed
     task_refs: [T-4, T-5]
     depends_on: [A]
-    executor: agy
+    executor: claude
     risk:
       level: MEDIUM
       flags: []
@@ -61,11 +92,65 @@ slices:
       - AppShell.spec.ts proves the header search button and Ctrl/Cmd+K open the overlay from any private page, the shortcut is ignored while the overlay is already open, and opening a result navigates to the /notes deep link with the result's notebook and note
       - notes.spec.ts proves the /notes deep link from a search result selects that notebook and note, shows the note's draft when one exists, otherwise its current saved version even when it is newer than the result's row_version, and falls back to the list for an unknown or foreign note
       - powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-search.spec.ts (accent and case-insensitive whole-token search finds title and body matches and not journal text, the keyboard flow opens the right note in the right notebook, Escape returns focus) and its 1,000 short-note fixture, which records the time from the last keystroke to visible results with the browser and device and marks the one-second target met or not met without failing on a miss
+    baseline_commit: 24da197af8438c820cca5293601cc1e6566f6ba1
+    checkpoint_commit: b25baa7466bb6940864403049d411b8ab84c0c00
+    subject_digest: sha256:dbf2755eb50f9c2489c891d8f45265e10c9d87168a2e80872ad0f13940c10ba5
+    changed_paths_sha256: sha256:f91627690469b4b5348239a5efa2c8a92799a19eacf053f6c41ae15f969d158b
+    receipt_refs:
+      implementation:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/B-implementation.json
+        digest: sha256:6acf1c7603cb7ac2b1b9f41e9bf3791c6ba0a563d44e6047217ae142e059a9d8
+      verification:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/B-verification.json
+        digest: sha256:a59e45ef109ef5764a36ef999727bc600cc66ea3973237f90f61a8745bbc2299
+      review:
+        path: _bmad-output/implementation-artifacts/receipts/story-4-6/B-review.json
+        digest: sha256:407292c63dd86b45903e07b2650a3f75bc67eba02c5315b2df72943a62a8a169
+    verification:
+      status: PASS
+      canonical:
+        status: PASS
+      escalation:
+        decision: REVIEW_REQUIRED
+      progression_eligible: true
+      review_disclosure: "independent Lead review of the Claude worker-authored MEDIUM slice, 8 changed paths"
+    review:
+      freshness: FRESH_CANDIDATE
+      judgment: APPROVE
+      reviewed_commit: b25baa7466bb6940864403049d411b8ab84c0c00
+      risk_context_digest: sha256:12e96ca9e4e09bf35c4bcbba3df0a43d7b28baae946d3de6a4f741e98ee6b03d
+      reviewer:
+        type: lead
+        vendor: claude
+        independent: true
 blockers: []
 unresolved_questions: []
-next_action:
-  kind: start_story
-  target: story
+finalization:
+  receipt_ref: _bmad-output/implementation-artifacts/receipts/story-4-6/finalization.json
+  receipt_digest: sha256:c0deccd9c49bdac0c349af9290dc4f5aa60c669e8bdafee1d96942dc6b19e936
+  done_gate_disposition: SATISFIED
+  scope_paths_digest: sha256:56ebd88ad58be3257e8f120a7668ae3d630720c642823720440f25d460da851f
+  implementation_commit_set_digest: sha256:744fcdd5a2f23ea91e0b67013d3ef054679557c4ee6402f18a2371ff09e7c0f2
+  final_scoped_tree_digest: sha256:0c286bd7240ab6c5fbe9491afd54959a8efb7a9a570228fbf0e9c2580b1710d3
+  prepared_from_head: b0387b1448bb25fe96b27b4294f2356558ef43a6
+human_approval:
+  schema_version: 1
+  story_id: "4.6"
+  approver_type: "human"
+  decision: "APPROVED"
+  approved_at: "2026-12-14T14:20:12.285Z"
+  story_normative_digest: "sha256:eac23cc396ffae3f0b22ae56c0600c00a0c4d25356529d4775bf96634458b34f"
+  finalization_receipt_digest: "sha256:c0deccd9c49bdac0c349af9290dc4f5aa60c669e8bdafee1d96942dc6b19e936"
+  done_gate_summary_digest: "sha256:73dcb55a63621b3600e5b794e1d8d8afad5acd9115b5b2ba93dfbd8bf3ef0fdc"
+  scope_paths_digest: "sha256:56ebd88ad58be3257e8f120a7668ae3d630720c642823720440f25d460da851f"
+  implementation_commit_set_digest: "sha256:744fcdd5a2f23ea91e0b67013d3ef054679557c4ee6402f18a2371ff09e7c0f2"
+  final_scope_digest: "sha256:0c286bd7240ab6c5fbe9491afd54959a8efb7a9a570228fbf0e9c2580b1710d3"
+  final_scoped_tree_digest: "sha256:0c286bd7240ab6c5fbe9491afd54959a8efb7a9a570228fbf0e9c2580b1710d3"
+  approved_review_head: "4a0ddee811ad83302363e57baeac0b069d6bf270"
+  approved_commit: "4a0ddee811ad83302363e57baeac0b069d6bf270"
+  approved_action: "complete_story"
+  disclosures_acknowledged: true
+next_action: null
 ---
 
 # Story 4.6 execution plan
@@ -79,11 +164,11 @@ GET /v1/notes/search with the OpenAPI contract, regenerated types and
 searchNotes in the typed notes client. Slice A is HIGH, so its review stops for
 the owner.
 
-Slice B (AGY) adds the search overlay opened from the header button and
+Slice B (Claude worker) adds the search overlay opened from the header button and
 Ctrl/Cmd+K, current-results-only display, keyboard navigation, and opening a
 result through the Story 4.3 /notes deep link. Its e2e carries the 1,000
 short-note fixture that measures and reports the one-second target. Slice B is
-MEDIUM with an AGY executor, so it takes the independent Lead review path.
+MEDIUM with a Claude worker executor, so it takes the independent Lead review path.
 
 Lead decisions confirmed by the owner with planning approval on 2026-11-28: Story 4.3 is
 an added dependency because opening a result reuses its deep link and draft

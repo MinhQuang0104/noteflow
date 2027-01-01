@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.19",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "e7e2c2697f751cd49180fb35d484f73e3435eb87",
+  "checkpoint_commit": "f62e8f85f27a129362e292940d6e11945d746815",
+  "implementation_receipt_digest": "sha256:6ce1e12d293b710c3f5add2df40fcd10a4f01a879393343ba1b5d11b71f676f0",
+  "rework_paths": [
+    "frontend/src/components/EventDeleteDialog.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/stores/__tests__/unknownCommands.spec.ts",
+    "frontend/src/stores/unknownCommands.ts",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/events.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "636b3117-b2a3-490c-9af7-44e167784ee5",
+    "prompt_digest": "sha256:f2e1372047a2bc0fc71ab91e958b04926e0f6d7c4039ad6a5abc3c229ed24aba"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "A repeated notebook rename or create writes the stored answer of the server over the cached row without comparing row_version (NotesView.vue:1185-1188 and 1143). The server replays name, row_version and note_count as they were at the first try, and the store now keeps the request across screens, so the cached list can be newer. Results: a stale note_count after notes were added, which defeats the client delete guard; a newer name from another device replaced on screen by the old one with no refetch, because the replayed revision is old; and, for a different new name, a 409 on the old version that repeats after closing and reopening, because the cache was put back to that version and the 409 branch does not reload the list. Keep the cached row when its row_version is newer, do not take note_count from a replay (or reload the list after a repeat), and add a test with a list newer than the replayed answer.",
+      "paths": [
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "VALID",
+      "summary": "AC-3 requires the one created event to carry the edited name, time and description, but no test edits or asserts the start or end after a lost create. The unit test asserts only name and description and the e2e test only name and row_version. Add a case that edits the time after the lost create and asserts start_local and end_local of the resulting update or stored event.",
+      "paths": [
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "tests/e2e/events.spec.ts"
+      ]
+    },
+    {
+      "id": "F-3",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "Changing or deleting an item settles the lost create with the same content, on the assumption that this item is the one it created. Notebook names and event contents are not unique, so an older item with the same content also settles it, and the same content sent again then goes out as a new create.",
+      "paths": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/views/NotesView.vue"
+      ],
+      "resolution": {
+        "decision": "Accept the match by content as the settling rule, and record as a known limit that an older item with identical content also settles a lost create.",
+        "rationale": "AC-4 identifies a lost create in a new form only by its content, and the client has no server ID to tell twins apart. Without this rule the same content sent after a delete would replay the stored create and report an item that no longer exists as created. The limit needs a deliberate duplicate and changes no acceptance criterion."
+      }
+    }
+  ],
+  "findings_digest": "sha256:39675366b5048a1425f5217718c8d6cf2cf6d8d0557d1470468fb340918442f0"
+}

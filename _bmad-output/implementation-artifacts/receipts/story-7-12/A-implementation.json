@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "7.12",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "6f189ace1b1497c7909b2fb94c06e1de654fbd02",
+  "baseline_commit": "3f98a076620268bc9366900bde7d3d0472e05144",
+  "subject_digest": "sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760",
+  "created_from_head": "6f189ace1b1497c7909b2fb94c06e1de654fbd02",
+  "changed_paths_sha256": "sha256:bba5fd028491ceee57f63112e0ef4721c2566c6d027f1e8e84eae7541c68ffa9",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-12, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-12, Windows 11; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-12, Windows 11; jsdom, 23 files, 572 passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-12, Windows 11; jsdom, 22 files, 604 passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-12, Windows 11; Compose test profile, laptop and phone projects, before the checkpoint: 209 passed, 29 skipped"
+    }
+  ]
+}

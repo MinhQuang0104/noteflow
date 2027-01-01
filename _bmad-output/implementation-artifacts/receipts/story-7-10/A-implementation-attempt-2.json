@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "7.10",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "fbda55cda88a7d98dd09e7822ab6ed37d2312f28",
+  "baseline_commit": "f06fe162a2c8ca8c9631d53c2602846d63d5f289",
+  "subject_digest": "sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4",
+  "created_from_head": "fbda55cda88a7d98dd09e7822ab6ed37d2312f28",
+  "changed_paths_sha256": "sha256:5265c6cb1f178b3fe3ec8ec191e9c408c55f098b421fa5422ba4b3147cbb5489",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-10, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-10, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-10, Windows 11; 45 files, 1091 tests passed"
+    }
+  ]
+}

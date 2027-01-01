@@ -1,0 +1,421 @@
+{
+  "schema_version": 2,
+  "story_id": "7.13",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "baseline_commit": "2be9c65c2199f0238b57a9f9513666bc891014b4",
+  "subject_digest": "sha256:f3d16aec6200bd62873851151e1697039c2be03044c2b9f01065122a9c7a3c64",
+  "created_from_head": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "changed_paths_sha256": "sha256:d6595035a920056eff9e3e71522a9f34ed9d9a6b23f0b2e5a2b41c2679ef46a8",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-7-13 at HEAD 8cbfe3f7, Windows 11, Docker test project; 811 passed, 5285 assertions, no warnings"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-13 at HEAD 8cbfe3f7 (slice checkpoint b41f230a), Windows 11; 218 passed, 30 skipped, 0 failed; the Story 7.13 two-tab test passed on the laptop project and is skipped on the phone project"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 2be9c65c2199f0238b57a9f9513666bc891014b4 --head b41f230a4eb16e81f73a73a410f2defdf433f6dc --path backend/routes/web.php --path backend/tests/Contract/AuthResponseContractTest.php --path backend/tests/Feature/OwnerAuthenticationTest.php --path docs/deployment/edge-security-checklist.md --path frontend/src/__tests__/App.spec.ts --path frontend/src/api/__tests__/auth.spec.ts --path frontend/src/api/auth.ts --path frontend/src/components/AppShell.vue --path frontend/src/components/ChallengeJournalEditor.vue --path frontend/src/components/NoteEditor.vue --path frontend/src/components/__tests__/AppShell.spec.ts --path frontend/src/router/__tests__/router.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-13, win32, Node v24.21.0"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 2be9c65c2199f0238b57a9f9513666bc891014b4 --head b41f230a4eb16e81f73a73a410f2defdf433f6dc --path frontend/src/router/index.ts --path frontend/src/stores/__tests__/journalDrafts.spec.ts --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/auth.ts --path frontend/src/stores/journalDrafts.ts --path frontend/src/stores/noteDrafts.ts --path frontend/src/views/LoginView.vue --path frontend/src/views/__tests__/journal.spec.ts --path frontend/src/views/__tests__/login.spec.ts --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/note-autosave.spec.ts --path tests/e2e/routing.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-13, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. All 24 changed paths are listed in the scope of slice A and map to T-1 through T-7. The two editor components and their view specs map to T-5/AC-5, because the editors decide by error kind whether a retry is offered."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/routes/web.php",
+      "unit_index": 0,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "backend/tests/Contract/AuthResponseContractTest.php",
+      "unit_index": 1,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "backend/tests/Feature/OwnerAuthenticationTest.php",
+      "unit_index": 2,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "backend/tests/Feature/OwnerAuthenticationTest.php",
+      "unit_index": 3,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "docs/deployment/edge-security-checklist.md",
+      "unit_index": 4,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/__tests__/App.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/api/__tests__/auth.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/api/auth.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/api/auth.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/router/__tests__/router.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "be176f2fa620b6f39dca9d43434cec6851550506484ddca4c005d437ade21875"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/router/index.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/auth.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/auth.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/journalDrafts.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 18,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 19,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 20,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 21,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/views/LoginView.vue",
+      "unit_index": 23,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/views/LoginView.vue",
+      "unit_index": 24,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 25,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/views/__tests__/login.spec.ts",
+      "unit_index": 26,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 27,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "tests/e2e/note-autosave.spec.ts",
+      "unit_index": 28,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    },
+    {
+      "path": "tests/e2e/routing.spec.ts",
+      "unit_index": 29,
+      "evidence_set_digest": "03be3c795895634bb771f5171add510e64a9e1d9eacfb37675f38d39f6d4a297"
+    }
+  ],
+  "scope_digest": "sha256:b208f18711e19a4b7002d5f2a88b63ebd7a8b2ef3014b5b6b94ca3265a4237ba",
+  "risk_context_digest": "sha256:9e2e8cac04ea167ce031c6d179f4aadd65b8b80dc216ea08680c1a759ec7f5d9",
+  "reviewed_commit": "b41f230a4eb16e81f73a73a410f2defdf433f6dc",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "f8cf3d86-4d7d-437e-b8f0-f5f2ffae63d4",
+    "prompt_digest": "sha256:d191efcda6f9b823da5022c7ae4d20547e482f39f64e82ed284ca571139e2ed4"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "On the expired screen the NoteFlow logo in the header links to /sign-in without a redirect value, so a login started there lands on Hôm nay. T-4 names only the link in the expired gate, and the Story does not say whether the logo must also return the user to the previous screen.",
+      "paths": [
+        "frontend/src/components/AppShell.vue"
+      ],
+      "resolution": {
+        "decision": "Treat the 'Đăng nhập lại' link of the expired gate and the router guard as the login paths that must return to the previous screen. The logo stays a link to the start of the application.",
+        "rationale": "AC-3 is met by the login action the expired screen offers and by opened deep links, and T-4 specifies only the gate link. The logo leads to Hôm nay for a signed-in owner as well, so its behaviour is consistent and no acceptance criterion changes."
+      }
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "The journal day picked inside a challenge is not restored after a login. That day is component state and has never been part of the address, while the addressable day screen (/calendar?date=) and the challenge screen are both restored.",
+      "paths": [
+        "frontend/src/views/LoginView.vue",
+        "frontend/src/stores/auth.ts"
+      ]
+    },
+    {
+      "id": "F-3",
+      "class": "FALSE_POSITIVE",
+      "summary": "The implementation receipt records two unexplained e2e failures in earlier runs, one of them showing the sign-in page after a login in backup-preflight.spec.ts. Reading the changed login, guard and store code showed no cause in this diff, and the final full e2e run is reported with 0 failures.",
+      "paths": [
+        "frontend/src/router/index.ts",
+        "backend/routes/web.php"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "OwnerAuthenticationTest proves a login with a valid session returns the JSON answer with a new session ID, a wrong password there returns 422 and leaves the present session signed in, the sixth attempt in a minute returns 429, and a hostile redirect_to still gives /today",
+      "evidence": [
+        {
+          "check": "owner-auth"
+        }
+      ]
+    },
+    {
+      "obligation": "auth.spec.ts proves the texts for 419, 422, 429 with and without Retry-After, 500 and a network failure",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "login.spec.ts and router.spec.ts prove a deep link with its query survives the login on wide and narrow screens, and that an absolute address, a double slash, a slash with a backslash, a control character, an encoded form, an unknown path and the sign-in page itself all lead to Hôm nay",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts and App.spec.ts prove the gate link carries the current path, the line about unsaved changes appears only with a retained draft and contains no content, and beforeunload is prevented in that case",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "journalDrafts.spec.ts and noteDrafts.spec.ts prove a save after 419 and after 429 sends again without an edit and with a new command, and after 408 with the same command",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "journal.spec.ts and notes.spec.ts prove the save button of the journal and the retry button of the note send again after a 419 and a 429 without an edit",
+      "evidence": [
+        {
+          "check": "frontend-unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two tabs of one browser whose session ends, a login in the first and then in the second, where the draft of the second tab is saved",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

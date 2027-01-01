@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { AuthenticationError } from '../api/auth'
-import { useAuthStore } from '../stores/auth'
+import { privateDestination, useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -18,9 +18,12 @@ async function submit(): Promise<void> {
   submitting.value = true
   try {
     const redirectTo = typeof route.query.redirect === 'string' ? route.query.redirect : undefined
-    const destination = await auth.logIn({ email: email.value, password: password.value, redirectTo })
+    const serverDestination = await auth.logIn({ email: email.value, password: password.value, redirectTo })
     password.value = ''
-    await router.replace(destination)
+    // The server knows only a few fixed screens; the wanted one keeps its note, day or challenge.
+    await router.replace(
+      privateDestination(router, redirectTo) ?? privateDestination(router, serverDestination) ?? '/today',
+    )
   } catch (loginError) {
     password.value = ''
     error.value =

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "story_id": "7.11",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972",
+  "baseline_commit": "6a40eaee2a94b0d2377b1bfcf2d7096d8a480ae6",
+  "subject_digest": "sha256:37235f06c4f4d63800ef021f956da625cba0f8d5ad76cb286bd9562e1c726ae6",
+  "created_from_head": "5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972",
+  "changed_paths_sha256": "sha256:9c89af20b0e0207b92cd77aae8b6767f1f069bfab90f5e4027b99ebdae32e0a7",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; vitest 5 jsdom; 568 passed in 23 files on the final files"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2 --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; vitest 5 jsdom; 568 passed in 22 files on the final files"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; no errors on the final files"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "story-7-11 worktree, Windows 11, Git Bash; no errors on the final files"
+    }
+  ]
+}

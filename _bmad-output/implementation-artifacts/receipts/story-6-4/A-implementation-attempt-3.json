@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 3,
+  "checkpoint_commit": "41b24c6bd838a84b50d32d63f5589a4aa8864562",
+  "baseline_commit": "ca1b9d59acb7211176935cb66011cacec10eeb19",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "41b24c6bd838a84b50d32d63f5589a4aa8864562",
+  "changed_paths_sha256": "sha256:509fd52429ba72fe4bf00cf20c930b55c138d7d7f210f459849ca543c14c6b98",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; vitest 43 files / 816 tests passed, including the new F-1 fence tests in ChallengeArchiveDialog.spec.ts, ChallengeWeekHistory.spec.ts and today.spec.ts"
+    }
+  ]
+}

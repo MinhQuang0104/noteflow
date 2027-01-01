@@ -1,0 +1,143 @@
+{
+  "schema_version": 2,
+  "story_id": "3.2",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "3aa1043be847cca63b69b077e10e361bc1f965ed",
+  "baseline_commit": "95af5d1c25dfdd2c0bddbb40b305b9225cfc1145",
+  "subject_digest": "sha256:8f8de570ff518dc3da88c101a6256f80cf2bf77fe2a5e6c9cfe99efdc58e4b41",
+  "created_from_head": "3aa1043be847cca63b69b077e10e361bc1f965ed",
+  "changed_paths_sha256": "sha256:bd5f4e3d3d8d8d219adaa4f3f837d6516f7db8f5623e631c1ea92f259fbaef22",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop e2e runtime via scripts/local.ps1 e2e; run after the slice B checkpoint 3aa1043b (metadata 1156c376); 89 passed, 5 skipped, including all 6 challenge-streak.spec.ts tests on laptop and phone (stubbed warm-up UI and real backend) and the existing challenge e2e"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Canonical verification PASS with type-check, lint and the 3 focused specs PASS. Independent review of the AGY diff (7 paths, scope gate PASS, no commits): ChallengeProgressSummary reads counting_from and warm_up_active from the server under the challenges query key, shows the warm-up notice with the next Monday only while warm_up_active, and otherwise only the counting_from date; ChallengeWeekHistory labels a week \"Tuần khởi động\" only from the server evaluation.warm_up and keeps its Done days and result; no client derivation of the anchor. Specs cover warm-up, post-warm-up, loading, error and the history label; the e2e covers stubbed AC-1/AC-2 and a real-backend mid-week and Monday start. No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/components/ChallengeWeekHistory.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "tests/e2e/challenge-streak.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    },
+    {
+      "path": "tests/e2e/challenge-streak.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "640f284183813d0dcd67ad48b832d770e7055fa656bd1bfaeebcfe2e46b8dc61"
+    }
+  ],
+  "scope_digest": "sha256:9f96c0dfcdac8f169bedd38f3d26ebec19a9d972abdd253887724cfa1386c985",
+  "risk_context_digest": "sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711",
+  "reviewed_commit": "3aa1043be847cca63b69b077e10e361bc1f965ed",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummary.spec.ts proves the detail shows during the warm-up week that its Done days are kept and that the streak starts counting from the stated Monday, shows nothing about warm-up from counting_from on, and shows loading and error states",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekHistory.spec.ts proves the warm-up week is labelled \"Tuần khởi động\" with its done days still shown",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-streak.spec.ts (a challenge started mid-week shows the warm-up notice with the next Monday and its history week labelled \"Tuần khởi động\"; a Monday start shows no warm-up) and the existing challenge e2e",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

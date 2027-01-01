@@ -117,8 +117,9 @@ test('session expiry removes private route rendering without a navigation round 
   expect(wrapper.find('#create-name').exists()).toBe(false)
   expect(wrapper.find('#session-expired-gate').exists()).toBe(true)
   expect(wrapper.get('#session-expired-gate').text()).toContain('Phiên làm việc đã hết hạn')
-  expect(wrapper.get('#session-expired-gate a[href="/sign-in"]').text()).toContain('Đăng nhập lại')
+  expect(wrapper.get('#session-expired-gate a[href="/sign-in?redirect=/challenges"]').text()).toContain('Đăng nhập lại')
   expect(wrapper.get('#session-expired-gate').text()).not.toContain('Bản nháp riêng tư')
+  expect(wrapper.find('[data-testid="session-expired-unsaved"]').exists()).toBe(false)
   wrapper.unmount()
 })
 

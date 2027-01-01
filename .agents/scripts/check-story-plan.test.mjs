@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { inspectStory, normativeDigest, receiptDigest } from './check-artifact-contract.mjs'
 import { createV4Fixture } from './v4-architecture-fixture.mjs'
+import { RISK_FLAG_ALIASES, canonicalRiskFlag } from './check-story-plan.mjs'
 
 const script = path.resolve('.agents/scripts/check-story-plan.mjs')
 
@@ -298,6 +299,23 @@ for (const [name, edit, reason] of [
   } finally { fixture.cleanup() }
 })
 
+test('schema-v2 Claude worker slice accepts a normalized product scope and checks', () => {
+  const fixture = agyPlanFixture(text => text.replace('executor: agy', 'executor: claude'))
+  try {
+    const result = check(fixture.root, '9.1')
+    assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+  } finally { fixture.cleanup() }
+})
+
+test('schema-v2 Claude worker slice gets the worker scope and check rules', () => {
+  const fixture = agyPlanFixture(text => text.replace('executor: agy', 'executor: claude').replace('    scope:\n      paths: [src/]\n', ''))
+  try {
+    const result = check(fixture.root, '9.1')
+    assert.equal(result.json.status, 'INVALID', JSON.stringify(result.json))
+    assert.ok(result.json.reasons.includes('AGY_SCOPE_REQUIRED'), JSON.stringify(result.json))
+  } finally { fixture.cleanup() }
+})
+
 test('AGY scope accepts files whose names merely prefix an authority path', () => {
   const fixture = agyPlanFixture(text => text.replace('paths: [src/]', 'paths: [src/, .agent, AGENTS]'))
   try {
@@ -340,7 +358,7 @@ for (const [name, edit, reason] of [
   } finally { fixture.cleanup() }
 })
 
-test('unsupported schema', () => withFixture(f => editPlan(f, 'schema_version: 1', 'schema_version: 3'), 'INVALID', 3, 'UNSUPPORTED_SCHEMA'))
+test('unsupported schema', () => withFixture(f => editPlan(f, 'schema_version: 1', 'schema_version: 3'), 'INVALID', 3, 'PLAN_SCHEMA_UNSUPPORTED'))
 test('story ID mismatch', () => withFixture(f => editPlan(f, 'story_id: "9.1"', 'story_id: "9.2"'), 'INVALID', 3, 'STORY_ID_MISMATCH'))
 test('missing Plan', () => { const f = fixture(); try { assert.equal(check(f.root, '9.2').json.status, 'INVALID') } finally { rmSync(f.root, { recursive: true, force: true }) } })
 test('missing source', () => withFixture(f => rmSync(path.join(f.root, 'docs/product/epics.md')), 'INVALID', 3, 'SOURCE_MISSING'))
@@ -434,3 +452,56 @@ test('malformed structured verification fields are rejected', () => withFixture(
   const file = path.join(f.root, '_bmad-output/implementation-artifacts/story-9-1-plan.md')
   writeFileSync(file, readFileSync(file, 'utf8').replace('    review:', '    verification:\n      changed_paths: invalid\n      progression_eligible: maybe\n    review:'))
 }, 'INVALID', 3, 'INVALID_VERIFICATION_SCHEMA'))
+
+for (const [storyFlags, sliceFlags, expectedReason] of [
+  ['[time_invariant, public_contract]', '[time_invariant]', null],
+  ['[security, concurrency, migration, public_contract, destructive, time_invariant]', '[destructive, time_invariant]', null],
+  ['[clock_drift]', '[]', 'RISK_FLAG_UNMAPPED'],
+  ['[clock_drift, security]', '[clock_drift]', 'RISK_FLAG_UNMAPPED'],
+]) test(`Plan risk flags must map to a judgment flag: story ${storyFlags}, slice ${sliceFlags}`, () => {
+  const f = createV4Fixture({ schemaVersion: 2, state: 'pending' })
+  try {
+    writeFileSync(f.paths.plan, readFileSync(f.paths.plan, 'utf8')
+      .replace('slices:', `risk:
+  level: HIGH
+  flags: ${storyFlags}
+slices:`)
+      .replace('    depends_on: []', `    depends_on: []
+    risk:
+      level: HIGH
+      flags: ${sliceFlags}`))
+    const result = check(f.root, '9.1')
+    if (expectedReason) {
+      assert.equal(result.json.status, 'INVALID', JSON.stringify(result.json))
+      assert.ok(result.json.reasons.includes(expectedReason), JSON.stringify(result.json))
+    } else assert.equal(result.json.status, 'READY', JSON.stringify(result.json))
+  } finally { f.cleanup() }
+})
+
+test('every judgment flag a Plan risk flag maps to is accepted by check-escalation', () => {
+  const escalation = path.resolve('.agents/scripts/check-escalation.mjs')
+  const verification = { status: 'PASS', complete: true, escalationReasons: [], checks: [{ status: 'PASS' }] }
+  for (const flag of new Set(RISK_FLAG_ALIASES.values())) {
+    const run = spawnSync(process.execPath, [escalation], { input: JSON.stringify({ risk: 'HIGH', verification, judgmentFlags: [flag] }), encoding: 'utf8' })
+    const decision = JSON.parse(run.stdout)
+    assert.equal(decision.decision, 'REVIEW_REQUIRED', run.stdout)
+    assert.ok(decision.reasons.includes(`JUDGMENT_${flag}`), `${flag}: ${run.stdout}`)
+    assert.ok(!decision.reasons.includes('UNKNOWN_JUDGMENT_FLAG'), `${flag}: ${run.stdout}`)
+  }
+  assert.equal(canonicalRiskFlag('time_invariant'), 'TIME_INVARIANT')
+  assert.equal(canonicalRiskFlag(' Time-Invariant '), 'TIME_INVARIANT')
+  assert.equal(canonicalRiskFlag('clock_drift'), null)
+})
+
+test('autopilot budgets accept the optional max_extension_minutes_per_slice within 0-480 and reject the rest', () => {
+  const budgets = extra => `  budgets:\n    max_slices: 1\n    max_rework_per_slice: 1\n    max_minutes_per_slice: 60\n${extra}`
+  const block = f => extra => `autopilot:\n  schema_version: 1\n  authorized_at: "2026-10-08T00:00:00.000Z"\n  authorized_plan_digest: sha256:${'a'.repeat(64)}\n  authorized_head: ${f.sha}\n${budgets(extra)}  lead_vendor: claude\n  revoked: false\nblockers: []`
+  for (const [extra, ok] of [['', true], ['    max_extension_minutes_per_slice: 120\n', true], ['    max_extension_minutes_per_slice: 0\n', true], ['    max_extension_minutes_per_slice: 481\n', false], ['    max_extension_minutes_per_slice: -1\n', false], ['    max_extension_minutes_per_slice: 1.5\n', false], ['    max_surprise: 1\n', false]]) {
+    const f = fixture()
+    try {
+      editPlan(f, 'blockers: []', block(f)(extra))
+      const reasons = check(f.root).json.reasons ?? []
+      assert.equal(reasons.includes('AUTOPILOT_INVALID'), !ok, `${extra} ${JSON.stringify(reasons)}`)
+    } finally { rmSync(f.root, { recursive: true, force: true }) }
+  }
+})

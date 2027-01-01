@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "story_id": "5.2",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "baseline_commit": "1ffa5986ba06afd4b6e919fca85f8db1d9d84401",
+  "subject_digest": "sha256:92c292e089fb3aeb4d5f7f0cc9e3ef0b2d2097edd5dda0ed5564d68abae3f6ff",
+  "created_from_head": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8",
+  "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-5-2 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-5-2 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-5-2 worktree\",\"os\":\"Windows 11\"}"
+    }
+  ],
+  "canonical": {
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/CalendarMonthGrid.vue",
+      "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "frontend/src/views/CalendarView.vue",
+      "frontend/src/views/__tests__/calendar.spec.ts",
+      "tests/e2e/calendar-month.spec.ts"
+    ],
+    "matchedPaths": [],
+    "coveredPaths": [],
+    "unmatchedPaths": [
+      "frontend/src/components/CalendarMonthGrid.vue",
+      "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+      "frontend/src/views/CalendarView.vue",
+      "frontend/src/views/__tests__/calendar.spec.ts",
+      "tests/e2e/calendar-month.spec.ts"
+    ],
+    "applicability": "NOT_APPLICABLE",
+    "status": "INCOMPLETE",
+    "complete": false,
+    "checks": [],
+    "escalationReasons": [
+      "NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11309,
+      "command_digest": "sha256:79e0432d4fb889efe12764905c908a08e5742b71a1408ba3c13dc49262144f39",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:28.999Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-5aa646ecf9c771ea392180c324d48ce9fa9152ee4e31f7ba",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5aa646ecf9c771ea392180c324d48ce9fa9152ee4e31f7ba.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-month.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4471,
+      "command_digest": "sha256:cf43115317b3b3776d8284b91f60c976a013de6cb22f5f019eb48832648a44f5",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:40.697Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-526b9fc367e44dd08fa0a222f9b2b0c34808ddf23875905b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-526b9fc367e44dd08fa0a222f9b2b0c34808ddf23875905b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-month.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4635,
+      "command_digest": "sha256:e7e903e37cc7c68ccd978b51110b3461031ccad02a863e7cec2f6cdfbfcdfe72",
+      "output_digest": "sha256:b120240501a157a8eef77dd5a8f7d5e48050fc0f43f8984fbc99eb58094062ff",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-2/frontend\n\n\n Test Files  3 passed (3)\n      Tests  33 passed (33)\n   Start at  20:55:46\n   Duration  3.39s (environment 60%, transform 17%, tests 14%, import 8%)",
+      "subject": {
+        "commit": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:ca114552370504b187712e373306d33692f4168a95fc4624214e5ba8d8bdd69c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:45.582Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5b43ad93e67bfa95586489f004c5835ab7fbc8608a813096",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5b43ad93e67bfa95586489f004c5835ab7fbc8608a813096.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/CalendarMonthGrid.vue",
+        "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/calendar-month.spec.ts"
+      ],
+      "changed_paths_sha256": "sha256:6f32d141302da51ae5cda1652d0f75c473c0645dcaea038da70dbfd00a358273",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11309,
+      "command_digest": "sha256:79e0432d4fb889efe12764905c908a08e5742b71a1408ba3c13dc49262144f39",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:28.999Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-5aa646ecf9c771ea392180c324d48ce9fa9152ee4e31f7ba",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5aa646ecf9c771ea392180c324d48ce9fa9152ee4e31f7ba.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4471,
+      "command_digest": "sha256:cf43115317b3b3776d8284b91f60c976a013de6cb22f5f019eb48832648a44f5",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:40.697Z",
+      "observation": {
+        "status": "NOOP",
+        "event_id": "hook-check_finished-526b9fc367e44dd08fa0a222f9b2b0c34808ddf23875905b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-526b9fc367e44dd08fa0a222f9b2b0c34808ddf23875905b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4635,
+      "command_digest": "sha256:e7e903e37cc7c68ccd978b51110b3461031ccad02a863e7cec2f6cdfbfcdfe72",
+      "output_digest": "sha256:b120240501a157a8eef77dd5a8f7d5e48050fc0f43f8984fbc99eb58094062ff",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/CalendarMonthGrid.spec.ts src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-5-2/frontend\n\n\n Test Files  3 passed (3)\n      Tests  33 passed (33)\n   Start at  20:55:46\n   Duration  3.39s (environment 60%, transform 17%, tests 14%, import 8%)",
+      "subject": {
+        "kind": "commit",
+        "value": "05d3da28434b59b47bcf7bec8d4846f3617f7cf8"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-5-2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-5-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:ca114552370504b187712e373306d33692f4168a95fc4624214e5ba8d8bdd69c"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-20T13:55:45.582Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5b43ad93e67bfa95586489f004c5835ab7fbc8608a813096",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-5-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5b43ad93e67bfa95586489f004c5835ab7fbc8608a813096.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:626d6c7f48342f576bc6026d6bd79ae853609a26bf1e85a24a3ab588abf487c1"
+}

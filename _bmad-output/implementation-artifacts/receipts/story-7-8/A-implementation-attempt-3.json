@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "7.8",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 3,
+  "checkpoint_commit": "879f253cdbbaa58bba72e12981d4a68eb2c1de99",
+  "baseline_commit": "8ec322e84f949ed327edfdf4a71c3a799f23b5ce",
+  "subject_digest": "sha256:5998fdd9fef138b486ef63c5bd4704b467d3858e9db13f6804726040bb37e707",
+  "created_from_head": "879f253cdbbaa58bba72e12981d4a68eb2c1de99",
+  "changed_paths_sha256": "sha256:fd29e52500f4cb026d79ce31de90fdce07f07cd24cedc22e9eb6664ff87e00f0",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; full unit suite: 45 files, 1029 tests passed. The full e2e suite was not run in this attempt; it is due after the checkpoint in verify_slice"
+    }
+  ]
+}

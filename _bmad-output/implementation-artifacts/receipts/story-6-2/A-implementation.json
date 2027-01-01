@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "6.2",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "ecdd431cbea1f0f47f4aa7dbfc49fa285a3d6301",
+  "baseline_commit": "fb91d8a9b4c3bc2c66f0d6b10e87085ecf545d7a",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "ecdd431cbea1f0f47f4aa7dbfc49fa285a3d6301",
+  "changed_paths_sha256": "sha256:3fe20e9b4212991edf9038c26f51a93269af4049983c2ed5e1e97316b681371e",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; full backend suite: 719 passed (4677 assertions), no warnings"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4517ae5e29d0-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; 215 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4517ae5e29d0-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; level 6, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; OpenAPI valid"
+    },
+    {
+      "command": "npm --prefix frontend run contract:check",
+      "exit_code": 0,
+      "tool": "openapi-typescript",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; schema.generated.ts in sync"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/api/__tests__/backup.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL), Node frontend; 39 passed"
+    }
+  ]
+}

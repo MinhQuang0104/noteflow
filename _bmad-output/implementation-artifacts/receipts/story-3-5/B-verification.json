@@ -1,0 +1,1009 @@
+{
+  "schema_version": 1,
+  "story_id": "3.5",
+  "slice_id": "B",
+  "kind": "verification",
+  "checkpoint_commit": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "baseline_commit": "889d16e4f27539ca202f728fd526b615b57245b2",
+  "subject_digest": "sha256:746b28bbb586e54014b2845923a22873bb886c95be470c730c687b75fdcb3624",
+  "created_from_head": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+  "commands": [
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-5 worktree (feature/story-3-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node 24 frontend (npm ci)\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-5 worktree (feature/story-3-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node 24 frontend (npm ci)\"}"
+    },
+    {
+      "command": "check:frontend-focused-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-3-5 worktree (feature/story-3-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node 24 frontend (npm ci)\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "frontend/src/components/ChallengeProgressSummary.vue",
+      "frontend/src/components/ChallengeTargetEditor.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "tests/e2e/challenge-streak.spec.ts",
+      "tests/e2e/challenge-target.spec.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "matchedPaths": [
+      "frontend/src/components/ChallengeProgressSummary.vue",
+      "frontend/src/components/ChallengeTargetEditor.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "tests/e2e/challenge-streak.spec.ts",
+      "tests/e2e/challenge-target.spec.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "coveredPaths": [
+      "frontend/src/components/ChallengeProgressSummary.vue",
+      "frontend/src/components/ChallengeTargetEditor.vue",
+      "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "frontend/src/views/ChallengesView.vue",
+      "frontend/src/views/__tests__/challenges.spec.ts",
+      "tests/e2e/challenge-streak.spec.ts",
+      "tests/e2e/challenge-target.spec.ts",
+      "tests/e2e/helpers/db-helper.php"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:27d99864dd1eca2043e2e537f81fb8299fbf92c36be286e55af763591b25d85b"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:58b222f7c931ecc69e7bc8144f07fcf4666b84fa441c17ff462200e17f6999c8"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/views/ChallengesView.vue"
+        ],
+        "coveredPaths": [
+          "frontend/src/views/ChallengesView.vue"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts",
+            "frontend/src/views/ChallengesView.vue"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:5bcbbeb902b7ac5114ebb73f24be2226a20deceed39ea3234ebec5b70de098dd"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:b2c43f8f2b153979460f0065c1a31432f5265f54f65029e368b3ba1af200d83b"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:17e7970ce0d050829db4901f58aaf37d7d57e916f5ccaf4e6b9205f1e11a5d98"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:c01f72e50e10f5b69ee5c763c4a8e7bb21caae95f5d64532ddf91d0940a67a4f"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:10a8149ed08f5f3741cdc40f35558359438060e8f6559240e878e71bb3c110c4"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:9c00960fac6d4f337a187c6a35effb8f6aa38be1506af5a11a57a89d17d8f822"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenge-history-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts"
+        ],
+        "unmatchedPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/components/ChallengeProgressSummary.vue",
+            "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+            "frontend/src/views/ChallengesView.vue",
+            "frontend/src/views/__tests__/challenges.spec.ts",
+            "tests/e2e/challenge-streak.spec.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:d06a7ac726f546069b3bc2629b23966992f33d4775297a406f6bdcccde14ea87"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:10a8149ed08f5f3741cdc40f35558359438060e8f6559240e878e71bb3c110c4"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  8 passed (8)",
+            "evidence_ref": "sha256:7567c2b7aa6265e3ca32d42bd982c877ad2ada914d9e86d98c6831608aa4ef0a"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "calendar-view",
+        "changedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts",
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "matchedPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "coveredPaths": [
+          "tests/e2e/helpers/db-helper.php"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/components/ChallengeProgressSummary.vue",
+          "frontend/src/components/ChallengeTargetEditor.vue",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/views/ChallengesView.vue",
+          "frontend/src/views/__tests__/challenges.spec.ts",
+          "tests/e2e/challenge-streak.spec.ts",
+          "tests/e2e/challenge-target.spec.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "tests/e2e/helpers/db-helper.php"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:934a80e1df77b0db39d73d084d8905ef880283097c110cd7f640df84bac2b56a"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:10a8149ed08f5f3741cdc40f35558359438060e8f6559240e878e71bb3c110c4"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:b036baae66270c10b534f826a2155c82d27cc4c8c7fd557cc27cef7ad4aecf2d"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:27d99864dd1eca2043e2e537f81fb8299fbf92c36be286e55af763591b25d85b",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:6f31847fc2fbeb4d45f91036f389f9116a13e5e4640c3eb8ea7c108be57d9a4f",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "notes-view",
+          "challenge-history-view",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:58b222f7c931ecc69e7bc8144f07fcf4666b84fa441c17ff462200e17f6999c8",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:5bcbbeb902b7ac5114ebb73f24be2226a20deceed39ea3234ebec5b70de098dd",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:b2c43f8f2b153979460f0065c1a31432f5265f54f65029e368b3ba1af200d83b",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:17e7970ce0d050829db4901f58aaf37d7d57e916f5ccaf4e6b9205f1e11a5d98",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:c01f72e50e10f5b69ee5c763c4a8e7bb21caae95f5d64532ddf91d0940a67a4f",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:10a8149ed08f5f3741cdc40f35558359438060e8f6559240e878e71bb3c110c4",
+        "recipe_refs": [
+          "notes-view",
+          "challenge-history-view",
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:9c00960fac6d4f337a187c6a35effb8f6aa38be1506af5a11a57a89d17d8f822",
+        "recipe_refs": [
+          "notes-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:d06a7ac726f546069b3bc2629b23966992f33d4775297a406f6bdcccde14ea87",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  8 passed (8)",
+        "evidence_ref": "sha256:7567c2b7aa6265e3ca32d42bd982c877ad2ada914d9e86d98c6831608aa4ef0a",
+        "recipe_refs": [
+          "challenge-history-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:934a80e1df77b0db39d73d084d8905ef880283097c110cd7f640df84bac2b56a",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:b036baae66270c10b534f826a2155c82d27cc4c8c7fd557cc27cef7ad4aecf2d",
+        "recipe_refs": [
+          "calendar-view"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6578,
+      "command_digest": "sha256:94458047374ffa83f1c7b731673c5db9a08658ad2d1c657a5d9d86dcc1c6b6e4",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:12:50.182Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-f7bf2ed9fe945a0cff73bfc1d506e967e5f16099a85c87d1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-f7bf2ed9fe945a0cff73bfc1d506e967e5f16099a85c87d1.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/challenge-target.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4289,
+      "command_digest": "sha256:5d10050e94d975adb15cd455b9245b2a150488bc264b9492a42b9cd0dfb04383",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:12:57.137Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-598cce1fe2658442c6d1b60ba1d84dd87e9fc1590199fe3e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-598cce1fe2658442c6d1b60ba1d84dd87e9fc1590199fe3e.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/challenge-target.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4908,
+      "command_digest": "sha256:011c2df95fc407d2834ed2f00b7ff9593bb3f259808c1d18394003b12ad616e2",
+      "output_digest": "sha256:3b906fd1f61e517ace27d72bcdce76ec1911b9111ebfe1b3b6bb0d700d954994",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/ChallengeTargetEditor.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-3-5/frontend\n\n\n Test Files  3 passed (3)\n      Tests  45 passed (45)\n   Start at  17:13:02\n   Duration  3.76s (environment 60%, transform 17%, tests 14%, import 10%)",
+      "subject": {
+        "commit": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d3a0a5cce7400e5679a0b31833ccda2950db60baf76e9f8f315be4ebcdf7526d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:13:01.826Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-304aa95afbc5b14b07e00ff72cb1d14af1f804dab19413cf",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-304aa95afbc5b14b07e00ff72cb1d14af1f804dab19413cf.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/challenge-target.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6578,
+      "command_digest": "sha256:94458047374ffa83f1c7b731673c5db9a08658ad2d1c657a5d9d86dcc1c6b6e4",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:12:50.182Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-f7bf2ed9fe945a0cff73bfc1d506e967e5f16099a85c87d1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-f7bf2ed9fe945a0cff73bfc1d506e967e5f16099a85c87d1.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4289,
+      "command_digest": "sha256:5d10050e94d975adb15cd455b9245b2a150488bc264b9492a42b9cd0dfb04383",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:12:57.137Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-598cce1fe2658442c6d1b60ba1d84dd87e9fc1590199fe3e",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-598cce1fe2658442c6d1b60ba1d84dd87e9fc1590199fe3e.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4908,
+      "command_digest": "sha256:011c2df95fc407d2834ed2f00b7ff9593bb3f259808c1d18394003b12ad616e2",
+      "output_digest": "sha256:3b906fd1f61e517ace27d72bcdce76ec1911b9111ebfe1b3b6bb0d700d954994",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/ChallengeTargetEditor.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-3-5/frontend\n\n\n Test Files  3 passed (3)\n      Tests  45 passed (45)\n   Start at  17:13:02\n   Duration  3.76s (environment 60%, transform 17%, tests 14%, import 10%)",
+      "subject": {
+        "kind": "commit",
+        "value": "e089d2002301909f48a3e25dc206dbcb388840e7"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-3-5 worktree (feature/story-3-5)",
+        "os": "Windows 11",
+        "runtime": "Node 24 frontend (npm ci)"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+          "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-3-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d3a0a5cce7400e5679a0b31833ccda2950db60baf76e9f8f315be4ebcdf7526d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-12T10:13:01.826Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-304aa95afbc5b14b07e00ff72cb1d14af1f804dab19413cf",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-3-5\\.agent-state\\v4-observations\\events\\hook-check_finished-304aa95afbc5b14b07e00ff72cb1d14af1f804dab19413cf.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-5"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-5"
+    ],
+    "evidence_refs": [
+      "frontend-type-check",
+      "frontend-lint",
+      "frontend-focused-tests"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:2de1bff16e2a1ef43ef009a0396440e1474234d931fc3015b9c2824fc090ff7a"
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "Slice A rework attempt 2 stopped: AI review findings F-1 (event and notebook writes without the fence check) and F-2 (note search not cleared on epoch change) need EventFormDialog, EventDeleteDialog, NotesView, NoteSearchOverlay and api/notes.ts with their specs; slice A's concurrency flag disables soft admission, so they are added to slice A's scope. No AC change.",
+  "before_plan_sha256": "38a4900198d0fd39d61595be7ce60efe7bf96df4dc9137b3cf06cb6f2decb1a3",
+  "after_plan_sha256": "5422cc22df7ee7651a333e1fe4e51b1e0dd01d62996f413ea837bd48bca19f46",
+  "paths_added": [
+    "frontend/src/api/__tests__/notes.spec.ts",
+    "frontend/src/api/notes.ts",
+    "frontend/src/components/EventDeleteDialog.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/NoteSearchOverlay.vue",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteSearchOverlay.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-22T04:35:04.803Z"
+}

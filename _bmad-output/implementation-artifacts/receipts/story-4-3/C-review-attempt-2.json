@@ -1,0 +1,178 @@
+{
+  "schema_version": 2,
+  "story_id": "4.3",
+  "slice_id": "C",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+  "baseline_commit": "18f4c2621843d2a1846d00b1a46828baa286b1f0",
+  "subject_digest": "sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27",
+  "created_from_head": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD d5a1ecac (slice C attempt 2, checkpoint fbe7b773), Windows 11, Node v24.21.0 via Git Bash; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD d5a1ecac (slice C attempt 2, checkpoint fbe7b773), Windows 11, Node v24.21.0 via Git Bash; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD d5a1ecac (slice C attempt 2, checkpoint fbe7b773), Windows 11, Node v24.21.0 via Git Bash; vitest 5.0.1, 2 files, 56 passed of 56"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD d5a1ecac (slice C attempt 2, checkpoint fbe7b773), Windows 11, Node v24.21.0 via Git Bash; vitest 5.0.1, 2 files, 32 passed of 32"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 18f4c2621843d2a1846d00b1a46828baa286b1f0 --head fbe7b7739c17fd53e7a466dbc9b09a08afeb382f --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The change is limited to frontend/src/stores/noteDrafts.ts and its spec (git diff --stat 18f4c262..fbe7b773). git diff fbe7b773..HEAD -- frontend is empty, so the reported HEAD d5a1ecac has the checkpoint's code and the slice B AppShell.spec.ts and notes.spec.ts are untouched. The Lead reports type-check, lint, the focused noteDrafts+notes run (56/56) and the AppShell+notes regression run (32/32) as PASS. I could not rerun them because this review was read-only. The code fixes R1-F-1: isLinkableCreate fences the link on owner, generation, reconciliation and quarantine; lookup, hydrate and pendingCreateFor all use it; reset('session_expired') clears createLinks. Four new specs assert the result."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "34925991ec35524013ae40edcb0004158de2103afe5b596d32820d7897c33d62"
+    }
+  ],
+  "scope_digest": "sha256:1c5be992d9a032cdf5d809f1df982264f0e64ef21b8f0a530fb069b71e3e9341",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "5ee96eeb-d8d2-4295-a2b2-168511effd94",
+    "prompt_digest": "sha256:41e61d6096d1d66fabde0fe3086be477d6aae038bbce6e2aef66b5df0433eb62"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "isLinkableCreate does not compare the pending create's dataEpoch with account.context.data_epoch, so after an epoch change a listed note with identical notebook, title and body could resolve to an older-epoch new draft whose create failed with an unknown outcome. This matches how hydrate treats a draft under the note key: one that needs attention is returned regardless of epoch (line 277). performSave quarantines on an epoch mismatch before sending (line 537), so nothing is replayed into the new epoch, and once quarantined the link is dropped. This is not a defect in this slice.",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        },
+        {
+          "check": "lint"
+        },
+        {
+          "check": "unit-noteDrafts-notes"
+        },
+        {
+          "command": 0
+        },
+        {
+          "command": 1
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves defect D-1 is fixed, a list refetch or hydrate while a brand-new draft is unacknowledged, in flight or failed resolves the note ID to that draft and never creates a second draft for the note, and the create acknowledgement never overwrites, drops or orphans edits, timer or in-flight save of a draft already under the note key",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts-notes"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves defect D-2 is fixed, edits made while auth.refreshSession() has auth.status loading with the same owner and generation are kept and not dropped, and a successful acknowledgement from that same generation marks the draft saved and does not set requiresReconciliation or quarantine it, while a response from another owner or generation is still discarded and quarantined",
+      "evidence": [
+        {
+          "check": "unit-noteDrafts-notes"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "the slice B AppShell.spec.ts and notes.spec.ts regression specs still pass unchanged (npm run test:unit -- --run src/components/__tests__/AppShell.spec.ts src/views/__tests__/notes.spec.ts in frontend)",
+      "evidence": [
+        {
+          "check": "unit-regression-appshell-notes"
+        },
+        {
+          "command": 3
+        }
+      ]
+    }
+  ]
+}

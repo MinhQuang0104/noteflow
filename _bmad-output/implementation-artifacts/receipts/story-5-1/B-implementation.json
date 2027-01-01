@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "story_id": "5.1",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "baseline_commit": "416ed54d0db3872264a45a136bcc204a107f3e10",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "17e0d5890f7ccdbac5148a227c0416a13720422b",
+  "changed_paths_sha256": "sha256:1ec9e394d840d7395ac53eae7d6e2f2d0c3622e64aed9cbcd2fe8f98150e7b53",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; Lead rerun after worker_done, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; Lead rerun after worker_done, no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/views/__tests__/calendar.spec.ts src/components/__tests__/EventFormDialog.spec.ts src/components/__tests__/EventDeleteDialog.spec.ts src/router/__tests__/router.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-5-1, Windows 11 host, Node frontend; Lead rerun after worker_done, 4 files 30 tests passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_e9aa9ef1ec18",
+      "task_id": "task_a4e80333fde7",
+      "dispatch_ids": [
+        "ctx_035f1f5ad77f"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "e444192ba5470b02cc11623e7ee02d4b8afe4b5517dcac91b4281d3ce7f1f942",
+    "worker_report_sha256": "a5d43b52f074b0d93e4c97310632a9c57b37c072100d7ae66e09c9fe47fe649c",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "416ed54d0db3872264a45a136bcc204a107f3e10",
+      "allowed": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/events.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/EventDeleteDialog.vue",
+        "frontend/src/components/EventFormDialog.vue",
+        "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+        "frontend/src/router/__tests__/router.spec.ts",
+        "frontend/src/router/index.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/__tests__/calendar.spec.ts",
+        "tests/e2e/events.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ]
+    }
+  }
+}

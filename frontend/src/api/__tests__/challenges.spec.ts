@@ -1,17 +1,24 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  archiveChallenge,
+  cancelPendingTarget,
   createChallenge,
-  getChallenge,
+  getArchivedChallenges,
   getChallenges,
   getChallengeJournal,
+  getChallengeProgressSummary,
   getChallengeWeekDays,
+  getCompletionsInRange,
+  completionRangeQueryKey,
   markChallengeCompletion,
   saveChallengeJournal,
+  setPendingTarget,
   updateChallengeMetadata,
   ChallengeApiError,
   type JournalSnapshot,
   type JournalProblemDetails,
+  type ChallengeProblemDetails,
   type CompletionProblemDetails,
 } from '../challenges'
 
@@ -54,38 +61,6 @@ test('getChallenges requests /api/v1/challenges with credentials and returns lis
     credentials: 'same-origin',
     headers: expect.objectContaining({ Accept: 'application/json, application/problem+json' }),
   }))
-})
-
-test('getChallenge requests /api/v1/challenges/:id', async () => {
-  const challengeId = 'd9b9b5a8-2026-4444-9999-000000000001'
-  const mockChallenge = {
-    id: challengeId,
-    name: 'Tập thể dục',
-    description: null,
-    start_date: '2026-09-19',
-    target_days: 4,
-    row_version: 2,
-    created_at: '2026-09-19T10:00:00Z',
-    updated_at: '2026-09-19T10:00:00Z',
-  }
-
-  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
-    new Response(JSON.stringify({ challenge: mockChallenge }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  )
-  vi.stubGlobal('fetch', fetchSpy)
-
-  const result = await getChallenge(challengeId)
-  expect(result.challenge.id).toBe(challengeId)
-  expect(fetchSpy).toHaveBeenCalledWith(
-    `/api/v1/challenges/${challengeId}`,
-    expect.objectContaining({
-      credentials: 'same-origin',
-      headers: expect.objectContaining({ Accept: 'application/json, application/problem+json' }),
-    }),
-  )
 })
 
 test('createChallenge sends POST with XSRF token and body', async () => {
@@ -569,7 +544,45 @@ const weekDays = (overrides: Record<string, unknown> = {}) => ({
     editable: index >= 1,
     not_editable_reason: index >= 1 ? null : 'before_start',
   })),
+  evaluation: { done_days: 1, target_days: 3, status: 'not_met' },
   ...overrides,
+})
+
+test('getChallengeWeekDays returns the week evaluation, including more Done days than the target', async () => {
+  for (const evaluation of [
+    { done_days: 0, target_days: 3, status: 'in_progress' },
+    { done_days: 3, target_days: 3, status: 'met' },
+    { done_days: 4, target_days: 3, status: 'met' },
+    { done_days: 7, target_days: 7, status: 'met' },
+    { done_days: 2, target_days: 3, status: 'not_met' },
+    // The unmet archive week of an archived challenge (Story 3.6).
+    { done_days: 1, target_days: 3, status: 'tracking_ended' },
+  ]) {
+    const body = weekDays({ evaluation })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+
+    await expect(getChallengeWeekDays('challenge-1', '2026-09-14')).resolves.toEqual(body)
+  }
+})
+
+test('getChallengeWeekDays does not trust a malformed week evaluation', async () => {
+  const valid = weekDays()
+  const bodies = [
+    { ...valid, evaluation: null },
+    { ...valid, evaluation: { ...valid.evaluation, status: 'failed' } },
+    { ...valid, evaluation: { ...valid.evaluation, done_days: 8 } },
+    { ...valid, evaluation: { ...valid.evaluation, done_days: -1 } },
+    { ...valid, evaluation: { ...valid.evaluation, target_days: 0 } },
+    { ...valid, evaluation: { ...valid.evaluation, target_days: 2.5 } },
+    { ...valid, evaluation: { done_days: 1, target_days: 3 } },
+    { ...valid, evaluation: { ...valid.evaluation, streak: 2 } },
+  ]
+  for (const body of bodies) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeWeekDays('challenge-1', '2026-09-14').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Week day history did not match the contract.')
+  }
 })
 
 test('getChallengeWeekDays requests one Monday week and returns the seven days', async () => {
@@ -601,4 +614,481 @@ test('getChallengeWeekDays does not trust a week that does not match the contrac
     expect(error).toBeInstanceOf(ChallengeApiError)
     expect(error.message).toBe('Week day history did not match the contract.')
   }
+})
+
+const archivedId = 'd9b9b5a8-2026-4444-9999-000000000005'
+const archivedChallenge = {
+  id: archivedId,
+  name: 'Bơi buổi sáng',
+  description: null,
+  start_date: '2026-09-16',
+  archived_on: '2026-09-23',
+  target_days: 3,
+  row_version: 2,
+  created_at: '2026-09-16T01:00:00+00:00',
+  updated_at: '2026-09-23T03:00:00+00:00',
+}
+const problemResponse = (body: unknown, status = 409) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/problem+json' } })
+
+test('getArchivedChallenges requests the archived list and getChallenges stays active-only', async () => {
+  const fetchSpy = vi.fn<typeof fetch>().mockImplementation(async () => new Response(
+    JSON.stringify({ challenges: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  await getArchivedChallenges()
+  await getChallenges()
+
+  expect(fetchSpy.mock.calls.map(([path]) => path)).toEqual(['/api/v1/challenges?status=archived', '/api/v1/challenges'])
+  expect(fetchSpy).toHaveBeenCalledWith('/api/v1/challenges?status=archived', expect.objectContaining({ credentials: 'same-origin' }))
+})
+
+test('archiveChallenge sends one POST with command, epoch and base version and returns the archived snapshot', async () => {
+  const payload = { command_id: 'cmd-archive', data_epoch: 2, base_version: 1 }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: archivedChallenge, account_revision: 7, data_epoch: 2 }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await archiveChallenge(archivedId, payload)
+
+  expect(result.challenge.archived_on).toBe('2026-09-23')
+  expect(result.challenge.row_version).toBe(2)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/archive`, expect.objectContaining({
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('archiveChallenge does not trust an acknowledgement without an archive date or for another challenge', async () => {
+  for (const challenge of [
+    { ...archivedChallenge, archived_on: null },
+    { ...archivedChallenge, archived_on: '23/09/2026' },
+    { ...archivedChallenge, id: 'd9b9b5a8-2026-4444-9999-000000000006' },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ challenge, account_revision: 7, data_epoch: 2 }), { status: 200 },
+    )))
+    const error = await archiveChallenge(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 }).catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.status).toBe(200)
+  }
+})
+
+test('archiveChallenge exposes challenge_archived, a version conflict with archived_on and state problems', async () => {
+  const archive = () => archiveChallenge(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+  expect((await archive())?.problem).toEqual(archived)
+
+  const conflict = {
+    message: 'The resource has been updated by another session or device.',
+    code: 'version_conflict',
+    resource_id: archivedId,
+    current_version: 3,
+    current_snapshot: { id: archivedId, name: 'Bơi', description: null, start_date: '2026-09-16', target_days: 3, row_version: 3, archived_on: null },
+  }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(conflict)))
+  expect((await archive())?.problem).toEqual(conflict)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ code: 'write_fence_active', message: 'Paused.' }, 423)))
+  const fenced = await archive()
+  expect(fenced?.status).toBe(423)
+  expect(fenced?.problem).toEqual({ code: 'write_fence_active', message: 'Paused.' })
+
+  for (const malformed of [
+    { ...archived, archived_on: undefined },
+    { ...archived, code: 'after_archive' },
+    { ...archived, extra: true },
+    { ...conflict, current_snapshot: { ...conflict.current_snapshot, archived_on: 'soon' } },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(malformed)))
+    const error = await archive()
+    expect(error?.status).toBe(409)
+    expect(error?.problem).toBeUndefined()
+  }
+})
+
+test('updateChallengeMetadata exposes challenge_archived for an archived challenge', async () => {
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+
+  const error = await updateChallengeMetadata(archivedId, { command_id: 'c', data_epoch: 1, base_version: 2, name: 'Đổi tên' })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  expect(error?.status).toBe(409)
+  expect(error?.problem).toEqual(archived)
+})
+
+test('completion and journal writes after the archive date expose after_archive and nothing else', async () => {
+  const afterArchive = { code: 'after_archive', message: 'The day is after the challenge archive date.', archived_on: '2026-09-21' }
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(afterArchive)))
+  const completion = await markChallengeCompletion(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(completion?.status).toBe(409)
+  expect(completion?.problem).toEqual(afterArchive)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(afterArchive)))
+  const journal = await saveChallengeJournal(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, base_version: 0, journal: 'Muộn',
+  }).then(() => null, (reason: ChallengeApiError<JournalProblemDetails>) => reason)
+  expect(journal?.status).toBe(409)
+  expect(journal?.problem).toEqual(afterArchive)
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ ...afterArchive, code: 'challenge_archived' })))
+  const wrongFamily = await markChallengeCompletion(archivedId, '2026-09-22', {
+    command_id: 'c', data_epoch: 1, is_done: true, base_completion_version: 0,
+  }).then(() => null, (reason: ChallengeApiError<CompletionProblemDetails>) => reason)
+  expect(wrongFamily?.problem).toBeUndefined()
+})
+
+test('getChallengeWeekDays returns a warm-up week with its Done days and result kept', async () => {
+  for (const evaluation of [
+    { done_days: 2, target_days: 3, status: 'not_met', warm_up: true },
+    { done_days: 3, target_days: 3, status: 'met', warm_up: true },
+    { done_days: 1, target_days: 7, status: 'in_progress', warm_up: true },
+    { done_days: 1, target_days: 3, status: 'not_met', warm_up: false },
+  ]) {
+    const body = weekDays({ evaluation })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+
+    await expect(getChallengeWeekDays('challenge-1', '2026-09-14')).resolves.toEqual(body)
+  }
+})
+
+test('getChallengeWeekDays does not trust a non-boolean warm_up', async () => {
+  const valid = weekDays()
+  for (const warmUp of [null, 'true', 1]) {
+    const body = { ...valid, evaluation: { ...valid.evaluation, warm_up: warmUp } }
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeWeekDays('challenge-1', '2026-09-14').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Week day history did not match the contract.')
+  }
+})
+
+/** A summary of an active challenge with the Story 3.5 targets: nothing pending and only the current unit has a record. */
+function progressBody(
+  base: { counting_from: string, warm_up_active: boolean, streak_unit: 'week' | 'day' | null, current_streak: number | null, longest_streak: number | null },
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    ...base,
+    current_target: base.streak_unit === 'day' ? 7 : 3,
+    pending_target: null,
+    longest_streak_by_unit: {
+      week: base.streak_unit === 'week' ? base.longest_streak : null,
+      day: base.streak_unit === 'day' ? base.longest_streak : null,
+    },
+    final: false,
+    final_week_status: null,
+    ...extra,
+  }
+}
+
+test('getChallengeProgressSummary requests the challenge progress and returns the anchor, warm-up, streak and targets', async () => {
+  for (const body of [
+    progressBody({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 0, longest_streak: 0 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 5 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 9, longest_streak: 12 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 0, longest_streak: 0 }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: null, current_streak: null, longest_streak: null }),
+    progressBody(
+      { counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 2, longest_streak: 4 },
+      { pending_target: { target_days: 3, effective_from: '2026-09-28' }, longest_streak_by_unit: { week: 6, day: 4 } },
+    ),
+    // Archived (Story 3.6): the frozen streak with the archive week status in the week unit only.
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 3, longest_streak: 3 }, { final: true, final_week_status: 'met' }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'week', current_streak: 2, longest_streak: 4 }, { final: true, final_week_status: 'tracking_ended' }),
+    progressBody({ counting_from: '2026-09-14', warm_up_active: false, streak_unit: 'day', current_streak: 6, longest_streak: 6 }, { final: true, final_week_status: null }),
+  ]) {
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await expect(getChallengeProgressSummary('challenge-1')).resolves.toEqual(body)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/challenges/challenge-1/progress',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    )
+  }
+})
+
+test('getChallengeProgressSummary does not trust a summary that does not match the contract', async () => {
+  const valid = progressBody({ counting_from: '2026-09-21', warm_up_active: true, streak_unit: 'week', current_streak: 2, longest_streak: 3 })
+  const { streak_unit: _unit, ...withoutUnit } = valid
+  const { current_streak: _current, ...withoutCurrent } = valid
+  const { longest_streak: _longest, ...withoutLongest } = valid
+  const { current_target: _target, ...withoutTarget } = valid
+  const { pending_target: _pending, ...withoutPending } = valid
+  const { longest_streak_by_unit: _byUnit, ...withoutByUnit } = valid
+  const { final: _final, ...withoutFinal } = valid
+  const { final_week_status: _finalWeek, ...withoutFinalWeek } = valid
+  for (const body of [
+    null,
+    { warm_up_active: true },
+    { counting_from: '2026-09-21' },
+    { counting_from: '2026-09-21', warm_up_active: true },
+    { ...valid, counting_from: null },
+    { ...valid, counting_from: '21/09/2026' },
+    { ...valid, warm_up_active: 'true' },
+    { ...valid, streak: 0 },
+    withoutUnit,
+    withoutCurrent,
+    withoutLongest,
+    { ...valid, streak_unit: 'days' },
+    { ...valid, streak_unit: 'ngày' },
+    { ...valid, streak_unit: 'tuần' },
+    { ...valid, streak_unit: 'day', current_streak: 4, longest_streak: 3 },
+    { ...valid, streak_unit: 'day', current_streak: null, longest_streak: null },
+    { ...valid, current_streak: -1 },
+    { ...valid, current_streak: '2' },
+    { ...valid, longest_streak: 1.5 },
+    { ...valid, current_streak: 4, longest_streak: 3 },
+    { ...valid, streak_unit: null },
+    { ...valid, streak_unit: null, current_streak: null },
+    { ...valid, current_streak: null, longest_streak: null },
+    withoutTarget,
+    withoutPending,
+    withoutByUnit,
+    { ...valid, current_target: 0 },
+    { ...valid, current_target: 8 },
+    { ...valid, current_target: '3' },
+    { ...valid, pending_target: { target_days: 8, effective_from: '2026-09-28' } },
+    { ...valid, pending_target: { target_days: 5, effective_from: '2026-09-29' } },
+    { ...valid, pending_target: { target_days: 5 } },
+    { ...valid, pending_target: { target_days: 5, effective_from: '2026-09-28', unit: 'week' } },
+    { ...valid, longest_streak_by_unit: { week: 3 } },
+    { ...valid, longest_streak_by_unit: { week: 2, day: null } },
+    { ...valid, longest_streak_by_unit: { week: 3, day: -1 } },
+    { ...valid, longest_streak_by_unit: { week: 3, day: null, month: 1 } },
+    { ...valid, longest_streak_by_unit: 3 },
+    withoutFinal,
+    withoutFinalWeek,
+    { ...valid, final: 'false' },
+    { ...valid, final: null },
+    // An active challenge has no final week status.
+    { ...valid, final_week_status: 'met' },
+    { ...valid, final_week_status: 'tracking_ended' },
+    // An archived challenge in the week unit always has one: met or tracking_ended.
+    { ...valid, final: true },
+    { ...valid, final: true, final_week_status: 'not_met' },
+    { ...valid, final: true, final_week_status: 'in_progress' },
+    // The day unit has none.
+    { ...valid, streak_unit: 'day', current_streak: 2, longest_streak: 3, longest_streak_by_unit: { week: null, day: 3 }, final: true, final_week_status: 'met' },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Progress summary did not match the contract.')
+  }
+})
+
+test('getChallengeProgressSummary exposes not found and unauthenticated as errors', async () => {
+  for (const status of [401, 404]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Challenge not found' }), { status }),
+    ))
+    const error = await getChallengeProgressSummary('challenge-1').catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.status).toBe(status)
+  }
+})
+
+const targetChallenge = {
+  id: archivedId,
+  name: 'Bơi buổi sáng',
+  description: null,
+  start_date: '2026-09-16',
+  archived_on: null,
+  target_days: 3,
+  row_version: 2,
+  created_at: '2026-09-16T01:00:00+00:00',
+  updated_at: '2026-09-24T03:00:00+00:00',
+}
+
+test('setPendingTarget sends one PUT with command, epoch, base version and target and returns the pending target', async () => {
+  const payload = { command_id: 'cmd-target', data_epoch: 2, base_version: 1, target_days: 7 }
+  const pending = { target_days: 7, effective_from: '2026-09-28' }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: targetChallenge, pending_target: pending, account_revision: 4, data_epoch: 2 }), { status: 200 },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await setPendingTarget(archivedId, payload)
+
+  expect(result.pending_target).toEqual(pending)
+  expect(result.challenge.target_days).toBe(3)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/pending-target`, expect.objectContaining({
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('cancelPendingTarget sends one DELETE with command, epoch and base version and returns no pending target', async () => {
+  const payload = { command_id: 'cmd-cancel', data_epoch: 2, base_version: 2 }
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    JSON.stringify({ challenge: { ...targetChallenge, row_version: 3 }, pending_target: null, account_revision: 5, data_epoch: 2 }), { status: 200 },
+  ))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await cancelPendingTarget(archivedId, payload)
+
+  expect(result.pending_target).toBeNull()
+  expect(result.challenge.row_version).toBe(3)
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/v1/challenges/${archivedId}/pending-target`, expect.objectContaining({
+    method: 'DELETE',
+    headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'test-csrf-token' }),
+    body: JSON.stringify(payload),
+  }))
+})
+
+test('pending target changes do not trust an acknowledgement that does not match the contract', async () => {
+  const pending = { target_days: 5, effective_from: '2026-09-28' }
+  const ok = { challenge: targetChallenge, pending_target: pending, account_revision: 4, data_epoch: 2 }
+  for (const body of [
+    { ...ok, challenge: { ...targetChallenge, id: 'd9b9b5a8-2026-4444-9999-000000000006' } },
+    { ...ok, pending_target: null },
+    { ...ok, pending_target: { target_days: 9, effective_from: '2026-09-28' } },
+    { ...ok, pending_target: { target_days: 5, effective_from: '2026-09-30' } },
+    { ...ok, account_revision: -1 },
+    { ...ok, extra: true },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })))
+    const error = await setPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1, target_days: 5 }).catch(caught => caught)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+    expect(error.message).toBe('Pending target acknowledgement did not match the contract.')
+  }
+
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(ok), { status: 200 })))
+  const error = await cancelPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1 }).catch(caught => caught)
+  expect(error).toBeInstanceOf(ChallengeApiError)
+})
+
+test('pending target changes expose version conflicts, challenge_archived, state problems and field errors', async () => {
+  const set = () => setPendingTarget(archivedId, { command_id: 'c', data_epoch: 2, base_version: 1, target_days: 5 })
+    .then(() => null, (reason: ChallengeApiError<ChallengeProblemDetails>) => reason)
+
+  const conflict = {
+    message: 'The resource has been updated by another session or device.',
+    code: 'version_conflict',
+    resource_id: archivedId,
+    current_version: 3,
+    current_snapshot: { id: archivedId, name: 'Bơi buổi sáng', description: null, start_date: '2026-09-16', target_days: 3, row_version: 3, archived_on: null },
+  }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(conflict)))
+  expect((await set())?.problem).toEqual(conflict)
+
+  const archived = { code: 'challenge_archived', message: 'The challenge is archived and cannot be changed.', archived_on: '2026-09-23' }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse(archived)))
+  expect((await set())?.problem).toEqual(archived)
+
+  for (const [code, status] of [['stale_data_epoch', 409], ['idempotency_key_reused', 409], ['write_fence_active', 423]] as const) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(problemResponse({ code, message: code }, status)))
+    const error = await set()
+    expect(error?.status).toBe(status)
+    expect(error?.problem).toEqual({ code, message: code })
+  }
+
+  const validation = { message: 'Validation failed', errors: { target_days: ['The target days field must not be greater than 7.'] } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(validation), { status: 422 })))
+  const invalid = await set()
+  expect(invalid?.status).toBe(422)
+  expect(invalid?.validation).toEqual(validation)
+})
+
+const completionRange = {
+  timezone: 'Asia/Ho_Chi_Minh',
+  from: '2026-11-30',
+  to: '2027-01-11',
+  items: [
+    { local_date: '2026-12-01', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000002', challenge_name: 'Bơi' },
+    { local_date: '2026-12-01', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000001', challenge_name: 'Đọc sách' },
+    { local_date: '2026-12-05', challenge_id: 'd9b9b5a8-2026-4444-9999-000000000001', challenge_name: 'Đọc sách' },
+  ],
+}
+
+test('getCompletionsInRange sends from and to and returns the Done items in order', async () => {
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(completionRange), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  }))
+  vi.stubGlobal('fetch', fetchSpy)
+
+  const result = await getCompletionsInRange('2026-11-30', '2027-01-11')
+
+  expect(result).toEqual(completionRange)
+  expect(result.items.map(item => item.challenge_name)).toEqual(['Bơi', 'Đọc sách', 'Đọc sách'])
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchSpy.mock.calls[0]!
+  const requested = new URL(String(url), 'http://localhost')
+  expect(requested.pathname).toBe('/api/v1/challenge-completions')
+  expect(Object.fromEntries(requested.searchParams)).toEqual({ from: '2026-11-30', to: '2027-01-11' })
+  expect(init).toEqual(expect.objectContaining({ credentials: 'same-origin' }))
+  expect(init?.method).toBeUndefined()
+})
+
+test('getCompletionsInRange returns an empty span as no items', async () => {
+  const empty = { ...completionRange, items: [] }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(empty), { status: 200 })))
+
+  expect((await getCompletionsInRange('2026-11-30', '2027-01-11')).items).toEqual([])
+})
+
+test('completion range query keys sit under the ["challenges"] prefix that polling and completion acknowledgements refresh', () => {
+  const key = completionRangeQueryKey('2026-11-30', '2027-01-11')
+
+  expect(key).toEqual(['challenges', 'completions', '2026-11-30', '2027-01-11'])
+  expect(key[0]).toBe('challenges')
+  expect(completionRangeQueryKey('2026-12-28', '2027-02-08')).not.toEqual(key)
+})
+
+test('getCompletionsInRange surfaces a field problem on from or to', async () => {
+  const validation = { message: 'Validation failed', errors: { to: ['Mỗi lần xem tối đa 42 ngày.'] } }
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(validation), { status: 422 })))
+
+  const error = await getCompletionsInRange('2026-11-30', '2027-01-12').then(() => null, (reason: ChallengeApiError) => reason)
+
+  expect(error).toBeInstanceOf(ChallengeApiError)
+  expect(error?.status).toBe(422)
+  expect(error?.validation).toEqual(validation)
+})
+
+test('getCompletionsInRange does not trust a span that does not match the contract', async () => {
+  const item = completionRange.items[0]!
+  for (const payload of [
+    { from: completionRange.from, to: completionRange.to, items: [] },
+    { ...completionRange, items: [{ ...item, is_done: true }] },
+    { ...completionRange, items: [{ ...item, challenge_name: '' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2026-12-01T00:00' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2027-01-11' }] },
+    { ...completionRange, items: [{ ...item, local_date: '2026-11-29' }] },
+    { ...completionRange, items: [completionRange.items[2], item] },
+    { ...completionRange, from: '2026-12-01' },
+    { ...completionRange, items: null },
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })))
+    const error = await getCompletionsInRange('2026-11-30', '2027-01-11').then(() => null, (reason: ChallengeApiError) => reason)
+    expect(error).toBeInstanceOf(ChallengeApiError)
+  }
+})
+
+test('getCompletionsInRange exposes an unauthenticated session as an error, never an empty list', async () => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ message: 'Unauthenticated.' }), { status: 401 })))
+
+  const error = await getCompletionsInRange('2026-11-30', '2027-01-11').then(() => null, (reason: ChallengeApiError) => reason)
+
+  expect(error?.status).toBe(401)
+  expect(error?.message).toBe('Unauthenticated.')
 })

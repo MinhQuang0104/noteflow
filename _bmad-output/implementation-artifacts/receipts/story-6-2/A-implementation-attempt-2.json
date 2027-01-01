@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "6.2",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "baseline_commit": "122f17836c7e882fb2349b34800d9577df1063ab",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+  "commands": [
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4517ae5e29d0-backend-test-1 php artisan test --filter=Backup",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL); BackupValidatorTest, BackupExport*, BackupPreflightTest, BackupPreflightApiTest, BackupPreflightContractTest: 172 passed (684 assertions)"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4517ae5e29d0-backend-test-1 vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL); 215 files pass"
+    },
+    {
+      "command": "MSYS_NO_PATHCONV=1 docker exec -w /workspace/backend noteflow-test-4517ae5e29d0-backend-test-1 composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story 6.2 worktree, Windows 11 + Docker backend-test container noteflow-test-4517ae5e29d0 (PHP 8.4, PostgreSQL); no errors"
+    }
+  ]
+}

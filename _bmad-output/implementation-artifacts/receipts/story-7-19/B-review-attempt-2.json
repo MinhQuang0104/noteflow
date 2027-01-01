@@ -1,0 +1,262 @@
+{
+  "schema_version": 2,
+  "story_id": "7.19",
+  "slice_id": "B",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "d3eea64f8312041258526257cf63bcbc80447e60",
+  "baseline_commit": "ed30cb20c22d559c7829e96b01025f969dd21ec0",
+  "subject_digest": "sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f",
+  "created_from_head": "d3eea64f8312041258526257cf63bcbc80447e60",
+  "changed_paths_sha256": "sha256:73fb4c0a6931e89eb39c0a8d73d67d38a870d8761593f8ad4160aea3608c3995",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-19 at 3e1e2fd8 (after slice checkpoint d3eea64f), Windows 11, full e2e suite on laptop and phone: 235 passed, 35 skipped (15.7m); includes challenges.spec.ts 'Story 7.19 - a lost create on the real server' (AC-1, AC-2) on both. An earlier full run on the same HEAD failed 5 laptop tests (230 passed) in account-time, backup-export and backup-preflight specs with net::ERR_CONNECTION_REFUSED on page.goto; those three spec files then passed alone and this full run was green"
+    },
+    {
+      "command": "git grep -n -E \"Story 7\\.19|^\\s*(it|test|describe)(\\.each)?\\(.*(lost|unknown|repeat|retry|429|epoch|created with|target)\" -- frontend/src/views/__tests__/challenges.spec.ts frontend/src/views/__tests__/today.spec.ts frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts tests/e2e/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at 3e1e2fd8; inspection of test titles: T-6 cases for challenge create, edit, target set, target cancel and archive; Story 7.19 AC-3 create cases; lost Done and undo repeated by main button, Retry and the other screen in today.spec.ts and ChallengeWeekHistory.spec.ts"
+    },
+    {
+      "command": "git grep -L -E \"generateCommandId|commandId|command_id|unknownCreate|unknownEdit|lastCommand|unknownTry|settlesEarlierTry\" -- \"frontend/src/*.vue\"",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at 3e1e2fd8; recorded search: lists the .vue files WITHOUT any match, and it lists all 30 files that git ls-files \"frontend/src/*.vue\" lists, so no view or component holds its own command or unknown request"
+    },
+    {
+      "command": "git ls-files \"frontend/src/*.vue\"",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at 3e1e2fd8; the 30 .vue files, to compare with the search above"
+    },
+    {
+      "command": "git diff --stat b408c76b6577a6b8f35b7bb6294b7440c9332b33 HEAD -- frontend tests",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at 3e1e2fd8; the slice's product and test changes over both attempts"
+    },
+    {
+      "command": "git diff --stat ed30cb20c22d559c7829e96b01025f969dd21ec0 HEAD -- frontend tests",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree at 3e1e2fd8; the attempt 2 correction: unknownCommands.ts, ChallengesView.vue, challenges.spec.ts"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base ed30cb20c22d559c7829e96b01025f969dd21ec0 --head d3eea64f8312041258526257cf63bcbc80447e60 --path frontend/src/stores/unknownCommands.ts --path frontend/src/views/ChallengesView.vue --path frontend/src/views/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-19, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. All three paths changed in ed30cb20..d3eea64f (frontend/src/stores/unknownCommands.ts, frontend/src/views/ChallengesView.vue, frontend/src/views/__tests__/challenges.spec.ts) are listed in the scope of slice B, and they implement T-4 and T-6 for AC-4 and the correction of R3-F-1. The later commit 3e1e2fd8 changes only the implementation receipt and the plan file, no product or test code."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/stores/unknownCommands.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 10,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "ad4f1efa62f7e7069146d3b170da1a07df44a3fc17a306a32d46b7d5b3e49c98"
+    }
+  ],
+  "scope_digest": "sha256:234998f1c3bc5666761a4d333d8b595967df64d8476f3af2295dbae585ab59c9",
+  "risk_context_digest": "sha256:9697d79e7f74b74c96c08ea7684da28e444e27e590d0b29c6a11e8a8af5a1fe1",
+  "reviewed_commit": "d3eea64f8312041258526257cf63bcbc80447e60",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "b086e18b-495e-4289-8b4c-ced54fcaf283",
+    "prompt_digest": "sha256:d8246cc2c08f20bd937aa19a93e66b013e368f7c6d8a72c593da398df61dcfcc"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "A lost create is matched to an existing challenge by content alone. If challenge D was renamed to content B with an acknowledged edit, and a separate create of B was also lost, a second edit or an archive of D settles the lost create of B, because startEdit and handleArchiveSuccess derive the key from the content D has now. Sending B again is then a new create. The comment on settle in unknownCommands.ts states this limit, but the Story does not say what counts as proof that a lost create is known when two challenges share the same content.",
+      "paths": [
+        "frontend/src/stores/unknownCommands.ts",
+        "frontend/src/views/ChallengesView.vue"
+      ],
+      "resolution": {
+        "decision": "Keep the content match as the rule: an acknowledged edit or archive of a challenge whose content before that write equals a lost create counts as proof that the create was applied. Record the coincidence of two challenges with identical name, description and target as a known limit in the Story notes.",
+        "rationale": "AC-4 identifies a lost create only by its content and does not define when its outcome counts as known through a later write to a challenge with that content. The client has no other link between a lost create and a challenge in the list. The rule leaves the text of AC-4 unchanged and keeps its normal cases, which the AC-4 tests in challenges.spec.ts assert."
+      }
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts, ChallengeTargetEditor.spec.ts and ChallengeArchiveDialog.spec.ts run the table of T-6 for the create, edit, target set, target cancel and archive",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts proves one challenge after a lost create with an edited name and target, no target change by itself, and the text that names the target it was created with",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts and ChallengeWeekHistory.spec.ts prove that a lost Done and a lost undo are repeated with the same command ID by the main button, by Retry and from the other screen, also after a 429",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "a recorded search proves that no view or component keeps an unknown request outside the store",
+      "evidence": [
+        {
+          "command": 2
+        },
+        {
+          "command": 3
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including a challenge create whose answer was lost and whose name was edited before the retry",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

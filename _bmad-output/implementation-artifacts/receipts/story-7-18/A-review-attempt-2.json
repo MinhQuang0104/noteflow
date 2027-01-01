@@ -1,0 +1,185 @@
+{
+  "schema_version": 2,
+  "story_id": "7.18",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+  "baseline_commit": "64eade1829798fe081c56d8b3885b66ff481fdae",
+  "subject_digest": "sha256:62a5c50283ffbba5d7d7ffd4dba877587103eed481bc29f644c6787ef404e58c",
+  "created_from_head": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+  "changed_paths_sha256": "sha256:8547f4abd0726736822d86638631544017211875e42f4badb5f428353b80ad7e",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story 7.18 worktree at 2c353616, Windows 11; 907 passed, 5927 assertions, no warning lines in the output"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 7.18 worktree at 2c353616, after the slice checkpoint; 231 passed, 35 skipped; the output lists foundation.spec.ts and routing.spec.ts"
+    },
+    {
+      "command": "git grep -n -w -E \"FoundationView|DeepLinkView|PrivatePlaceholderView|api/http|\\./http|getChallenge|weeklyStreak|dailyStreak\" -- backend/app backend/tests frontend/src tests/e2e",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "only match is the getChallenge operationId in frontend/src/api/schema.generated.ts (generated from the API contract), so the removed files and functions have no use"
+    },
+    {
+      "command": "git diff --exit-code -G \"^#{1,6} \" 769c33806a868965ba609e33c9613e434ad7d641 HEAD -- docs/ux/ux-spec.md docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "empty output: no heading line of either document changed since the first slice baseline, so anchors that resolved before still resolve. Also inspected with the file search tool, not a command: the Story file links at lines 57-60 (AD-3, AD-4, AD-9, ux-spec 13.1) each match an existing heading"
+    },
+    {
+      "command": "git diff 769c33806a868965ba609e33c9613e434ad7d641 HEAD -- backend/tests/Unit/ProgressEngineTest.php backend/tests/Unit/DailyStreakTest.php backend/tests/Unit/WeeklyStreakTest.php frontend/src/views/__tests__/today.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "shows streak tests going through streaks with unchanged expected values, the five-year grouped versus ungrouped comparison, and the two-mount reset test in today.spec.ts"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 64eade1829798fe081c56d8b3885b66ff481fdae --head d1d3d619bee3e423a18883774a0edc2a49a845a7 --path frontend/src/__tests__/asBuiltDocuments.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-18, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/__tests__/asBuiltDocuments.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:b65804555f9b8302d687dc41afc1fee7bf6bc19328466ea83c1672721b5c0610"
+    }
+  ],
+  "scope_digest": "sha256:2f3466f88883ac62c38120ec8e2a93aa67befea375b9998464903adcb0c8cd20",
+  "risk_context_digest": "sha256:a1b0a982c6ce631a7435f0f987827485b1093907ac164ae425d3a9d524ba1720",
+  "reviewed_commit": "d1d3d619bee3e423a18883774a0edc2a49a845a7",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "924fa77c-2580-4f1f-8bc7-886998620c2e",
+    "prompt_digest": "sha256:ebb4c3d79b17d1e275ba4cc648ee15f9ee910656adc4f1e2d849adee38824ae0"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "No automated test asserts that the removed views, api/http.ts and getChallenge are absent from the source. This is not a defect: absence is a static fact proven by the recorded search and confirmed by my own search, the build and type-check report no dangling import, and the behavioural half of AC-3 (existing routes still open) is covered by router and e2e tests.",
+      "paths": [
+        "frontend/src/api/challenges.ts"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "DailyStreakTest and WeeklyStreakTest pass through streaks with their present expected values, and a new case compares the grouped and the old evaluation over five years of generated days before the old one is removed",
+      "evidence": [
+        {
+          "check": "streak-progress-tests"
+        },
+        {
+          "command": 4
+        }
+      ]
+    },
+    {
+      "obligation": "today.spec.ts proves two mounts and unmounts leave one registered reset",
+      "evidence": [
+        {
+          "check": "unit"
+        },
+        {
+          "command": 4
+        }
+      ]
+    },
+    {
+      "obligation": "a recorded search proves the removed files and functions have no use, and npm run build in frontend passes",
+      "evidence": [
+        {
+          "command": 2
+        },
+        {
+          "check": "build"
+        }
+      ]
+    },
+    {
+      "obligation": "a recorded check proves every link from the Story files to the two documents still resolves",
+      "evidence": [
+        {
+          "command": 3
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including foundation.spec.ts and routing.spec.ts",
+      "evidence": [
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "schema_version": 2,
+  "story_id": "7.11",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972",
+  "baseline_commit": "6a40eaee2a94b0d2377b1bfcf2d7096d8a480ae6",
+  "subject_digest": "sha256:37235f06c4f4d63800ef021f956da625cba0f8d5ad76cb286bd9562e1c726ae6",
+  "created_from_head": "5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972",
+  "changed_paths_sha256": "sha256:9c89af20b0e0207b92cd77aae8b6767f1f069bfab90f5e4027b99ebdae32e0a7",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-11 worktree at HEAD 8561f7301827b046d87f6d458dbe386235ac2081 after checkpoint 5a7379fb, Windows 11, isolated compose test runtime; 205 passed, 25 skipped, including the Story 7.11 backup-restore.spec.ts unsaved-journal test on laptop and phone"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 6a40eaee2a94b0d2377b1bfcf2d7096d8a480ae6 --head 5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972 --path frontend/src/views/NotesView.vue --path frontend/src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-11, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "The Lead's checks (type-check, lint, unit-1, unit-2) are reported PASS, and the e2e command is reported with exit 0 (205 passed, 25 skipped) at HEAD 8561f730. That commit differs from checkpoint 5a7379fb only in the receipt and plan files. I could not run anything, so these results are reported, not reproduced. The bounded change touches only NotesView.vue and notes.spec.ts and resolves R1-F-1. I also re-read the rest of the slice against every acceptance criterion and found no open defect."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "hunk_index": 0,
+      "body_digest": "sha256:c4485728af927262092711d408981ec8d4699e55a861a686ee62ab9e6448c9ed"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "hunk_index": 1,
+      "body_digest": "sha256:f8748052c3572071ddae3d1ad11f72fd93da0aa06431f1bb458402177d66ab9d"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "hunk_index": 2,
+      "body_digest": "sha256:6f74e181924fd6a3bf61b13395d8b5bd0a2d1217e5d57480f0f77ba27207e773"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "hunk_index": 3,
+      "body_digest": "sha256:0636d2f30795b8281600f249c8e3d7758a5cf3a023acc9cddf319dc042d232fc"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:95f881db3259b4aee76ca9d4f3e4b347c8f17b7bd956e0bfc3988a87f3d9622b"
+    }
+  ],
+  "scope_digest": "sha256:d111971ca41eb81c0dd751c034e1290c59fe390f4833e29a2ac8cb63b9d7bdb3",
+  "risk_context_digest": "sha256:83a08356adc3ab73147744342d0f86a264320a9f9dcf0b095133eb2f770ce196",
+  "reviewed_commit": "5a7379fbb330ca0c0e3c5bdb65b0f61bb0643972",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "9ac68748-4302-41ad-aff0-c91c99ea506e",
+    "prompt_digest": "sha256:25ebe7080faf00bbfe8ec43e558fa33d872b1a579197040093ccda202f5bb601"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "journalDrafts.spec.ts proves a dirty draft of an older data epoch is quarantined after a new login, the restored text is shown, nothing is sent, and that two restores keep two quarantined drafts of the same day",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts proves a quarantined journal of a missing challenge can be read, copied and discarded, and that hasUnsavedDrafts is false afterwards",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "EventFormDialog.spec.ts, EventDeleteDialog.spec.ts and notes.spec.ts prove no request is sent when the data epoch changed while the form was open",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves a 404 of an active detail query completes the epoch reset and a 500 keeps the write lock, and challenges.spec.ts proves the archived challenge shown before a restore is left",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the restore from /notes without a note in the location keeps the note that was open and shows no notice",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "journalDrafts.spec.ts proves typing and restoring the saved text leaves no unsaved draft, a 423 on a resolution allows the other choice with a new command, an unknown outcome does not, and a lower journal_version does not replace a newer draft base",
+      "evidence": [
+        {
+          "check": "unit-1"
+        },
+        {
+          "check": "unit-2"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with an unsaved journal of a challenge that the backup does not hold",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

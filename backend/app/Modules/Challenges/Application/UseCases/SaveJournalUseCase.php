@@ -4,6 +4,7 @@ namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\SaveJournalCommand;
 use App\Modules\Challenges\Domain\ChallengeDayWindow;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalDayException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidJournalTextException;
@@ -72,8 +73,13 @@ final readonly class SaveJournalUseCase
             }
 
             $accountToday = $this->timeContextFactory->capture((string) $accountState->timezone)->accountDate;
-            $window = new ChallengeDayWindow((string) $challenge->start_date, $accountToday);
+            $archivedOn = $challenge->archived_on !== null ? (string) $challenge->archived_on : null;
+            $window = new ChallengeDayWindow((string) $challenge->start_date, $accountToday, $archivedOn);
             if (! $window->contains($command->localDate)) {
+                if ($archivedOn !== null && ChallengeDayWindow::isCalendarDate($command->localDate)
+                    && $window->reasonFor($command->localDate) === ChallengeDayWindow::AFTER_ARCHIVE) {
+                    throw ChallengeArchivedException::afterArchive($archivedOn);
+                }
                 throw new InvalidJournalDayException;
             }
             if (trim($command->journal) === '') {

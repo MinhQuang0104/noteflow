@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "4.5",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "ea411850a175a89bb4a5a698fbb41e46da416a68",
+  "checkpoint_commit": "4d2c09d50edd63d09769cd1d5acf9f60fe62d622",
+  "implementation_receipt_digest": "sha256:d909bbd856e50d480c5cf76533cbb2072bb989d34a985a94377cc4808b4cb4b9",
+  "rework_paths": [
+    "backend/tests/Feature/NoteMoveDeleteTest.php",
+    "frontend/src/api/__tests__/notes.spec.ts",
+    "frontend/src/api/notes.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/noteDrafts.ts"
+  ],
+  "reviewer": {
+    "type": "human",
+    "vendor": null,
+    "independent": false
+  },
+  "findings": [
+    {
+      "id": "R1-F-1",
+      "class": "VALID",
+      "summary": "A move acknowledged while a note is in conflict makes the conflict impossible to resolve. moveNote allows a move on a draft in conflict. applyMoveAcknowledgement raises acknowledgedVersion to the move's higher row_version but leaves the old conflictSnapshot in place. resolveConflict requires snapshot.row_version >= acknowledgedVersion, so every 'local' and 'saved' choice returns 'cancelled'. Nothing refreshes the snapshot: canSave refuses a draft in conflict and hydrate returns any draft that needs attention unchanged, so only logout or a delete gets out of it. A move never changes content_version, and the Story binds a resolution to the snapshot's content_version. Fix: when a move is acknowledged during a conflict, carry the moved membership fields (notebook_id, membership_version, row_version) into the conflict snapshot, or compare only content_version and take membership from acknowledgedNote when the 'saved' choice is applied. Add a test that moves the note during a conflict and then resolves it with each choice.",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts"
+      ]
+    },
+    {
+      "id": "R1-F-2",
+      "class": "NEEDS_HUMAN_DECISION",
+      "summary": "reconcileMissingNotes treats a note missing from its notebook's list as deleted, but a note moved to another notebook on another device is also missing. Its unsaved draft is marked remote_deleted for good: it becomes read-only, shows 'deleted elsewhere' and never saves again, even after the note appears in its new notebook, because hydrate leaves a draft that needs attention untouched. There is no endpoint to fetch a single note to tell a move from a delete. This follows the owner's confirmed rule literally, but the Story also says move conflicts keep the Story 4.4 notice. The owner must decide whether to accept this, or to let a dirty draft that is missing from the list keep saving (a content save does not depend on the notebook) and mark it remote-deleted only when a save gets a 404.",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "owner_decision": {
+        "decision": "Keep the current rule for Story 4.5: a list refetch that drops a note with an unsaved draft is a remote delete, as T-3 and the readiness line state. No code change for F-2.",
+        "rationale": "Changing the rule would change normative Story content. Telling a move on another device from a delete is planned as a separate later Story."
+      }
+    },
+    {
+      "id": "R1-F-3",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "In the app, NotesView.vue:234 calls drafts.hydrateList(data.notes) without the {notebookId, fence} listing argument, so a list refetch never marks or drops a remote-deleted draft and that part of T-3 never runs. NotesView.vue is in slice B's scope, but slice B's obligations do not require capturing listFence() before the fetch and passing it.",
+      "paths": [
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "resolution": {
+        "decision": "No change in slice A. Slice B, which owns NotesView.vue, connects the list refetch as T-3 requires: capture drafts.listFence() in the query function before getNotebookNotes starts and pass {notebookId, fence} to hydrateList with that response.",
+        "rationale": "T-3 and AC-2 already require a list refetch to mark a remote delete; slice A delivers the store API and slice B owns the view. No Plan obligation or acceptance criterion changes."
+      }
+    }
+  ],
+  "findings_digest": "sha256:d4046e92ca0019e130898ba765fc101c14900d14dfbd94d519339f047d9c5295"
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "4.4",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "a0d1b0707618d50c25186c3df3e6b4ed9e42e271",
+  "checkpoint_commit": "051f7a3b80b145cd624d186a71e88eac1e3fb9a3",
+  "implementation_receipt_digest": "sha256:4c1b1013f44dff913f53204f57cb53b9f8f1034ad000e5bf8f471f24685aa4b1",
+  "rework_paths": [
+    "frontend/src/components/NoteDeleteDialog.vue",
+    "frontend/src/components/NoteEditor.vue",
+    "frontend/src/components/NoteMoveDialog.vue",
+    "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/helpers/db-helper.php",
+    "tests/e2e/note-move-delete.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "F-4.4-B-1",
+      "class": "VALID",
+      "summary": "Full e2e obligation fails: 6 tests in tests/e2e/quick-note.spec.ts (laptop and phone) because its route mocks build Note objects with row_version only; slice A's exact-key isNote guard requires content_version and membership_version, so the notes view rejects the mocked notes. Add content_version: 1 and membership_version: 1 to every Note mock in quick-note.spec.ts (no other change) and rerun the full e2e suite.",
+      "paths": [
+        "tests/e2e/quick-note.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:06bdb2e720d04f24e8c10078f3b02bb051f8439e54d34bad2cb0b20ac956b999"
+}

@@ -117,3 +117,21 @@ test('branching: CLI check-pr reports JSON and exit codes', () => {
   ;({ code, result } = run('check-pr', 'only-one'))
   assert.equal(code, 4); assert.deepEqual(result.reasons, ['BRANCHING_USAGE'])
 })
+
+test('branching: the night chain branch and promote prefix are configured, optional as a pair, and classified', () => {
+  const committed = loadBranching()
+  assert.equal(committed.chainBranch, 'chain')
+  assert.equal(committed.promotePrefix, 'promote/')
+  const config = { ...base(), chainBranch: 'chain', promotePrefix: 'promote/' }
+  assert.equal(validateBranching(config), config)
+  assert.equal(branchKind(config, 'chain').kind, 'chain')
+  assert.equal(branchKind(config, 'promote/4-3').kind, 'promote')
+  assert.equal(branchKind(config, 'promote/').kind, 'invalid')
+  assert.equal(branchKind(base(), 'chain').kind, 'unknown', 'without the config `chain` is just an unknown name')
+  assert.equal(allowedTarget(config, 'promote/4-3', 'develop').status, 'ALLOWED')
+  assert.equal(allowedTarget(config, 'chain', 'develop').status, 'REFUSED', 'chain reaches develop only through promote/*')
+  for (const bad of [{ chainBranch: 'chain' }, { promotePrefix: 'promote/' }, { ...config, chainBranch: 'develop' },
+    { ...config, promotePrefix: 'feature/promote/' }, { ...config, promotePrefix: 'docs/' }, { ...config, promotePrefix: 'promote' }]) {
+    assert.throws(() => validateBranching({ ...base(), ...bad }), /BRANCHING_INVALID/)
+  }
+})

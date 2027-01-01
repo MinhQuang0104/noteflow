@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "story_id": "6.1",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "4b8490f037cc49637dcd7f81a0d045ce345b9daa",
+  "baseline_commit": "6448a02110ff9e8da9d9e7d4e97f90d296e7dcd0",
+  "subject_digest": "sha256:f02fe1502d3cc1f0d920f2bb38b99902c3ab5c62a926971e601144419c7fc0ab",
+  "created_from_head": "4b8490f037cc49637dcd7f81a0d045ce345b9daa",
+  "changed_paths_sha256": "sha256:046868996cd125268dec6c9d360baebcdc32ef500563396c951df2266653d1ba",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker attempt 1; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker attempt 1; clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/BackupExportPanel.spec.ts src/views/__tests__/account-time.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker attempt 1; 2 files, 10 passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 6.1 worktree story-6-1, Windows 11, Node frontend (vitest, vue-tsc, oxlint+eslint), Lead reruns after Claude worker attempt 1; full e2e suite 163 passed (laptop + phone), including backup-export.spec.ts"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_df1997dce3fd",
+      "task_id": "task_0228e4346e18",
+      "dispatch_ids": [
+        "ctx_9e6262eb0e89"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "190a1017e53058be9052b83cd0087abc2a2772b4bb9975b62caef8e36f640f46",
+    "worker_report_sha256": "836cf6d6b1ca1c00dc74f192fbc6cd65a973b67e6bd89cca2024000d24b725b5",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "6448a02110ff9e8da9d9e7d4e97f90d296e7dcd0",
+      "allowed": [
+        "frontend/src/components/BackupExportPanel.vue",
+        "frontend/src/components/__tests__/BackupExportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/backup-export.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [],
+      "changed": [
+        "frontend/src/components/BackupExportPanel.vue",
+        "frontend/src/components/__tests__/BackupExportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/backup-export.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ]
+    }
+  }
+}

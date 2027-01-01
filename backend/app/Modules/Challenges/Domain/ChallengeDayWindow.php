@@ -23,9 +23,10 @@ final readonly class ChallengeDayWindow
         public ?string $archivedOn = null,
     ) {}
 
+    /** A real date from year 0001 on; PostgreSQL has no year 0000. */
     public static function isCalendarDate(string $date): bool
     {
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) !== 1) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) !== 1 || str_starts_with($date, '0000')) {
             return false;
         }
         $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);

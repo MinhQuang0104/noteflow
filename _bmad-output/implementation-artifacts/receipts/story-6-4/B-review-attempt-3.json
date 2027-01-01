@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "story_id": "6.4",
+  "slice_id": "B",
+  "kind": "review",
+  "attempt_id": 3,
+  "checkpoint_commit": "072b6f1c63c4d38591996791c69829a479b2f4d4",
+  "baseline_commit": "41de271fcad8e1f13ec79dbd63c7408c50b4f92e",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "072b6f1c63c4d38591996791c69829a479b2f4d4",
+  "changed_paths_sha256": "sha256:b35168c88e0c295af4449ceca2c5df910a5e3493619a206c81c03648a757c840",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "powershell",
+      "environment": "story-6-4 worktree, 178 passed"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 41de271fcad8e1f13ec79dbd63c7408c50b4f92e --head 072b6f1c63c4d38591996791c69829a479b2f4d4 --path tests/e2e/backup-restore.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Attempt 3 changes only tests/e2e/backup-restore.spec.ts: the two-device test skips on the one-pane phone project (isMobile), as finding L-B-2 and the note-autosave.spec.ts precedent allow; laptop runs unchanged, no product change. type-check, lint and the full unit suite pass; the full e2e suite passes (178 passed), including backup-restore on laptop. NO_APPLICABLE_RECIPE is expected for a frontend/e2e-only slice with no mapped recipe."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "tests/e2e/backup-restore.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:5e99ebb3b8491d4076a1c6bfc3dd2f69ec3c5b5a5b33c44829fbeadc6f4dd4a7"
+    }
+  ],
+  "scope_digest": "sha256:d24928a8f58c73662b4e541b146e38553ab045a5579c2539c8b7608e4b57cab4",
+  "risk_context_digest": "sha256:83a08356adc3ab73147744342d0f86a264320a9f9dcf0b095133eb2f770ce196",
+  "reviewed_commit": "072b6f1c63c4d38591996791c69829a479b2f4d4",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportDialog.spec.ts and BackupImportPanel.spec.ts prove the confirm action \"Thay thế toàn bộ dữ liệu\" appears only for a valid preflight, \"Hủy\" stays the default focus, confirming with a dirty, failed or conflicting draft first asks to save, resolve or discard and sends nothing until that is done, confirming sends one import, \"Đang khôi phục dữ liệu…\" has no cancel, a success shows the result, a failure says the previous data is kept with \"Thử lại\", and an unknown outcome shows \"Chưa xác định được kết quả nhập\" with \"Kiểm tra kết quả\" and no new import",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "RestoreStatusBanner.spec.ts and AppShell.spec.ts prove the app-wide banner on every route while importing or unknown, its live-region announcement, that write actions are disabled under it, and that it disappears only when the account context is open and the outcome is settled",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "QuarantinedDraftNotice.spec.ts, notes.spec.ts and journal.spec.ts prove a quarantined note or journal draft is shown read-only with \"Sao chép nội dung\" copying its text and \"Bỏ bản nháp\" removing it, the restored saved content stays in the editor, and nothing is sent",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts also proves that after a restore an open note or notebook the restored data no longer has returns to the notebook list with a notice, and the selection is kept when it still exists",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts (two contexts: B types an unsaved note, A exports, changes data and restores the backup, B sees the lock banner and cannot save, both then show the backup's data, B's old draft is quarantined, copied and discarded; A's import response is aborted after the server handled it and A shows the unknown state, then \"Kiểm tra kết quả\" shows succeeded; with the db helper's restore-failure trigger armed, a restore fails, the data is kept and \"Thử lại\" succeeds after the trigger is removed) and the existing backup-export and backup-preflight specs",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

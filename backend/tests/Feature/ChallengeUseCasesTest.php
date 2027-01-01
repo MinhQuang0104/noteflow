@@ -7,6 +7,7 @@ use App\Modules\Challenges\Application\UseCases\CreateChallengeUseCase;
 use App\Modules\Challenges\Application\UseCases\GetChallengeDetailQuery;
 use App\Modules\Challenges\Application\UseCases\GetChallengeListQuery;
 use App\Modules\Challenges\Application\UseCases\UpdateChallengeMetadataUseCase;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidChallengeNameException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidTargetDaysException;
@@ -398,4 +399,126 @@ test('owner isolation: owner cannot query or update another owners challenge', f
     // Ensure challenge was not modified
     $persisted = DB::table('challenges')->where('id', $challengeId)->first();
     expect($persisted->name)->toBe('Challenge of Owner 1');
+});
+
+function useCaseChallengeRow(User $owner, string $name, ?string $archivedOn = null, string $createdAt = '2026-09-16 01:00:00', ?string $id = null): string
+{
+    $id ??= (string) Str::uuid();
+    DB::table('challenges')->insert([
+        'id' => $id, 'owner_id' => $owner->id, 'name' => $name, 'description' => null,
+        'start_date' => '2026-09-16', 'archived_on' => $archivedOn, 'row_version' => $archivedOn === null ? 1 : 2,
+        'created_at' => $createdAt, 'updated_at' => $createdAt,
+    ]);
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $id, 'target_days' => 3, 'effective_from' => '2026-09-16',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    return $id;
+}
+
+function useCaseArchiveClock(): void
+{
+    app()->instance(Clock::class, new class implements Clock
+    {
+        public function now(): DateTimeImmutable
+        {
+            // Wednesday 2026-09-23 in the account's UTC+7 timezone.
+            return new DateTimeImmutable('2026-09-23T03:00:00+00:00');
+        }
+    });
+}
+
+test('a metadata edit of an archived challenge is rejected without mutation', function () {
+    useCaseArchiveClock();
+    $owner = createTestOwner();
+    $id = useCaseChallengeRow($owner, 'Archived name', '2026-09-20');
+
+    try {
+        app(UpdateChallengeMetadataUseCase::class)->execute(new UpdateChallengeMetadataCommand(
+            ownerId: $owner->id,
+            challengeId: $id,
+            commandId: (string) Str::uuid(),
+            dataEpoch: 1,
+            baseVersion: 2,
+            name: 'Renamed after archive',
+            description: 'New text',
+        ));
+        $this->fail('Expected ChallengeArchivedException was not thrown');
+    } catch (ChallengeArchivedException $e) {
+        expect($e->problemCode)->toBe('challenge_archived')
+            ->and($e->archivedOn)->toBe('2026-09-20');
+    }
+
+    $row = DB::table('challenges')->where('id', $id)->sole();
+    expect($row->name)->toBe('Archived name')
+        ->and($row->description)->toBeNull()
+        ->and((int) $row->row_version)->toBe(2)
+        ->and((int) DB::table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(0)
+        ->and(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('a metadata version conflict snapshot carries archived_on', function () {
+    useCaseArchiveClock();
+    $owner = createTestOwner();
+    $id = useCaseChallengeRow($owner, 'Active name');
+
+    try {
+        app(UpdateChallengeMetadataUseCase::class)->execute(new UpdateChallengeMetadataCommand(
+            ownerId: $owner->id, challengeId: $id, commandId: (string) Str::uuid(), dataEpoch: 1,
+            baseVersion: 5, name: 'Stale', description: null,
+        ));
+        $this->fail('Expected VersionConflictException was not thrown');
+    } catch (VersionConflictException $e) {
+        expect($e->currentSnapshot)->toHaveKey('archived_on')
+            ->and($e->currentSnapshot['archived_on'])->toBeNull();
+    }
+});
+
+test('the default list returns only active challenges with archived_on null, and Today never sees an archived one', function () {
+    useCaseArchiveClock();
+    $owner = createTestOwner();
+    $active = useCaseChallengeRow($owner, 'Active');
+    $archived = useCaseChallengeRow($owner, 'Archived', '2026-09-22');
+    DB::table('challenge_daily_records')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $archived, 'local_date' => '2026-09-22', 'is_done' => true,
+        'completion_version' => 1, 'journal_version' => 0, 'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $list = app(GetChallengeListQuery::class)->execute($owner->id);
+
+    expect(array_column($list, 'id'))->toBe([$active])
+        ->and($list[0]['archived_on'])->toBeNull()
+        ->and($list[0]['week_progress']['done_days'])->toBe(0)
+        ->and(app(GetChallengeListQuery::class)->execute($owner->id, 'active'))->toBe($list);
+});
+
+test('status archived lists only archived challenges ordered by archived_on descending then id', function () {
+    useCaseArchiveClock();
+    $owner = createTestOwner();
+    useCaseChallengeRow($owner, 'Active');
+    $older = useCaseChallengeRow($owner, 'Older', '2026-09-18', '2026-09-16 05:00:00');
+    $tieHigh = useCaseChallengeRow($owner, 'Tie b', '2026-09-21', '2026-09-16 02:00:00', 'ffffffff-0000-4000-8000-000000000001');
+    $tieLow = useCaseChallengeRow($owner, 'Tie a', '2026-09-21', '2026-09-16 03:00:00', '00000000-0000-4000-8000-000000000001');
+    $other = User::factory()->create(['is_owner' => false]);
+    DB::table('account_states')->insert(['owner_id' => $other->id, 'timezone' => 'Asia/Ho_Chi_Minh']);
+    useCaseChallengeRow($other, 'Foreign archived', '2026-09-22');
+
+    $list = app(GetChallengeListQuery::class)->execute($owner->id, 'archived');
+
+    expect(array_column($list, 'id'))->toBe([$tieLow, $tieHigh, $older])
+        ->and(array_column($list, 'archived_on'))->toBe(['2026-09-21', '2026-09-21', '2026-09-18'])
+        ->and($list[0])->toHaveKeys(['week_progress', 'today', 'target_days', 'row_version']);
+});
+
+test('the detail of an archived challenge stays readable and carries archived_on', function () {
+    useCaseArchiveClock();
+    $owner = createTestOwner();
+    $archived = useCaseChallengeRow($owner, 'Archived', '2026-09-20');
+    $active = useCaseChallengeRow($owner, 'Active');
+
+    $detail = app(GetChallengeDetailQuery::class)->execute($owner->id, $archived);
+
+    expect($detail)->toMatchArray(['id' => $archived, 'name' => 'Archived', 'archived_on' => '2026-09-20', 'row_version' => 2])
+        ->and(app(GetChallengeDetailQuery::class)->execute($owner->id, $active)['archived_on'])->toBeNull();
 });

@@ -5,16 +5,20 @@ import { assertLeadGeneration } from './story-registry.mjs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
+import { canonicalRiskFlag, frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { attemptReceiptPath, readReceipt, receiptDigest, validateObligationEvidence, validateReviewPayload } from './check-artifact-contract.mjs'
 import { inspect as inspectSliceVerification } from './check-slice-verification.mjs'
 import { verifyChangedPaths } from './check-verification.mjs'
 import { validateEvidenceSet } from './prepare-change-evidence.mjs'
 import { executeCheck, validateCheckEvidence } from './v4-check-executor.mjs'
 import { recordActionFinished, recordActionStarted, recordCheckFinished } from './v4-observations.mjs'
-import { REVIEW_RECEIPT_SCHEMA_VERSION } from './v4-finalization-contract.mjs'
+import { REVIEW_RECEIPT_SCHEMA_VERSION } from './finalization-contract.mjs'
 import { autopilotDecisionAllowed, decideReviewOutcome } from './v4-review-policy.mjs'
+import { storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
 import { inspectScope, isAllowed } from './check-worker-scope.mjs'
+import { loadProjectChecks } from './project-checks.mjs'
+import { classifyPath, SOFT, softClassifier } from './scope-policy.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 import {
   canonicalPaths,
   executeMetadataTransaction,
@@ -52,16 +56,12 @@ const DEFAULT_RECIPE_PATHS = [
   '.agents/skills/v4-story-runner/actions/implement-slice.md',
   '.agents/skills/v4-story-runner/references/implementation-techniques.md'
 ]
-const DEFAULT_VERIFICATION_RECIPE_PATHS = [
+// The project's own feature recipes and maps follow the kernel's entries; read only when a request names no recipe paths.
+const defaultVerificationRecipePaths = () => [
   '.agents/skills/v4-story-runner/actions/verify-slice.md',
   '.agents/skills/v4-story-runner/references/implementation-techniques.md',
   '.agents/verification/registry.json',
-  '.agents/verification/challenge-list.json',
-  '.agents/verification/journal-frontend.json',
-  '.agents/verification/today-view.json',
-  '.agents/features/challenge-list.json',
-  '.agents/features/journal-frontend.json',
-  '.agents/features/today-view.json'
+  ...loadProjectChecks().recipePaths
 ]
 const FORBIDDEN_REQUEST_KEYS = new Set([
   'approve_exact_scope', 'approval', 'start_fingerprint', 'startFingerprint',
@@ -234,7 +234,7 @@ function normalizePaths(root, values, label) {
   return result
 }
 
-class AgyScopeGateError extends Error {
+class WorkerScopeGateError extends Error {
   constructor(reason, gate) {
     super(reason)
     this.scope_gate = gate
@@ -251,7 +251,7 @@ function cloneJson(value) {
 
 function validateWorkerEvidence(request, executor) {
   const hasWorker = Object.hasOwn(request, 'worker')
-  if (executor !== 'agy') {
+  if (!isWorkerExecutor(executor)) {
     if (hasWorker) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
     return null
   }
@@ -261,7 +261,7 @@ function validateWorkerEvidence(request, executor) {
   const orcaKeys = new Set(['run_id', 'task_id', 'dispatch_ids'])
   const valid = worker && typeof worker === 'object' && !Array.isArray(worker) &&
     Object.keys(worker).every(key => allowedKeys.has(key)) &&
-    worker.executor === 'agy' && worker.orca && typeof worker.orca === 'object' && !Array.isArray(worker.orca) &&
+    worker.executor === executor && worker.orca && typeof worker.orca === 'object' && !Array.isArray(worker.orca) &&
     Object.keys(worker.orca).every(key => orcaKeys.has(key)) &&
     workerText(worker.orca.run_id) && workerText(worker.orca.task_id) &&
     Array.isArray(worker.orca.dispatch_ids) && worker.orca.dispatch_ids.length > 0 &&
@@ -280,6 +280,7 @@ function compactScopeGate(gate) {
     status: gate.status,
     base: gate.base,
     allowed: [...gate.allowed].sort(),
+    admitted: [...(gate.admitted ?? [])].sort(),
     changed: gate.changed.map(item => item.path).filter(Boolean).sort()
   }
 }
@@ -288,9 +289,14 @@ function scopeGateDiagnostic(gate) {
   return { ...compactScopeGate(gate), violations: cloneJson(gate.violations), reasons: [...gate.reasons] }
 }
 
-function inspectAgyScope(root, base, allowed) {
-  const gate = inspectScope(root, base, allowed, { forbidCommits: true })
-  if (gate.status !== 'PASS') throw new AgyScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
+// Soft scope: the slice's own risk flags decide whether test files outside its scope are admitted.
+function sliceSoft(slice) {
+  return softClassifier({ sliceScope: slice.scope?.paths ?? [], sliceFlags: slice.risk?.flags })
+}
+
+function inspectWorkerScope(root, base, slice) {
+  const gate = inspectScope(root, base, slice.scope.paths, { forbidCommits: true, soft: sliceSoft(slice) })
+  if (gate.status !== 'PASS') throw new WorkerScopeGateError(`AGY_SCOPE_GATE_${gate.status}`, gate)
   if (gate.changed.some(item => item.sources.includes('deleted'))) throw new Error('AGY_DELETE_UNSUPPORTED')
   return { raw: gate, compact: compactScopeGate(gate) }
 }
@@ -353,7 +359,8 @@ function requestFence(root, request, operation) {
   const storyId = request.story_id ?? request.preview?.story_id
   if (!STORY_ID.test(storyId ?? '')) return undefined
   const file = path.join(root, `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`)
-  if (!existsSync(file) || !autopilotActive(frontmatter(readText(root, path.relative(root, file))))) return undefined
+  // A Story started in chain mode is fenced like one under an owner autopilot record (night chain C4b), expired or not.
+  if (!existsSync(file) || !(autopilotActive(frontmatter(readText(root, path.relative(root, file)))) || storyChainStart(root, storyId))) return undefined
   return freshRoot => assertLeadGeneration(freshRoot, storyId, request.lead_generation)
 }
 
@@ -466,14 +473,15 @@ function buildPreview(root, request) {
   if (slice.status !== 'pending') throw new Error('SLICE_NOT_PENDING')
   const executor = slice.executor ?? 'lead'
   const worker = validateWorkerEvidence(request, executor)
-  if (executor !== 'agy' && head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
+  if (!isWorkerExecutor(executor) && head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
   const storyPath = plan.schema_version === 2 ? plan.story?.path : 'docs/product/epics.md'
   if (!safeRelative(storyPath)) throw new Error('STORY_PATH_INVALID')
   const owned = normalizePaths(root, request.owned_paths, 'IMPLEMENTATION_SCOPE')
   let scopeGate = null
-  if (executor === 'agy') {
-    if (owned.some(relative => !isAllowed(relative, slice.scope.paths))) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
-    scopeGate = inspectAgyScope(root, request.expected_head, slice.scope.paths).compact
+  if (isWorkerExecutor(executor)) {
+    if (owned.some(relative => !isAllowed(relative, slice.scope.paths) &&
+        classifyPath(relative, { sliceScope: slice.scope.paths, sliceFlags: slice.risk?.flags }) !== SOFT)) throw new Error('AGY_OWNED_PATH_OUT_OF_SCOPE')
+    scopeGate = inspectWorkerScope(root, request.expected_head, slice).compact
     if (head !== request.expected_head) throw new Error('EXPECTED_HEAD_MISMATCH')
   }
   const expectedReceiptPath = plan.schema_version === 2 ? implementationReceiptPath(request.story_id, slice) : null
@@ -528,7 +536,7 @@ function buildPreview(root, request) {
     story_digest: story.files[storyPath],
     story_normative_digest: plan.story?.normative_digest ?? null,
     executor,
-    ...(executor === 'agy' ? { worker, scope_gate: scopeGate } : {}),
+    ...(isWorkerExecutor(executor) ? { worker, scope_gate: scopeGate } : {}),
     policy: { paths: policy.paths, files: policy.files, digest: policy.digest },
     recipes: { paths: recipes.paths, files: recipes.files, digest: recipes.digest },
     pointer_digest: hash(pointerBytes),
@@ -583,8 +591,8 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
   if (request.selected_tasks !== undefined && !sameJson(request.selected_tasks, preview.selected_tasks)) throw new Error('SELECTED_TASKS_CHANGED')
   if (request.selected_acceptance_criteria !== undefined && !sameJson(request.selected_acceptance_criteria, preview.selected_acceptance_criteria)) throw new Error('SELECTED_AC_CHANGED')
   if (request.red_green !== undefined && !sameJson(request.red_green, preview.red_green)) throw new Error('RED_GREEN_CHANGED')
-  if (preview.executor === 'agy' && !sameJson(request.worker, preview.worker)) throw new Error('WORKER_EVIDENCE_CHANGED')
-  if (preview.executor !== 'agy' && Object.hasOwn(request, 'worker')) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
+  if (isWorkerExecutor(preview.executor) && !sameJson(request.worker, preview.worker)) throw new Error('WORKER_EVIDENCE_CHANGED')
+  if (!isWorkerExecutor(preview.executor) && Object.hasOwn(request, 'worker')) throw new Error('WORKER_EVIDENCE_FORBIDDEN')
   const metadataPaths = preview.metadata_paths
   return {
     action: 'implement_slice',
@@ -602,7 +610,7 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
     original_plan: preview.original_plan,
     original_slice: preview.original_slice,
     executor: preview.executor,
-    ...(preview.executor === 'agy' ? { worker: preview.worker, scope_gate: preview.scope_gate } : {}),
+    ...(isWorkerExecutor(preview.executor) ? { worker: preview.worker, scope_gate: preview.scope_gate } : {}),
     commands: preview.commands,
     semantic_coverage: preview.semantic_coverage,
     red_green: preview.red_green,
@@ -610,9 +618,9 @@ function descriptorFromPreview(root, request, preview, recovery = false) {
     metadata_message: preview.metadata_message,
     buildMetadata: checkpoint => buildMetadata(root, preview, checkpoint),
     recheck: freshRoot => {
-      if (preview.executor === 'agy') {
+      if (isWorkerExecutor(preview.executor)) {
         let current
-        try { current = inspectScope(freshRoot, preview.expected_head, preview.original_slice.scope.paths, { forbidCommits: true }) }
+        try { current = inspectScope(freshRoot, preview.expected_head, preview.original_slice.scope.paths, { forbidCommits: true, soft: sliceSoft(preview.original_slice) }) }
         catch { throw new Error('STALE_AGY_SCOPE_GATE_CHANGED') }
         if (current.changed.some(item => item.sources.includes('deleted')) ||
             !sameJson(compactScopeGate(current), preview.scope_gate)) throw new Error('STALE_AGY_SCOPE_GATE_CHANGED')
@@ -679,7 +687,7 @@ function buildMetadata(root, preview, checkpoint) {
     created_from_head: checkpoint.checkpoint_commit,
     changed_paths_sha256: checkpoint.changed_paths_sha256,
     commands: preview.commands,
-    ...(preview.executor === 'agy' ? { worker: { ...preview.worker, scope_gate: preview.scope_gate } } : {})
+    ...(isWorkerExecutor(preview.executor) ? { worker: { ...preview.worker, scope_gate: preview.scope_gate } } : {})
   } : null
   const receiptBytes = receipt ? `${JSON.stringify(receipt, null, 2)}\n` : null
   const receiptDigestValue = receipt ? receiptDigest(receipt) : null
@@ -758,7 +766,7 @@ export function reworkDependents(plan, sliceId) {
   return (plan.slices ?? []).filter(item => dependents.has(item?.id))
 }
 
-function reworkAttemptSnapshot(slice) {
+export function reworkAttemptSnapshot(slice) {
   return {
     attempt_id: currentAttemptId(slice),
     status: slice.status,
@@ -772,7 +780,7 @@ function reworkAttemptSnapshot(slice) {
   }
 }
 
-function expectedReworkAttempt(storyId, sliceId, attemptId) {
+export function expectedReworkAttempt(storyId, sliceId, attemptId) {
   return {
     attempt_id: attemptId,
     receipt_refs: Object.fromEntries(['implementation', 'verification', 'review'].map(kind => [kind, {
@@ -1050,7 +1058,7 @@ function buildRequestFromPreview(preview, request, operation) {
     semantic_coverage: request.semantic_coverage ?? preview.semantic_coverage,
     plan_template: request.plan_template ?? preview.plan_template
   }
-  if (preview.executor === 'agy') result.worker = request.worker ?? preview.worker
+  if (isWorkerExecutor(preview.executor)) result.worker = request.worker ?? preview.worker
   return result
 }
 
@@ -1061,15 +1069,6 @@ function buildRequestFromPreview(preview, request, operation) {
 const VERIFICATION_STATUSES = new Set(['PASS', 'FAIL', 'INCOMPLETE', 'ERROR'])
 const RISK_LEVELS = new Set(['LOW', 'MEDIUM', 'HIGH'])
 const RISK_ORDER = { LOW: 0, MEDIUM: 1, HIGH: 2 }
-const RISK_FLAG_ALIASES = new Map([
-  ['PUBLIC_CONTRACT', 'PUBLIC_CONTRACT'], ['PUBLIC', 'PUBLIC_CONTRACT'], ['CONTRACT', 'PUBLIC_CONTRACT'],
-  ['SECURITY_AUTH', 'SECURITY_AUTH'], ['SECURITY', 'SECURITY_AUTH'], ['AUTH', 'SECURITY_AUTH'],
-  ['MIGRATION_DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'], ['MIGRATION', 'MIGRATION_DESTRUCTIVE'], ['DESTRUCTIVE', 'MIGRATION_DESTRUCTIVE'],
-  ['CONCURRENCY_STATE', 'CONCURRENCY_STATE'], ['CONCURRENCY', 'CONCURRENCY_STATE'], ['STATE', 'CONCURRENCY_STATE'],
-  ['IDEMPOTENCY', 'CONCURRENCY_STATE'], ['UNEXPLAINED_SCOPE', 'UNEXPLAINED_SCOPE'], ['SCOPE', 'UNEXPLAINED_SCOPE'],
-  ['AMBIGUOUS_REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'], ['AMBIGUOUS', 'AMBIGUOUS_REQUIREMENTS'], ['REQUIREMENTS', 'AMBIGUOUS_REQUIREMENTS'],
-  ['SHARED_BOUNDARY', 'PUBLIC_CONTRACT']
-])
 const REVIEW_JUDGMENTS = new Set(['APPROVE', 'CHANGES_REQUIRED', 'NEED_MORE_EVIDENCE'])
 const KNOWN_COVERAGE_REASONS = new Set([
   'NO_APPLICABLE_RECIPE', 'NO_MAPPED_CHANGE', 'UNMAPPED_CHANGED_PATH',
@@ -1125,8 +1124,7 @@ function mandatoryJudgmentFlags(plan) {
   if (!Array.isArray(source)) throw new Error('RISK_FLAGS_INVALID')
   return [...new Set(source.map(value => {
     if (typeof value !== 'string' || !value.trim()) throw new Error('RISK_FLAG_INVALID')
-    const key = value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-    const flag = RISK_FLAG_ALIASES.get(key)
+    const flag = canonicalRiskFlag(value)
     if (!flag) throw new Error(`RISK_FLAG_UNMAPPED:${value}`)
     return flag
   }))].sort()
@@ -1163,7 +1161,7 @@ function validateReviewQuestions(value, fallbackReasons = []) {
   return result
 }
 
-function inspectChangeEvidence(evidence, expectedPaths) {
+export function inspectChangeEvidence(evidence, expectedPaths) {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     return { valid: false, reasons: ['CHANGE_EVIDENCE_REQUIRED'], refs: [], scope_digest: null }
   }
@@ -1313,7 +1311,7 @@ function buildVerificationPreview(root, request) {
   const storyPath = plan.story?.path
   if (!safeRelative(storyPath)) throw new Error('STORY_PATH_INVALID')
   const policyPaths = normalizePaths(root, request.policy_paths ?? DEFAULT_POLICY_PATHS, 'POLICY_PATHS')
-  const recipePaths = normalizePaths(root, request.recipe_paths ?? DEFAULT_VERIFICATION_RECIPE_PATHS, 'RECIPE_PATHS')
+  const recipePaths = normalizePaths(root, request.recipe_paths ?? defaultVerificationRecipePaths(), 'RECIPE_PATHS')
   const policy = digestFiles(root, policyPaths)
   const recipes = digestFiles(root, recipePaths)
   const selectedRisk = selectRisk(plan, request)
@@ -1423,7 +1421,8 @@ function verificationDescriptorFromPreview(root, request, preview, recovery = fa
 }
 
 function runEscalation(root, risk, verification, judgmentFlags) {
-  const script = safeFile(root, '.agents/scripts/check-escalation.mjs')
+  // Loosening P4: the running (canonical) kernel's own copy, never the Story branch copy.
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-escalation.mjs')
   const result = spawnSync(process.execPath, [script], {
     cwd: root,
     input: JSON.stringify({ risk, verification, judgmentFlags }),
@@ -1440,7 +1439,7 @@ function runEscalation(root, risk, verification, judgmentFlags) {
 }
 
 function produceChangeEvidence(root, preview) {
-  const script = path.resolve(root, '.agents/scripts/prepare-change-evidence.mjs')
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prepare-change-evidence.mjs')
   if (!existsSync(script)) return null
   const result = spawnSync(process.execPath, [script, '--comparison', 'explicit-pair', '--base', preview.baseline_commit,
     '--head', preview.checkpoint_commit, ...preview.changed_paths.flatMap(relative => ['--path', relative])], {
@@ -1462,6 +1461,8 @@ function runVerificationBundle(root, preview, request) {
   const subject = { kind: 'commit', value: preview.checkpoint_commit }
   const canonical = verifyChangedPaths(root, preview.canonical_selector, preview.changed_paths, {
     subject: { commit: preview.checkpoint_commit }, priorChangedPaths: preview.prior_changed_paths ?? [],
+    soft: sliceSoft(preview.original_slice), sliceScope: preview.original_slice?.scope?.paths ?? [],
+    sliceFlags: preview.original_slice?.risk?.flags ?? [],
   })
   const canonicalObservation = observeCanonicalCheck(root, preview, canonical, request)
   const specs = request.check_specs ?? request.focused_check_specs ?? request.focused_checks ?? preview.check_specs
@@ -1590,12 +1591,12 @@ function reviewCommandRecords(review) {
   return records.map(item => ({ command: item.command, exit_code: item.exit_code, tool: item.tool, environment: item.environment }))
 }
 
-function validatedSliceReview(review, preview) {
-  const payloadErrors = validateReviewPayload(review, preview.original_slice.executor ?? 'lead')
+function validatedSliceReview(review, preview, chain = null) {
+  const payloadErrors = validateReviewPayload(review, preview.original_slice.executor ?? 'lead', { chain: chain?.covered === true })
   if (payloadErrors.length) throw new Error(payloadErrors[0])
   return review?.reviewer && typeof review.reviewer === 'object'
     ? { ...review, reviewer: { ...review.reviewer,
-        independent: review.reviewer.type === 'lead' && preview.original_slice.executor === 'agy' } }
+        independent: review.reviewer.type === 'ai_reviewer' || (review.reviewer.type === 'lead' && isWorkerExecutor(preview.original_slice.executor)) } }
     : review
 }
 
@@ -1863,7 +1864,7 @@ function assertObligationEvidence(ledger, preview, sources) {
 function verificationError(error) {
   if (['REVIEWER_INVALID', 'REVIEW_FINDINGS_INVALID', 'REVIEWER_INDEPENDENCE_MISMATCH',
     'REVIEW_DECISION_CONFLICT', 'REVIEW_DECISION_INVALID', 'REVIEW_DECISION_MISSING', 'PLAN_OBLIGATION_EVIDENCE_INVALID'].includes(error.message)) return invalid(error.message)
-  if (['REVIEW_FINDINGS_OPEN', 'PLAN_OBLIGATION_UNEVIDENCED'].includes(error.message)) return blocked(error.message)
+  if (['REVIEW_FINDINGS_OPEN', 'PLAN_OBLIGATION_UNEVIDENCED', 'AI_REVIEW_NOT_AUTHORIZED'].includes(error.message)) return blocked(error.message)
   if (error.message.includes('STALE') || error.message.includes('MISMATCH') || error.message === 'EXPECTED_HEAD_MISMATCH') return stale(error.message)
   if (error.message.includes('PLAN_NOT_READY') || error.message.includes('MANIFEST_') || error.message.includes('SLICE_') ||
       error.message.includes('DIRTY_') || error.message.includes('SUCCESSOR_') || error.message.includes('AMBIGUOUS_') ||
@@ -1875,8 +1876,16 @@ function verificationError(error) {
   return errorResult(error)
 }
 
-function reviewPolicy(preview, bundle, review = null) {
+// The kernel itself reads the chain authorization from the chain base commit recorded in the Story's claim; a caller's claim of
+// coverage is never accepted. Needed only for an ai_reviewer or a SPEC_AMBIGUITY finding.
+function chainCoverageFor(root, preview, review) {
+  if (review?.reviewer?.type !== 'ai_reviewer' && !(Array.isArray(review?.findings) ? review.findings : []).some(item => item?.class === 'SPEC_AMBIGUITY')) return null
+  return storyChainCoverage(root, preview.story_id, preview.original_plan?.story?.normative_digest)
+}
+
+function reviewPolicy(preview, bundle, review = null, chain = null) {
   return decideReviewOutcome({
+    chain,
     risk: { level: preview?.risk, flags: bundle?.judgmentFlags ?? preview?.mandatory_judgment_flags ?? [] },
     executor: preview?.original_slice?.executor ?? 'lead', reviewer: review?.reviewer ?? null,
     findings: review?.findings ?? [], verification: bundle?.verification,
@@ -1943,11 +1952,13 @@ function recordSliceReviewCore(root, request = {}, reportPolicy = () => {}) {
     const descriptorPreview = verificationDescriptorFromPreview(root, { ...request, action: 'verify_slice' }, preview, recovery)
     if (pending.preview_fingerprint !== descriptorPreview.fingerprint || pending.story_id !== descriptorPreview.story_id || pending.slice_id !== descriptorPreview.slice_id) throw new Error('PENDING_EVIDENCE_STALE')
     if (!exactList(pending.changed_paths, descriptorPreview.changed_paths) || pending.changed_paths_sha256 !== descriptorPreview.changed_paths_sha256) throw new Error('PENDING_SCOPE_MISMATCH')
-    const validatedReview = validatedSliceReview(request.review, descriptorPreview)
+    const chain = chainCoverageFor(root, descriptorPreview, request.review)
+    const validatedReview = validatedSliceReview(request.review, descriptorPreview, chain)
+    if (validatedReview?.reviewer?.type === 'ai_reviewer' && chain?.covered !== true) throw new Error('AI_REVIEW_NOT_AUTHORIZED')
     const policy = reviewPolicy(descriptorPreview, {
       verification: pending.verification, focusedEvidence: pending.focused_evidence,
       judgmentFlags: pending.judgment_flags
-    }, validatedReview)
+    }, validatedReview, chain)
     reportPolicy(policy)
     if (autopilotActive(descriptorPreview.original_plan) && validatedReview?.judgment === 'APPROVE' &&
         !autopilotDecisionAllowed(policy, 'APPROVE_ALLOWED')) throw new Error('AUTOPILOT_POLICY_DENIED')
@@ -2033,7 +2044,7 @@ export function prepareAction(root, request = {}) {
   }
   catch (error) {
     if (request?.action === 'verify_slice') return verificationError(error)
-    if (error instanceof AgyScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
+    if (error instanceof WorkerScopeGateError) return blocked(error.message, { scope_gate: scopeGateDiagnostic(error.scope_gate) })
     if (['AGY_OWNED_PATH_OUT_OF_SCOPE', 'AGY_DELETE_UNSUPPORTED'].includes(error.message)) return blocked(error.message)
     if (['WORKER_EVIDENCE_REQUIRED', 'WORKER_EVIDENCE_FORBIDDEN', 'WORKER_EVIDENCE_INVALID'].includes(error.message)) return invalid(error.message)
     if (error.message.includes('MISMATCH') || error.message.includes('STALE') || error.message === 'EXPECTED_HEAD_MISMATCH') return stale(error.message)
@@ -2106,6 +2117,7 @@ export function checkpointImplementation(root, request = {}) {
   return result
 }
 
+// The kernel that is running: its own git root (the canonical checkout, or the chain worktree), never the Story worktree.
 const EXECUTOR_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const EXECUTOR_PATHS = ['.agents/scripts', '.agents/docs/v4-artifact-contract.md', '.agents/skills/v4-story-runner/references/recovery.md']
 

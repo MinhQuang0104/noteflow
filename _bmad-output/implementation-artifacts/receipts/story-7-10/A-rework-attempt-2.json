@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.10",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "a845281abdd5c591c9f633f47050f179e4ee1c1b",
+  "checkpoint_commit": "7e9e52121815c71af46bf52e5250c940d5a3c2a0",
+  "implementation_receipt_digest": "sha256:502fe560746ad58e0c775c0020dd9e52465dca9d643d5915fea84d65eea6984b",
+  "rework_paths": [
+    "frontend/src/api/__tests__/backup.spec.ts",
+    "frontend/src/api/backup.ts",
+    "frontend/src/components/BackupExportPanel.vue",
+    "frontend/src/components/BackupImportDialog.vue",
+    "frontend/src/components/BackupImportPanel.vue",
+    "frontend/src/components/__tests__/BackupExportPanel.spec.ts",
+    "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+    "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+    "frontend/src/stores/__tests__/backupImport.spec.ts",
+    "frontend/src/stores/backupImport.ts",
+    "tests/e2e/backup-restore.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "2e2444c1-6c32-453c-b4c6-eb74825d6b32",
+    "prompt_digest": "sha256:22a4af9acb44fde640484eef5dc3fb6de25e18644b90d9fbc7cc342567e86d89"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-2 is not met when the Settings screen is reopened by a page reload, or on the second device, while a restore is running. BackupImportPanel.vue:33 and :84 check only restore.blocksWrites, which comes from in-memory status that is idle after a reload. The server has already committed write_state locked_for_import and account.context carries it, but the chooser stays enabled, preflight runs and the review dialog opens for another file. confirm() refuses to send, so no data is lost, but AC-2 requires that no other file can be chosen. Fix: also disable the chooser and ignore its change event when account.context.write_state is not open, show the running state in the panel, and add a panel test with an idle import store and a locked account.",
+      "paths": [
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "When an import is importing or unknown and the user has left and returned, no dialog is mounted. Once it settles, the banner disappears and the panel shows neither success nor failure; choosing the next file then dismisses the result unseen. No acceptance criterion of Story 7.10 states whether a result that settles after a remount must be shown, although PF-10 steps 6-7 expect a result.",
+      "paths": [
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/RestoreStatusBanner.vue"
+      ],
+      "resolution": {
+        "decision": "Treat showing a result that settles after a remount as outside the acceptance criteria of Story 7.10 and record it as a follow-up against PF-10 steps 6-7. If the Lead prefers to handle it now, show restore.message in the panel status while the store is settled and no dialog is open.",
+        "rationale": "AC-1 requires only that a newly chosen file shows its own information and not the old result, and AC-2 covers only the running and unknown states. Either choice leaves both criteria unchanged."
+      }
+    }
+  ],
+  "findings_digest": "sha256:9aa1e890b7a036582ab11f0690921f44508cc82fee88171bdb6128521cee6fae"
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.8",
+  "slice_id": "A",
+  "attempt_id": 3,
+  "previous_attempt_id": 2,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "65c3173dd523bd84e56357d78ae86115e2fcda50",
+  "checkpoint_commit": "0220ef5daea386ff181f2954af61013dfd0992b9",
+  "implementation_receipt_digest": "sha256:3fde06120270b1934129077e69521868719e4a53ecfd682462c3ede563a89332",
+  "rework_paths": [
+    "tests/e2e/calendar-done.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "216eb646-afd5-4df3-bc98-6c1a9b598f98",
+    "prompt_digest": "sha256:291a89509be8f24f15dc09f1654612ad83d59ff91b08222f11f1b701c003a36e"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "In sync.ts:445-448 the convergence of challenges and challenge-journal marks queries stale and refetches active ones without dropping requests that are already running. (a) For an active first load without data, Query.fetch returns the old running promise; its pre-change answer clears isInvalidated and the reconcile reports synced, so a challenge archived on another device stays in the active list and later polls at the same revision do not correct it (AC-1). (b) For a query whose view closed while its refetch was running, the old answer clears the stale mark, so with staleTime 30 s a view reopened in that time shows old data without a request, contrary to T-2; the baseline refetched inactive queries and replaced such a request when it had data. The four lists are protected by restartQueries and tested for this race, the challenge queries are not. Fix: before the refetch, cancel running challenge and journal requests that have no data or no active view, keep throwOnError for the active refetch, and add a sync.spec.ts test for each case.",
+      "paths": [
+        "frontend/src/stores/sync.ts",
+        "frontend/src/stores/__tests__/sync.spec.ts"
+      ],
+      "missed_reason": "The code is unchanged in attempt 2. The recorded attempt 1 rework came from a failing e2e test, not from a review of this path, and the existing inactive-query test only covers queries that are idle when the poll arrives."
+    }
+  ],
+  "findings_digest": "sha256:def1ac4a2fea528a660122ed648f8a6212aaad26353daecf108b483dff51bb1b"
+}

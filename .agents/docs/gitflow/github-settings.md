@@ -87,4 +87,5 @@ Follow this exact order from the GitFlow migration plan (§4 G1):
    - `node .agents/scripts/release.mjs tag-rc v0.1.0 --canonical <path>` → tags `v0.1.0-rc.1` on `main`
    - `node .agents/scripts/release.mjs release v0.1.0 --canonical <path>` → PR `main → prod`
    - Owner reviews and merges on GitHub
-   - `node .agents/scripts/release.mjs publish v0.1.0 --canonical <path>` → tags `v0.1.0` on `prod` and creates GitHub release
+   - `node .agents/scripts/release.mjs publish v0.1.0 --canonical <path>` → tags `v0.1.0` on `prod`, creates GitHub release, opens back-merge PR `prod → main`
+   - Owner merges; `node .agents/scripts/release.mjs backmerge v0.1.0 --canonical <path>` → PR `main → develop`; owner merges

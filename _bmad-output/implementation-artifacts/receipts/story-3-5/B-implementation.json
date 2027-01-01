@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "story_id": "3.5",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "baseline_commit": "889d16e4f27539ca202f728fd526b615b57245b2",
+  "subject_digest": "sha256:746b28bbb586e54014b2845923a22873bb886c95be470c730c687b75fdcb3624",
+  "created_from_head": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-3-5 worktree (feature/story-3-5), Windows 11, Docker Desktop test runtime noteflow-test-871cf2cd0ad0 + Node 24 frontend; cwd frontend; Lead rerun after worker_done (the worker also ran it, exit 0); exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-3-5 worktree (feature/story-3-5), Windows 11, Docker Desktop test runtime noteflow-test-871cf2cd0ad0 + Node 24 frontend; cwd frontend; Lead rerun; exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeTargetEditor.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-5 worktree (feature/story-3-5), Windows 11, Docker Desktop test runtime noteflow-test-871cf2cd0ad0 + Node 24 frontend; cwd frontend; Lead rerun; 3 files, 45 tests passed (full frontend unit suite 25 files, 364 tests passed)"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-5 worktree (feature/story-3-5), Windows 11, Docker Desktop test runtime noteflow-test-871cf2cd0ad0 + Node 24 frontend; Lead rerun of the full e2e suite on the slice B working tree; 97 passed, 5 skipped (5.6m), including the 4 new challenge-target.spec.ts tests (pending target set, change, cancel and archive; unit switch with both records) on laptop and phone and the challenge-streak warm-up tests that failed at base"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_460818b4bd06",
+      "task_id": "task_99535139a15e",
+      "dispatch_ids": [
+        "ctx_8666b3f46b83"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "bc00d82798528b400dda4735c61532677d03c8e578fbce6394a5b62917954e14",
+    "worker_report_sha256": "10069a317a51a0c2e7b571dcd580ce478c629b769bab4f1160272404e69cb473",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "889d16e4f27539ca202f728fd526b615b57245b2",
+      "allowed": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/challenge-target.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/challenge-target.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ]
+    }
+  }
+}

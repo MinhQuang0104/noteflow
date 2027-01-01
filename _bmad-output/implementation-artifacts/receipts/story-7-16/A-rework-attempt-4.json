@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.16",
+  "slice_id": "A",
+  "attempt_id": 4,
+  "previous_attempt_id": 3,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "99f1ec634ba9964ea98cad05f3d852279f25b88d",
+  "checkpoint_commit": "f36b252c167bf01f0add9dd816ada2692d9c58ef",
+  "implementation_receipt_digest": "sha256:623c8fcceb2046ce05167611e9c662c1691ea779255c71f3ba707dff03cdb254",
+  "rework_paths": [
+    "frontend/src/api/__tests__/errorMessage.spec.ts",
+    "frontend/src/api/errorMessage.ts",
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+    "frontend/src/stores/noteDrafts.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": false
+  },
+  "findings": [
+    {
+      "id": "L-A-4",
+      "class": "VALID",
+      "summary": "TodayView reports a Done with an unknown outcome as not done (F-1 of the first AI review of attempt 3, confirmed by the Lead in the code). After a lost answer the row keeps its command, but a retry held by the write fence, refused by the preflight or stopped by an epoch change shows 'Chưa ghi nhận Done. ...', and a retry after the change of day shows 'Đã sang ngày mới nên Done chưa được ghi. ...', although the first try may have been applied. Fix: remember in the row state that a try of this command was sent and has no known outcome; a failed row alone does not prove that, because a held first click is failed too. While an earlier try of the same command has an unknown outcome, every refusal that does not settle it (a held write fence, a refused preflight such as still offline, an epoch change, 401, 419, 423, 429, stale_data_epoch) keeps the command and shows a text that first says the outcome is unknown and then gives the reason. A command that was never sent, or whose only try was refused, is not unknown: it keeps its present text and behaviour, and the existing tests of those texts stay as they are. Never send the command into another data epoch. Write the tests first in today.spec.ts: a lost answer followed by a held fence, by a refused preflight, by an epoch change, by a new day and by a 429, each showing the unknown text, and the next allowed retry in the same epoch and day sending the identical command.",
+      "paths": [
+        "frontend/src/views/TodayView.vue",
+        "frontend/src/views/__tests__/today.spec.ts"
+      ]
+    },
+    {
+      "id": "L-A-5",
+      "class": "VALID",
+      "summary": "A note move with an unknown outcome is later reported as not done and is not repeated unchanged (raised by both AI reviews of attempt 3, confirmed by the Lead in the code). performMove in noteDrafts.ts keeps no record of a lost move, so a refused retry returns a plain failure and NotesView shows 'Ghi chú chưa được chuyển. ...'; a retry gets a new command_id; and if the lost move was applied and the owner then picks another notebook, the version conflict text claims that the note is still in the old notebook. Fix, after the model of unknownDeletes and afterUnknownDelete in the same store: keep the frozen move request while its outcome is unknown. The next move of that note in the same data epoch first repeats this request unchanged. Its acknowledgement is applied as a move; when the owner asked for another notebook, the new move is then sent with the versions of that acknowledgement. A refusal that settles the earlier try (settlesEarlierTry) ends it, and the normal texts apply again. While an earlier try of the same command has an unknown outcome, every refusal that does not settle it (a held write fence, a refused preflight such as still offline, an epoch change, 401, 419, 423, 429, stale_data_epoch) keeps the command and shows a text that first says the outcome is unknown and then gives the reason. A command that was never sent, or whose only try was refused, is not unknown: it keeps its present text and behaviour, and the existing tests of those texts stay as they are. Never send the command into another data epoch. Forget the record with the draft (forgetRecord), and drop it when a newer acknowledged membership_version proves that it can no longer apply. An unknown move must not make a later delete claim anything false. Write the tests first in noteDrafts.spec.ts and notes.spec.ts: a lost move followed by a refused preflight, by a 429, by stale_data_epoch, by an allowed retry to the same notebook (identical arguments) and by a move to another notebook (the first command repeated, then the new move, and the note ends in the chosen notebook).",
+      "paths": [
+        "frontend/src/stores/noteDrafts.ts",
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    },
+    {
+      "id": "L-A-6",
+      "class": "VALID",
+      "summary": "ChallengesView reports a challenge create with an unknown outcome as not done (raised by both AI reviews of attempt 3, confirmed by the Lead in the code). After a lost create answer, a retry whose preflight finds a new data epoch shows 'Challenge chưa được tạo. ...', although the first create may have been applied before the data was replaced. The epoch watcher also clears the create command, so the form must remember by itself that an earlier create is unknown. Fix: remember it for the open form, forget it on an acknowledgement, on a refusal that settles it and when the form is closed or started again. While an earlier try of the same command has an unknown outcome, every refusal that does not settle it (a held write fence, a refused preflight such as still offline, an epoch change, 401, 419, 423, 429, stale_data_epoch) keeps the command and shows a text that first says the outcome is unknown and then gives the reason. A command that was never sent, or whose only try was refused, is not unknown: it keeps its present text and behaviour, and the existing tests of those texts stay as they are. Never send the command into another data epoch. The other refusals of a repeated create in submitCreateInternal follow the same rule. Boundary: a create form whose content was changed after a lost answer still sends a new command, as before; AC-3 covers events and notebooks only, and the Lead has listed this for the Human Gate. Write the tests first in challenges.spec.ts: a lost create answer followed by an epoch change in the preflight, by a refused preflight and by a 429, and a first try refused by an epoch change that keeps the present text.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    },
+    {
+      "id": "L-A-7",
+      "class": "VALID",
+      "summary": "The other retry texts of the same class, found by the Lead in a search of all write texts after attempt 3. ChallengeWeekHistory: after a lost answer a refused retry of a day shows 'Chưa thể ghi nhận. ...'. The metadata edit in ChallengesView: after a lost answer a refused retry shows 'Chưa thể lưu thay đổi: ...' or only the reason. ChallengeTargetEditor: after a lost answer a refused retry shows 'Chưa thể đổi mục tiêu: ...' or only the reason. None of them says that the earlier try is still unknown, so the owner reads it as not saved. Fix only the texts: when the refused submit repeats a command whose earlier try is unknown, put the unknown sentence before the reason. The rules of command IDs and conflicts stay as they are. While an earlier try of the same command has an unknown outcome, every refusal that does not settle it (a held write fence, a refused preflight such as still offline, an epoch change, 401, 419, 423, 429, stale_data_epoch) keeps the command and shows a text that first says the outcome is unknown and then gives the reason. A command that was never sent, or whose only try was refused, is not unknown: it keeps its present text and behaviour, and the existing tests of those texts stay as they are. Never send the command into another data epoch. Write the tests first, one lost answer followed by a refused preflight and one followed by a 429 in each of the three specs. Then search the frontend once more for texts that claim that a write was not done and check that none of them can follow a lost answer of the same command; the autosave of notes stays as it is (Story boundary). Before the checkpoint run type-check, lint, the frontend unit suite and the full e2e suite (scripts/local.ps1 e2e) and confirm 0 failed.",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "frontend/src/components/ChallengeTargetEditor.vue",
+        "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:b8a8c52ba13e2d28861abc2bc97e8911317d7d680f51e89f4998de4c2d1b7f54"
+}

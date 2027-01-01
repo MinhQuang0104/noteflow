@@ -15,14 +15,16 @@ set, receipt identities/freshness, task-to-slice and AC coverage, upstream Epic,
 lifecycle projections, and the exact final implementation path/tree digests.
 Canonical `INCOMPLETE` or `NOT_APPLICABLE` disclosures remain unchanged.
 
-Run `.agents/scripts/finalize-story.mjs` once. It stages and commits exactly
+Run exactly `node .agents/scripts/finalize-story.mjs finalize <epic.story> --expected-head <sha>`
+once, with no other flag (the verb `finalize` is required; the night-chain allowlist
+admits only this form). It stages and commits exactly
 the Story completion metadata, immutable `story_finalization` receipt, Plan
 lifecycle projection, and sprint Story entry. The transaction ends at
 `review`, sets Plan execution to `complete`, persists
 `next_action: complete_story`, and returns `HUMAN_GATE_REQUIRED`.
 
 The Runner and this direct helper use the same lifecycle transaction contract:
-before any write, admit only an IDLE canonical V3 pointer, the Story-owned
+before any write, admit only an IDLE canonical runtime pointer, the Story-owned
 checkout, the expected HEAD, and a clean scope. They acquire the shared
 common-Git-directory Story/action lock and append an on-disk lifecycle journal
 before mutating files. A foreign lock returns `BLOCKED` and is never removed.
@@ -40,8 +42,7 @@ Git add failure is `GIT_ADD_FAILED`, distinct from a successful add with
 error, stdout/stderr, timeout and timeout phase. Staged paths use NUL-delimited
 Git output rather than newline/quoted-path parsing.
 
-For an existing four-file `UNCOMMITTED_FINALIZATION` candidate, do not retry this
-finalizer. With explicit maintenance authorization use the separate read-only
-`prepare-finalization-recovery`, then a separately authorized fingerprint-bound
-`apply-finalization-recovery` described in the recovery reference. It consumes
-the unchanged candidate once and stops at HUMAN_GATE_REQUIRED.
+For an existing four-file `UNCOMMITTED_FINALIZATION` candidate, run this finalizer
+again. It commits the candidate only if it is byte-identical (CRLF-normalized) to the
+projection recomputed from committed inputs at HEAD, and otherwise refuses without
+touching the files (see "Uncommitted finalization candidate" in the recovery reference).

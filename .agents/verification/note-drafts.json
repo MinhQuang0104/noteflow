@@ -29,17 +29,9 @@
         "run",
         "lint"
       ]
-    },
-    {
-      "id": "mapped-tests",
-      "argv": [
-        "npm",
-        "run",
-        "test:unit",
-        "--",
-        "--run",
-        "src/stores/__tests__/noteDrafts.spec.ts"
-      ]
     }
+  ],
+  "unresolved": [
+    "mapped-tests is omitted until the Story that creates src/stores/__tests__/noteDrafts.spec.ts adds it back; a check naming only missing specs cannot pass."
   ]
 }

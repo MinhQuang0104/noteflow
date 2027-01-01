@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "story_id": "7.8",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "0220ef5daea386ff181f2954af61013dfd0992b9",
+  "baseline_commit": "65c3173dd523bd84e56357d78ae86115e2fcda50",
+  "subject_digest": "sha256:5998fdd9fef138b486ef63c5bd4704b467d3858e9db13f6804726040bb37e707",
+  "created_from_head": "0220ef5daea386ff181f2954af61013dfd0992b9",
+  "changed_paths_sha256": "sha256:f62a5ab24e0c304ed2957c156ee39c237657eeb13c4ea6a75fbd3bdbf3524686",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-8, Windows 11, Node, frontend; full unit suite: 45 files, 1024 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-8, Windows 11, Docker Compose test runtime; full e2e suite before the checkpoint, with the calendar-done.spec.ts correction in the worktree: 195 passed, 25 skipped, 0 failed"
+    }
+  ]
+}

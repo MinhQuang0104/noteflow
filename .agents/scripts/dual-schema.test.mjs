@@ -112,7 +112,7 @@ for (const [name, mutate, expected, reason] of [
   ['nonexistent task ref', f => f.plan.slices[0].task_refs.push('T-99'), 'INVALID', 'UNKNOWN_TASK_REF'],
   ['uncovered Task', f => f.plan.slices[1].task_refs = ['T-1'], 'INVALID', 'UNCOVERED_TASK'],
   ['cyclic slices', f => f.plan.slices[0].depends_on = ['B'], 'INVALID', 'CYCLIC_SLICE_DEPENDENCY'],
-  ['unknown schema', f => f.plan.schema_version = 3, 'INVALID', 'UNSUPPORTED_SCHEMA'],
+  ['unknown schema', f => f.plan.schema_version = 3, 'INVALID', 'PLAN_SCHEMA_UNSUPPORTED'],
   ['mixed schema', f => f.plan.source = { path: 'docs/product/epics.md' }, 'INVALID', 'MIXED_SCHEMA_PLAN'],
 ]) test(`Plan v2: ${name}`, () => withFixture(f => {
   mutate(f); f.save()

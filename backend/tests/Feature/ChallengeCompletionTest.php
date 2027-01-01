@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Challenges\Application\Commands\MarkCompletionCommand;
 use App\Modules\Challenges\Application\UseCases\MarkCompletionUseCase;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidCompletionDayException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
@@ -563,4 +564,44 @@ test('an owner cannot mark Done on another owner challenge', function () {
         ->and(DB::table('challenge_daily_records')->count())->toBe(0)
         ->and(DB::table('mutation_commands')->count())->toBe(0)
         ->and(completionRevision($other))->toBe(0);
+});
+
+test('Done or undo after the archive date is rejected as after_archive without a record, version or revision change', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    DB::table('challenges')->where('id', $challengeId)->update(['archived_on' => '2026-09-20', 'row_version' => 2]);
+    completionRecord($owner, $challengeId, '2026-09-20', true, 1);
+
+    foreach ([['2026-09-21', true], ['2026-09-21', false], ['2026-09-22', true]] as [$date, $isDone]) {
+        try {
+            app(MarkCompletionUseCase::class)->execute(completionCommand($owner, $challengeId, $date, $isDone));
+            $this->fail("Expected after_archive for {$date}");
+        } catch (ChallengeArchivedException $exception) {
+            expect($exception->problemCode)->toBe('after_archive')
+                ->and($exception->archivedOn)->toBe('2026-09-20');
+        }
+    }
+
+    expect(DB::table('challenge_daily_records')->where('challenge_id', $challengeId)->pluck('local_date')->all())->toBe(['2026-09-20'])
+        ->and((int) DB::table('challenges')->where('id', $challengeId)->value('row_version'))->toBe(2)
+        ->and(completionRevision($owner))->toBe(0)
+        ->and(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('every day from the start date to the archive date stays writable for backfill and undo', function () {
+    $owner = completionOwner();
+    $challengeId = completionChallenge($owner);
+    DB::table('challenges')->where('id', $challengeId)->update(['archived_on' => '2026-09-20']);
+    $useCase = app(MarkCompletionUseCase::class);
+
+    $backfill = $useCase->execute(completionCommand($owner, $challengeId, '2026-09-19'));
+    $archiveDay = $useCase->execute(completionCommand($owner, $challengeId, '2026-09-20'));
+    $undo = $useCase->execute(completionCommand($owner, $challengeId, '2026-09-20', false, baseVersion: 1));
+
+    expect($backfill['completion'])->toMatchArray(['local_date' => '2026-09-19', 'is_done' => true, 'completion_version' => 1])
+        ->and($archiveDay['completion'])->toMatchArray(['local_date' => '2026-09-20', 'is_done' => true, 'completion_version' => 1])
+        ->and($undo['completion'])->toMatchArray(['local_date' => '2026-09-20', 'is_done' => false, 'completion_version' => 2])
+        ->and(completionRevision($owner))->toBe(3);
+    expect(fn () => $useCase->execute(completionCommand($owner, $challengeId, '2026-09-18')))
+        ->toThrow(InvalidCompletionDayException::class);
 });

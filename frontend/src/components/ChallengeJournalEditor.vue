@@ -10,6 +10,8 @@ import ContentConflictDialog from './ContentConflictDialog.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
+import { useSyncStore } from '../stores/sync'
+import QuarantinedDraftNotice from './QuarantinedDraftNotice.vue'
 
 const props = defineProps<{
   challengeId: string
@@ -19,6 +21,7 @@ const props = defineProps<{
 const account = useAccountStore()
 const auth = useAuthStore()
 const journalDrafts = useJournalDraftsStore()
+const sync = useSyncStore()
 const queryClient = useQueryClient()
 
 const journalQueryKey = computed(() => ['challenge-journal', props.challengeId, props.localDate] as const)
@@ -26,12 +29,13 @@ const journalResourceKey = computed(() => `${props.challengeId}:${props.localDat
 
 const {
   data: journalData,
-  isLoading,
   isError,
+  isPaused,
   refetch,
 } = useQuery({
   queryKey: journalQueryKey,
-  queryFn: () => getChallengeJournal(props.challengeId, props.localDate),
+  // The key, not the day shown: a cached journal can be reloaded after another day is opened.
+  queryFn: ({ queryKey: [, challengeId, localDate] }) => getChallengeJournal(challengeId, localDate),
   enabled: computed(() => auth.status === 'authenticated' && Boolean(props.challengeId && props.localDate)),
   retry: false,
 })
@@ -61,8 +65,19 @@ const isConflictDialogOpen = ref(false)
 const journalEditor = ref<HTMLTextAreaElement | null>(null)
 const isMutationBlocked = computed(() => {
   if (account.status !== 'ready' || !account.context) return true
-  return account.context.write_state !== 'open'
+  return account.context.write_state !== 'open' || sync.writeFenceHeld
 })
+/** The old-epoch drafts of this day, one per restore: read-only, copied or discarded, never sent. */
+const quarantined = computed(() => journalDrafts.getQuarantined(props.challengeId, props.localDate))
+/** A resolution without a known outcome is only repeated unchanged, so the other side waits for the answer. */
+const lockedChoice = computed(() =>
+  isSaving.value ? null : record.value?.pendingCommand?.resolution?.choice ?? null,
+)
+/** Dropping the draft would settle an open resolution another way, and one of replaced data is dropped in its own notice. */
+const canDiscardChanges = computed(() =>
+  !isSaving.value && !isEpochBlocked.value && !record.value?.pendingCommand?.resolution &&
+  Boolean(record.value && journalDrafts.getUnsaved(props.challengeId, props.localDate)),
+)
 const validationError = computed(
   () => localValidationError.value ?? (record.value?.error?.kind === 'validation' ? record.value.error.message : null),
 )
@@ -71,16 +86,26 @@ const saveError = computed(() => localActionError.value ?? (
     ? record.value.error.message
     : null
 ))
-const isRetryable = computed(() =>
-  record.value?.error?.kind === 'network' || record.value?.error?.kind === 'preflight',
-)
+const isRetryable = computed(() => {
+  const kind = record.value?.error?.kind
+  return kind === 'network' || kind === 'preflight' || kind === 'temporary'
+})
+/** An unsaved draft is always labelled; saving and saved are reported only after the owner saved here. */
 const saveStatus = computed(() => {
-  if (!showSaveStatus.value || !record.value) return null
-  if (record.value.status === 'saving') return 'Đang lưu…'
-  if (record.value.status === 'saved') return 'Đã lưu nhật ký.'
-  if (record.value.status === 'dirty') return 'Chưa lưu thay đổi.'
+  if (!record.value) return null
+  if (showSaveStatus.value && record.value.status === 'saving') return 'Đang lưu…'
+  if (isDirty.value) return 'Chưa lưu thay đổi.'
+  if (showSaveStatus.value && record.value.status === 'saved') return 'Đã lưu nhật ký.'
   return null
 })
+/**
+ * v-model holds the textarea back while an IME composes a word, so each input
+ * event also passes what the field shows to the draft. v-model stays for its
+ * guard against rewriting the field during composition.
+ */
+function onJournalInput(event: Event): void {
+  draft.value = (event.target as HTMLTextAreaElement).value
+}
 const conflictResourceLabel = computed(() => `Challenge ${props.challengeId} · ngày ${props.localDate}`)
 const conflictClientRevision = computed(() => record.value?.clientRevision ?? 0)
 const conflictDialogError = computed(() => localActionError.value ?? record.value?.error?.message ?? null)
@@ -119,29 +144,42 @@ watch(conflictSnapshot, (snapshot) => {
   if (!snapshot) isConflictDialogOpen.value = false
 })
 
-async function rebaseOnEpochChange(): Promise<void> {
+/** Shows the journal of the new data epoch; the old draft becomes a read-only copy and is never sent into it. */
+async function reloadAfterEpochChange(): Promise<void> {
   const challengeId = props.challengeId
   const localDate = props.localDate
-  const draftWasDirty = isDirty.value
   const result = await refetch()
+  if (props.challengeId !== challengeId || props.localDate !== localDate) return
 
-  if (
-    result.data?.journal.challenge_id === challengeId &&
-    result.data.journal.local_date === localDate &&
-    props.challengeId === challengeId &&
-    props.localDate === localDate
-  ) {
-    const snapshot = result.data.journal
-    journalDrafts.rebaseAfterEpochChange(challengeId, localDate, snapshot)
-    queryClient.setQueryData<JournalReadResult>(['challenge-journal', challengeId, localDate], { journal: snapshot })
+  // A failed reload still carries the earlier data.
+  const journal = result.isSuccess ? result.data.journal : null
+  if (journal?.challenge_id === challengeId && journal.local_date === localDate) {
+    journalDrafts.hydrate(journal)
     epochChangeBlocked.value = false
     localValidationError.value = null
     localActionError.value = null
-    showSaveStatus.value = !draftWasDirty
+    showSaveStatus.value = false
     return
   }
 
   localActionError.value = 'Không thể tải dữ liệu nhật ký mới nhất. Vui lòng thử lại.'
+}
+
+/** Drops the unsaved changes of this day and shows the newest saved journal. Nothing is sent. */
+async function discardChanges(): Promise<void> {
+  if (!journalDrafts.discardChanges(props.challengeId, props.localDate)) return
+  localValidationError.value = null
+  localActionError.value = null
+  showSaveStatus.value = false
+  if (journalData.value) journalDrafts.hydrate(journalData.value.journal)
+  // The button is gone now; the focus stays in the form.
+  journalEditor.value?.focus()
+
+  const authGeneration = auth.generation
+  const dataEpoch = account.context?.data_epoch
+  const result = await refetch()
+  // Hydrated here: an answer equal to the cached one does not trigger the watcher.
+  if (result.isSuccess && isCurrentJournalWrite(authGeneration, dataEpoch)) journalDrafts.hydrate(result.data.journal)
 }
 
 async function retryJournalLoad(): Promise<void> {
@@ -234,12 +272,18 @@ async function saveJournal(): Promise<void> {
       <span class="text-xs text-slate-500">Độc lập với Done và tiến độ</span>
     </div>
 
+    <QuarantinedDraftNotice
+      v-for="old in quarantined"
+      :key="old.quarantineId"
+      class="mt-4"
+      kind="journal"
+      :label="`ngày ${localDate}`"
+      :text="old.text"
+      @discard="journalDrafts.discardQuarantined(old.quarantineId)"
+    />
+
     <p v-if="auth.status !== 'authenticated'" class="mt-4 text-sm text-rose-800" role="alert">
       Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.
-    </p>
-
-    <p v-else-if="isLoading && !record" class="mt-4 text-sm text-slate-500" role="status">
-      Đang tải nhật ký…
     </p>
 
     <div v-else-if="isError && !journalData && !record" class="mt-4 space-y-2 text-sm text-rose-800" role="alert">
@@ -254,7 +298,15 @@ async function saveJournal(): Promise<void> {
       </button>
     </div>
 
-    <form v-else-if="journalData || record" id="journal-form" class="mt-4 space-y-4" novalidate @submit.prevent="saveJournal">
+    <p v-else-if="!journalData && !record && isPaused" class="mt-4 text-sm text-slate-500" role="status" data-testid="journal-offline">
+      Đang mất mạng. Nhật ký sẽ được tải khi có mạng lại.
+    </p>
+
+    <p v-else-if="!journalData && !record" class="mt-4 text-sm text-slate-500" role="status">
+      Đang tải nhật ký…
+    </p>
+
+    <form v-else id="journal-form" class="mt-4 space-y-4" novalidate @submit.prevent="saveJournal">
       <div
         v-if="isError"
         role="alert"
@@ -270,12 +322,12 @@ async function saveJournal(): Promise<void> {
         class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
       >
         <p class="font-semibold">Chu kỳ dữ liệu đã được cập nhật từ máy chủ.</p>
-        <p class="mt-1">Bản đang nhập vẫn được giữ nguyên. Tải lại dữ liệu mới nhất trước khi lưu tiếp.</p>
+        <p class="mt-1">Bản đang nhập thuộc dữ liệu cũ nên không được gửi nữa. Sau khi tải lại, nó vẫn còn để đọc và sao chép.</p>
         <button
           id="journal-epoch-rebase-btn"
           type="button"
           class="mt-2 rounded-md border border-amber-400 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100"
-          @click="rebaseOnEpochChange"
+          @click="reloadAfterEpochChange"
         >
           Tải lại dữ liệu mới nhất
         </button>
@@ -315,6 +367,7 @@ async function saveJournal(): Promise<void> {
         :client-revision="conflictClientRevision"
         :busy="isSaving"
         :error="conflictDialogError"
+        :locked-choice="lockedChoice"
         @close="isConflictDialogOpen = false"
         @confirm="confirmConflict"
       />
@@ -322,12 +375,13 @@ async function saveJournal(): Promise<void> {
       <div>
         <label for="journal-editor" class="block text-sm font-medium text-slate-700">
           Nhật ký ngày {{ localDate }}
-          <span class="text-xs font-normal text-slate-400">(tùy chọn)</span>
+          <span class="text-xs font-normal text-slate-600">(tùy chọn)</span>
         </label>
         <textarea
           id="journal-editor"
           ref="journalEditor"
           v-model="draft"
+          @input="onJournalInput"
           :aria-describedby="validationError ? 'journal-error' : undefined"
           :aria-invalid="validationError ? 'true' : 'false'"
           :aria-label="`Nhật ký ngày ${localDate}`"
@@ -346,11 +400,20 @@ async function saveJournal(): Promise<void> {
       <p v-if="saveError" id="journal-save-error" role="alert" aria-live="polite" class="text-sm text-rose-800">
         {{ saveError }}
       </p>
-      <p v-if="saveStatus" id="journal-save-status" role="status" aria-live="polite" class="text-sm text-emerald-800">
+      <p v-if="saveStatus" id="journal-save-status" role="status" aria-live="polite" class="text-sm" :class="saveStatus === 'Đã lưu nhật ký.' ? 'text-emerald-800' : 'text-slate-600'">
         {{ saveStatus }}
       </p>
 
-      <div class="flex items-center justify-end">
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <button
+          v-if="canDiscardChanges"
+          id="journal-discard-btn"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          @click="discardChanges"
+        >
+          Bỏ thay đổi chưa lưu
+        </button>
         <button
           id="journal-save-btn"
           type="submit"

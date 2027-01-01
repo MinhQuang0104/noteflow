@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "story_id": "7.8",
+  "chain_id": "epic4-pilot",
+  "n": 2,
+  "reason": "calendar-done.spec.ts waits for the reload of a hidden day, which T-2 ends; the test keeps proving the Done list of each day",
+  "before_plan_sha256": "0b99b9e14eb5af132139ff6f5e15a8ffc0068788109e9e1f78b6bb560c681cb8",
+  "after_plan_sha256": "7961d5b23798499edcd653df98eb10b2c0f22165910f76ee9d3df14fefe9b9ac",
+  "paths_added": [
+    "tests/e2e/calendar-done.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-25T08:05:39.945Z"
+}

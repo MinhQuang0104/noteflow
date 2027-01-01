@@ -125,12 +125,335 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/backup/export:
+    get:
+      operationId: exportBackup
+      summary: Download the validated backup file of every owner fact
+      description: >-
+        Reads every fact of the owner in one read-only REPEATABLE READ
+        snapshot with one time context, validates the assembled file with the
+        restore validator and returns the whole file as an attachment. When
+        reading, validation or serialisation fails the response is a
+        backup_export_failed problem and carries no part of a snapshot; the
+        export can be retried. The file holds facts only: no credentials,
+        session, token, revision, epoch, write state, ledger, operation or
+        version.
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: The complete backup file (schema version 1)
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+            Content-Disposition:
+              description: Attachment named with the account-local date of the export.
+              schema:
+                type: string
+                pattern: '^attachment; filename="noteflow-backup-\d{4}-\d{2}-\d{2}\.json"$'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupFile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: The export failed; no file was produced and the export can be retried
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupExportProblemDetails'
+  /api/v1/backup/imports/preflight:
+    post:
+      operationId: preflightBackupImport
+      summary: Check a backup file before an import is confirmed
+      description: >-
+        Parses the uploaded backup file and checks it with the same validator
+        that export and restore use, then returns its summary and the
+        fingerprint (SHA-256 of the file bytes as received). Preflight is
+        stateless: it writes nothing, does not change account_revision,
+        data_epoch or write_state, keeps no copy of the file and logs none of
+        its content, so cancelling needs no cleanup. The confirm request of a
+        later import sends the same file again with this fingerprint and the
+        server revalidates it. A file that is not readable, complete and
+        supported is rejected with a reason and, for a bad value or record,
+        its JSON path; a problem never carries a value from the file.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). Any body is accepted for checking; one
+          that is not a valid BackupFile is rejected with 422 backup_invalid.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: The file is a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupPreflightSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: The file is not a readable, complete and supported backup; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupInvalidProblemDetails'
+  /api/v1/backup/imports:
+    post:
+      operationId: importBackup
+      summary: Replace every owner fact with a confirmed backup file
+      description: >-
+        Restores the file a preflight accepted, replacing every fact of the
+        owner (no merge). The body is the same file bytes, unchanged; the
+        query carries the client operation ID, the data epoch the owner
+        confirmed and the preflight fingerprint. The server first commits a
+        pending operation together with the write fence (write_state
+        locked_for_import), so every product mutation from any device is
+        refused with 423 write_fence_active, then revalidated facts, a new
+        data_epoch and account_revision, the succeeded status and the reopened
+        fence commit in one transaction. A failed restore changes no fact,
+        epoch or revision and is recorded as failed. The response is the
+        operation as committed. The same operation_id with the same
+        fingerprint returns the stored operation without restoring again; a
+        client that lost the response reads it with GET
+        /api/v1/backup/imports/{operation_id} and never infers the outcome
+        from the connection. Nothing from the file is logged.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: query
+          required: true
+          description: Client-generated lowercase UUID naming this restore; resending it replays the operation.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        - name: data_epoch
+          in: query
+          required: true
+          description: The account data epoch the owner confirmed the restore against.
+          schema:
+            type: integer
+            minimum: 1
+        - name: fingerprint
+          in: query
+          required: true
+          description: The preflight fingerprint, SHA-256 of the file bytes in lowercase hex.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      requestBody:
+        required: true
+        description: >-
+          The backup file bytes, unchanged, as an application/json body of at
+          most 5242880 bytes (5 MB). The server revalidates the file and
+          requires its SHA-256 to equal fingerprint.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupFile'
+      responses:
+        '200':
+          description: >-
+            The operation as committed: succeeded, failed (nothing changed),
+            or, for a resend while the first request still runs, pending
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            stale_data_epoch (the account epoch is no longer the confirmed one)
+            or idempotency_key_reused (the operation_id names a restore of
+            another file); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+        '413':
+          description: The file is larger than 5 MB; it was not read and nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupTooLargeProblemDetails'
+        '415':
+          description: The body is not sent as application/json; nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupUnsupportedMediaTypeProblemDetails'
+        '422':
+          description: >-
+            The query parameters are invalid, the file is not a valid backup
+            (backup_invalid) or is not the file the preflight checked
+            (backup_fingerprint_mismatch); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+            application/problem+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BackupInvalidProblemDetails'
+                  - $ref: '#/components/schemas/BackupImportProblemDetails'
+        '423':
+          description: Another restore holds the write fence (import_in_progress); nothing was changed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
+  /api/v1/backup/imports/{operation_id}:
+    get:
+      operationId: getBackupImport
+      summary: Read the result of a restore by its operation ID
+      description: >-
+        Returns the owner's restore operation. A pending operation whose
+        execution lease has expired is reconciled first: under the account
+        lock, if it is still pending, it is marked failed
+        (restore_interrupted) and the write fence is reopened; time alone
+        never marks it failed while its restore still holds the lock. An
+        unknown ID or another owner's operation is not found.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: operation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The operation as currently committed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupImportOperation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No restore operation of this owner has this ID
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BackupImportProblemDetails'
   /api/v1/challenges:
     get:
       operationId: getChallenges
       summary: List challenges for the authenticated owner
+      description: >-
+        Active challenges in creation order by default. status=archived lists archived
+        challenges, newest archive date first and then by id. Today and the active week
+        progress use the active list, so they never include an archived challenge.
       security:
         - sanctumCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Which challenges to list; any other value is a status field error.
+          schema:
+            type: string
+            enum:
+              - active
+              - archived
+            default: active
       responses:
         '200':
           description: List of challenges
@@ -152,6 +475,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     post:
       operationId: createChallenge
       summary: Create a new challenge
@@ -236,6 +561,9 @@ paths:
     patch:
       operationId: updateChallengeMetadata
       summary: Update challenge name and description
+      description: >-
+        The name and description of an archived challenge are read-only; an edit is a
+        challenge_archived problem and changes nothing.
       security:
         - sanctumCookie: []
       parameters:
@@ -287,6 +615,70 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenges/{id}/archive:
+    post:
+      operationId: archiveChallenge
+      summary: Archive a challenge on the server account-today
+      description: >-
+        Sets archived_on to the server account-today and removes the challenge from the
+        active list at once. Completions, journals and target periods effective by the
+        archive date are kept; target periods effective after it are removed. Days from the
+        start date to the archive date stay editable and later days are after_archive.
+        There is no reopen: archiving an archived challenge is a challenge_archived problem.
+        A stale base_version is a version_conflict carrying the current snapshot. An
+        identical command replays its stored acknowledgement; a reused command ID with a
+        different payload is rejected.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveChallengeRequest'
+      responses:
+        '200':
+          description: Challenge archived or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
   /api/v1/challenges/{id}/journals/{date}:
     parameters:
       - name: id
@@ -298,7 +690,10 @@ paths:
       - name: date
         in: path
         required: true
-        description: The date must be within the challenge start date through the server-authoritative account date.
+        description: >-
+          The date must be within the challenge start date through the server-authoritative
+          account date; a write after the archive date of an archived challenge is an
+          after_archive problem.
         schema:
           type: string
           format: date
@@ -399,7 +794,8 @@ paths:
         required: true
         description: >-
           An account-local day from the challenge start date to the server-authoritative
-          account date; other or malformed dates are rejected without changing history.
+          account date; other or malformed dates are rejected without changing history, and
+          a day after the archive date of an archived challenge is an after_archive problem.
         schema:
           type: string
           format: date
@@ -479,8 +875,9 @@ paths:
       description: >-
         Each day carries its stored Done state and completion version, whether it has a
         journal, and whether it can be changed now. Editability is decided by the server
-        from the challenge start date and account-today; clients render it and never
-        derive it.
+        from the challenge start date, account-today and the archive date; clients render
+        it and never derive it. The week evaluation comes from the same progress engine as
+        the current-week progress of Today and the challenge list.
       security:
         - sanctumCookie: []
       responses:
@@ -515,6 +912,170 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/v1/challenges/{id}/progress:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getChallengeProgressSummary
+      summary: Get the progress summary of a challenge
+      description: >-
+        Read-only progress summary for the challenge detail: the day streaks start counting,
+        whether the warm-up week is running, the current and longest streak with its unit,
+        the record of each unit, the target in effect and the pending target, all on the
+        server account-today and recalculated from Done days on every read.
+        Another owner's challenge is not found.
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: Challenge progress summary
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeProgressSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/challenges/{id}/pending-target:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setPendingTarget
+      summary: Set or replace the pending target of a challenge
+      description: >-
+        Schedules target_days to take effect on the Monday after the server account-today.
+        A challenge has at most one pending target; setting again replaces it. The target in
+        effect for the current week and every older week never changes. Setting the same
+        pending target again changes nothing. Each real change steps the challenge
+        row_version and account_revision once. A stale base_version is a version_conflict
+        carrying the current snapshot; an archived challenge is a challenge_archived problem.
+        An identical command replays its stored acknowledgement; a reused command ID with a
+        different payload is rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPendingTargetRequest'
+      responses:
+        '200':
+          description: Pending target set, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingTargetMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: cancelPendingTarget
+      summary: Cancel the pending target of a challenge
+      description: >-
+        Removes the pending target before it takes effect; the target in effect never
+        changes. Cancelling when no target is pending changes nothing and steps no version.
+        Versions, problems and replay follow setPendingTarget.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelPendingTargetRequest'
+      responses:
+        '200':
+          description: Pending target cancelled, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingTargetMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Challenge not found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/ChallengeProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
   /api/v1/notebooks:
     get:
       operationId: getNotebooks
@@ -794,6 +1355,53 @@ paths:
           $ref: '#/components/responses/NoteCreateValidationError'
         '423':
           $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/notes/search:
+    get:
+      operationId: searchNotes
+      summary: Search the saved notes of the owner
+      description: >-
+        Searches only the saved title and body of the owner's notes, never
+        challenge journals, events or unsaved drafts. Query and notes pass
+        through the same versioned normalization (Unicode NFC, lower case,
+        accents removed, đ as d); a note matches when every query token equals
+        a whole token of its title or body. Results are ordered by rank, then
+        most recently updated, then id, and at most 50 are returned. q is the
+        only accepted query parameter; it is trimmed and must keep a
+        non-whitespace character and at most 200 characters.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: '.*\S.*'
+      responses:
+        '200':
+          description: Matching saved notes, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteSearchResultList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/notes/{id}:
     parameters:
       - name: id
@@ -807,9 +1415,13 @@ paths:
       summary: Replace the title and body of a note
       description: >-
         Title and body are stored exactly as sent. Clearing all text keeps the
-        note, labelled "Không tiêu đề". An update without a real change keeps
-        row_version and account_revision. A stale base_version returns the
-        current snapshot.
+        note, labelled "Không tiêu đề". base_version is the content_version the
+        client last saw, so a move of the same note never makes the update
+        stale. A real change advances content_version, row_version and
+        account_revision once and keeps membership_version; an update without a
+        real change keeps them all. A stale base_version is a version_conflict
+        whose current_version is the content_version, with the current
+        snapshot.
       security:
         - sanctumCookie: []
       requestBody:
@@ -850,6 +1462,432 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '409':
           $ref: '#/components/responses/NoteUpdateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: deleteNote
+      summary: Permanently delete a note
+      description: >-
+        The command travels in the JSON body. The note row is removed: there is
+        no trash, restore or soft-delete state. The delete is refused with a
+        version_conflict carrying the current snapshot, without deleting, when
+        base_content_version or base_membership_version is stale; its
+        current_version is the row_version. A real delete advances
+        account_revision once; an identical command replays its stored
+        acknowledgement and a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteNoteRequest'
+      responses:
+        '200':
+          description: Note deleted or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteDeletionResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Note not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/NoteUpdateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/notes/{id}/move:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: moveNote
+      summary: Move a note to another notebook of the owner
+      description: >-
+        The note keeps its id, title, body and content_version and belongs to
+        exactly one notebook. A real move advances membership_version,
+        row_version and account_revision once. A move to the notebook the note
+        is already in converges without a step. An unknown or another owner's
+        note or notebook is not found. A stale base_membership_version is a
+        version_conflict whose current_version is the membership_version, with
+        the current snapshot. An identical command replays its stored
+        acknowledgement; a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveNoteRequest'
+      responses:
+        '200':
+          description: Note moved, already in the target notebook, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Note or target notebook not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/NoteUpdateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/challenge-completions:
+    get:
+      operationId: listChallengeCompletionsInRange
+      summary: List the owner's Done records on a span of account-local days
+      description: >-
+        from and to are account-local dates in the account timezone, from
+        inclusive and to exclusive, with to after from and at most 42 days
+        apart; they are the only accepted query parameters, and a bad span is
+        a field problem on from or to. Returns the stored Done records
+        (is_done true) of the owner's active and archived challenges on those
+        days, ordered by local_date, then challenge_name, then challenge_id.
+        local_date is the account-local day of the record, so no client
+        converts it with the device timezone. A record that is not Done, a day
+        without a record and events never appear.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Done records on the requested days, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletionRangeResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/events:
+    get:
+      operationId: listEventsInRange
+      summary: List the owner's events on a span of account-local days
+      description: >-
+        from and to are account-local dates in the account timezone, from
+        inclusive and to exclusive, with to after from and at most 42 days
+        apart; they are the only accepted query parameters. Returns the events
+        whose half-open [starts_at, ends_at) interval intersects the UTC
+        interval of those days, ordered by starts_at then id. Each event lists
+        the account-local dates it covers inside the span, computed on the
+        server, so an event that ends exactly at midnight does not belong to
+        the next day and no client converts instants to days.
+      security:
+        - sanctumCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Events on the requested days, possibly none
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventRangeResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      operationId: createEvent
+      summary: Create a timed event
+      description: >-
+        start_local and end_local are account-local date-times with minute
+        precision (YYYY-MM-DDTHH:MM) in the account timezone; the server turns
+        them into UTC instants. A local time that does not exist in that
+        timezone is a field error; an ambiguous one takes the earlier instant.
+        The end must be after the start, reported on end_local; an event may
+        cross midnight. The name is trimmed and required with at most 200
+        characters; the description is trimmed, optional, at most 5000
+        characters, and a blank one is stored as null. There is no all-day,
+        recurrence or reminder. An identical command replays its stored
+        acknowledgement; a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Event created or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/StateProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+  /api/v1/events/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEvent
+      summary: Read one event of the owner
+      security:
+        - sanctumCookie: []
+      responses:
+        '200':
+          description: The event
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      operationId: updateEvent
+      summary: Replace the name, start, end and description of an event
+      description: >-
+        Applies the createEvent field rules. base_version is the row_version
+        the client last saw; a stale one is a version_conflict carrying the
+        current event, without changing data. A real change advances
+        row_version and account_revision once; an update without a real change
+        keeps them. An identical command replays its stored acknowledgement; a
+        reused command ID with a different payload is rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventRequest'
+      responses:
+        '200':
+          description: Event updated, unchanged, or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventMutationResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/EventProblemDetails'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '423':
+          $ref: '#/components/responses/StateProblemDetails'
+    delete:
+      operationId: deleteEvent
+      summary: Permanently delete an event
+      description: >-
+        Sent only after the owner confirms. The command travels in the JSON
+        body. The event row is removed: there is no trash, restore or
+        soft-delete state. A stale base_version is a version_conflict carrying
+        the current event, without deleting. A real delete advances
+        account_revision once; an identical command replays its stored
+        acknowledgement and a reused command ID with a different payload is
+        rejected.
+      security:
+        - sanctumCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteEventRequest'
+      responses:
+        '200':
+          description: Event deleted or prior command acknowledgement replayed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDeletionResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Authenticated identity is not the provisioned owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Event not found for this owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          $ref: '#/components/responses/EventProblemDetails'
         '422':
           $ref: '#/components/responses/ValidationError'
         '423':
@@ -941,7 +1979,7 @@ components:
           schema:
             $ref: '#/components/schemas/NotebookDeleteProblemDetails'
     NoteUpdateProblemDetails:
-      description: Note update conflict or state problem
+      description: Note update, move or delete version conflict, or state problem
       headers:
         Cache-Control:
           $ref: '#/components/headers/PrivateNoStore'
@@ -949,6 +1987,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/NoteUpdateProblemDetails'
+    EventProblemDetails:
+      description: Event update or delete version conflict, or state problem
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/EventProblemDetails'
     NoteCreateValidationError:
       description: >-
         Request validation failed, or the note would be empty (note_empty, as
@@ -1071,6 +2118,15 @@ components:
           enum:
             - open
             - locked_for_import
+        active_import_operation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The restore operation holding the write fence while write_state is
+            locked_for_import, readable at GET /api/v1/backup/imports/{operation_id};
+            null while writes are open. Clients must accept a context without
+            this field.
     AccountWeek:
       type: object
       additionalProperties: false
@@ -1207,10 +2263,21 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1242,10 +2309,21 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1315,10 +2393,21 @@ components:
         start_date:
           type: string
           format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The server account-today on which the challenge was archived; null while it is
+            active. Every challenge response carries it; it never changes and there is no
+            reopen.
         target_days:
           type: integer
           minimum: 1
           maximum: 7
+          description: >-
+            The target in effect for the week of the server account-today; a pending target
+            never shows here before it takes effect.
         row_version:
           type: integer
           minimum: 1
@@ -1451,6 +2540,8 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null means no description.
         target_days:
           type: integer
           minimum: 1
@@ -1481,6 +2572,62 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null clears it.
+    ArchiveChallengeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+    ChallengeArchivedProblemDetails:
+      type: object
+      additionalProperties: false
+      description: The challenge is archived, so it cannot be archived again or have its name or description edited.
+      required:
+        - message
+        - code
+        - archived_on
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - challenge_archived
+        archived_on:
+          type: string
+          format: date
+    AfterArchiveProblemDetails:
+      type: object
+      additionalProperties: false
+      description: The day is after the archive date of an archived challenge; nothing was changed.
+      required:
+        - message
+        - code
+        - archived_on
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - after_archive
+        archived_on:
+          type: string
+          format: date
     StateProblemDetails:
       type: object
       additionalProperties: false
@@ -1548,6 +2695,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/ChallengeConflictProblemDetails'
+        - $ref: '#/components/schemas/ChallengeArchivedProblemDetails'
     CompletionConflictProblemDetails:
       type: object
       additionalProperties: false
@@ -1576,6 +2724,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/CompletionConflictProblemDetails'
+        - $ref: '#/components/schemas/AfterArchiveProblemDetails'
     ChallengeWeekDay:
       type: object
       additionalProperties: false
@@ -1608,6 +2757,47 @@ components:
             - after_archive
             - null
           description: null exactly when editable is true.
+    CompletionRangeItem:
+      type: object
+      additionalProperties: false
+      description: One challenge Done on one account-local day.
+      required:
+        - local_date
+        - challenge_id
+        - challenge_name
+      properties:
+        local_date:
+          type: string
+          format: date
+        challenge_id:
+          type: string
+          format: uuid
+        challenge_name:
+          type: string
+          minLength: 1
+    CompletionRangeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - timezone
+        - from
+        - to
+        - items
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA account timezone the days use.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletionRangeItem'
     ChallengeWeek:
       type: object
       additionalProperties: false
@@ -1628,7 +2818,256 @@ components:
           description: The previous week has a day on or after the challenge start date.
         has_next:
           type: boolean
-          description: The next week has a day on or before account-today.
+          description: >-
+            The next week has a day on or before account-today and, for an archived
+            challenge, on or before its archive date.
+    WeekEvaluation:
+      type: object
+      additionalProperties: false
+      description: >-
+        The result of one Monday to Sunday week from the shared progress engine. Done days
+        count from the start date up to the earliest of the week end, account-today and the
+        archive date, and may exceed the target. The target is the one in effect for that
+        week, so a later target never reinterprets an older week. Clients render it and
+        never derive it. Every week day history response carries it (Story 3.1); it is not
+        listed as required there so typed fixtures written before Story 3.1 still compile.
+      required:
+        - done_days
+        - target_days
+        - status
+      properties:
+        done_days:
+          type: integer
+          minimum: 0
+          maximum: 7
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+        status:
+          type: string
+          enum:
+            - in_progress
+            - met
+            - not_met
+            - tracking_ended
+          description: >-
+            met once done_days reaches target_days, even before the week ends. Below its
+            target, the archive week of an archived challenge is tracking_ended ("Kết thúc theo
+            dõi", Story 3.6): it neither adds to nor breaks a streak and never turns into
+            not_met as time passes. Otherwise not_met for a week whose Sunday is before
+            account-today and below its target, and in_progress.
+        warm_up:
+          type: boolean
+          description: >-
+            True only for the warm-up week: the week containing a start date from Tuesday to
+            Sunday, before counting_from (Story 3.2). Its Done days and status are kept and
+            shown but never count toward or break a streak. The server always sends it; it is
+            not listed as required so typed fixtures written before Story 3.2 still compile.
+    ChallengeProgressSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        The owner's progress summary of one challenge, decided by the server; clients render
+        it and never derive it. Stories 3.3 to 3.6 extend it.
+      required:
+        - counting_from
+        - warm_up_active
+        - streak_unit
+        - current_streak
+        - longest_streak
+        - current_target
+        - pending_target
+        - longest_streak_by_unit
+        - final
+        - final_week_status
+      properties:
+        counting_from:
+          type: string
+          format: date
+          description: >-
+            The day streaks start counting: the start date when it is a Monday, otherwise the
+            next Monday. It is the same for every target and never moves when a target changes.
+        warm_up_active:
+          type: boolean
+          description: >-
+            True while the server account-today, never the device date, is before
+            counting_from in a challenge whose start date is not a Monday.
+        streak_unit:
+          type: string
+          nullable: true
+          enum:
+            - week
+            - day
+            - null
+          description: >-
+            The unit of current_streak and longest_streak, picked by the target in effect for
+            the week of the last counted day (account-today, or the archive date when
+            earlier): week for 1 to 6 days per week, day for 7/7. The server
+            always sends week or day since Story 3.4; null stays in the schema so clients
+            written for Story 3.3 still compile, and then current_streak and longest_streak are
+            null with it.
+        current_streak:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            For the week unit: consecutive weeks from counting_from that met the target in
+            effect for each week. A met week adds exactly one week however many extra days were
+            Done; the current week adds once met and never breaks the streak before it ends; an
+            ended week below its target resets it to zero. For the day unit: consecutive Done
+            days from counting_from, with no reset at a week boundary; today adds once Done and
+            keeps the streak up to yesterday while not Done; a fully ended day without Done
+            resets it to zero. Days and weeks before counting_from neither add nor break it.
+            A target change within 1 to 6 days per week continues the weekly streak, each week
+            judged by its own target; a switch between 1–6/7 and 7/7 starts it at 0 in the new
+            unit from the effective Monday, with no warm-up and never joining an earlier run of
+            that unit.
+        longest_streak:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            The longest run of the current unit over the whole history, in streak_unit:
+            consecutive met weeks for the week unit, consecutive Done days for the day unit.
+            It equals longest_streak_by_unit for streak_unit.
+        current_target:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: The target in effect for the week of the server account-today.
+        pending_target:
+          description: The one target that takes effect on a later Monday, or null when none is pending.
+          oneOf:
+            - $ref: '#/components/schemas/PendingTarget'
+            - type: object
+              nullable: true
+              enum:
+                - null
+        longest_streak_by_unit:
+          type: object
+          additionalProperties: false
+          description: >-
+            The record of each unit, kept separately and never converted or added across
+            units: null for a unit that has never been in effect since counting_from, except
+            the current unit, which is at least 0.
+          required:
+            - week
+            - day
+          properties:
+            week:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: Consecutive met weeks.
+            day:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: Consecutive Done days.
+        final:
+          type: boolean
+          description: >-
+            True for an archived challenge (Story 3.6). Its current_streak is then "Chuỗi khi kết
+            thúc theo dõi": evaluated as of the archive date, it never decays as time passes but
+            is recalculated on the next read after a valid history edit within the start to
+            archive range. A 1 to 6/7 archive week that met its target adds one week; an unmet
+            one neither adds nor breaks. A 7/7 archive day that is Done counts; one not Done keeps
+            the streak up to the day before, and earlier missed days still break it. An archive in
+            the warm-up week gives 0.
+        final_week_status:
+          type: string
+          nullable: true
+          enum:
+            - met
+            - tracking_ended
+            - null
+          description: >-
+            The status of the archive week when final is true and streak_unit is week: met when
+            it reached its target, otherwise tracking_ended ("Kết thúc theo dõi"). Null for an
+            active challenge and for the day unit.
+    PendingTarget:
+      type: object
+      additionalProperties: false
+      description: The one target scheduled to take effect on a later Monday.
+      required:
+        - target_days
+        - effective_from
+      properties:
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+        effective_from:
+          type: string
+          format: date
+          description: The Monday after the server account-today on which it was set.
+    SetPendingTargetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+        - target_days
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+    CancelPendingTargetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the challenge.
+    PendingTargetMutationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge
+        - pending_target
+        - account_revision
+        - data_epoch
+      properties:
+        challenge:
+          $ref: '#/components/schemas/Challenge'
+        pending_target:
+          description: The one target that takes effect on a later Monday, or null when none is pending.
+          oneOf:
+            - $ref: '#/components/schemas/PendingTarget'
+            - type: object
+              nullable: true
+              enum:
+                - null
+        account_revision:
+          type: integer
+          minimum: 0
+        data_epoch:
+          type: integer
+          minimum: 1
     ChallengeWeekDaysResult:
       type: object
       additionalProperties: false
@@ -1644,10 +3083,13 @@ components:
           maxItems: 7
           items:
             $ref: '#/components/schemas/ChallengeWeekDay'
+        evaluation:
+          $ref: '#/components/schemas/WeekEvaluation'
     JournalProblemDetails:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/JournalConflictProblemDetails'
+        - $ref: '#/components/schemas/AfterArchiveProblemDetails'
     Notebook:
       type: object
       additionalProperties: false
@@ -1841,6 +3283,9 @@ components:
         read and never stored into title: the trimmed title when it has a
         non-whitespace character, otherwise the first body line with a
         non-whitespace character (trimmed), otherwise "Không tiêu đề".
+        content_version versions title and body, membership_version versions
+        the notebook, and row_version is the whole-resource revision that
+        advances with either.
       required:
         - id
         - notebook_id
@@ -1848,6 +3293,8 @@ components:
         - body
         - label
         - row_version
+        - content_version
+        - membership_version
         - created_at
         - updated_at
       properties:
@@ -1869,6 +3316,14 @@ components:
         row_version:
           type: integer
           minimum: 1
+        content_version:
+          type: integer
+          minimum: 1
+          description: Version of title and body; PATCH base_version and DELETE base_content_version compare with it.
+        membership_version:
+          type: integer
+          minimum: 1
+          description: Version of the notebook membership; move and DELETE base_membership_version compare with it.
         created_at:
           type: string
           format: date-time
@@ -1947,12 +3402,81 @@ components:
         base_version:
           type: integer
           minimum: 1
+          description: The content_version the client last saw for the note.
         title:
           type: string
           maxLength: 255
         body:
           type: string
           maxLength: 100000
+    MoveNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_membership_version
+        - notebook_id
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_membership_version:
+          type: integer
+          minimum: 1
+          description: The membership_version the client last saw for the note.
+        notebook_id:
+          type: string
+          format: uuid
+          description: The target notebook of the same owner.
+    DeleteNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_content_version
+        - base_membership_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_content_version:
+          type: integer
+          minimum: 1
+          description: The acknowledged content_version of the note.
+        base_membership_version:
+          type: integer
+          minimum: 1
+          description: The acknowledged membership_version of the note.
+    NoteDeletionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_note_id
+        - notebook_id
+        - account_revision
+        - data_epoch
+      properties:
+        deleted_note_id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+          description: The notebook the note belonged to when it was deleted.
+        account_revision:
+          type: integer
+          minimum: 1
+        data_epoch:
+          type: integer
+          minimum: 1
     NoteConflictProblemDetails:
       type: object
       additionalProperties: false
@@ -1995,3 +3519,789 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StateProblemDetails'
         - $ref: '#/components/schemas/NoteConflictProblemDetails'
+    NoteSearchResult:
+      type: object
+      additionalProperties: false
+      description: >-
+        One saved note that matches the search. label follows the Note label
+        rule. snippet is plain text from the saved body with whitespace runs
+        collapsed, at most 160 characters plus an ellipsis, possibly empty;
+        clients render it as text, never as HTML. row_version is the saved
+        version the result was read from.
+      required:
+        - id
+        - notebook_id
+        - notebook_name
+        - label
+        - snippet
+        - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+        notebook_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        label:
+          type: string
+          minLength: 1
+        snippet:
+          type: string
+          maxLength: 161
+        row_version:
+          type: integer
+          minimum: 1
+    NoteSearchResultList:
+      type: object
+      additionalProperties: false
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/NoteSearchResult'
+    Event:
+      type: object
+      additionalProperties: false
+      description: >-
+        A single timed event. starts_at and ends_at are UTC instants of the
+        half-open interval [starts_at, ends_at), with ends_at after starts_at.
+        start_local and end_local are the same instants in the account
+        timezone with minute precision; clients display them and never convert
+        instants with the device timezone.
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - start_local
+        - end_local
+        - row_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        start_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        end_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        row_version:
+          type: integer
+          minimum: 1
+    EventRangeItem:
+      type: object
+      additionalProperties: false
+      description: >-
+        An Event on the requested span with the account-local dates its
+        interval covers inside that span, in order.
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - start_local
+        - end_local
+        - row_version
+        - local_dates
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        start_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        end_local:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'
+        row_version:
+          type: integer
+          minimum: 1
+        local_dates:
+          type: array
+          minItems: 1
+          maxItems: 42
+          items:
+            type: string
+            format: date
+    EventRangeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - timezone
+        - from
+        - to
+        - events
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA account timezone the days and local times use.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRangeItem'
+    EventResult:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+    EventMutationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - event
+        - account_revision
+        - data_epoch
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+        account_revision:
+          type: integer
+          minimum: 0
+        data_epoch:
+          type: integer
+          minimum: 1
+    CreateEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - name
+        - start_local
+        - end_local
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '.*\S.*'
+          description: Trimmed by the server; required with at most 200 characters after trimming.
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null means no description.
+        start_local:
+          type: string
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local start, YYYY-MM-DDTHH:MM, from year 1900 on.
+        end_local:
+          type: string
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start and from year 1900 on.
+    UpdateEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+        - name
+        - description
+        - start_local
+        - end_local
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the event.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '.*\S.*'
+          description: Trimmed by the server; required with at most 200 characters after trimming.
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Trimmed by the server; at most 5000 characters; blank or null clears it.
+        start_local:
+          type: string
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local start, YYYY-MM-DDTHH:MM, from year 1900 on.
+        end_local:
+          type: string
+          pattern: '^(19|[2-9]\d)\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$'
+          description: Account-local end, YYYY-MM-DDTHH:MM, after the start and from year 1900 on.
+    DeleteEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - command_id
+        - data_epoch
+        - base_version
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        data_epoch:
+          type: integer
+          minimum: 1
+        base_version:
+          type: integer
+          minimum: 1
+          description: The row_version the client last saw for the event.
+    EventDeletionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_event_id
+        - account_revision
+        - data_epoch
+      properties:
+        deleted_event_id:
+          type: string
+          format: uuid
+        account_revision:
+          type: integer
+          minimum: 1
+        data_epoch:
+          type: integer
+          minimum: 1
+    EventConflictProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - resource_id
+        - current_version
+        - current_snapshot
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - version_conflict
+        resource_id:
+          type: string
+          format: uuid
+        current_version:
+          type: integer
+          minimum: 1
+          description: The row_version of the current event.
+        current_snapshot:
+          $ref: '#/components/schemas/Event'
+    EventProblemDetails:
+      oneOf:
+        - $ref: '#/components/schemas/StateProblemDetails'
+        - $ref: '#/components/schemas/EventConflictProblemDetails'
+    BackupExportProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_export_failed
+    BackupPreflightSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        The summary of a backup file that passed preflight. counts are the
+        records of every collection; done_days and journals count the daily
+        records marked done and the daily records with a journal.
+      required:
+        - schema_version
+        - exported_at
+        - timezone
+        - counts
+        - done_days
+        - journals
+        - fingerprint
+      properties:
+        schema_version:
+          type: integer
+          enum:
+            - 1
+        exported_at:
+          type: string
+          format: date-time
+          description: UTC instant of the export, as written in the file.
+        timezone:
+          type: string
+          minLength: 1
+          description: The account timezone of the export, as written in the file.
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
+        done_days:
+          type: integer
+          minimum: 0
+        journals:
+          type: integer
+          minimum: 0
+        fingerprint:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the file bytes as received, in lowercase hex.
+    BackupInvalidProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - reason
+        - path
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_invalid
+        reason:
+          type: string
+          description: >-
+            unreadable (not one UTF-8 JSON document), not_a_backup (no
+            noteflow-backup format marker), unsupported_version (schema_version
+            other than 1), incomplete (part of the envelope or data section is
+            missing), hash_mismatch (data does not match payload_sha256),
+            count_mismatch (a count does not match its records) or
+            invalid_record (a record or envelope value that schema v1 rejects).
+          enum:
+            - unreadable
+            - not_a_backup
+            - unsupported_version
+            - incomplete
+            - hash_mismatch
+            - count_mismatch
+            - invalid_record
+        path:
+          type: string
+          pattern: '^\$'
+          description: >-
+            JSON path of the offending value or record, for example
+            $.data.notes[2].notebook_id; $ when the whole file is at fault.
+    BackupImportOperation:
+      type: object
+      additionalProperties: false
+      description: >-
+        The durable result of one restore. pending while the restore runs
+        (the write fence is held), succeeded when every fact of the file was
+        installed in one commit, failed when nothing was changed (error_code
+        says why; restore_interrupted when the executor stopped and its lease
+        expired). data_epoch and account_revision are the account's current
+        values when the response was produced; after a succeeded restore the
+        epoch is the restored one, so every command, draft and acknowledgement
+        of the previous epoch is stale.
+      required:
+        - operation_id
+        - status
+        - error_code
+        - data_epoch
+        - account_revision
+        - finished_at
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - succeeded
+            - failed
+        error_code:
+          type: string
+          nullable: true
+          enum:
+            - restore_failed
+            - restore_constraint_violation
+            - restore_interrupted
+            - null
+        data_epoch:
+          type: integer
+          minimum: 1
+        account_revision:
+          type: integer
+          minimum: 0
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: UTC instant the operation succeeded or failed; null while pending.
+    BackupImportProblemDetails:
+      type: object
+      additionalProperties: false
+      description: >-
+        A restore refused before any change (import_in_progress,
+        stale_data_epoch, idempotency_key_reused, backup_fingerprint_mismatch)
+        or an operation ID that names no operation of this owner
+        (import_operation_not_found).
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - import_in_progress
+            - stale_data_epoch
+            - backup_fingerprint_mismatch
+            - idempotency_key_reused
+            - import_operation_not_found
+    BackupTooLargeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - max_bytes
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_too_large
+        max_bytes:
+          type: integer
+          minimum: 1
+    BackupUnsupportedMediaTypeProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum:
+            - backup_unsupported_media_type
+    BackupFile:
+      type: object
+      additionalProperties: false
+      description: >-
+        Backup schema version 1 (contracts/backup/backup-v1.schema.json).
+        payload_sha256 is the SHA-256 of the canonical JSON of data (keys
+        sorted at every depth, no insignificant whitespace, UTF-8).
+      required:
+        - format
+        - schema_version
+        - exported_at
+        - timezone
+        - counts
+        - payload_sha256
+        - data
+      properties:
+        format:
+          type: string
+          enum:
+            - noteflow-backup
+        schema_version:
+          type: integer
+          enum:
+            - 1
+        exported_at:
+          type: string
+          format: date-time
+          description: UTC instant of the time context of the export.
+        timezone:
+          type: string
+          minLength: 1
+        counts:
+          $ref: '#/components/schemas/BackupCounts'
+        payload_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        data:
+          $ref: '#/components/schemas/BackupData'
+    BackupCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - notebooks
+        - notes
+        - challenges
+        - challenge_target_periods
+        - challenge_daily_records
+        - events
+      properties:
+        notebooks:
+          type: integer
+          minimum: 0
+        notes:
+          type: integer
+          minimum: 0
+        challenges:
+          type: integer
+          minimum: 0
+        challenge_target_periods:
+          type: integer
+          minimum: 0
+        challenge_daily_records:
+          type: integer
+          minimum: 0
+        events:
+          type: integer
+          minimum: 0
+    BackupData:
+      type: object
+      additionalProperties: false
+      required:
+        - notebooks
+        - notes
+        - challenges
+        - challenge_target_periods
+        - challenge_daily_records
+        - events
+      properties:
+        notebooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupNotebook'
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupNote'
+        challenges:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallenge'
+        challenge_target_periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallengeTargetPeriod'
+        challenge_daily_records:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupChallengeDailyRecord'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupEvent'
+    BackupNotebook:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - is_default
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        is_default:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupNote:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - notebook_id
+        - title
+        - body
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        notebook_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        body:
+          type: string
+          maxLength: 100000
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupChallenge:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - start_date
+        - archived_on
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        start_date:
+          type: string
+          format: date
+        archived_on:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BackupChallengeTargetPeriod:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge_id
+        - effective_from
+        - target_days
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        effective_from:
+          type: string
+          format: date
+        target_days:
+          type: integer
+          minimum: 1
+          maximum: 7
+    BackupChallengeDailyRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - challenge_id
+        - local_date
+        - is_done
+        - journal
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        local_date:
+          type: string
+          format: date
+        is_done:
+          type: boolean
+        journal:
+          type: string
+          nullable: true
+    BackupEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - starts_at
+        - ends_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

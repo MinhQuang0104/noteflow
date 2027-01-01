@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "4.3",
+  "slice_id": "C",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+  "baseline_commit": "18f4c2621843d2a1846d00b1a46828baa286b1f0",
+  "subject_digest": "sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27",
+  "created_from_head": "fbe7b7739c17fd53e7a466dbc9b09a08afeb382f",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts src/views/__tests__/notes.spec.ts src/components/__tests__/AppShell.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-4-3 at HEAD 18f4c262, Windows 11, Node via npm --prefix frontend; 3 files, 61 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-4-3 at HEAD 18f4c262, Windows 11, Node via npm --prefix frontend; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-4-3 at HEAD 18f4c262, Windows 11, Node via npm --prefix frontend; oxlint and eslint clean"
+    }
+  ]
+}

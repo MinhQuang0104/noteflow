@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "story_id": "3.2",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "3aa1043be847cca63b69b077e10e361bc1f965ed",
+  "baseline_commit": "95af5d1c25dfdd2c0bddbb40b305b9225cfc1145",
+  "subject_digest": "sha256:8f8de570ff518dc3da88c101a6256f80cf2bf77fe2a5e6c9cfe99efdc58e4b41",
+  "created_from_head": "3aa1043be847cca63b69b077e10e361bc1f965ed",
+  "changed_paths_sha256": "sha256:bd5f4e3d3d8d8d219adaa4f3f837d6516f7db8f5623e631c1ea92f259fbaef22",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; Lead rerun after worker_done; vue-tsc --build exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; Lead rerun; oxlint and eslint exited 0 with no diagnostics"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; cwd frontend; Lead rerun; 3 files, 56 tests passed (full frontend unit suite 24 files, 344 tests passed)"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-2 worktree (feature/story-3-2), Windows 11, Docker Desktop test runtime noteflow-test-249a86dcac86 (backend-test PHP container) + Node frontend; Lead rerun of the full e2e suite on the slice B working tree; 89 passed, 5 skipped (6.4m), including the 6 challenge-streak.spec.ts tests (laptop and phone, real backend included)"
+    }
+  ],
+  "worker": {
+    "executor": "agy",
+    "orca": {
+      "run_id": "run_c3ce181ca416",
+      "task_id": "task_bcb3525fd5f3",
+      "dispatch_ids": [
+        "ctx_044610681376"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "dbce097b4e5c95b034062ce03f80ac16b755ac0203e232386f52c899f977e92b",
+    "worker_report_sha256": "8825eca44572871667ea931445e28f8039a0e45b4f0d5879a28dc61a7a9b6403",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "95af5d1c25dfdd2c0bddbb40b305b9225cfc1145",
+      "allowed": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "changed": [
+        "frontend/src/components/ChallengeProgressSummary.vue",
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts",
+        "tests/e2e/challenge-streak.spec.ts"
+      ]
+    }
+  }
+}

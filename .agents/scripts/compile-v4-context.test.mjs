@@ -31,7 +31,7 @@ function seedInstructionSources(fixture) {
     '.agents/docs/v4-artifact-contract.md',
     '.agents/skills/v4-story-runner/actions/implement-slice.md',
     '.agents/skills/v4-story-runner/references/implementation-techniques.md', '.agents/skills/v4-story-runner/references/runner-payloads.md',
-    '.agents/skills/v4-story-runner/references/agy-executor.md',
+    '.agents/skills/v4-story-runner/references/worker-executor.md',
     '.agents/skills/v4-story-runner/references/recovery.md',
     '.agents/skills/v4-story-runner/references/autopilot.md',
   ]
@@ -76,7 +76,6 @@ test('projects only the selected slice with provenance and explicit unknown scop
     assert.deepEqual(result.projection.dependency_dispositions, [])
     assert.deepEqual(result.projection.blockers, [])
     assert.deepEqual(result.projection.questions, [])
-    assert.deepEqual(result.projection.experience_advice, [])
     assert.equal(result.projection.known_scope.file_scope.status, 'UNKNOWN')
     assert.equal(result.projection.known_scope.file_scope.paths, null)
     assert.equal(result.projection.known_scope.consumers.status, 'UNKNOWN')
@@ -112,12 +111,12 @@ test('AGY executor guidance is lazy and trigger-bound', () => {
     const expectedHead = head(fixture)
     const result = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead })
     assert.equal(result.status, 'READY', JSON.stringify(result))
-    const reference = '.agents/skills/v4-story-runner/references/agy-executor.md'
-    assert.ok(result.projection.lazy_reference_paths.some(item => item.path === reference && item.trigger === 'Load only when the current slice declares executor: agy.'))
+    const reference = '.agents/skills/v4-story-runner/references/worker-executor.md'
+    assert.ok(result.projection.lazy_reference_paths.some(item => item.path === reference && item.trigger === 'Load only when the current slice declares a worker executor (agy or claude).'))
     const binding = result.projection.source_bindings.find(item => item.path === reference)
     assert.equal(binding.loaded, false)
     assert.equal(result.projection.byte_counters.lazy_reference_bytes, 0)
-    assert.match(readFileSync('.agents/skills/v4-story-runner/actions/implement-slice.md', 'utf8'), /executor: agy[\s\S]{0,100}agy-executor\.md/)
+    assert.match(readFileSync('.agents/skills/v4-story-runner/actions/implement-slice.md', 'utf8'), /executor: claude[\s\S]{0,100}executor: agy[\s\S]{0,100}worker-executor\.md/)
   })
 })
 
@@ -216,5 +215,16 @@ test('fail-closed cases never return a READY projection', () => {
     assert.equal(active.status, 'BLOCKED')
     assert.equal(active.projection, null)
     assert.ok(active.reasons.includes('V3_POINTER_NOT_IDLE'))
+  })
+})
+
+test('instruction sources come from the kernel checkout, so a Story worktree with older docs still compiles', () => {
+  runWithFixture({ schemaVersion: 2, state: 'pending', worktree: 'linked' }, fixture => {
+    // The fixture worktree holds no instruction docs at all (an older branch); the kernel checkout (this repository) has them.
+    const result = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead: head(fixture) })
+    assert.equal(result.status, 'READY', JSON.stringify(result.reasons))
+    const pinned = compileActionContext(fixture.root, fixture.storyId, 'implement_slice', 'A', { expectedHead: head(fixture), docRoot: fixture.root })
+    assert.equal(pinned.status, 'INVALID')
+    assert.match(pinned.reasons[0], /^SOURCE_MISSING:/)
   })
 })

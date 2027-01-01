@@ -173,6 +173,42 @@ Describe 'Canonical-only dev action guards' {
     }
 }
 
+Describe 'Focused e2e specs (-Spec)' {
+    $errors = $null
+    $tokens = $null
+    $ast = [Management.Automation.Language.Parser]::ParseFile($localScriptPath, [ref]$tokens, [ref]$errors)
+    foreach ($name in @('Fail', 'Resolve-E2eSpecs')) {
+        $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+        Invoke-Expression $definition.Extent.Text
+    }
+    $e2eDirectory = Join-Path $repoRoot 'tests/e2e'
+
+    It 'keeps a run without specs the full suite' {
+        @(Resolve-E2eSpecs $null 'e2e' $e2eDirectory).Count | Should Be 0
+        @(Resolve-E2eSpecs $null 'test' $e2eDirectory).Count | Should Be 0
+    }
+
+    It 'reads one comma-separated string and an array the same way' {
+        (@(Resolve-E2eSpecs @('events.spec.ts,note-search.spec.ts:108') 'e2e' $e2eDirectory) -join '|') | Should Be 'events.spec.ts|note-search.spec.ts:108'
+        (@(Resolve-E2eSpecs @('events.spec.ts', 'note-search.spec.ts:108') 'e2e' $e2eDirectory) -join '|') | Should Be 'events.spec.ts|note-search.spec.ts:108'
+    }
+
+    It 'refuses unknown files, options and other actions' {
+        foreach ($bad in @('missing.spec.ts', '--grep', '../events.spec.ts', 'events.spec.ts:0', 'events.spec.ts & calc')) {
+            { Resolve-E2eSpecs @($bad) 'e2e' $e2eDirectory } | Should Throw 'Unknown e2e spec'
+        }
+        { Resolve-E2eSpecs @('events.spec.ts') 'test' $e2eDirectory } | Should Throw '-Spec is only allowed with the e2e action.'
+    }
+
+    It 'hands -Fresh to the queue for the full e2e run only' {
+        $source = [IO.File]::ReadAllText($localScriptPath)
+        $source.Contains("if (`$Fresh) { `$options = @('--fresh') }") | Should Be $true
+        $source.Contains('& node $heavyRun run @options $profileName') | Should Be $true
+        $refusal = $source.IndexOf("'-Fresh is only allowed with the e2e action.'")
+        ($refusal -gt 0 -and $refusal -lt $source.LastIndexOf('Enter-HeavyTestQueue')) | Should Be $true
+    }
+}
+
 Describe 'Worktree test project cleanup guard (test-down)' {
     $errors = $null
     $tokens = $null

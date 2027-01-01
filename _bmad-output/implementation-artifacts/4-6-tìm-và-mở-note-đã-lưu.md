@@ -1,7 +1,7 @@
 ---
 story_id: "4.6"
 title: Tìm và mở note đã lưu
-status: ready-for-dev
+status: done
 ---
 
 # Story 4.6: Tìm và mở note đã lưu
@@ -67,3 +67,61 @@ As a chủ tài khoản, I want tìm note bằng từ khóa tiếng Việt, So t
 - ux: docs/ux/ux-spec.md#83-tìm-kiếm
 - ux: docs/ux/ux-spec.md#131-ánh-xạ-ux-10-đã-được-duyệt
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-4-6/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-6/A-verification.json (sha256:b57cdbd2fc935eee8c06ac2fcf05834e1d370991dd76125e859a54d4377aeda8); _bmad-output/implementation-artifacts/receipts/story-4-6/B-verification.json (sha256:a59e45ef109ef5764a36ef999727bc600cc66ea3973237f90f61a8745bbc2299)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-6/B-verification.json (sha256:a59e45ef109ef5764a36ef999727bc600cc66ea3973237f90f61a8745bbc2299)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-6/A-verification.json (sha256:b57cdbd2fc935eee8c06ac2fcf05834e1d370991dd76125e859a54d4377aeda8); _bmad-output/implementation-artifacts/receipts/story-4-6/B-verification.json (sha256:a59e45ef109ef5764a36ef999727bc600cc66ea3973237f90f61a8745bbc2299)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-6/A-verification.json (sha256:b57cdbd2fc935eee8c06ac2fcf05834e1d370991dd76125e859a54d4377aeda8); _bmad-output/implementation-artifacts/receipts/story-4-6/B-verification.json (sha256:a59e45ef109ef5764a36ef999727bc600cc66ea3973237f90f61a8745bbc2299)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** saved title/body chứa “Học tiếng Anh” **When** tìm “HOC TIENG ANH” **Then** tìm thấy bằng AND whole-token, không phân biệt dấu/hoa thường và không gồm journal/event.
+- Evidenced behavior: **Given** nhiều query liên tiếp **When** response cũ về sau **Then** không thay current results.
+- Evidenced behavior: **Given** chọn result **When** mở **Then** route đúng note/notebook/version; keyboard Up/Down/Enter/Escape hoạt động theo context.
+- Evidenced behavior: **Given** khoảng 1.000 note ngắn **When** chạy fixture trên matrix đã duyệt **Then** ghi phép đo và đáp ứng mục tiêu khoảng một giây hoặc báo chưa đạt.
+
+### File List
+
+- backend/app/Http/Controllers/NoteController.php
+- backend/app/Modules/Notes/Application/UseCases/SearchNotesQuery.php
+- backend/database/migrations/2026_11_28_010000_add_search_to_notes_table.php
+- backend/routes/api.php
+- backend/tests/Contract/NoteContractTest.php
+- backend/tests/Feature/NoteSearchApiTest.php
+- backend/tests/Feature/NoteSearchTest.php
+- contracts/openapi.yaml
+- frontend/src/api/__tests__/notes.spec.ts
+- frontend/src/api/notes.ts
+- frontend/src/api/schema.generated.ts
+- frontend/src/components/AppShell.vue
+- frontend/src/components/NoteSearchOverlay.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/components/__tests__/NoteSearchOverlay.spec.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/helpers/db-helper.php
+- tests/e2e/note-search.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Challenges\Application\UseCases\GetChallengeWeekDaysQuery;
+use App\Modules\Challenges\Application\UseCases\GetCurrentWeekProgressQuery;
 use App\Modules\Identity\Contracts\Clock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,8 @@ test('the week containing the start date lists seven days with stored state and 
             $day('2026-09-19', false, 0, true, true, null),
             $day('2026-09-20', false, 0, false, true, null),
         ],
+        // The week ended before account-today with one Done day of three.
+        'evaluation' => ['done_days' => 1, 'target_days' => 3, 'status' => 'not_met', 'warm_up' => true],
     ]);
 });
 
@@ -120,4 +123,90 @@ test('another owner challenge is not found and records of other challenges never
     $days = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14')['days'];
     expect(array_column($days, 'is_done'))->toBe([false, false, false, false, false, false, false])
         ->and(array_column($days, 'has_journal'))->toBe([false, false, false, false, false, false, false]);
+});
+
+test('an archived challenge marks days after the archive date not editable with after_archive', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner);
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-18']);
+    weekDaysRecord($owner, $id, '2026-09-18', true, 1, 'Last day');
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
+
+    expect($result['week'])->toBe(['start_date' => '2026-09-14', 'end_date' => '2026-09-20', 'has_previous' => false, 'has_next' => false])
+        ->and(array_column($result['days'], 'editable'))->toBe([false, false, true, true, true, false, false])
+        ->and(array_column($result['days'], 'not_editable_reason'))
+        ->toBe(['before_start', 'before_start', null, null, null, 'after_archive', 'after_archive'])
+        ->and($result['days'][4])->toMatchArray(['local_date' => '2026-09-18', 'is_done' => true, 'has_journal' => true]);
+});
+
+test('a week after the archive week is wholly after_archive and the archive week before account-today has no next week', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-09');
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-13']);
+
+    $archiveWeek = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-07');
+    $later = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+
+    expect($archiveWeek['week']['has_next'])->toBeFalse()
+        ->and($archiveWeek['week']['has_previous'])->toBeFalse()
+        ->and(array_column($archiveWeek['days'], 'editable'))->toBe([false, false, true, true, true, true, true])
+        ->and(array_column($later['days'], 'not_editable_reason'))->toBe(array_fill(0, 7, 'after_archive'));
+});
+
+function weekDaysTargetPeriod(User $owner, string $challengeId, string $effectiveFrom, int $targetDays): void
+{
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => $challengeId, 'target_days' => $targetDays, 'effective_from' => $effectiveFrom,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+
+test('an older week with an earlier target is evaluated with that target, not the current one', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-07');
+    DB::table('challenge_target_periods')->where('challenge_id', $id)->update(['target_days' => 2]);
+    weekDaysTargetPeriod($owner, $id, '2026-09-21', 4);
+    foreach (['2026-09-14', '2026-09-15', '2026-09-21', '2026-09-22'] as $date) {
+        weekDaysRecord($owner, $id, $date, true, 1);
+    }
+
+    $older = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
+    $current = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+
+    expect($older['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false])
+        ->and($current['evaluation'])->toBe(['done_days' => 2, 'target_days' => 4, 'status' => 'in_progress', 'warm_up' => false]);
+});
+
+test('the week day history evaluation matches the current-week projection used by Today and the list', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-07');
+    weekDaysTargetPeriod($owner, $id, '2026-09-21', 2);
+    weekDaysRecord($owner, $id, '2026-09-21', true, 1);
+    weekDaysRecord($owner, $id, '2026-09-22', false, 2);
+    weekDaysRecord($owner, $id, '2026-09-23', true, 1);
+
+    $history = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-21');
+    $projection = app(GetCurrentWeekProgressQuery::class)->execute($owner->id, [$id])[$id]['week_progress'];
+
+    expect($history['evaluation'])->toBe(['done_days' => 2, 'target_days' => 2, 'status' => 'met', 'warm_up' => false])
+        ->and([$projection['done_days'], $projection['target_days']])
+        ->toBe([$history['evaluation']['done_days'], $history['evaluation']['target_days']])
+        ->and([$projection['start_date'], $projection['end_date']])
+        ->toBe([$history['week']['start_date'], $history['week']['end_date']]);
+});
+
+test('the evaluation of an archived challenge counts only Done days up to the archive date', function () {
+    $owner = weekDaysOwner();
+    $id = weekDaysChallenge($owner, '2026-09-07');
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-15']);
+    // Seeded facts after the archive date can never be written through the API; they must not count.
+    foreach (['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17'] as $date) {
+        weekDaysRecord($owner, $id, $date, true, 1);
+    }
+
+    $result = app(GetChallengeWeekDaysQuery::class)->execute($owner->id, $id, '2026-09-14');
+
+    // Below its target, the archive week is tracking_ended (FR-042), never not_met.
+    expect($result['evaluation'])->toBe(['done_days' => 2, 'target_days' => 3, 'status' => 'tracking_ended', 'warm_up' => false]);
 });

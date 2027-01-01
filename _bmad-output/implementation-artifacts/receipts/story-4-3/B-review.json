@@ -1,0 +1,405 @@
+{
+  "schema_version": 2,
+  "story_id": "4.3",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "9826e321699f5a6e9486d80da41171e2b3614808",
+  "baseline_commit": "b428c7f9200b6b625e1bee55533e788eecd2ff52",
+  "subject_digest": "sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27",
+  "created_from_head": "9826e321699f5a6e9486d80da41171e2b3614808",
+  "changed_paths_sha256": "sha256:657f7cbdaf76e82b5fa9062c8eadc398c121d497addafc6c2836f08c07ceba28",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD c7474b97 (after checkpoint 9826e321), Windows 11, per-worktree docker test runtime noteflow-test-9a2f86c6f204, heavy queue; 114 tests: 107 passed, 7 skipped by viewport, including note-autosave.spec.ts laptop AC-2/AC-3 and phone AC-4, quick-note.spec.ts and notebooks.spec.ts"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base b428c7f9200b6b625e1bee55533e788eecd2ff52 --head 9826e321699f5a6e9486d80da41171e2b3614808 --path frontend/src/components/AppShell.vue --path frontend/src/components/NoteEditor.vue --path frontend/src/components/__tests__/AppShell.spec.ts --path frontend/src/views/NotesView.vue --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/helpers/db-helper.php --path tests/e2e/note-autosave.spec.ts --path tests/e2e/notebooks.spec.ts --path tests/e2e/quick-note.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-4-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Canonical verification is PASS and complete for slice B: type-check, lint and the focused vitest run (notes.spec.ts, AppShell.spec.ts, noteDrafts.spec.ts, 48 tests) passed on checkpoint 9826e321, and the full e2e suite (scripts/local.ps1 e2e, 107 passed, 7 viewport skips, exit 0) passed at HEAD c7474b97 including both note-autosave.spec.ts cases plus the updated quick-note.spec.ts and notebooks.spec.ts. I inspected the exact diff b428c7f9..9826e321 for all 9 changed paths, all inside the Plan scope. NoteEditor is now a view of the noteDrafts store keyed by draftId with per-draft caret/selection/scroll held in a WeakMap and restored clamped to the text; NotesView flushes the open note without awaiting (flushOpen) on note switch, create, notebook change, pane change and unmount, carries notebook/note/pane in the /notes query, keeps one editor mounted across viewports via v-show, marks unsaved/error/conflict rows, announces failed saves of notes not on screen in an always-present live region, updates only the acknowledged note's list row and cache, and falls back to the list for unknown note IDs; AppShell extends the beforeunload and logout guard to note drafts and calls flushAll once on the transition to online with an open write state, with no timer retry (owner decision F-3). The store's status union has no remote-deleted state (remote delete belongs to Story 4.5 per the Plan), so the AppShell obligation is evidenced by the conflict and quarantined exclusions it tests. No VALID finding."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/AppShell.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/components/__tests__/AppShell.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 11,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 12,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 15,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 16,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 17,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 18,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 19,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 20,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 21,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 22,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 23,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 24,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 25,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 26,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 27,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 28,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 29,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 30,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 31,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 32,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 33,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 34,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 35,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 36,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 37,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 38,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 39,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 40,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 41,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 42,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 43,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 44,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 45,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/note-autosave.spec.ts",
+      "unit_index": 46,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/notebooks.spec.ts",
+      "unit_index": 47,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/notebooks.spec.ts",
+      "unit_index": 48,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 49,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 50,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 51,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 52,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 53,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 54,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 55,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 56,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    },
+    {
+      "path": "tests/e2e/quick-note.spec.ts",
+      "unit_index": 57,
+      "evidence_set_digest": "352552cc1093ef28a86e19ca621908604673a54b75bf416d3e9bc03f6a06498e"
+    }
+  ],
+  "scope_digest": "sha256:b42dfb16b6953cc995ea39963a17378ddade3f875065346ad6a4155e02905c9f",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "9826e321699f5a6e9486d80da41171e2b3614808",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/views/__tests__/notes.spec.ts src/components/__tests__/AppShell.spec.ts src/stores/__tests__/noteDrafts.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "unit-notes-appshell-drafts"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves selecting B while A has a pending or in-flight save opens B at once without waiting, A's acknowledgement then updates A's list row and leaves B's text, focus and caret unchanged, returning to A shows A's latest text, an unsaved, error or conflict note is marked in the list, a failed save of a note that is not open is announced in a live region, and creating a note, changing notebook and leaving the route also never wait for a save",
+      "evidence": [
+        {
+          "check": "unit-notes-appshell-drafts"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the /notes query carries the notebook, the open note and the narrow-viewport pane, back and forward move between panes without remounting the editor, a viewport change keeps the same editor instance with its text, caret and scroll, a reopened note restores its caret, selection and scroll clamped to the text, the note list scroll is kept when returning from the editor, an unknown or foreign note ID falls back to the list, and the Today \"Ghi chú mới\" entry (?new=1) still opens a new editor in the default notebook",
+      "evidence": [
+        {
+          "check": "unit-notes-appshell-drafts"
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts proves beforeunload warns and logout asks for confirmation when a note draft or a journal draft is unsaved, and neither warns when all drafts are saved",
+      "evidence": [
+        {
+          "check": "unit-notes-appshell-drafts"
+        }
+      ]
+    },
+    {
+      "obligation": "AppShell.spec.ts proves that when the browser comes back online or the write state reopens, every unsaved note draft that is not in conflict, remote-deleted or quarantined is flushed once without waiting, and nothing is sent while offline or while the write state is closed",
+      "evidence": [
+        {
+          "check": "unit-notes-appshell-drafts"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (type in A, switch to B before A's save returns, A becomes saved while B keeps focus and text, reload shows A's saved text, a narrow-viewport drill-down with browser back and forward keeps the draft) and the updated quick-note.spec.ts and notebooks.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
-import { completedFixture, integrateUnrelatedWork } from './check-story-completion-fixture.mjs'
+import { completedFixture, integrateUnrelatedWork } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { inspectCompletion } from './check-story-completion.mjs'
-import { PLAN } from './completion-fixture.mjs'
+import { PLAN } from './story-fixture.mjs'
 
 test('uncommitted terminal Plan edits are stale and a wrong expected head is reported', async () => {
   const f = await completedFixture()

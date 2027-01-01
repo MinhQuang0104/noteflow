@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "story_id": "4.3",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "Owner decision on AI review finding F-3 (2026-12-13): slice B flushes unsaved drafts on reconnect or write-state reopen; epoch-quarantine recovery belongs to Story 4.5",
+  "before_plan_sha256": "dd8d9656564e8003011dc1a1af7a8e3209ac4c9fcaaa66e68b4b472fc6df1119",
+  "after_plan_sha256": "5cee62b703df41b5044c6c19060ac81adb09dc2b298d75d36fe452712944044e",
+  "paths_added": [],
+  "paths_removed": [],
+  "slices_changed": [
+    "B"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-13T05:23:50.997Z"
+}

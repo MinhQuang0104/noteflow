@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "chain_id": "epic4-pilot",
+  "approver_type": "human",
+  "approved_at": "2026-12-27T05:28:45.498Z",
+  "expires_at": "2027-01-03T05:28:45.498Z",
+  "forbidden_review_flags": [],
+  "stories": [
+    {
+      "id": "7.19",
+      "sprint_key": "7-19-nhớ-yêu-cầu-chưa-rõ-kết-quả-ở-mọi-màn-hình",
+      "plan_normative_digest": "sha256:b8cebdd2e3f09029597dbb1c51dd9a86faecb953ecff9a2e03c60da6e2c6e10f",
+      "budgets": {
+        "max_rework_per_slice": 3,
+        "max_minutes_per_slice": 120,
+        "max_extension_minutes_per_slice": 120
+      }
+    }
+  ]
+}

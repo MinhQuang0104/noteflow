@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "16d0538e55b98244d9b012194baa01981b8d8219",
+  "baseline_commit": "78bb7b3f6ddf441f1f6a5502bebf16e27bbaaa9a",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "16d0538e55b98244d9b012194baa01981b8d8219",
+  "changed_paths_sha256": "sha256:b9be90e0856966a9ec36370b57ea712970b1b80ab22ef62779f6233243a5843a",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.4 worktree, Windows 11, Node + vitest 5.0.1 (jsdom), frontend; vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.4 worktree, Windows 11, Node + vitest 5.0.1 (jsdom), frontend; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.4 worktree, Windows 11, Node + vitest 5.0.1 (jsdom), frontend; 43 files, 786 tests passed, including sync.spec.ts (Story 6.4 block, 9 tests), backupImport.spec.ts (17 tests), noteDrafts.spec.ts and journalDrafts.spec.ts (Story 6.4 blocks), completionConflicts.spec.ts (Story 6.4 block)"
+    }
+  ]
+}
