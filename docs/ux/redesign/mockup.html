@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hôm nay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}a{color:inherit}a:hover{color:inherit}*{box-sizing:border-box;min-width:0}
+.app{--bg:#f1f1ef;--up:#fff;--ink:#17181b;--mut:#5d6067;--bed:#e5e5e2;--inv:#fff;--sh:0 1px 2px rgba(23,24,27,.06),0 14px 34px -10px rgba(23,24,27,.16);display:flex;min-height:100vh;background:var(--bg);color:var(--ink);font:500 16px/1.5 'Be Vietnam Pro',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.app.dark{--bg:#0f1012;--up:#1f2125;--ink:#f5f5f3;--mut:#a9adb5;--bed:#2a2c31;--inv:#17181b;--sh:0 1px 0 rgba(255,255,255,.05) inset,0 18px 40px -10px rgba(0,0,0,.7)}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}:focus-visible{outline:3px solid currentColor;outline-offset:3px}textarea::placeholder{color:var(--mut);opacity:1}
+.rail{width:96px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 0}.gap{flex:1}.tab{width:76px;min-height:60px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:var(--mut);transition:background .2s}.tab:hover{background:var(--bed)}.tab.on{color:var(--ink);font-weight:700;background:var(--up);box-shadow:var(--sh)}
+.main{flex:1;padding:44px 56px 48px 40px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}.acts{display:flex;gap:10px;flex:none}.cols{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:48px;margin-top:34px;align-items:start}
+.sheet{background:var(--up);border-radius:28px;box-shadow:var(--sh);padding:28px}
+.board{position:relative;padding:64px 0 14px}.row,.lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 96px;gap:20px;align-items:center}.lay{position:absolute;inset:0;align-items:stretch;pointer-events:none}.lay>div{position:relative}.row{position:relative;height:112px}
+.tray{position:absolute;top:0;bottom:0;left:57.143%;width:14.286%;border-radius:28px;background:var(--up);box-shadow:var(--sh);text-align:center;padding-top:12px;line-height:1.25;font-size:14px;font-weight:700;transition:background .6s,color .6s}.tray.full{background:var(--ink);color:var(--inv)}
+.week{--d:52px;position:relative;display:flex;isolation:isolate}.cell{position:relative;flex:1;height:72px;display:flex;align-items:center;justify-content:center}.run{position:absolute;z-index:1;top:calc(50% - var(--d)/2);height:var(--d);border-radius:99px;overflow:hidden}
+.dot{position:relative;z-index:2;width:var(--d);height:var(--d);flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}.tap{transition:transform .25s cubic-bezier(.16,1,.3,1)}.tap:hover{transform:scale(1.07)}.tap:active{transform:scale(.9)}
+.ghost{position:absolute;z-index:1;right:50%;top:calc(50% - var(--d)/2);width:100%;height:var(--d);opacity:0;transform:scaleX(.3);transform-origin:left;transition:opacity .25s,transform .35s cubic-bezier(.16,1,.3,1)}.cell:hover .ghost{opacity:.6;transform:none}
+.flow{animation:flow .75s cubic-bezier(.16,1,.3,1)}.k2{--k:58%}.k3{--k:37%}.k4{--k:27%}.k5{--k:21%}.k6{--k:17.5%}.k7{--k:15%}.drop{animation:drop .5s cubic-bezier(.3,1.5,.5,1)}.glint::after{content:'';position:absolute;inset:0;width:90px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(900px);animation:glint 1s .15s ease-out backwards}
+.draw path{stroke-dasharray:24;animation:draw .4s .22s ease-out backwards}.hop{animation:hop .55s cubic-bezier(.3,1.4,.5,1)}.rise{animation:rise .6s cubic-bezier(.16,1,.3,1)}
+@keyframes flow{from{clip-path:inset(0 var(--k) 0 0 round 99px)}to{clip-path:inset(0 0 0 0 round 99px)}}@keyframes drop{from{transform:scale(.3)}}@keyframes glint{from{transform:translateX(-90px)}}@keyframes draw{from{stroke-dashoffset:24}}@keyframes hop{40%{transform:translateY(-9px)}}@keyframes rise{from{transform:translateY(.28em)}}
+.split{flex:1;display:grid;grid-template-columns:248px minmax(0,1fr);gap:28px;padding:28px 28px 28px 8px}.hero{position:relative;border-radius:36px;padding:30px 40px 28px}.hero .week{--d:64px}.hero .cell{height:84px}.figs{display:flex;align-items:flex-end;justify-content:space-between;gap:20px 40px;flex-wrap:wrap}.num{font-size:232px;line-height:.78;font-weight:800;letter-spacing:-.065em;display:block;margin-left:-.05em}.under{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:24px}.phone{display:none}.toast{bottom:20px}
+@media(max-width:1080px){.cols,.under{grid-template-columns:minmax(0,1fr);gap:24px}.split{grid-template-columns:minmax(0,1fr)}.list{display:none}.num{font-size:180px}}
+@media(max-width:760px){.toast{bottom:92px}.app{flex-direction:column}.rail{position:fixed;z-index:9;left:12px;right:12px;bottom:12px;width:auto;flex-direction:row;justify-content:space-around;gap:0;padding:6px;border-radius:26px;background:var(--up);box-shadow:var(--sh)}.logo,.gap,.desk{display:none!important}.phone{display:flex}.tab{flex:1;width:auto;max-width:78px;min-height:54px;border-radius:20px}.tab.on{background:var(--bed);box-shadow:none}.main{padding:22px 16px 110px}.cols{margin-top:18px}.board{padding:34px 0 6px}.lay{display:block}.lay>div{height:100%}.lay>span{display:none}.tray{padding-top:8px;border-radius:24px}.row{height:auto;grid-template-columns:57% minmax(0,1fr);gap:0;padding-top:12px}.row .week{grid-column:1/3;grid-row:2}.week{--d:44px}.cell{height:64px}.split{padding:0 0 110px;display:block}.hero{border-radius:0 0 32px 32px;padding:14px 16px 16px}.hero .week{--d:44px}.hero .cell{height:60px}.num{font-size:148px}.under{padding:0 16px;margin-top:20px;gap:16px}.sheet{padding:22px 20px;border-radius:24px}}
+@media(prefers-reduced-motion:reduce){.flow,.drop,.hop,.rise,.draw path,.glint::after{animation:none}.tap,.ghost,.tray{transition:none}}
+.app.dark{color-scheme:dark}.chips::-webkit-scrollbar{display:none}input{font:inherit;color:inherit}input::placeholder{color:var(--mut);opacity:1}.round{width:50px;height:50px;border-radius:25px;background:var(--up);box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;flex:none}.round.phone{display:none}.caltop{flex-wrap:wrap}.caltop h1{min-width:max-content}.step{width:38px;height:44px;display:flex;align-items:center;justify-content:center}.pill{min-height:44px;padding:0 18px;border-radius:22px;font-weight:700;font-size:15px;background:var(--bed);white-space:nowrap}.pill.ink{background:var(--ink);color:var(--inv)}.field{width:100%;min-height:48px;padding:0 14px;border:0;border-radius:16px;background:var(--bg)}.lab{display:block;margin:12px 0 6px;font-size:14px;color:var(--mut)}.pop{position:absolute;z-index:8;width:300px;max-width:calc(100vw - 48px);padding:16px;border-radius:24px;background:var(--up);color:var(--ink);box-shadow:0 24px 60px -8px rgba(0,0,0,.35)}.opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 14px;border-radius:16px;text-align:left;font-weight:600}.opt:hover,.opt.on{background:var(--bed)}.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notes{display:flex;flex-direction:column;padding-right:28px;padding-bottom:28px;min-height:100vh}.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:22px -6px 0;padding:6px}.chip{flex:none;height:48px;padding:0 20px;border-radius:24px;font-weight:600;background:var(--bed);transition:background .25s,color .25s}.chip.on{background:var(--ink);color:var(--inv)}.chip small{font-size:14px;margin-left:8px;opacity:.72}
+.book{flex:1;display:grid;grid-template-columns:332px minmax(0,1fr);margin-top:14px}.nlist{position:relative;z-index:2}.nhead{position:relative;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 12px 0 20px;font-size:14px;color:var(--mut)}.ntab{position:absolute;left:0;right:0;height:92px;border-radius:26px 0 0 26px;background:var(--up);transition:top .5s cubic-bezier(.2,.9,.25,1)}.ntab::before,.ntab::after{content:'';position:absolute;right:0;width:26px;height:26px;top:-26px;background:radial-gradient(circle at 0 0,transparent 25.5px,var(--up) 26px)}.ntab::after{top:auto;bottom:-26px;background:radial-gradient(circle at 0 100%,transparent 25.5px,var(--up) 26px)}.nrow{position:relative;display:block;width:100%;height:92px;padding:0 24px 0 20px;text-align:left}
+.page{position:relative;z-index:1;display:flex;flex-direction:column;background:var(--up);border-radius:32px;box-shadow:var(--sh);padding:22px 28px 28px 56px;min-height:560px}.ttl,.txt{border:0;padding:0;background:none;outline:0;width:100%}.ttl{margin-top:20px;font-size:46px;line-height:1.2;font-weight:800;letter-spacing:-.035em}.txt{flex:1;max-width:700px;margin-top:16px;font-size:18px;line-height:1.75;resize:none}.turn{animation:turn .5s cubic-bezier(.16,1,.3,1)}.turn2{animation:turn2 .5s cubic-bezier(.16,1,.3,1)}
+.calcols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;margin-top:26px;align-items:start}.month{--rh:128px;position:relative;margin:0 -12px}.dow{display:flex;height:30px;font-size:14px;color:var(--mut)}.dow span{flex:1;padding-left:16px}.grid{position:relative}.tile{position:absolute;width:14.2857%;height:var(--rh);border-radius:24px;background:var(--up);box-shadow:var(--sh);transition:left .5s cubic-bezier(.2,.9,.25,1),top .5s cubic-bezier(.2,.9,.25,1)}.wk{position:relative;display:flex;height:var(--rh)}.day{position:relative;flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;text-align:left;border-radius:24px;transition:background .2s}.day:hover{background:rgba(127,130,138,.1)}.day i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:16px;font-size:18px;font-weight:700}.day .now{background:var(--ink);color:var(--inv)}.day .ev{display:block;max-width:calc(100% - 5px);margin:1px 0 0 5px;font-size:13px;font-weight:600}.day .dots{display:none}.lane{position:absolute;z-index:2;height:9px;border-radius:5px;pointer-events:none;transition:opacity .3s;bottom:calc(12px + var(--n)*13px)}.pour{animation:pour .7s cubic-bezier(.16,1,.3,1) backwards}.pour2{animation:pour2 .7s cubic-bezier(.16,1,.3,1) backwards}.key{display:flex;flex-wrap:wrap;gap:4px;margin:14px -8px 0}.key button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:600}.key button:hover,.key button[aria-pressed=true]{background:var(--bed)}
+.veil{position:fixed;inset:0;z-index:30;background:rgba(15,16,18,.45);padding:11vh 16px 16px}.find{max-width:680px;margin:0 auto;padding:14px;border-radius:32px;background:var(--up);color:var(--ink);box-shadow:0 40px 90px -10px rgba(0,0,0,.5);animation:turn .35s cubic-bezier(.16,1,.3,1)}.find input{width:100%;height:68px;padding:0 18px;border:0;outline:0;background:none;font-size:26px;font-weight:700;letter-spacing:-.02em}.find mark{background:#d6e4ff;color:#0c2f80;border-radius:5px}
+@keyframes turn{from{transform:translateY(14px);opacity:.35}}@keyframes turn2{from{transform:translateY(14px);opacity:.35}}@keyframes pour{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes pour2{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media(max-width:1080px){.calcols{grid-template-columns:minmax(0,1fr)}.book{grid-template-columns:264px minmax(0,1fr)}.page{padding-left:32px}}
+@media(max-width:760px){.notes{padding:22px 16px 110px}.chips{margin:14px -16px 0;padding:6px 16px}.book{display:block;margin-top:10px}.ntab{display:none}.nlist{background:var(--up);border-radius:26px;box-shadow:var(--sh);padding-bottom:8px}.page{display:none}.notes.ed{padding:0;background:var(--up)}.ed .top,.ed .chips,.ed .nlist{display:none}.ed .book{margin:0;display:flex}.ed .page{display:flex;flex:1;box-shadow:none;border-radius:0;padding:10px 20px 110px}.ttl{font-size:32px;margin-top:12px}.txt{font-size:17px}.round.phone{display:flex}.caltop .acts{width:100%}.key{display:grid;grid-template-columns:1fr 1fr}.key button{padding:0 8px;gap:8px;text-align:left;white-space:nowrap}.month{--rh:90px;margin:0 -8px}.dow span{padding:0;text-align:center}.day{padding:5px 4px;align-items:center;border-radius:18px}.tile{border-radius:18px}.day i{font-size:16px;min-width:30px;height:30px}.day .ev{display:none}.day .dots{position:absolute;left:0;right:0;top:38px;display:flex;justify-content:center;gap:3px}.dots b{width:5px;height:5px;border-radius:3px;background:var(--ink)}.lane{height:7px;bottom:calc(8px + var(--n)*10px)}.veil{padding-top:16px}.find input{font-size:21px}}
+@media(max-width:360px){.key{grid-template-columns:1fr!important}.rail{left:6px;right:6px;padding:5px 3px}.tab{font-size:11.5px;letter-spacing:-.02em}}
+@media(prefers-reduced-motion:reduce){.turn,.turn2,.pour,.pour2,.find{animation:none}.ntab,.tile,.lane{transition:none}}
+.evf{display:contents}.caltop .acts button{white-space:nowrap}.step{width:44px}
+@media(max-width:1080px){.split .phone{display:flex}.week{--d:44px}.hero .week{--d:60px}.tray{font-size:13px}.evf{display:flex;position:fixed;inset:0;z-index:30;align-items:center;justify-content:center;padding:16px;background:rgba(15,16,18,.45)}.evc{width:100%;max-width:520px;max-height:100%;overflow:auto;padding:28px;border-radius:32px;background:var(--up)}}
+@media(max-width:760px){.hero .week{--d:44px}.evf{align-items:flex-end;padding:0}.evc{max-width:none;max-height:94%;padding:28px 20px 24px;border-radius:32px 32px 0 0}}
+@media(max-width:360px){.week,.hero .week{--d:38px}.caltop .acts{gap:6px}.caltop .acts>button{padding:0 14px!important}.key button{padding:0 8px}}
+.rail{position:sticky;top:0;height:100vh;align-self:flex-start;overflow-y:auto;scrollbar-width:none}.syn{margin-top:4px;font-size:11.5px;line-height:1.3;color:var(--mut);text-align:center}.meta{margin:6px 0 0;font-size:14px}.frow{display:flex;align-items:center;gap:8px}.frow .pill{flex:none;margin-right:6px}
+.dv{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,16,18,.45)}.dd{width:100%;max-width:460px;max-height:100%;overflow:auto;padding:30px;border-radius:32px;background:var(--up);color:var(--ink)}.dd h2{margin:0 0 10px;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.02em}.dd .radio{display:flex;width:100%;gap:12px;align-items:center;min-height:52px;margin-top:8px;padding:10px 16px;border-radius:18px;background:var(--bg);font-weight:600;text-align:left}.dd .radio i{width:22px;height:22px;flex:none;border-radius:11px;border:2px solid var(--mut)}.dd .radio[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--ink)}.dd .radio[aria-checked=true] i{border:7px solid var(--ink)}.db{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}.db button{min-height:50px;padding:0 24px;border-radius:25px}
+@media(min-width:761px) and (max-height:620px){.rail{padding:10px 0;gap:2px}.logo,.syn{display:none}.tab{min-height:50px;flex:none}}
+@media(max-width:760px){.rail{position:fixed;top:auto;height:auto;align-self:auto;overflow:visible}.syn{display:none}.dv{align-items:flex-end;padding:0}.dd{max-width:none;max-height:94%;padding:28px 20px 24px;border-radius:32px 32px 0 0}.db{flex-direction:column}}
+</style>
+</helmet>
+<div class="{{theme}}">
+  <nav class="rail" aria-label="Điều hướng chính">
+    <svg class="logo" width="52" height="20" viewBox="0 0 52 20" role="img" aria-label="NoteFlow" style="margin-bottom: 22px"><rect x="0" y="2" width="34" height="16" rx="8" fill="currentColor"></rect><circle cx="43.5" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"></circle></svg>
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="{{t.cls}}" onClick="{{t.go}}" aria-current="{{t.cur}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg><span>{{t.name}}</span></button></sc-for>
+    <div class="gap"></div>
+    <button class="tab" onClick="{{outside}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"></path></svg><span>Cài đặt</span></button>
+    <div class="syn">Đã đồng bộ</div>
+  </nav>
+
+  <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+  <main class="main">
+    <header class="top">
+      <div><h1 style="margin: 0; font-size: clamp(33px, 4.6vw, 66px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em">Thứ Sáu, 1&nbsp;tháng&nbsp;1</h1><p style="margin: 10px 0 0; font-size: 18px; color: var(--mut)" aria-live="polite">{{summary}}</p></div>
+      <div class="acts">
+        <button class="round" onClick="{{find.open}}" aria-label="Tìm ghi chú"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"></path></svg></button>
+        <button class="desk" onClick="{{quick}}" style="height: 50px; padding: 0 24px; border-radius: 25px; background: var(--ink); color: var(--inv); font-weight: 700">Ghi chú mới</button>
+        <button class="phone" onClick="{{quick}}" aria-label="Ghi chú mới" style="width: 46px; height: 46px; border-radius: 23px; background: var(--ink); color: var(--inv); align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+    </header>
+    <div class="cols">
+      <section class="board" aria-label="Challenge hôm nay">
+        <div class="lay" aria-hidden="true"><span></span><div>
+          <div class="{{trayCls}}"><span class="desk">Hôm nay<br></span><span style="font-weight: 600">{{doneCount}}/4</span></div>
+          <div class="desk" style="position: absolute; left: 0; right: 0; top: 20px; display: flex; font-size: 14px; color: var(--mut)"><sc-for list="{{heads}}" as="h" hint-placeholder-count="7"><span style="flex: 1; text-align: center">{{h}}</span></sc-for></div>
+        </div><span></span></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <div class="row" id="{{r.rowId}}">
+            <button onClick="{{r.open}}" style="text-align: left; min-height: 48px; padding-right: 8px"><span style="display: block; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em">{{r.name}}</span><span style="display: block; margin-top: 3px; font-size: 14px; color: var(--mut)">{{r.streakText}}</span></button>
+            <div class="week">
+              <sc-for list="{{r.runs}}" as="u" hint-placeholder-count="2"><span class="{{u.cls}}" style="left: {{u.left}}; width: {{u.width}}; background: {{u.bg}}"></span></sc-for>
+              <sc-for list="{{r.days}}" as="d" hint-placeholder-count="7">
+                <div class="cell">
+                  <sc-if value="{{d.ghost}}"><span class="ghost" style="background: {{r.from}}"></span></sc-if>
+                  <sc-if value="{{d.today}}"><button class="{{d.tapCls}}" onClick="{{r.toggle}}" aria-pressed="{{d.done}}" aria-label="{{d.label}}" style="background: {{d.bg}}; color: {{d.fg}}; box-shadow: {{d.ring}}; animation-delay: {{d.delay}}"><sc-if value="{{d.done}}"><svg class="{{d.draw}}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{d.open}}">{{d.num}}</sc-if></button></sc-if>
+                  <sc-if value="{{d.other}}"><span class="{{d.dotCls}}" role="img" aria-label="{{d.label}}" style="background: {{d.bg}}; color: {{d.fg}}; animation-delay: {{d.delay}}"><sc-if value="{{d.done}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{d.open}}">{{d.num}}</sc-if></span></sc-if>
+                </div>
+              </sc-for>
+            </div>
+            <div style="text-align: right"><span class="{{r.countCls}}" style="display: block; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">{{r.count}}</span><span style="display: block; font-size: 13px; color: var(--mut)">{{r.left}}</span></div>
+          </div>
+        </sc-for>
+      </section>
+      <aside class="sheet" aria-labelledby="ev">
+        <h2 id="ev" style="margin: 0 0 18px; font-size: 19px; line-height: 1.3; font-weight: 700">{{evTitle}}</h2>
+        <sc-for list="{{evs}}" as="e" hint-placeholder-count="2"><div style="margin-bottom: 24px"><div style="font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">{{e.big}}</div><div style="margin-top: 4px; font-weight: 600">{{e.name}}</div><div style="font-size: 14px; color: var(--mut)">{{e.small}}</div></div></sc-for>
+        <button onClick="{{toCal}}" style="width: 100%; min-height: 46px; border-radius: 23px; background: var(--bed); font-weight: 700">Mở lịch</button>
+      </aside>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+  <main class="split">
+    <div class="list">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 16px"><h2 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">Challenge</h2><button onClick="{{outside}}" aria-label="Tạo challenge" style="width: 44px; height: 44px; border-radius: 22px; background: var(--ink); color: var(--inv); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+        <button onClick="{{r.pick}}" aria-current="{{r.cur}}" style="display: block; width: 100%; padding: 14px 14px 16px; margin-bottom: 4px; border-radius: 20px; text-align: left; background: {{r.listBg}}; box-shadow: {{r.listSh}}">
+          <span style="display: flex; justify-content: space-between; gap: 10px; font-weight: 700"><span>{{r.name}}</span><span>{{r.count}}</span></span>
+          <span style="position: relative; display: block; height: 10px; margin-top: 10px; border-radius: 5px; background: var(--bed)" aria-hidden="true"><sc-for list="{{r.mini}}" as="m" hint-placeholder-count="2"><span style="position: absolute; top: 0; height: 10px; border-radius: 5px; left: {{m.left}}; width: {{m.width}}; background: {{r.to}}"></span></sc-for></span>
+        </button>
+      </sc-for>
+      <button onClick="{{outside}}" style="margin: 10px 14px; min-height: 44px; font-size: 14px; color: var(--mut); text-decoration: underline; text-underline-offset: 4px">Đã lưu trữ</button>
+    </div>
+    <div>
+      <section class="hero" id="hero" style="background: {{c.panel}}; color: {{c.ink}}" aria-labelledby="cname">
+        <div style="position: relative; display: flex; align-items: flex-start; gap: 10px">
+          <button class="phone" onClick="{{back}}" aria-label="Về Hôm nay" style="width: 44px; height: 44px; margin-left: -10px; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+          <div style="flex: 1"><h1 id="cname" style="margin: 0; padding-top: 5px; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em">{{c.name}}</h1><p style="margin: 2px 0 0">{{c.desc}}</p><p class="meta">{{c.meta}}</p></div>
+          <button onClick="{{menu}}" aria-expanded="{{menuOpen}}" aria-label="Tùy chọn challenge" style="width: 44px; height: 44px; border-radius: 22px; background: {{c.soft}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"></circle><circle cx="12" cy="12" r="2.2"></circle><circle cx="19" cy="12" r="2.2"></circle></svg></button>
+          <sc-if value="{{menuOpen}}">
+            <div style="position: absolute; z-index: 8; right: 0; top: 54px; width: 322px; max-width: 100%; padding: 20px; border-radius: 24px; background: var(--up); color: var(--ink); box-shadow: 0 24px 60px -8px rgba(0,0,0,0.35)">
+              <div style="font-weight: 700">Đổi mục tiêu mỗi tuần</div><div style="margin: 2px 0 12px; font-size: 14px; color: var(--mut)">{{c.pending}}</div>
+              <div style="display: flex; gap: 2px; margin-bottom: 10px"><sc-for list="{{targets}}" as="g" hint-placeholder-count="7"><button onClick="{{g.pick}}" aria-pressed="{{g.on}}" aria-label="{{g.label}}" style="flex: 1; height: 44px; border-radius: 22px; font-weight: 700; background: {{g.bg}}; color: {{g.fg}}">{{g.n}}</button></sc-for></div>
+              <div style="display: flex"><button onClick="{{outside}}" style="flex: 1; min-height: 44px; font-weight: 600">Sửa tên, mô tả</button><button onClick="{{outside}}" style="flex: 1; min-height: 44px; font-weight: 600">Lưu trữ</button></div>
+            </div>
+          </sc-if>
+        </div>
+        <div class="figs" style="margin: 26px 0 20px">
+          <div style="display: flex; align-items: flex-end; gap: 18px"><span class="{{c.numCls}}">{{c.streak}}</span><span style="font-size: 22px; line-height: 1.2; font-weight: 700">{{c.unit}}<br>liên tiếp</span></div>
+          <div style="display: flex; gap: 36px"><div><div style="font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">{{c.count}}</div><div style="font-size: 15px">ngày tuần này</div></div><div><div style="font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">{{c.record}}</div><div style="font-size: 15px">{{c.recordText}}</div></div></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px; margin: 0 -10px">
+          <button onClick="{{older}}" disabled="{{noOlder}}" aria-label="Tuần trước" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; opacity: {{olderOp}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+          <strong style="flex: none; font-size: 15px">{{weekName}}</strong>
+          <button onClick="{{newer}}" disabled="{{noNewer}}" aria-label="Tuần sau" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; opacity: {{newerOp}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+        </div>
+        <div class="week" id="hero-week">
+          <sc-for list="{{hero.runs}}" as="u" hint-placeholder-count="2"><span class="{{u.cls}}" style="left: {{u.left}}; width: {{u.width}}; background: {{u.bg}}"></span></sc-for>
+          <sc-for list="{{hero.days}}" as="d" hint-placeholder-count="7"><div class="cell"><button class="{{d.tapAll}}" onClick="{{d.pick}}" disabled="{{d.locked}}" aria-pressed="{{d.sel}}" aria-label="{{d.label}}" style="background: {{d.hbg}}; color: {{d.hfg}}; box-shadow: {{d.hring}}; cursor: {{d.cursor}}; animation-delay: {{d.delay}}"><sc-if value="{{d.done}}"><svg class="{{d.draw}}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{d.open}}">{{d.num}}</sc-if></button></div></sc-for>
+        </div>
+        <div style="display: flex; font-size: 14px" aria-hidden="true"><sc-for list="{{hero.days}}" as="d" hint-placeholder-count="7"><span style="flex: 1; margin: 0 -8px; text-align: center; white-space: nowrap; font-size: 13px; font-weight: {{d.weight}}">{{d.head}}</span></sc-for></div>
+      </section>
+      <div class="under">
+        <section class="sheet" aria-labelledby="dayh">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h2 id="dayh" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em">{{day.title}}</h2><button class="tap" onClick="{{day.toggle}}" style="flex: none; height: 48px; padding: 0 22px; border-radius: 24px; font-weight: 700; background: {{day.bg}}; color: {{day.fg}}">{{day.action}}</button></div>
+          <label for="journal" style="display: block; margin: 16px 0 8px; font-size: 14px; color: var(--mut)">Nhật ký, không bắt buộc</label>
+          <textarea id="journal" value="{{day.text}}" onChange="{{day.write}}" placeholder="Hôm nay thế nào?" style="display: block; width: 100%; height: 116px; padding: 16px; border: 0; border-radius: 18px; background: var(--bg); font-size: 17px; line-height: 1.55; resize: vertical"></textarea>
+        </section>
+        <section class="sheet" aria-labelledby="hist">
+          <h2 id="hist" style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em">12 tuần gần nhất</h2>
+          <div style="display: flex; gap: 2px; margin: 16px -4px 0">
+            <sc-for list="{{weeks}}" as="w" hint-placeholder-count="12"><button onClick="{{w.pick}}" disabled="{{w.off}}" aria-pressed="{{w.sel}}" aria-label="{{w.label}}" style="flex: 1; padding: 6px 4px; border-radius: 14px; background: {{w.bg}}"><span style="position: relative; display: block; height: 126px"><sc-for list="{{w.runs}}" as="v" hint-placeholder-count="2"><span style="position: absolute; left: 0; right: 0; border-radius: 9px; top: {{v.top}}; height: {{v.height}}; background: {{v.bg}}"></span></sc-for></span><span style="display: flex; align-items: center; justify-content: center; height: 26px; margin-top: 8px; border-radius: 13px; font-size: 14px; font-weight: 700; background: {{w.nbg}}; color: {{w.nfg}}">{{w.n}}</span></button></sc-for>
+          </div>
+          <p style="margin: 10px 0 0; font-size: 14px; color: var(--mut)">Chọn một cột để xem tuần đó. Số có nền là tuần đạt mục tiêu.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{isNotes}}" hint-placeholder-val="{{ false }}">
+  <main class="{{n.cls}}">
+    <header class="top">
+      <h1 style="margin: 0; font-size: clamp(33px, 4.6vw, 66px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em">Ghi chú</h1>
+      <div class="acts">
+        <button class="desk" onClick="{{find.open}}" style="display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 24px 0 18px; border-radius: 25px; background: var(--up); box-shadow: var(--sh); font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"></path></svg>Tìm ghi chú</button>
+        <button class="desk" onClick="{{n.add}}" style="height: 50px; padding: 0 24px; border-radius: 25px; background: var(--ink); color: var(--inv); font-weight: 700">Ghi chú mới</button>
+        <button class="phone round" onClick="{{find.open}}" aria-label="Tìm ghi chú" style="width: 46px; height: 46px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"></path></svg></button>
+        <button class="phone" onClick="{{n.add}}" aria-label="Ghi chú mới" style="width: 46px; height: 46px; border-radius: 23px; background: var(--ink); color: var(--inv); align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+    </header>
+    <div class="chips" role="group" aria-label="Cuốn vở">
+      <sc-for list="{{n.books}}" as="b" hint-placeholder-count="4"><button class="{{b.cls}}" onClick="{{b.pick}}" aria-pressed="{{b.on}}">{{b.name}}<small>{{b.count}}</small></button></sc-for>
+      <sc-if value="{{n.naming}}"><span style="display: flex; gap: 8px; flex: none"><input id="bookname" aria-label="Tên cuốn vở mới" placeholder="Tên cuốn vở" value="{{n.bookText}}" onChange="{{n.bookWrite}}" onKeyDown="{{n.bookKey}}" style="width: 190px; height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--up); font-weight: 600"><button class="pill ink" onClick="{{n.bookSave}}" style="height: 48px; border-radius: 24px">Lưu</button><button class="pill" onClick="{{n.close}}" style="height: 48px; border-radius: 24px">Hủy</button></span></sc-if>
+      <sc-if value="{{n.notNaming}}"><button class="chip" onClick="{{n.bookNew}}" style="background: none; color: var(--mut)">+ Vở mới</button></sc-if>
+    </div>
+    <div class="book">
+      <section class="nlist" aria-label="Danh sách ghi chú">
+        <div class="nhead"><span>{{n.countText}}</span><button onClick="{{n.bookMenu}}" aria-expanded="{{n.bookOpen}}" aria-label="Tùy chọn cuốn vở" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink)"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"></circle><circle cx="12" cy="12" r="2.2"></circle><circle cx="19" cy="12" r="2.2"></circle></svg></button>
+          <sc-if value="{{n.bookOpen}}"><div class="pop" style="right: 8px; top: 50px; font-size: 16px"><label class="lab" for="rename" style="margin-top: 0">Tên cuốn vở</label><input id="rename" class="field" value="{{n.bookText}}" onChange="{{n.bookWrite}}"><div style="display: flex; gap: 8px; margin: 12px 0"><button class="pill ink" onClick="{{n.rename}}" style="flex: 1">Lưu tên</button><button class="pill" onClick="{{n.close}}" style="flex: 1">Hủy</button></div><sc-if value="{{n.canDrop}}"><button class="opt" onClick="{{n.drop}}">Xóa cuốn vở</button></sc-if><sc-if value="{{n.cantDrop}}"><p style="margin: 0; font-size: 14px; color: var(--mut)">{{n.cantDrop}}</p></sc-if></div></sc-if>
+        </div>
+        <div style="position: relative">
+          <sc-if value="{{n.has}}"><span class="ntab" style="top: {{n.tabTop}}" aria-hidden="true"></span></sc-if>
+          <sc-for list="{{n.rows}}" as="r" hint-placeholder-count="5"><button class="nrow" onClick="{{r.pick}}" aria-current="{{r.on}}"><span style="display: flex; align-items: baseline; gap: 12px"><span class="cut" style="flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.015em">{{r.label}}</span><span style="flex: none; font-size: 13px; color: var(--mut)">{{r.when}}</span></span><span class="cut" style="display: block; margin-top: 3px; font-size: 15px; color: var(--mut)">{{r.sub}}</span></button></sc-for>
+          <sc-if value="{{n.none}}"><div class="phone" style="flex-direction: column; align-items: flex-start; padding: 20px 20px 26px"><h2 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em">Cuốn vở này chưa có ghi chú.</h2><button class="pill ink" onClick="{{n.add}}" style="margin-top: 16px; min-height: 50px; padding: 0 24px; border-radius: 25px">Ghi chú mới</button></div></sc-if>
+        </div>
+      </section>
+      <section class="page" aria-label="Ghi chú đang mở">
+        <sc-if value="{{n.has}}">
+          <div style="position: relative; display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--mut)">
+            <button class="phone" onClick="{{n.back}}" aria-label="Về danh sách" style="width: 44px; height: 44px; margin-left: -12px; align-items: center; justify-content: center; color: var(--ink)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+            <span class="cut" style="flex: 1">{{n.bookName}}</span>
+            <span role="status" style="display: flex; align-items: center; gap: 6px; flex: none"><sc-if value="{{n.saved}}"><svg class="draw" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>{{n.status}}</span>
+            <button onClick="{{n.menu}}" aria-expanded="{{n.menuOpen}}" aria-label="Tùy chọn ghi chú" style="width: 44px; height: 44px; border-radius: 22px; background: var(--bg); color: var(--ink); display: flex; align-items: center; justify-content: center; flex: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"></circle><circle cx="12" cy="12" r="2.2"></circle><circle cx="19" cy="12" r="2.2"></circle></svg></button>
+            <sc-if value="{{n.menuOpen}}"><div class="pop" style="right: 0; top: 54px; font-size: 16px">
+              <button class="opt" onClick="{{n.askMove}}">Chuyển đến…</button><button class="opt" onClick="{{n.askDel}}">Xóa ghi chú</button></div></sc-if>
+          </div>
+          <div class="{{n.turn}}" style="flex: 1; display: flex; flex-direction: column">
+            <input class="ttl" aria-label="Tiêu đề" placeholder="Tiêu đề" value="{{n.title}}" onChange="{{n.setTitle}}">
+            <textarea id="body" class="txt" aria-label="Nội dung" placeholder="Bắt đầu viết…" value="{{n.body}}" onChange="{{n.setBody}}"></textarea>
+          </div>
+        </sc-if>
+        <sc-if value="{{n.none}}"><div style="margin: auto 0; max-width: 420px"><h2 style="margin: 0 0 8px; font-size: 32px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em">Cuốn vở này chưa có ghi chú.</h2><button class="pill ink" onClick="{{n.add}}" style="margin-top: 14px; min-height: 50px; padding: 0 24px; border-radius: 25px">Ghi chú mới</button></div></sc-if>
+      </section>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{isCal}}" hint-placeholder-val="{{ false }}">
+  <main class="main">
+    <header class="top caltop">
+      <h1 aria-live="polite" style="margin: 0; flex: 1; white-space: nowrap; font-size: clamp(33px, 4.6vw, 66px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em">Tháng {{k.month}} <span style="font-weight: 500; color: var(--mut)">{{k.year}}</span></h1>
+      <div class="acts">
+        <button class="round" onClick="{{k.prev}}" disabled="{{k.noPrev}}" aria-label="Tháng trước" style="opacity: {{k.prevOp}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+        <button onClick="{{k.goToday}}" style="height: 50px; padding: 0 20px; border-radius: 25px; background: var(--up); box-shadow: var(--sh); font-weight: 600">Hôm nay</button>
+        <button class="round" onClick="{{k.next}}" aria-label="Tháng sau"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+        <button class="desk" onClick="{{k.add}}" style="height: 50px; margin-left: 14px; padding: 0 24px; border-radius: 25px; background: var(--ink); color: var(--inv); font-weight: 700">Tạo sự kiện</button>
+        <button class="phone" onClick="{{k.add}}" aria-label="Tạo sự kiện" style="width: 50px; height: 50px; margin-left: auto; border-radius: 25px; background: var(--ink); color: var(--inv); align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+    </header>
+    <div class="calcols">
+      <section aria-label="Lịch tháng">
+        <div class="month">
+          <div class="dow" aria-hidden="true"><sc-for list="{{k.heads}}" as="h" hint-placeholder-count="7"><span>{{h}}</span></sc-for></div>
+          <div class="grid">
+            <sc-if value="{{k.tile}}"><span class="tile" style="left: {{k.tileLeft}}; top: {{k.tileTop}}" aria-hidden="true"></span></sc-if>
+            <sc-for list="{{k.weeks}}" as="w" hint-placeholder-count="5">
+              <div class="wk">
+                <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7"><button class="day" id="{{d.id}}" onClick="{{d.pick}}" onKeyDown="{{k.keys}}" tabindex="{{d.tab}}" aria-pressed="{{d.sel}}" aria-label="{{d.label}}" title="{{d.tip}}"><i class="{{d.numCls}}" style="color: {{d.fg}}">{{d.num}}</i><span class="ev cut" style="color: {{d.evFg}}">{{d.ev}}</span><span class="dots"><sc-for list="{{d.dots}}" as="o" hint-placeholder-count="1"><b></b></sc-for></span></button></sc-for>
+                <sc-for list="{{w.lanes}}" as="l" hint-placeholder-count="6"><span class="{{l.cls}}" style="--n: {{l.n}}; left: {{l.left}}; width: {{l.width}}; background: {{l.bg}}; opacity: {{l.op}}; animation-delay: {{l.delay}}" aria-hidden="true"></span></sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div class="key" role="group" aria-label="Chỉ xem một challenge"><sc-for list="{{k.keysOf}}" as="c" hint-placeholder-count="4"><button onClick="{{c.pick}}" aria-pressed="{{c.on}}"><span style="width: 26px; height: 9px; border-radius: 5px; background: {{c.bg}}"></span>{{c.name}}</button></sc-for></div>
+      </section>
+      <aside class="sheet" id="daysheet" aria-labelledby="calday">
+        <sc-if value="{{k.viewing}}">
+          <div style="display: flex; align-items: center; gap: 0; margin: -6px -14px 14px 0"><h2 id="calday" style="flex: 1; margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em">{{k.dayTitle}}</h2><button onClick="{{k.dayPrev}}" aria-label="Ngày trước" class="step"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button onClick="{{k.dayNext}}" aria-label="Ngày sau" class="step"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+          <div class="{{k.turn}}">
+            <sc-if value="{{k.empty}}"><p style="margin: 0; color: var(--mut)">Không có sự kiện nào trong ngày này.</p></sc-if>
+            <sc-for list="{{k.events}}" as="e" hint-placeholder-count="2"><div style="margin-bottom: 20px"><div style="font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">{{e.big}}</div><div style="margin-top: 4px; font-weight: 600">{{e.name}}</div><div style="font-size: 14px; color: var(--mut)">{{e.small}}</div><sc-if value="{{e.desc}}"><div style="margin-top: 4px; font-size: 15px">{{e.desc}}</div></sc-if>
+              <sc-if value="{{e.calm}}"><div style="display: flex; gap: 8px; margin-top: 10px"><button class="pill" onClick="{{e.edit}}" aria-label="{{e.editLabel}}">Sửa</button><button class="pill" onClick="{{e.ask}}" aria-label="{{e.askLabel}}">Xóa</button></div></sc-if>
+              <sc-if value="{{e.asking}}"><div style="margin-top: 10px; padding: 16px; border-radius: 20px; background: var(--bg)"><p style="margin: 0 0 12px; font-size: 15px">Xóa sự kiện này? Xóa rồi không lấy lại được.</p><div style="display: flex; gap: 8px"><button class="pill" onClick="{{e.keep}}" style="flex: 1">Giữ lại</button><button class="pill ink" onClick="{{e.del}}" style="flex: 1">Xóa</button></div></div></sc-if></div></sc-for>
+            <h3 style="margin: 26px 0 10px; font-size: 16px; font-weight: 700">Challenge đã Done</h3>
+            <sc-if value="{{k.noDone}}"><p style="margin: 0; color: var(--mut)">Chưa có challenge nào Done.</p></sc-if>
+            <sc-for list="{{k.done}}" as="c" hint-placeholder-count="3"><button onClick="{{c.open}}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; text-align: left; font-weight: 600"><span style="width: 34px; height: 34px; flex: none; border-radius: 17px; background: {{c.bg}}; color: {{c.fg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>{{c.name}}</button></sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{k.editing}}"><div class="evf"><div class="evc">
+          <h2 id="calday" style="margin: 0 0 2px; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em">{{f.heading}}</h2><p style="margin: 0; font-size: 14px; color: var(--mut)">Theo giờ tài khoản: Asia/Ho_Chi_Minh</p>
+          <label class="lab" for="evname">Tên sự kiện</label><input id="evname" class="field" value="{{f.name}}" onChange="{{f.setName}}"><sc-if value="{{f.nameErr}}"><p role="alert" style="margin: 6px 0 0; font-size: 14px; font-weight: 600; color: {{f.err}}">Nhập tên sự kiện.</p></sc-if>
+          <label class="lab" for="evsd">Bắt đầu</label><div style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 6px"><input id="evsd" type="date" class="field" style="padding: 0 10px; font-size: 15px" value="{{f.sd}}" onChange="{{f.setSd}}"><input type="time" aria-label="Giờ bắt đầu" class="field" style="padding: 0 10px; font-size: 15px" value="{{f.st}}" onChange="{{f.setSt}}"></div>
+          <label class="lab" for="eved">Kết thúc</label><div style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 6px"><input id="eved" type="date" class="field" style="padding: 0 10px; font-size: 15px" value="{{f.ed}}" onChange="{{f.setEd}}"><input type="time" aria-label="Giờ kết thúc" class="field" style="padding: 0 10px; font-size: 15px" value="{{f.et}}" onChange="{{f.setEt}}"></div><sc-if value="{{f.timeErr}}"><p role="alert" style="margin: 6px 0 0; font-size: 14px; font-weight: 600; color: {{f.err}}">Kết thúc phải sau lúc bắt đầu.</p></sc-if>
+          <label class="lab" for="evdesc">Mô tả, không bắt buộc</label><textarea id="evdesc" class="field" value="{{f.desc}}" onChange="{{f.setDesc}}" style="display: block; height: 84px; padding: 12px 14px; resize: vertical"></textarea>
+          <div style="display: flex; gap: 8px; margin-top: 18px"><button class="pill" onClick="{{f.cancel}}" style="flex: 1; min-height: 50px; border-radius: 25px">Hủy</button><button class="pill ink" onClick="{{f.save}}" style="flex: 1; min-height: 50px; border-radius: 25px">Lưu</button></div>
+        </div></div></sc-if>
+      </aside>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{n.stepMove}}"><div class="dv"><section class="dd" role="dialog" aria-modal="true" aria-label="Chuyển ghi chú"><h2>Chuyển “{{n.label}}”</h2><p style="margin: 0 0 6px; color: var(--mut)">Chọn cuốn vở mới. Nội dung được giữ nguyên.</p><sc-for list="{{n.targets}}" as="t" hint-placeholder-count="3"><button class="radio" role="radio" onClick="{{t.pick}}" aria-checked="{{t.on}}"><i></i>{{t.name}}</button></sc-for><div class="db"><button class="pill" onClick="{{n.close}}">Hủy</button><button class="pill ink" onClick="{{n.move}}">Chuyển</button></div></section></div></sc-if>
+  <sc-if value="{{n.stepDel}}"><div class="dv"><section class="dd" role="alertdialog" aria-modal="true" aria-label="Xóa ghi chú"><h2>Xóa “{{n.label}}”?</h2><p style="margin: 0; color: var(--mut)">Xóa rồi không lấy lại được.</p><div class="db"><button class="pill" onClick="{{n.close}}">Giữ lại</button><button class="pill" onClick="{{n.del}}" style="background: #a3201a; color: #fff">Xóa ghi chú</button></div></section></div></sc-if>
+  <sc-if value="{{find.on}}">
+    <div class="veil" onClick="{{find.close}}"><div class="find" role="dialog" aria-modal="true" aria-label="Tìm trong tất cả ghi chú" onClick="{{find.stay}}">
+      <div class="frow"><input id="find" aria-label="Từ khóa" placeholder="Tìm trong tất cả ghi chú" value="{{find.q}}" onChange="{{find.write}}" onKeyDown="{{find.keys}}"><button class="pill" onClick="{{find.close}}">Đóng</button></div>
+      <sc-if value="{{find.hint}}"><p role="status" style="margin: 4px 18px 16px; color: var(--mut)">{{find.hint}}</p></sc-if>
+      <sc-for list="{{find.hits}}" as="h" hint-placeholder-count="3"><button class="{{h.cls}}" onClick="{{h.open}}" style="display: block; padding: 12px 18px; border-radius: 20px; font-weight: 500"><span style="display: flex; gap: 12px; align-items: baseline"><strong class="cut" style="flex: 1; font-size: 18px">{{h.a}}<mark>{{h.b}}</mark>{{h.c}}</strong><span style="flex: none; font-size: 14px; color: var(--mut)">{{h.book}}</span></span><span class="cut" style="display: block; font-size: 15px; color: var(--mut)">{{h.x}}<mark>{{h.y}}</mark>{{h.z}}</span></button></sc-for>
+    </div></div>
+  </sc-if>
+
+  <sc-if value="{{toast}}">
+    <div role="status" class="toast" style="position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 18px; padding: 4px 22px; min-height: 52px; border-radius: 26px; background: var(--ink); color: var(--inv); font-size: 15px; box-shadow: 0 16px 40px rgba(0,0,0,0.3)"><span>{{toast}}</span><sc-if value="{{canUndo}}"><button onClick="{{undo}}" style="min-height: 44px; flex: none; font-weight: 700; text-decoration: underline; text-underline-offset: 4px">Hoàn tác</button></sc-if></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":800}}'>
+const NOW = 4, LAST = 11;
+const HEAD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const NAME = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+const date = (w, d) => new Date(Date.UTC(2026, 11, 28 - (LAST - w) * 7 + d));
+const short = (w, d) => date(w, d).getUTCDate() + '/' + (date(w, d).getUTCMonth() + 1);
+const title = (w, d) => NAME[d] + ', ' + date(w, d).getUTCDate() + ' tháng ' + (date(w, d).getUTCMonth() + 1);
+// Sample data: 12 weeks, oldest first, Monday to Sunday; '-' = not started yet. from/to = ribbon, early to recent.
+const DATA = [
+  { id: 'read', name: 'Đọc sách 30 phút', desc: 'Mỗi tối trước khi ngủ.', from: '#d6e4ff', to: '#86adff', deep: '#0c2f80', panel: '#e1ebff', night: '#14213f', target: 5, record: 8, weeks: '1110110 1111010 1101100 0111101 1010010 1111100 1101111 0111110 1110101 1111111 1101110 1101000' },
+  { id: 'run', name: 'Chạy bộ buổi sáng', desc: 'Tối thiểu 3 km.', from: '#ffe0d1', to: '#ff9f7c', deep: '#742005', panel: '#ffe6da', night: '#3a1c12', target: 3, record: 5, weeks: '1010100 0101010 1011010 0101001 1010010 0010000 1001010 0100100 1010010 1101010 0101010 0101000' },
+  { id: 'jp', name: 'Học tiếng Nhật', desc: 'Anki và một bài ngữ pháp.', from: '#caf2e0', to: '#62d1a6', deep: '#064a35', panel: '#d8f5e8', night: '#0e2f25', target: 7, record: 21, weeks: '- - - - 1101100 1110110 1111111 1111111 1111111 0111101 1111111 1111000' },
+  { id: 'diary', name: 'Viết nhật ký', desc: 'Ba dòng là đủ.', from: '#fad9ea', to: '#ec92be', deep: '#6b1143', panel: '#fbe2ee', night: '#361728', target: 5, record: 9, weeks: '1010100 1101010 1110110 1111010 1101111 0111110 1110101 1111100 1111111 1011110 1101101 1101100' },
+];
+const TODAY = '2027-01-01', DAY = 864e5;
+const utc = (s) => Date.parse(s + 'T00:00:00Z'), iso = (t) => new Date(t).toISOString().slice(0, 10), plus = (s, n) => iso(utc(s) + n * DAY);
+const dow = (s) => (new Date(utc(s)).getUTCDay() + 6) % 7, dm = (s) => +s.slice(8) + '/' + +s.slice(5, 7), nice = (s) => NAME[dow(s)] + ', ' + +s.slice(8) + ' tháng ' + +s.slice(5, 7);
+const slot = (s) => { const n = (utc(s) - utc('2026-10-12')) / DAY; return n < 0 || n > 83 ? null : [Math.floor(n / 7), n % 7]; };
+const fold = (s) => [...s.normalize('NFC')].map((c) => c.normalize('NFD')[0].toLowerCase().replace('đ', 'd')).join('');
+const BOOKS = [{ id: 'chung', name: 'Ghi chú chung', fixed: true }, { id: 'viec', name: 'Công việc' }, { id: 'ytuong', name: 'Ý tưởng' }, { id: 'bep', name: 'Công thức nấu ăn' }, { id: 'xe', name: 'Chuyến đi' }];
+const ITEMS = [
+  { id: 'n1', book: 'chung', at: '2027-01-01', title: 'Kế hoạch quý 1', body: 'Ba việc quan trọng nhất trong quý:\n\n1. Chạy 10 km dưới 60 phút\n2. Đọc xong 6 cuốn sách\n3. Thi tiếng Nhật N4\n\nMỗi tuần xem lại một lần vào tối Chủ nhật. Nếu một mục tiêu không tiến triển trong hai tuần, cắt nhỏ nó ra.' },
+  { id: 'n2', book: 'chung', at: '2026-12-31', title: 'Nhìn lại năm cũ', body: 'Điều làm tốt: giữ được nhật ký chín tuần liền.\n\nĐiều muốn đổi: ngủ sớm hơn, bớt xem điện thoại buổi tối.' },
+  { id: 'n3', book: 'chung', at: '2026-12-29', title: 'Sách nên đọc', body: 'Nhà giả kim\nTuổi trẻ đáng giá bao nhiêu\nĐắc nhân tâm, đọc lại' },
+  { id: 'n4', book: 'chung', at: '2026-12-27', title: '', body: 'Mua cà phê, sữa yến mạch, giấy in' },
+  { id: 'n5', book: 'chung', at: '2026-12-20', title: 'Góc trích dẫn', body: 'Việc nhỏ làm đều thì thành việc lớn.' },
+  { id: 'n6', book: 'viec', at: '2026-12-30', title: 'Họp nhóm thứ Hai', body: 'Chốt phạm vi bản phát hành.\nHỏi lại lịch nghỉ Tết của cả nhóm.' },
+  { id: 'n7', book: 'viec', at: '2026-12-22', title: 'Câu hỏi cho buổi 1:1', body: 'Muốn học thêm mảng nào?\nViệc gì đang mất thời gian nhất?' },
+  { id: 'n8', book: 'ytuong', at: '2026-12-18', title: 'Góc đọc sách ở ban công', body: 'Ghế thấp, đèn vàng, kệ gỗ ba tầng.' },
+  { id: 'n9', book: 'bep', at: '2026-12-26', title: 'Phở gà', body: 'Gà ta 1,5 kg, gừng và hành nướng, quế, hồi.\nNinh 90 phút, vớt bọt liên tục.' },
+  { id: 'n10', book: 'bep', at: '2026-12-13', title: 'Bánh chuối yến mạch', body: 'Ba quả chuối chín, 200 g yến mạch, hai quả trứng.\nNướng 180 độ trong 35 phút.' },
+];
+const EVENTS = [
+  { id: 'e1', name: 'Cà phê với Lan', s: '2027-01-01T09:00', e: '2027-01-01T10:30', desc: '' },
+  { id: 'e2', name: 'Gọi video gia đình', s: '2027-01-01T20:00', e: '2027-01-01T21:00', desc: '' },
+  { id: 'e3', name: 'Khám răng', s: '2027-01-06T15:00', e: '2027-01-06T16:00', desc: 'Nhớ mang phim chụp cũ.' },
+  { id: 'e4', name: 'Chạy giải 10 km', s: '2027-01-17T05:30', e: '2027-01-17T08:00', desc: '' },
+  { id: 'e5', name: 'Xe đêm về quê', s: '2026-12-24T21:30', e: '2026-12-25T05:15', desc: 'Ghế 12, đón ở bến xe phía nam.' },
+  { id: 'e6', name: 'Họp cuối năm', s: '2026-12-16T14:00', e: '2026-12-16T17:00', desc: '' },
+  { id: 'e7', name: 'Sinh nhật Mai', s: '2026-12-11T18:30', e: '2026-12-11T21:30', desc: '' },
+  { id: 'e8', name: 'Thi thử N4', s: '2026-12-06T08:00', e: '2026-12-06T11:30', desc: '' },
+  { id: 'e9', name: 'Mua quà', s: '2026-12-24T10:00', e: '2026-12-24T11:00', desc: '' },
+];
+const sum = (w) => (w ? w.filter(Boolean).length : 0);
+const spans = (w) => { const out = []; (w || []).forEach((v, i) => { if (!v) return; const p = out[out.length - 1]; if (p && p.s + p.l === i) p.l++; else out.push({ s: i, l: 1 }); }); return out; };
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+class Component extends DCLogic {
+  state = { view: 'today', id: 'read', w: LAST, d: NOW, done: Object.fromEntries(DATA.map((c) => [c.id, c.weeks.split(' ').map((s) => (s === '-' ? null : s.split('').map((x) => x === '1')))])), notes: { 'read-11-3': 'Đọc 42 trang, chương về thói quen nhỏ.', 'run-11-3': '3,4 km, trời lạnh nhưng dễ thở.' }, next: {}, menu: false, toast: '', last: null, fresh: '', wave: '', enter: false, books: BOOKS, items: ITEMS, book: 'chung', note: 'n1', seen: {}, status: 'Đã lưu', nmenu: '', bookText: '', pane: 'list', turn: 0, find: false, q: '', hit: 0, events: EVENTS, day: '2027-01-01', month: '2027-01-01'.slice(0, 7), pour: 0, only: '', del: '', form: null };
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); clearTimeout(this.t4); }
+  // The tapped row opens into the challenge panel: reveal from the row's box, and fly the ribbon from where it was.
+  componentDidUpdate() {
+    const el = this.aim && document.getElementById(this.aim); if (el) { this.aim = ''; el.focus(); }
+    const a = this.from; if (!a) return; this.from = null;
+    const hero = document.getElementById('hero'), week = document.getElementById('hero-week');
+    if (!hero || !week || !hero.animate || calm()) return;
+    const h = hero.getBoundingClientRect(), w = week.getBoundingClientRect(), ease = 'cubic-bezier(.2,.9,.25,1)';
+    const cut = [a.row.top - h.top, h.right - a.row.right, h.bottom - a.row.bottom, a.row.left - h.left].map((v) => Math.max(0, v) + 'px').join(' ');
+    hero.animate([{ clipPath: 'inset(' + cut + ' round 36px)' }, { clipPath: 'inset(0px 0px 0px 0px round 36px)' }], { duration: 560, easing: ease });
+    week.animate([{ transformOrigin: '0 0', transform: 'translate(' + (a.week.left - w.left) + 'px,' + (a.week.top - w.top) + 'px) scale(' + a.week.width / w.width + ',' + a.week.height / w.height + ')' }, { transformOrigin: '0 0', transform: 'none' }], { duration: 560, easing: ease });
+  }
+  open(id) {
+    const row = document.getElementById('row-' + id), week = row && row.querySelector('.week');
+    if (week) this.from = { row: row.getBoundingClientRect(), week: week.getBoundingClientRect() };
+    this.setState({ view: 'detail', id, w: LAST, d: NOW, menu: false, enter: true, fresh: '', wave: '' });
+    clearTimeout(this.t3); this.t3 = setTimeout(() => this.setState({ enter: false }), 900);
+  }
+  say(toast, last) { clearTimeout(this.t1); this.setState({ toast, last: last || null }); this.t1 = setTimeout(() => this.setState({ toast: '', last: null }), 5000); }
+  flip(id, w, d, quiet) {
+    const c = DATA.find((x) => x.id === id), all = this.state.done[id].map((k) => k && k.slice());
+    all[w][d] = !all[w][d];
+    const on = all[w][d], met = on && sum(all[w]) === c.target;
+    clearTimeout(this.t2);
+    this.setState({ done: { ...this.state.done, [id]: all }, fresh: on ? id + '-' + w + '-' + d : '', wave: met ? id + '-' + w : '' });
+    this.t2 = setTimeout(() => this.setState({ fresh: '', wave: '' }), 1500);
+    if (quiet) this.setState({ toast: '', last: null });
+    else this.say(!on ? 'Đã bỏ Done: ' + c.name : met ? 'Đạt mục tiêu tuần: ' + c.name : 'Đã Done: ' + c.name, { id, w, d });
+  }
+  stats(c) {
+    const all = this.state.done[c.id], n = sum(all[LAST]);
+    let streak = 0, best = 0, run = 0;
+    if (c.target === 7) {
+      const line = all.flatMap((k, i) => (k ? k.slice(0, i === LAST ? NOW + 1 : 7) : []));
+      line.forEach((v) => { run = v ? run + 1 : 0; best = Math.max(best, run); });
+      let i = line.length - 1; if (!line[i]) i--; while (i >= 0 && line[i]) { streak++; i--; }
+    } else {
+      all.forEach((k) => { run = sum(k) >= c.target ? run + 1 : 0; best = Math.max(best, run); });
+      let i = LAST; if (sum(all[i]) < c.target) i--; while (i >= 0 && sum(all[i]) >= c.target) { streak++; i--; }
+    }
+    return { all, n, streak, record: Math.max(c.record, best), unit: c.target === 7 ? 'ngày' : 'tuần' };
+  }
+  strip(c, w) {
+    const s = this.state, wk = s.done[c.id][w], key = c.id + '-' + w, wave = s.wave === key, dark = this.props.dark ?? false, hi = dark ? c.from : c.deep;
+    const runs = spans(wk).map(({ s: a, l }) => {
+      const at = s.fresh.startsWith(key + '-') ? +s.fresh.split('-')[2] : -1, hit = at >= a && at < a + l;
+      return { left: 'calc(' + ((a + 0.5) * 100) / 7 + '% - var(--d) / 2)', width: 'calc(' + ((l - 1) * 100) / 7 + '% + var(--d))', bg: l > 1 ? 'linear-gradient(90deg, ' + c.from + ', ' + c.to + ')' : c.to,
+        cls: 'run' + (hit ? (l > 1 && at === a + l - 1 ? ' flow k' + l : l === 1 ? ' drop' : '') : '') + (hit || wave ? ' glint' : '') };
+    });
+    const days = wk.map((done, i) => {
+      const today = w === LAST && i === NOW, future = w === LAST && i > NOW, sel = s.w === w && s.d === i, mine = s.fresh === key + '-' + i, hop = wave && done ? ' hop' : '';
+      return { done, open: !done, today, other: !today, locked: future, sel, num: date(w, i).getUTCDate(), head: today ? 'Hôm nay' : HEAD[i], weight: today || sel ? 700 : 500, label: c.name + ', ' + title(w, i) + ': ' + (done ? 'đã Done' : future ? 'chưa tới' : 'chưa Done'),
+        ghost: today && !done && wk[i - 1], draw: mine ? 'draw' : '', delay: wave ? 250 + i * 60 + 'ms' : '0ms', tapCls: 'dot tap' + hop, dotCls: 'dot' + hop, tapAll: 'dot' + (future ? '' : ' tap') + hop,
+        bg: done ? 'transparent' : today ? 'var(--up)' : future ? 'transparent' : 'var(--bed)', fg: done ? c.deep : today ? 'var(--ink)' : 'var(--mut)', ring: !done && today ? 'inset 0 0 0 3px ' + (dark ? c.to : hi) : 'none',
+        hbg: done || future ? 'transparent' : dark ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.75)', hfg: done ? c.deep : hi, hring: sel ? 'inset 0 0 0 3px ' + (done ? c.deep : hi) : 'none', cursor: future ? 'default' : 'pointer',
+        pick: () => { if (!future) this.setState({ w, d: i }); } };
+    });
+    return { runs, days };
+  }
+  focusOn(id) { this.aim = id; }
+  edit(patch) {
+    const s = this.state; clearTimeout(this.t4);
+    this.setState({ items: s.items.map((n) => (n.id === s.note ? { ...n, ...patch, at: TODAY, fresh: false } : n)), status: 'Đang lưu…' });
+    this.t4 = setTimeout(() => this.setState({ status: 'Đã lưu' }), 900);
+  }
+  // A brand-new note that was never typed in is dropped when the person leaves it.
+  kept() { return this.state.items.filter((n) => !n.fresh); }
+  pickNote(id, extra) { this.setState({ items: this.kept(), note: id, status: 'Đã lưu', nmenu: '', pane: 'edit', turn: this.state.turn + 1, ...extra }); }
+  openBook(id) { const items = this.kept(), first = items.find((n) => n.book === id), seen = this.state.seen; const back = items.find((n) => n.id === seen[id] && n.book === id) || first; this.setState({ items, book: id, note: back ? back.id : '', seen: { ...seen, [this.state.book]: this.state.note }, nmenu: '', status: 'Đã lưu', turn: this.state.turn + 1, pane: 'list' }); }
+  newNote(book) { const id = 'x' + Date.now(); this.focusOn('body'); this.setState({ view: 'notes', book, items: [{ id, book, at: TODAY, title: '', body: '', fresh: true }, ...this.kept()], note: id, status: 'Chưa có gì để lưu', nmenu: '', pane: 'edit', turn: this.state.turn + 1, menu: false }); }
+  labelOf(n) { return n.title.trim() || n.body.split('\n').find((x) => x.trim()) || 'Không tiêu đề'; }
+  goDay(day) { this.setState({ day, month: day.slice(0, 7), pour: day.slice(0, 7) === this.state.month ? this.state.pour : this.state.pour + 1, turn: this.state.turn + 1, del: '', form: null }); }
+  goMonth(step) { const d = new Date(utc(this.state.month + '-01')); d.setUTCMonth(d.getUTCMonth() + step); const month = iso(d).slice(0, 7); this.setState({ month, pour: this.state.pour + 1 }); }
+  notesVals() {
+    const s = this.state, list = s.items.filter((n) => n.book === s.book), i = list.findIndex((n) => n.id === s.note), cur = list[i], book = s.books.find((b) => b.id === s.book), set = (o) => this.setState(o);
+    const save = () => { const name = s.bookText.trim(); if (!name) return; const id = 'b' + Date.now(); set({ books: [...s.books, { id, name }], items: this.kept(), book: id, note: '', nmenu: '', bookText: '', pane: 'list' }); };
+    return {
+      cls: 'main notes' + (s.pane === 'edit' && cur ? ' ed' : ''), add: () => this.newNote(s.book), back: () => set({ pane: 'list', items: this.kept(), nmenu: '' }), close: () => set({ nmenu: '' }),
+      books: s.books.map((b) => ({ name: b.name, count: s.items.filter((n) => n.book === b.id && !n.fresh).length, on: b.id === s.book, cls: 'chip' + (b.id === s.book ? ' on' : ''), pick: () => this.openBook(b.id) })),
+      naming: s.nmenu === 'newbook', notNaming: s.nmenu !== 'newbook', bookNew: () => { this.focusOn('bookname'); set({ nmenu: 'newbook', bookText: '' }); }, bookText: s.bookText, bookWrite: (e) => set({ bookText: e.target.value }), bookSave: save, bookKey: (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') set({ nmenu: '' }); },
+      bookMenu: () => set({ nmenu: s.nmenu === 'book' ? '' : 'book', bookText: book.name }), bookOpen: s.nmenu === 'book', rename: () => { if (s.bookText.trim()) set({ books: s.books.map((b) => (b.id === s.book ? { ...b, name: s.bookText.trim() } : b)), nmenu: '' }); },
+      canDrop: !book.fixed && !list.length, cantDrop: book.fixed ? 'Đây là vở mặc định nên không xóa được.' : list.length ? 'Muốn xóa vở này, hãy chuyển hoặc xóa ' + list.length + ' ghi chú bên trong trước.' : '', drop: () => { set({ books: s.books.filter((b) => b.id !== s.book) }); this.openBook('chung'); this.say('Đã xóa vở ' + book.name); },
+      countText: list.length ? list.length + ' ghi chú' : 'Chưa có ghi chú', has: !!cur, none: !cur, tabTop: Math.max(i, 0) * 92 + 'px',
+      rows: list.map((n) => { const lines = n.body.split('\n').filter((x) => x.trim()); return { on: n.id === s.note ? 'true' : 'false', label: this.labelOf(n), sub: (n.title.trim() ? lines : lines.slice(1)).join(' ') || 'Không có thêm nội dung', when: n.at === TODAY ? 'Hôm nay' : n.at === plus(TODAY, -1) ? 'Hôm qua' : dm(n.at), pick: () => this.pickNote(n.id) }; }),
+      bookName: book.name, status: s.status, saved: s.status === 'Đã lưu', menu: () => set({ nmenu: s.nmenu === 'note' ? '' : 'note' }), menuOpen: s.nmenu === 'note', stepMove: s.nmenu === 'move', stepDel: s.nmenu === 'del' && !!cur, askMove: () => set({ nmenu: 'move', to: '' }), askDel: () => set({ nmenu: 'del' }),
+      targets: s.books.filter((b) => b.id !== s.book).map((b) => ({ name: b.name, on: s.to === b.id, pick: () => set({ to: b.id }) })), move: () => { const b = s.books.find((x) => x.id === s.to); if (!b) return; set({ items: s.items.map((n) => (n.id === s.note ? { ...n, book: b.id } : n)), book: b.id, nmenu: '' }); this.say('Đã chuyển sang ' + b.name); },
+      del: () => { const near = list[i + 1] || list[i - 1]; set({ items: s.items.filter((n) => n.id !== s.note), note: near ? near.id : '', nmenu: '', pane: 'list', turn: s.turn + 1 }); this.say('Đã xóa ghi chú'); },
+      label: cur ? this.labelOf(cur) : '', title: cur ? cur.title : '', body: cur ? cur.body : '', setTitle: (e) => this.edit({ title: e.target.value }), setBody: (e) => this.edit({ body: e.target.value }), turn: s.turn % 2 ? 'turn' : 'turn2',
+    };
+  }
+  findVals() {
+    const s = this.state, q = fold(s.q.trim()), open = (n) => { this.pickNote(n.id, { view: 'notes', book: n.book, find: false, menu: false }); };
+    const cut = (t, room) => { const k = q ? fold(t).indexOf(q) : -1; if (k < 0) return [t, '', '']; const sp = k > room ? t.indexOf(' ', k - room) + 1 : 0, from = sp > 0 && sp <= k ? sp : 0; return [(from ? '…' : '') + t.slice(from, k), t.slice(k, k + q.length), t.slice(k + q.length)]; };
+    const found = q ? this.kept().filter((n) => fold(n.title + '\n' + n.body).includes(q)) : [], pos = Math.min(s.hit, Math.max(found.length - 1, 0));
+    return {
+      on: s.find, q: s.q, open: () => { this.focusOn('find'); this.setState({ find: true, q: '', hit: 0, nmenu: '' }); }, close: () => this.setState({ find: false }), stay: (e) => e.stopPropagation(), write: (e) => this.setState({ q: e.target.value, hit: 0 }),
+      keys: (e) => { if (e.key === 'Escape') this.setState({ find: false }); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setState({ hit: Math.max(0, Math.min(found.length - 1, pos + (e.key === 'ArrowDown' ? 1 : -1))) }); } if (e.key === 'Enter' && found[pos]) open(found[pos]); },
+      hint: !q ? 'Gõ có dấu hay không dấu đều được.' : found.length ? '' : 'Không tìm thấy ghi chú phù hợp.',
+      hits: found.slice(0, 6).map((n, i) => { const t = cut(this.labelOf(n), 40), b = cut((n.title.trim() ? n.body : n.body.split('\n').slice(1).join(' ')).replace(/\n+/g, ' '), 30); return { cls: 'opt' + (i === pos ? ' on' : ''), a: t[0], b: t[1], c: t[2], x: b[0], y: b[1], z: b[2], book: s.books.find((k) => k.id === n.book).name, open: () => open(n) }; }),
+    };
+  }
+  on(day) { return this.state.events.filter((e) => e.s.slice(0, 10) <= day && e.e > day + 'T00:00').sort((a, b) => (a.s < b.s ? -1 : 1)); }
+  did(c, day) { const p = slot(day), w = p && this.state.done[c.id][p[0]]; return !!(w && w[p[1]]); }
+  timeOf(e, day) { const s = e.s.slice(0, 10), t = e.e.slice(0, 10), end = e.e.slice(11); return s < day ? { big: 'đến ' + (t === day ? end : 'hết ngày'), small: 'bắt đầu ' + e.s.slice(11) + ', ' + dm(s) } : { big: e.s.slice(11), small: 'đến ' + end + (t === s ? '' : ', ' + dm(t)) }; }
+  calVals() {
+    const s = this.state, first = s.month + '-01', start = plus(first, -dow(first)), next = new Date(utc(first)); next.setUTCMonth(next.getUTCMonth() + 1);
+    const rows = Math.ceil((dow(first) + (next - utc(first)) / DAY) / 7), off = (utc(s.day) - utc(start)) / DAY, seen = off >= 0 && off < rows * 7, set = (o) => this.setState(o);
+    const blank = () => { this.focusOn('evname'); set({ form: { id: '', name: '', sd: s.day, st: '09:00', ed: s.day, et: '10:00', desc: '', tried: false } }); };
+    const weeks = Array.from({ length: rows }, (_, r) => {
+      const days = Array.from({ length: 7 }, (_, i) => plus(start, r * 7 + i));
+      return {
+        days: days.map((d) => { const ev = this.on(d), dn = DATA.filter((c) => this.did(c, d)).map((c) => c.name), inn = d.slice(0, 7) === s.month; return { id: 'day-' + d, num: +d.slice(8), sel: d === s.day, tab: d === s.day || (!seen && d === first) ? 0 : -1, numCls: d === TODAY ? 'now' : '', fg: d === TODAY ? 'var(--inv)' : inn ? 'var(--ink)' : 'var(--mut)', evFg: inn ? 'var(--ink)' : 'var(--mut)', ev: ev.length ? ev[0].name + (ev.length > 1 ? ' +' + (ev.length - 1) : '') : '', dots: ev.slice(0, 3), tip: dn.length ? 'Done: ' + dn.join(', ') : '', label: nice(d) + (d === TODAY ? ', hôm nay' : '') + ': ' + (ev.length ? ev.length + ' sự kiện' : 'không có sự kiện') + (dn.length ? ', đã Done ' + dn.join(', ') : ''), pick: () => this.goDay(d) }; }),
+        lanes: DATA.flatMap((c, n) => spans(days.map((d) => this.did(c, d))).map(({ s: a, l }) => ({ n: DATA.length - 1 - n, cls: 'lane ' + (s.pour % 2 ? 'pour' : 'pour2'), left: 'calc(' + (a * 100) / 7 + '% + 9px)', width: 'calc(' + (l * 100) / 7 + '% - 18px)', bg: l > 1 ? 'linear-gradient(90deg, ' + c.from + ', ' + c.to + ' ' + Math.min(100, 240 / l) + '%)' : c.to, op: s.only && s.only !== c.id ? 0.14 : 1, delay: r * 70 + n * 40 + a * 30 + 'ms' }))),
+      };
+    });
+    const evs = this.on(s.day), dn = DATA.filter((c) => this.did(c, s.day)), MOVE = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    return {
+      month: +s.month.slice(5), year: s.month.slice(0, 4), prev: () => this.goMonth(-1), next: () => this.goMonth(1), noPrev: s.month <= '2026-10', prevOp: s.month <= '2026-10' ? 0.35 : 1, goToday: () => this.goDay(TODAY), add: blank,
+      heads: HEAD, weeks, tile: seen, tileLeft: ((off % 7) * 100) / 7 + '%', tileTop: 'calc(var(--rh) * ' + Math.floor(off / 7) + ')', keys: (e) => { const k = MOVE[e.key]; if (!k) return; e.preventDefault(); const d = plus(s.day, k); this.focusOn('day-' + d); this.goDay(d); },
+      keysOf: DATA.map((c) => ({ name: c.name, bg: c.to, on: s.only === c.id, pick: () => set({ only: s.only === c.id ? '' : c.id }) })),
+      viewing: !s.form, editing: !!s.form, dayTitle: nice(s.day), dayPrev: () => this.goDay(plus(s.day, -1)), dayNext: () => this.goDay(plus(s.day, 1)), turn: s.turn % 2 ? 'turn' : 'turn2', empty: !evs.length, noDone: !dn.length,
+      events: evs.map((e) => ({ ...this.timeOf(e, s.day), name: e.name, desc: e.desc, calm: s.del !== e.id, asking: s.del === e.id, editLabel: 'Sửa ' + e.name, askLabel: 'Xóa ' + e.name, ask: () => set({ del: e.id }), keep: () => set({ del: '' }), del: () => { set({ events: s.events.filter((x) => x.id !== e.id), del: '' }); this.say('Đã xóa sự kiện'); }, edit: () => { this.focusOn('evname'); set({ form: { id: e.id, name: e.name, sd: e.s.slice(0, 10), st: e.s.slice(11), ed: e.e.slice(0, 10), et: e.e.slice(11), desc: e.desc, tried: false } }); } })),
+      done: dn.map((c) => ({ name: c.name, bg: c.to, fg: c.deep, open: () => { const p = slot(s.day); set({ view: 'detail', id: c.id, w: p[0], d: p[1], menu: false }); } })),
+    };
+  }
+  formVals() {
+    const s = this.state, f = s.form || {}, put = (k) => (e) => this.setState({ form: { ...f, [k]: e.target.value } }), from = f.sd + 'T' + f.st, to = f.ed + 'T' + f.et, badName = !(f.name || '').trim(), badTime = !f.sd || !f.st || !f.ed || !f.et || to <= from;
+    return { heading: f.id ? 'Sửa sự kiện' : 'Tạo sự kiện', name: f.name || '', sd: f.sd || '', st: f.st || '', ed: f.ed || '', et: f.et || '', desc: f.desc || '', setName: put('name'), setSd: put('sd'), setSt: put('st'), setEd: put('ed'), setEt: put('et'), setDesc: put('desc'), err: (this.props.dark ?? false) ? '#ff9f7c' : '#a3260a', nameErr: !!f.tried && badName, timeErr: !!f.tried && badTime, cancel: () => this.setState({ form: null }),
+      save: () => { if (badName || badTime) { this.setState({ form: { ...f, tried: true } }); return; } const ev = { id: f.id || 'v' + Date.now(), name: f.name.trim(), s: from, e: to, desc: f.desc.trim() }; this.goDay(f.sd); this.setState({ events: [...s.events.filter((x) => x.id !== ev.id), ev] }); this.say('Đã lưu sự kiện'); } };
+  }
+  renderVals() {
+    const s = this.state, dark = this.props.dark ?? false;
+    const outside = () => this.say('Phần này chưa có trong mockup');
+    const rows = DATA.map((c) => {
+      const t = this.stats(c), left = c.target - t.n, me = s.id === c.id;
+      return { ...this.strip(c, LAST), rowId: 'row-' + c.id, name: c.name, from: c.from, to: c.to, count: t.n + '/' + c.target, countCls: s.fresh.startsWith(c.id + '-' + LAST) ? 'rise' : '', left: left > 0 ? 'còn ' + left + ' ngày' : 'đạt tuần này', streakText: 'Chuỗi ' + t.streak + ' ' + t.unit,
+        mini: spans(t.all[LAST]).map(({ s: a, l }) => ({ left: (a * 100) / 7 + '%', width: (l * 100) / 7 + '%' })), toggle: () => this.flip(c.id, LAST, NOW), open: () => this.open(c.id), pick: () => this.setState({ id: c.id, w: LAST, d: NOW, menu: false }), cur: me ? 'true' : 'false', listBg: me ? 'var(--up)' : 'transparent', listSh: me ? 'var(--sh)' : 'none' };
+    });
+    const did = DATA.filter((c) => s.done[c.id][LAST][NOW]).length, c = DATA.find((x) => x.id === s.id), t = this.stats(c), next = s.next[c.id], isDone = t.all[s.w][s.d], key = c.id + '-' + s.w + '-' + s.d, hi = dark ? c.from : c.deep;
+    const first = t.all.findIndex(Boolean), go = (w) => this.setState({ w, d: w === LAST ? NOW : s.d });
+    const nav = [['Hôm nay', 'today', 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'], ['Challenge', 'detail', 'M4 12.5l4 4L16 8M14 15.5l1 1L21 10'], ['Ghi chú', 'notes', 'M6 3h9l4 4v14H6zM9 11h7M9 15h5'], ['Lịch', 'cal', 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4']];
+    return {
+      theme: 'app' + (dark ? ' dark' : ''), outside, rows, isToday: s.view === 'today', isNotes: s.view === 'notes', isCal: s.view === 'cal', n: this.notesVals(), k: this.calVals(), f: this.formVals(), find: this.findVals(), quick: () => this.newNote('chung'), toCal: () => { this.goDay(TODAY); this.setState({ view: 'cal' }); }, evTitle: this.on(TODAY).length ? 'Hôm nay có ' + this.on(TODAY).length + ' hẹn' : 'Hôm nay chưa có hẹn', evs: this.on(TODAY).map((e) => ({ ...this.timeOf(e, TODAY), name: e.name })), isDetail: s.view === 'detail',
+      tabs: nav.map(([name, v, icon]) => ({ name, icon, cls: 'tab' + (v === s.view ? ' on' : ''), cur: v === s.view ? 'page' : 'false', go: () => this.setState({ view: v, menu: false, find: false, nmenu: '', form: null, pane: 'list', items: this.kept() }) })),
+      heads: HEAD.map((h, i) => (i === NOW ? '' : h)), doneCount: did, trayCls: 'tray' + (did === 4 ? ' full' : ''),
+      summary: did === 4 ? 'Xong hết cho hôm nay.' : 'Còn ' + (4 - did) + ' challenge cho hôm nay.',
+      back: () => this.setState({ view: 'today', menu: false }), menu: () => this.setState({ menu: !s.menu }), menuOpen: s.menu,
+      c: { name: c.name, desc: c.desc, meta: 'Mục tiêu ' + c.target + ' ngày mỗi tuần, bắt đầu 05/10/2026', panel: dark ? c.night : c.panel, ink: hi, soft: dark ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.7)', streak: t.streak, unit: t.unit, count: t.n + '/' + c.target, record: t.record + ' ' + t.unit, recordText: t.streak >= t.record ? 'kỷ lục, đang giữ' : 'kỷ lục', numCls: 'num' + (s.enter || s.wave.startsWith(c.id) || (c.target === 7 && s.fresh.startsWith(c.id)) ? ' rise' : ''), pending: next ? 'Từ thứ Hai, 4 tháng 1: ' + next + ' ngày mỗi tuần' : 'Đang là ' + c.target + '. Số mới áp dụng từ thứ Hai, 4\u00a0tháng\u00a01.' },
+      targets: [1, 2, 3, 4, 5, 6, 7].map((n) => { const on = (next || c.target) === n; return { n, on, label: n + ' ngày mỗi tuần', bg: on ? 'var(--ink)' : 'var(--bed)', fg: on ? 'var(--inv)' : 'var(--ink)', pick: () => this.setState({ next: { ...s.next, [c.id]: n === c.target ? 0 : n } }) }; }),
+      hero: this.strip(c, s.w), weekName: s.w === LAST ? 'Tuần này' : short(s.w, 0) + ' đến ' + short(s.w, 6), older: () => go(s.w - 1), newer: () => go(s.w + 1), noOlder: s.w <= first, noNewer: s.w === LAST, olderOp: s.w <= first ? 0.3 : 1, newerOp: s.w === LAST ? 0.3 : 1,
+      weeks: t.all.map((w, i) => { const met = w && sum(w) >= c.target, sel = i === s.w; return { off: !w, sel, n: w ? sum(w) : '', bg: sel ? 'var(--bed)' : 'transparent', nbg: met ? c.to : 'transparent', nfg: met ? c.deep : 'var(--mut)', label: 'Tuần ' + short(i, 0) + ': ' + (w ? sum(w) + ' ngày Done' + (met ? ', đạt mục tiêu' : '') : 'chưa bắt đầu'), pick: () => go(i),
+        runs: spans(w).map(({ s: a, l }) => ({ top: a * 18 + 'px', height: l * 18 - 2 + 'px', bg: 'linear-gradient(' + c.from + ', ' + c.to + ')' })).concat(w ? w.map((v, d) => ({ v, d })).filter((x) => !x.v && !(i === LAST && x.d > NOW)).map((x) => ({ top: x.d * 18 + 5 + 'px', height: '6px', bg: sel ? 'var(--up)' : 'var(--bed)' })) : []) }; }),
+      day: { title: title(s.w, s.d), action: isDone ? 'Bỏ Done' : 'Done', bg: isDone ? 'var(--bed)' : 'var(--ink)', fg: isDone ? 'var(--ink)' : 'var(--inv)', toggle: () => this.flip(c.id, s.w, s.d), text: s.notes[key] || '', write: (e) => this.setState({ notes: { ...s.notes, [key]: e.target.value } }) },
+      toast: s.toast, canUndo: !!s.last, undo: () => this.flip(s.last.id, s.last.w, s.last.d, true),
+    };
+  }
+}
+</script>
+</body>
+</html>

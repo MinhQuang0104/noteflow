@@ -159,8 +159,8 @@ Tất cả FR dưới đây thuộc MVP. “Epic chính” là nơi chịu trác
 | FR-031 | Tạo, xem, sửa và xóa sự kiện đơn lẻ có tên, thời điểm bắt đầu/kết thúc, mô tả tùy chọn. Xóa phải xác nhận; không có khôi phục riêng từng sự kiện trong MVP. | EPIC-005 | Brief §8.3, Q9 |
 | FR-032 | Cho sự kiện có giờ kéo dài qua ngày; thời điểm kết thúc phải sau thời điểm bắt đầu. Không cung cấp loại sự kiện cả ngày. | EPIC-005 | Brief §8.3, Q11 |
 | FR-033 | Xem lịch tháng và danh sách sự kiện của ngày được chọn. Sự kiện qua ngày phải có thể được tìm thấy từ các ngày mà nó diễn ra. | EPIC-005 | Brief §8.3; diễn giải hành vi sự kiện qua ngày |
-| FR-034 | Hiển thị icon challenge đã Done trong ô ngày tương ứng, gồm ghi bù; hover trên laptop hoặc chạm trên điện thoại xem được tên challenge. | EPIC-005 | Brief §8.3 |
-| FR-035 | Khi nhiều challenge đã Done trong một ngày vượt số icon có thể hiển thị, giới hạn icon và có chỉ báo +N để mở danh sách đầy đủ. | EPIC-005 | Brief §8.3 |
+| FR-034 | Hiển thị dấu hiệu (icon hoặc dải màu) của challenge đã Done ở ngày tương ứng trên lịch, gồm ghi bù; hover trên laptop hoặc chạm trên điện thoại xem được tên challenge. | EPIC-005 | Brief §8.3 |
+| FR-035 | Khi nhiều challenge đã Done trong một ngày vượt số dấu hiệu có thể hiển thị, giới hạn số dấu hiệu và có chỉ báo +N; chọn ngày mở được danh sách đầy đủ. | EPIC-005 | Brief §8.3 |
 | FR-036 | Giữ sự kiện và Done độc lập: sự kiện kết thúc không tự Done; challenge chưa Done không tự được xếp vào ngày; icon biểu thị hoạt động đã hoàn thành. | EPIC-005 | Brief §8.3 |
 
 ### 6.6. Hôm nay và sao lưu
@@ -310,7 +310,7 @@ Các tiêu chí dưới đây mô tả kết quả quan sát được, không ph
 |---|---|---|---|
 | AC-027 | FR-031, FR-032, FR-033, FR-038 | Tạo sự kiện 23:00 ngày A đến 01:00 ngày B theo múi giờ tài khoản; xem lịch tháng, danh sách A/B và Hôm nay tương ứng; sửa mô tả. | Tạo/sửa được sự kiện qua ngày; tìm thấy sự kiện trong hai ngày có thời gian diễn ra; thông tin nhất quán giữa các góc nhìn. |
 | AC-028 | FR-031, FR-032 | Thử tạo sự kiện kết thúc bằng hoặc trước bắt đầu; với sự kiện hợp lệ, hủy rồi xác nhận xóa ở hai lần riêng. | Thời gian không hợp lệ bị từ chối; hủy xóa giữ sự kiện, xác nhận xóa loại sự kiện khỏi lịch/Hôm nay sau đồng bộ; không có loại cả ngày hoặc khôi phục riêng sự kiện. |
-| AC-029 | FR-034, FR-035 | Một ngày có số challenge Done lớn hơn sức chứa icon của ô ngày; xem trên laptop và điện thoại. | Icon đúng ngày; hover/chạm xem tên; +N phản ánh số challenge bị ẩn và mở được toàn bộ danh sách, không bỏ sót challenge. |
+| AC-029 | FR-034, FR-035 | Một ngày có số challenge Done lớn hơn số dấu hiệu mà ô ngày chứa được; xem trên laptop và điện thoại. | Dấu hiệu đúng ngày; hover/chạm xem tên; +N phản ánh số challenge bị ẩn và mở được toàn bộ danh sách, không bỏ sót challenge. |
 | AC-030 | FR-023, FR-034, FR-036 | Tạo/kết thúc một sự kiện nhưng không Done challenge; sau đó ghi bù rồi bỏ Done một ngày cũ. | Sự kiện không tự Done; challenge chưa hoàn thành không có icon lịch thực hiện. Ghi bù thêm icon đúng ngày, bỏ Done xóa icon đó và cập nhật số +N nếu có. |
 
 ### 11.6. Sao lưu và kiểm chứng tổng thể

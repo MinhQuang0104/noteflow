@@ -200,6 +200,14 @@ Người dùng tin được ngày ghi nhận, trạng thái lưu và nội dung 
 
 **Phụ thuộc:** EPIC-001–006.
 
+### EPIC-008: Giao diện mới
+
+Người dùng có giao diện mới đã duyệt ngày 2027-01-01 ở mọi màn hình, trên laptop, điện thoại, nền sáng và nền tối; hành vi sản phẩm không đổi.
+
+**FRs covered:** không có FR mới; đổi hình thức của FR-001–FR-046 ở phía client. Thêm duy nhất bộ lọc xem một challenge trên lịch và dải báo Hoàn tác sau Done ở Hôm nay.
+
+**Phụ thuộc:** EPIC-001–007. Bản thiết kế tham chiếu: `docs/ux/redesign/README.md`.
+
 ## Epic 1: Truy cập riêng tư và tiếp nối giữa các thiết bị
 
 Người dùng đăng nhập an toàn, dùng cùng dữ liệu trên laptop/điện thoại, biết dữ liệu đã lưu và chủ động xử lý xung đột.
@@ -1103,3 +1111,183 @@ As a chủ tài khoản, I want ứng dụng nhớ mọi yêu cầu ghi chưa r�
 **Given** Done hoặc bỏ Done của một ngày mất phản hồi ở Hôm nay hoặc ở lịch sử tuần **When** người dùng bấm lại ở một trong hai nơi, hoặc lần thử lại bị từ chối vì quá nhiều yêu cầu **Then** ngày đó vẫn được báo là chưa rõ kết quả cho tới khi server trả lời yêu cầu cũ, và chỉ được ghi một lần.
 
 **Given** dữ liệu được khôi phục từ bản sao lưu, hoặc người dùng đăng xuất **When** người dùng ghi tiếp **Then** yêu cầu cũ không được gửi vào dữ liệu mới, và sau khi đăng xuất nội dung của nó không còn trong ứng dụng.
+
+## Epic 8: Giao diện mới
+
+Ứng dụng có một giao diện thống nhất, mỗi challenge có màu riêng và chuỗi ngày nhìn thấy được, trên laptop, điện thoại, nền sáng và nền tối. Epic đổi hình thức và bố cục theo `docs/ux/redesign/README.md`; quy tắc sản phẩm, API và dữ liệu không đổi.
+
+### Story 8.1: Màu, chữ và khung điều hướng mới
+
+As a chủ tài khoản, I want một khung ứng dụng mới với thanh điều hướng gọn và chữ dễ đọc, So that tôi chuyển giữa các khu vực nhanh và thấy ứng dụng liền mạch trên laptop và điện thoại.
+
+**Maps to PRD:** FR-001; NFR-001, NFR-002. **Depends on:** Story 7.19.
+
+**Acceptance Criteria:**
+
+**Given** người dùng đã đăng nhập trên laptop **When** mở bất kỳ khu vực nào **Then** thanh bên trái có Hôm nay, Challenge, Ghi chú, Lịch và Cài đặt, mục đang mở được đánh dấu bằng hình và cho trình đọc màn hình.
+
+**Given** màn hình rộng từ 760 px trở xuống **When** người dùng chuyển khu vực **Then** thanh ở đáy có đủ năm mục, một lần chạm là tới, và không che nội dung cuối trang hay ô đang nhập.
+
+**Given** mất mạng hoặc đồng bộ lỗi **When** người dùng ở bất kỳ màn hình nào **Then** trạng thái đó hiện rõ kèm cách thử lại, còn khi bình thường nó chỉ là chữ phụ.
+
+**Given** người dùng muốn đăng xuất **When** mở Cài đặt **Then** nút Đăng xuất nằm ở phần Tài khoản, vẫn hỏi khi còn bản nháp chưa lưu và vẫn báo khi đăng xuất không thành công.
+
+**Given** thiết bị không có mạng ra ngoài **When** ứng dụng chạy **Then** chữ Be Vietnam Pro vẫn hiện vì font nằm trong ứng dụng.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.2: Hôm nay với dải ngày liền mạch
+
+As a chủ tài khoản, I want thấy cả tuần của mỗi challenge thành dải liền và Done ngay trên đó, So that tôi biết hôm nay còn gì và muốn giữ chuỗi.
+
+**Maps to PRD:** FR-009, FR-014, FR-037, FR-038, FR-039, FR-043; NFR-001, NFR-005, NFR-010. **Depends on:** Story 8.1.
+
+**Acceptance Criteria:**
+
+**Given** có challenge đang theo dõi **When** mở Hôm nay **Then** mỗi challenge là một hàng có bảy ngày của tuần, các ngày Done liền nhau nối thành một dải, kèm số ngày trên mục tiêu và số ngày còn lại.
+
+**Given** challenge chưa Done hôm nay **When** người dùng bấm vòng tròn hôm nay **Then** một lần bấm là đủ, dải chỉ kéo tới hôm nay sau khi server xác nhận, và bấm lặp không bỏ Done.
+
+**Given** vừa Done xong **When** người dùng bấm Hoàn tác trong dải báo **Then** Done của đúng ngày đó được bỏ, nhật ký được giữ, và nếu kết quả chưa rõ thì ứng dụng nói như vậy.
+
+**Given** lưu hỏng, chưa rõ kết quả, xung đột, khóa ghi hoặc vừa sang ngày mới **When** người dùng nhìn hàng đó **Then** hàng nói rõ tình trạng với câu chữ như trước và có đúng nút để xử lý.
+
+**Given** không tải được các ngày trước trong tuần hoặc chuỗi hiện tại **When** mở Hôm nay **Then** danh sách và Done vẫn dùng được, phần thiếu được báo và cho thử lại.
+
+**Given** cùng một challenge **When** xem ở Hôm nay, Challenge, Lịch hoặc thiết bị khác **Then** nó luôn có cùng màu, và tám challenge tạo liền nhau không trùng màu.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.3: Danh sách và form challenge theo giao diện mới
+
+As a chủ tài khoản, I want danh sách challenge gọn có tiến độ tuần và các form rõ ràng, So that tôi chọn, tạo, sửa và lưu trữ challenge mà không lạc.
+
+**Maps to PRD:** FR-007, FR-008, FR-013, FR-014, FR-020, FR-042; NFR-001, NFR-002, NFR-005. **Depends on:** Story 8.2.
+
+**Acceptance Criteria:**
+
+**Given** có nhiều challenge **When** mở Challenge **Then** danh sách hiện tên, số ngày trên mục tiêu và thanh bảy ngày của tuần theo màu của từng challenge, và mục đang mở được đánh dấu.
+
+**Given** màn hình điện thoại **When** người dùng chọn một challenge rồi quay lại **Then** danh sách và chi tiết là hai màn hình, tiêu đề chi tiết nhận focus và vị trí danh sách được giữ.
+
+**Given** người dùng tạo hoặc sửa challenge **When** form có lỗi, mất phản hồi, xung đột hoặc dữ liệu vừa được khôi phục **Then** chữ đã nhập được giữ và mọi câu báo, lựa chọn vẫn như trước trong hình thức mới.
+
+**Given** một challenge đang theo dõi **When** mở menu của nó **Then** đổi mục tiêu, sửa tên và mô tả, lưu trữ đều tới được bằng bàn phím và chạm, mục tiêu chờ và ngày áp dụng được nói rõ.
+
+**Given** challenge đã lưu trữ hoặc danh sách trống **When** mở danh sách đó **Then** ngày lưu trữ, trạng thái trống và đường quay lại đều rõ ràng.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.4: Chi tiết challenge với chuỗi lớn và lịch sử 12 tuần
+
+As a chủ tài khoản, I want chi tiết challenge nói ngay chuỗi của tôi và cho xem lại 12 tuần, So that tôi thấy công sức của mình và sửa được ngày ghi sai.
+
+**Maps to PRD:** FR-010, FR-011, FR-012, FR-014, FR-015, FR-016, FR-017, FR-018, FR-019, FR-023, FR-042, FR-043; NFR-003, NFR-010. **Depends on:** Story 8.3.
+
+**Acceptance Criteria:**
+
+**Given** một challenge **When** mở chi tiết **Then** khung màu của nó hiện chuỗi hiện tại thật lớn kèm đơn vị tuần hoặc ngày, tiến độ tuần tách riêng, và kỷ lục đúng đơn vị.
+
+**Given** tuần khởi động, mục tiêu chờ hoặc challenge đã lưu trữ **When** xem chi tiết **Then** các câu giải thích và nhãn kết thúc theo dõi vẫn đủ như trước.
+
+**Given** người dùng chọn một ngày trong tuần **When** Done, bỏ Done, ghi bù hoặc viết nhật ký **Then** kết quả, lỗi, xung đột và trạng thái chưa rõ hiện đúng ngày đó như trước, và ngày không sửa được nói lý do.
+
+**Given** challenge đã có lịch sử **When** xem 12 tuần gần nhất **Then** mỗi tuần là một cột có đúng các ngày Done và số ngày, tuần đạt mục tiêu theo kết quả của server được đánh dấu cả bằng hình lẫn chữ cho trình đọc màn hình, và chọn cột thì mở tuần đó.
+
+**Given** một phần của 12 tuần chưa tải hoặc tải hỏng **When** xem chi tiết **Then** tuần đang xem vẫn dùng được, cột thiếu không bị vẽ thành tuần trống, và có cách thử lại.
+
+**Given** mở challenge từ Hôm nay **When** màn hình chuyển **Then** khung chi tiết mở ra từ hàng vừa bấm và dùng được ngay, không phải chờ chuyển động.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.5: Ghi chú với hàng vở và trang giấy liền
+
+As a chủ tài khoản, I want cuốn vở, danh sách và trang viết nằm liền nhau và rộng rãi, So that tôi đổi vở, đổi ghi chú và viết mà không rối mắt.
+
+**Maps to PRD:** FR-003, FR-005, FR-024, FR-025, FR-026, FR-027, FR-029, FR-039; NFR-001, NFR-004, NFR-005. **Depends on:** Story 8.4.
+
+**Acceptance Criteria:**
+
+**Given** có nhiều cuốn vở **When** mở Ghi chú **Then** các vở là một hàng ngang cuộn được có số ghi chú, vở đang chọn luôn nhìn thấy, và chọn vở bằng bàn phím hoặc chạm đều được.
+
+**Given** người dùng tạo, đổi tên hoặc xóa vở **When** thao tác không hợp lệ, hỏng hoặc chưa rõ kết quả **Then** lý do hiện ngay tại chỗ với câu chữ như trước và tên đã nhập được giữ.
+
+**Given** danh sách ghi chú **When** người dùng chuyển ghi chú bằng chuột hoặc phím mũi tên **Then** hàng đang mở dính liền với trang viết, bản đang viết của ghi chú trước được giữ, và hàng có lỗi lưu hay xung đột vẫn có dấu riêng.
+
+**Given** người dùng đang viết **When** nội dung đổi, đang lưu, đã lưu, lưu hỏng hoặc bị giữ lại **Then** trạng thái lưu đúng như trước, và con trỏ, vị trí cuộn, chữ đang ghép không bị đổi.
+
+**Given** màn hình điện thoại **When** mở ghi chú rồi quay lại **Then** trang viết chiếm toàn màn hình, nút quay lại và Back về đúng danh sách.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.6: Tìm, chuyển, xóa và giải quyết xung đột ghi chú
+
+As a chủ tài khoản, I want lớp tìm kiếm và các hộp thoại ghi chú rõ ràng theo giao diện mới, So that tôi tìm lại và quyết định nhanh mà không sợ mất nội dung.
+
+**Maps to PRD:** FR-004, FR-026, FR-027, FR-028, FR-030; NFR-001, NFR-006, NFR-009. **Depends on:** Story 8.5.
+
+**Acceptance Criteria:**
+
+**Given** người dùng gọi tìm ghi chú từ nút hoặc Ctrl/Cmd + K **When** gõ từ khóa có hoặc không dấu **Then** kết quả hiện tên, vở và đoạn trích có phần khớp được tô, mũi tên và Enter dùng được, Esc trả focus về chỗ cũ.
+
+**Given** đang tìm, không có kết quả, tìm hỏng hoặc mất mạng **When** nhìn lớp tìm kiếm **Then** mỗi trạng thái được nói riêng và từ khóa được giữ.
+
+**Given** người dùng chuyển hoặc xóa ghi chú **When** mở hộp thoại **Then** tên ghi chú, vở và hậu quả được nói rõ, nút an toàn nhận focus trước khi xóa, và kết quả hỏng hay chưa rõ được báo như trước.
+
+**Given** ghi chú có xung đột **When** mở hộp thoại so sánh **Then** đọc được trọn cả hai bản, cạnh nhau trên laptop và xếp dọc trên điện thoại, không bản nào được chọn sẵn, và đóng lại thì xung đột vẫn còn.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.7: Lịch tháng với dải màu challenge
+
+As a chủ tài khoản, I want thấy chuỗi ngày của từng challenge chạy thành dải trên lịch tháng cạnh các sự kiện, So that tôi nhìn một lần là biết mình đều hay đứt ở đâu.
+
+**Maps to PRD:** FR-031, FR-032, FR-033, FR-034, FR-035, FR-036; NFR-001, NFR-002, NFR-003. **Depends on:** Story 8.6.
+
+**Acceptance Criteria:**
+
+**Given** một tháng có challenge Done **When** mở Lịch **Then** các ngày Done liền nhau của một challenge nối thành một dải đúng ngày và đúng màu, gồm ghi bù, challenge đã lưu trữ, và cả tuần nối sang tháng khác.
+
+**Given** một tuần có hơn bốn challenge Done **When** xem tuần đó ở laptop hoặc điện thoại **Then** ba challenge có dải, mỗi ngày có challenge bị ẩn ghi +N với N đúng bằng số bị ẩn của ngày đó, và chọn ngày thì thấy đủ danh sách.
+
+**Given** người dùng bấm một challenge ở chú thích **When** đang lọc **Then** lịch chỉ vẽ dải của challenge đó, không có +N, danh sách của tấm ngày không đổi, và bấm lại thì bỏ lọc.
+
+**Given** người dùng dùng chuột, bàn phím hoặc chạm **When** chọn ngày, đổi tháng hay về Hôm nay **Then** ngày đang chọn, hôm nay, số sự kiện và tên challenge đã Done đều nhận ra được mà không cần màu, và các phím như trước.
+
+**Given** người dùng tạo, sửa hoặc xóa sự kiện **When** nhập sai, lưu hỏng, xung đột hoặc chưa rõ kết quả **Then** form và hộp thoại trong hình thức mới giữ chữ đã nhập và mọi câu báo như trước.
+
+**Given** không tải được sự kiện hoặc challenge đã Done **When** xem lịch **Then** phần hỏng được báo riêng và không bị vẽ thành không có gì.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
+
+### Story 8.8: Đăng nhập, cài đặt và nền tối
+
+As a chủ tài khoản, I want đăng nhập, cài đặt và nền tối cùng một giao diện với phần còn lại, So that ứng dụng trông trọn vẹn ở mọi nơi và dễ nhìn vào buổi tối.
+
+**Maps to PRD:** FR-001, FR-040, FR-041, FR-044, FR-045, FR-046; NFR-001, NFR-002, NFR-005, NFR-007. **Depends on:** Story 8.7.
+
+**Acceptance Criteria:**
+
+**Given** người dùng chưa đăng nhập hoặc phiên hết hạn **When** mở ứng dụng **Then** màn hình đăng nhập và câu báo hết phiên có giao diện mới, lỗi đăng nhập hiện cạnh form, và không lộ dữ liệu riêng tư.
+
+**Given** người dùng ở Cài đặt **When** xuất, kiểm tra, xác nhận nhập, nhập hỏng hoặc chưa rõ kết quả **Then** mọi bước, cảnh báo và khóa ghi vẫn như trước trong hình thức mới.
+
+**Given** thiết bị dùng nền tối **When** mở bất kỳ màn hình, menu hay hộp thoại nào **Then** cả ứng dụng dùng nền tối, không còn mảng sáng lạc và không lóe nền sáng lúc mở.
+
+**Given** người dùng đổi cài đặt sáng tối của thiết bị khi ứng dụng đang mở **When** nhìn lại ứng dụng **Then** giao diện đổi theo ngay, không mất chữ đang nhập và không lưu gì trên thiết bị.
+
+**Given** tài liệu UX **When** đối chiếu với ứng dụng **Then** phần điều hướng, bố cục, màn hình nhỏ và trạng thái mô tả đúng giao diện mới.
+
+**Given** thiết bị bật giảm chuyển động **When** người dùng thao tác ở các màn hình này **Then** không có chuyển động nào chạy và kết quả cuối vẫn như nhau.
+
+**Given** các màn hình của Story này ở 320, 390, 820 và 1440 px, nền sáng hoặc nền tối **When** người dùng xem và bấm **Then** trang không cuộn ngang, chữ tương phản ít nhất 4,5:1, nút trên điện thoại cao ít nhất 44 px, và ảnh chụp khớp ảnh đích trong docs/ux/redesign.
