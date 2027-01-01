@@ -4196,3 +4196,24 @@ test('a dirty draft held by the write fence shows "Chưa lưu" with its reason, 
 
   view.wrapper.unmount()
 })
+
+test('Enter on a row opens the note and moves the focus to its text; a modified Enter and Space are left to the button', async () => {
+  vi.spyOn(notesApi, 'createNote').mockReturnValue(new Promise(() => {}))
+  const view = await mountWorkspace()
+  await view.click('create-note-button')
+  await view.wrapper.get('[data-testid="note-body-input"]').setValue('Chưa lưu')
+  await view.click(`note-item-${noteB.id}`)
+
+  rowKey(view, noteA.id).focus()
+  expect(await pressOnFocus(' ')).toBe(false)
+  expect(document.activeElement).toBe(rowKey(view, noteA.id))
+  expect(await pressOnFocus('Enter')).toBe(true)
+  expect(view.title().value).toBe('Ghi chú A')
+  expect(document.activeElement).toBe(view.body())
+
+  view.wrapper.get<HTMLElement>('[data-testid="pending-note-item"]').element.focus()
+  expect(await pressOnFocus('Enter')).toBe(true)
+  expect(view.body().value).toBe('Chưa lưu')
+  expect(document.activeElement).toBe(view.body())
+  view.wrapper.unmount()
+})

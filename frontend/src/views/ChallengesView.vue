@@ -803,7 +803,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
   }
 
   const targetStillCurrent =
-    auth.status === 'authenticated' &&
+    auth.sessionOpen &&
     auth.generation === authGeneration &&
     account.status === 'ready' &&
     account.context?.data_epoch === dataEpoch &&
@@ -1010,8 +1010,8 @@ function showEditFailure(error: unknown, earlierResult: string | null): void {
                   :class="{
                     'bg-indigo-50/80 ring-1 ring-indigo-200': selectedId === challenge.id && mode !== 'create',
                   }"
-                  @click.prevent="selectChallenge(challenge)"
-                  @keydown.enter.prevent="selectChallenge(challenge)"
+                  @click.exact.prevent="selectChallenge(challenge)"
+                  @keydown.enter.exact.prevent="selectChallenge(challenge)"
                 >
                   <div class="flex items-start justify-between gap-2">
                     <span class="font-medium text-slate-900 group-hover:text-indigo-700">
@@ -1117,8 +1117,8 @@ function showEditFailure(error: unknown, earlierResult: string | null): void {
                   :class="{
                     'bg-indigo-50/80 ring-1 ring-indigo-200': selectedId === challenge.id && mode !== 'create',
                   }"
-                  @click.prevent="selectChallenge(challenge)"
-                  @keydown.enter.prevent="selectChallenge(challenge)"
+                  @click.exact.prevent="selectChallenge(challenge)"
+                  @keydown.enter.exact.prevent="selectChallenge(challenge)"
                 >
                   <div class="flex items-start justify-between gap-2">
                     <span class="font-medium text-slate-900 group-hover:text-indigo-700">

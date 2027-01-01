@@ -15,7 +15,7 @@ type Kind = 'importing' | 'unknown' | 'locked' | 'refreshing'
 
 /** The reason writes are paused, or null when the account is open and every outcome is settled. */
 const kind = computed<Kind | null>(() => {
-  if (auth.status !== 'authenticated') return null
+  if (!auth.sessionOpen) return null
   if (restore.status === 'unknown') return 'unknown'
   if (restore.status === 'importing') return 'importing'
   if (account.context && account.context.write_state !== 'open') return 'locked'

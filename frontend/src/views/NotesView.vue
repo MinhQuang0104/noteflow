@@ -626,11 +626,15 @@ function handleSelectNote(note: Note) {
   openNote(note.id)
 }
 
+async function focusNoteBody(): Promise<void> {
+  await nextTick()
+  editorSectionRef.value?.querySelector<HTMLElement>('#note-body')?.focus()
+}
+
 /** From the announcement, whose button disappears: the focus goes to the text of the opened draft. */
 async function openFailedDraft(record: NoteDraftRecord) {
   openNote(record.noteId ?? record.clientId!)
-  await nextTick()
-  editorSectionRef.value?.querySelector<HTMLElement>('#note-body')?.focus()
+  await focusNoteBody()
 }
 
 function showPane(target: 'notebooks' | 'list') {
@@ -664,9 +668,18 @@ const tabRow = computed(() =>
 // The open note is where the next Tab into the list belongs, not the row visited before it.
 watch(noteKey, (key) => { focusedRow.value = key })
 
-/** The arrow keys move the focus only: Enter or Space opens the row. */
-function onRowKeydown(event: KeyboardEvent, key: string): void {
-  if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+/** The arrow keys move the focus only; Enter opens the row and goes on to its text (UX spec 13.2), Space only opens it. */
+function onRowKeydown(event: KeyboardEvent, key: string, open: () => void): void {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    // A held key repeats: the first press already opened the note.
+    if (event.repeat) return
+    open()
+    void focusNoteBody()
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
   event.preventDefault()
   const next = rowKeys.value[rowKeys.value.indexOf(key) + (event.key === 'ArrowDown' ? 1 : -1)]
   if (next !== undefined) noteItemRefs.get(next)?.focus()
@@ -1081,7 +1094,7 @@ const droppedResultNotice = ref<string | null>(null)
 
 /** The message for an acknowledgement the coordinator refused; null when it belongs to another session. */
 function droppedResultMessage(authGeneration: number): string | null {
-  return auth.status === 'authenticated' && auth.generation === authGeneration ? EPOCH_RESULT_DROPPED_MESSAGE : null
+  return auth.sessionOpen && auth.generation === authGeneration ? EPOCH_RESULT_DROPPED_MESSAGE : null
 }
 
 async function handleCreateSubmit() {
@@ -1938,7 +1951,7 @@ async function retryLoad() {
                   class="flex w-full items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
                   @click="openNote(record.clientId!)"
                   @focus="focusedRow = record.localId"
-                  @keydown="onRowKeydown($event, record.localId)"
+                  @keydown="onRowKeydown($event, record.localId, () => openNote(record.clientId!))"
                 >
                   <span class="truncate text-sm font-medium text-slate-900">{{ draftLabel(record) }}</span>
                   <span class="shrink-0 text-[10px] font-semibold text-amber-700">{{ draftMark(record) }}</span>
@@ -1961,7 +1974,7 @@ async function retryLoad() {
                   class="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
                   @click="handleSelectNote(note)"
                   @focus="focusedRow = note.id"
-                  @keydown="onRowKeydown($event, note.id)"
+                  @keydown="onRowKeydown($event, note.id, () => handleSelectNote(note))"
                 >
                   <div class="flex items-center justify-between gap-2">
                     <span

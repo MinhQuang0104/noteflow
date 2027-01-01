@@ -651,6 +651,28 @@ describe('useJournalDraftsStore', () => {
     await refreshing
   })
 
+  it('keeps typing and accepts a save answer while the same session is checked again', async () => {
+    const session = deferred<authApi.OwnerSession | null>()
+    vi.spyOn(authApi, 'getSession').mockReturnValue(session.promise)
+    const answer = deferred<challengesApi.JournalMutationResult>()
+    vi.spyOn(challengesApi, 'saveChallengeJournal').mockReturnValue(answer.promise)
+    drafts.hydrate(snapshot('challenge-a', 'server baseline', 1))
+    drafts.setDraftText('challenge-a', DATE, 'sent text')
+    const saving = drafts.save('challenge-a', DATE)
+    await vi.waitFor(() => expect(challengesApi.saveChallengeJournal).toHaveBeenCalled())
+
+    const refreshing = auth.refreshSession()
+    expect(auth.status).toBe('loading')
+    answer.resolve(mutation('challenge-a', 'sent text', 2))
+    await saving
+    expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ status: 'saved', journalVersion: 2 })
+    drafts.setDraftText('challenge-a', DATE, 'typed during the check')
+
+    session.resolve({ owner: { id: 42, name: 'Owner', email: 'owner@example.test' } })
+    await refreshing
+    expect(drafts.getDraft('challenge-a', DATE)).toMatchObject({ text: 'typed during the check', status: 'dirty' })
+  })
+
   it('treats error, conflict, blocked, and unresolved command states as unsaved work', () => {
     drafts.hydrate(snapshot('challenge-a', 'server baseline', 1))
     const record = drafts.getDraft('challenge-a', DATE)

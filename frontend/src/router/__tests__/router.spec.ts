@@ -203,3 +203,14 @@ test('an authenticated owner navigates to notes view', async () => {
   expect(router.currentRoute.value.name).toBe('notes')
   expect(router.currentRoute.value.matched[0]?.components?.default).toBeDefined()
 })
+
+test('a navigation while the session is checked again does not go to the login view', async () => {
+  signIn()
+  await router.push('/notes')
+  const auth = useAuthStore(pinia)
+  auth.status = 'loading'
+
+  await router.push('/calendar')
+
+  expect(router.currentRoute.value.name).toBe('calendar')
+})

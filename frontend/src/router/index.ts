@@ -46,11 +46,11 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.public) {
-    if (auth.status !== 'authenticated') return true
+    if (!auth.sessionOpen) return true
     return privateDestination(router, to.query.redirect) ?? { name: 'today' }
   }
 
-  if (auth.status !== 'authenticated') {
+  if (!auth.sessionOpen) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
@@ -63,7 +63,7 @@ router.beforeEach(async (to) => {
     }
   }
 
-  if (auth.status !== 'authenticated') {
+  if (!auth.sessionOpen) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 

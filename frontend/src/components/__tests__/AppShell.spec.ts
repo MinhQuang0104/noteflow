@@ -326,6 +326,37 @@ describe('AppShell unsaved drafts', () => {
     expect(flushAll).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the open view while the session is checked again, and hides it only once it ended', async () => {
+    const auth = useAuthStore()
+    await mountShell()
+    const view = wrapper!.get('main').element.firstElementChild!
+    auth.status = 'loading'
+    await flushPromises()
+
+    expect(wrapper!.get('main').element.firstElementChild).toBe(view)
+    expect(wrapper!.find('#session-expired-gate').exists()).toBe(false)
+    expect(wrapper!.find('#primary-navigation').exists()).toBe(true)
+    expect(wrapper!.find('[data-testid="search-button"]').exists()).toBe(true)
+
+    auth.owner = null
+    auth.status = 'guest'
+    await flushPromises()
+    expect(view.isConnected).toBe(false)
+    expect(wrapper!.find('#session-expired-gate').exists()).toBe(true)
+    expect(wrapper!.find('#primary-navigation').exists()).toBe(false)
+  })
+
+  it.each(['unknown', 'loading'] as const)('does not call the session expired before its first check answered (%s)', async (status) => {
+    const auth = useAuthStore()
+    auth.owner = null
+    auth.status = status
+    await mountShell()
+
+    expect(wrapper!.find('#session-expired-gate').exists()).toBe(false)
+    expect(wrapper!.find('#primary-navigation').exists()).toBe(false)
+    expect(wrapper!.get('main').text()).toBe('Đang kiểm tra phiên đăng nhập…')
+  })
+
   it('Story 7.6: keeps the interruption until the session is confirmed', async () => {
     const flushAll = vi.spyOn(noteDrafts, 'flushAll').mockImplementation(() => {})
     const auth = useAuthStore()

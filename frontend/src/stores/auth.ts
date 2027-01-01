@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Router } from 'vue-router'
 
 import * as authApi from '../api/auth'
@@ -31,6 +31,13 @@ export const useAuthStore = defineStore('auth', () => {
   const owner = ref<Owner | null>(null)
   const status = ref<AuthStatus>('unknown')
   const generation = ref(0)
+  /**
+   * Whether the owner's session is open. A session check keeps the owner and the generation while the
+   * status is loading, so the open view and its drafts stay; only an answer that ended it closes them.
+   */
+  const sessionOpen = computed(() =>
+    status.value === 'authenticated' || (status.value === 'loading' && owner.value !== null),
+  )
   const privateStateResets = new Set<(reason: PrivateStateResetReason) => void>()
   let explicitLogoutPending = false
 
@@ -120,5 +127,5 @@ export const useAuthStore = defineStore('auth', () => {
     return () => privateStateResets.delete(reset)
   }
 
-  return { owner, status, generation, refreshSession, logIn, logOut, registerPrivateStateReset }
+  return { owner, status, generation, sessionOpen, refreshSession, logIn, logOut, registerPrivateStateReset }
 })

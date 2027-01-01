@@ -87,3 +87,44 @@ test('an expired account request clears private context and keeps the draft quar
     status: 'quarantined',
   })
 })
+
+test.each([
+  ['the session is still valid', true, 'ready'],
+  ['the session is still valid and nothing was loaded before', false, 'error'],
+] as const)('a refused account request does not stay loading when %s', async (_case, loaded, status) => {
+  vi.spyOn(accountApi, 'getAccountContext').mockRejectedValue(Object.assign(new Error('refused'), { status: 401 }))
+  const owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+  vi.spyOn(authApi, 'getSession').mockResolvedValue({ owner })
+  const auth = useAuthStore()
+  auth.owner = owner
+  auth.status = 'authenticated'
+  const account = useAccountStore()
+  if (loaded) {
+    account.context = {
+      timezone: 'Asia/Ho_Chi_Minh',
+      account_date: '2026-09-21',
+      week: { start_date: '2026-09-21', end_date: '2026-09-27' },
+      account_revision: 1,
+      data_epoch: 1,
+      write_state: 'open',
+    }
+  }
+
+  await expect(account.refresh()).resolves.toBe(false)
+
+  expect(auth.status).toBe('authenticated')
+  expect(account.status).toBe(status)
+})
+
+test('a refused account request does not stay loading when the session check fails', async () => {
+  vi.spyOn(accountApi, 'getAccountContext').mockRejectedValue(Object.assign(new Error('refused'), { status: 401 }))
+  vi.spyOn(authApi, 'getSession').mockRejectedValue(new Error('offline'))
+  const auth = useAuthStore()
+  auth.owner = { id: 1, name: 'Owner', email: 'owner@example.test' }
+  auth.status = 'authenticated'
+  const account = useAccountStore()
+
+  await expect(account.refresh()).rejects.toThrow('offline')
+
+  expect(account.status).toBe('error')
+})

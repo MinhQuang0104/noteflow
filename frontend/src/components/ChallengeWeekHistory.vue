@@ -384,7 +384,7 @@ async function changeCompletion(day: ChallengeWeekDay, isDone: boolean, baseVers
   const authGeneration = auth.generation
   actionStates.value[key] = { ...change, status: 'saving' }
 
-  const isSameSession = () => auth.status === 'authenticated' && auth.generation === authGeneration
+  const isSameSession = () => auth.sessionOpen && auth.generation === authGeneration
   /** The answer belongs to replaced data or to another session: it changes nothing but this day's own state. */
   const dropAnswer = () => {
     if (isSameSession()) {

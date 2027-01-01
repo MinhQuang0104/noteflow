@@ -2809,3 +2809,36 @@ test('challenge detail renders progress summary with warm-up notice when warm_up
   expect(wrapper.find('#challenge-progress-summary').exists()).toBe(true)
   expect(wrapper.find('#challenge-warm-up-notice').text()).toContain('2026-09-21')
 })
+
+test.each(['active', 'archived'] as const)('a click with Ctrl, Cmd or Shift on the link of an %s challenge is left to the browser', async (list) => {
+  const row = listItem({ ...storyA, archived_on: list === 'archived' ? '2026-09-18' : null } as challengesApi.Challenge)
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: list === 'active' ? [row] : [] })
+  vi.spyOn(challengesApi, 'getArchivedChallenges').mockResolvedValue({ challenges: list === 'archived' ? [row] : [] })
+  const { wrapper, router } = await mountChallenges('/challenges')
+  if (list === 'archived') {
+    await wrapper.get('#archived-challenges-tab').trigger('click')
+    await flushPromises()
+  }
+  const link = wrapper.get(`a[href="/challenges/${storyA.id}"]`).element
+  // Records what the view did with each event, then keeps the test page from following the link.
+  const prevented: boolean[] = []
+  const stop = (event: Event) => { prevented.push(event.defaultPrevented); event.preventDefault() }
+  document.addEventListener('click', stop)
+  document.addEventListener('keydown', stop)
+
+  for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [modifier]: true }))
+    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, [modifier]: true }))
+  }
+  await flushPromises()
+  expect(prevented).toEqual(Array(6).fill(false))
+  expect(router.currentRoute.value.path).toBe('/challenges')
+
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await flushPromises()
+  document.removeEventListener('click', stop)
+  document.removeEventListener('keydown', stop)
+  expect(prevented[6]).toBe(true)
+  expect(router.currentRoute.value.path).toBe(`/challenges/${storyA.id}`)
+  wrapper.unmount()
+})

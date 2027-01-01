@@ -141,7 +141,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   }
 
   function getCurrentKey(challengeId: string, localDate: string): string | null {
-    if (auth.status !== 'authenticated' || !auth.owner) return null
+    if (!auth.sessionOpen || !auth.owner) return null
     return resourceKey(auth.owner.id, challengeId, localDate)
   }
 
@@ -231,7 +231,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   }
 
   function hydrate(snapshot: JournalSnapshot): JournalDraftRecord | null {
-    if (auth.status !== 'authenticated' || !auth.owner || account.status !== 'ready' || !account.context) {
+    if (!auth.sessionOpen || !auth.owner || account.status !== 'ready' || !account.context) {
       return null
     }
 
@@ -325,7 +325,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       !snapshot ||
       snapshot.challenge_id !== challengeId ||
       snapshot.local_date !== localDate ||
-      auth.status !== 'authenticated' ||
+      !auth.sessionOpen ||
       record.authGeneration !== auth.generation ||
       account.status !== 'ready' ||
       !account.context ||
@@ -401,7 +401,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     expectedServerVersion: number,
     expectedClientRevision: number,
   ): boolean {
-    return auth.status === 'authenticated' &&
+    return auth.sessionOpen &&
       auth.owner?.id === record.ownerId &&
       record.authGeneration === auth.generation &&
       record.challengeId === challengeId &&
@@ -543,7 +543,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     }
 
     if (
-      auth.status !== 'authenticated' ||
+      !auth.sessionOpen ||
       auth.generation !== authGenerationAtStart ||
       auth.owner?.id !== ownerIdAtStart
     ) {
@@ -626,10 +626,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
         } catch {
           // A failed session refresh is still a blocked write; never retry the mutation here.
         }
-        if (record.requiresReconciliation || auth.status !== 'authenticated') return
+        if (record.requiresReconciliation || !auth.sessionOpen) return
       }
       if (
-        auth.status !== 'authenticated' ||
+        !auth.sessionOpen ||
         auth.generation !== pending.authGeneration ||
         auth.owner?.id !== pending.ownerId
       ) {
@@ -647,7 +647,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     if (drafts.value[key] !== record || record.requiresReconciliation || record.pendingCommand !== pending) return
     if (
-      auth.status !== 'authenticated' ||
+      !auth.sessionOpen ||
       auth.generation !== pending.authGeneration ||
       auth.owner?.id !== pending.ownerId
     ) {
@@ -674,7 +674,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     if (drafts.value[key] !== record || record.requiresReconciliation || record.pendingCommand !== pending) return
     if (
       !ackAccepted ||
-      auth.status !== 'authenticated' ||
+      !auth.sessionOpen ||
       auth.generation !== pending.authGeneration ||
       auth.owner?.id !== pending.ownerId ||
       !account.context ||
@@ -682,7 +682,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     ) {
       if (drafts.value[key] === record) {
         if (
-          auth.status !== 'authenticated' ||
+          !auth.sessionOpen ||
           auth.generation !== pending.authGeneration ||
           auth.owner?.id !== pending.ownerId
         ) record.requiresReconciliation = true
@@ -846,7 +846,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
   /** The current owner's epoch-quarantined journal drafts, oldest first. */
   function quarantinedJournals(): QuarantinedJournal[] {
-    if (auth.status !== 'authenticated' || !auth.owner) return []
+    if (!auth.sessionOpen || !auth.owner) return []
     const ownerId = auth.owner.id
     return Object.values(quarantinedDrafts.value).filter((record) => record.ownerId === ownerId)
   }
@@ -860,7 +860,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
   /** The current owner's journal drafts that hold anything the server has not confirmed, also ones waiting for reconciliation. */
   function unsavedJournals(): JournalDraftRecord[] {
-    if (auth.status !== 'authenticated' || !auth.owner) return []
+    if (!auth.sessionOpen || !auth.owner) return []
     const ownerId = auth.owner.id
     return Object.values(drafts.value).filter((record) => record.ownerId === ownerId && needsAttention(record))
   }

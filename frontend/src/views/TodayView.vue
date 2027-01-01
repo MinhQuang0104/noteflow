@@ -334,7 +334,7 @@ async function changeToday(challenge: ChallengeListItem, isDone: boolean, baseVe
 
   /** The answer belongs to replaced data or to another session: it changes nothing but this row's own state. */
   const dropAnswer = () => {
-    if (auth.status === 'authenticated' && auth.generation === authGeneration) {
+    if (auth.sessionOpen && auth.generation === authGeneration) {
       setFailed(challenge.id, { ...change, error: EPOCH_RESULT_DROPPED_MESSAGE })
     } else if (actionStates.value[challenge.id]?.attempt === change.attempt) {
       delete actionStates.value[challenge.id]
@@ -350,7 +350,7 @@ async function changeToday(challenge: ChallengeListItem, isDone: boolean, baseVe
   actionStates.value[challenge.id] = { ...change, status: 'saving' }
 
   const writeCheck = await sync.reconcileBeforeWrite()
-  if (auth.status !== 'authenticated' || auth.generation !== authGeneration) {
+  if (!auth.sessionOpen || auth.generation !== authGeneration) {
     dropAnswer()
     return
   }
@@ -393,7 +393,7 @@ async function changeToday(challenge: ChallengeListItem, isDone: boolean, baseVe
     actionStates.value[challenge.id] = { ...change, status: 'saved' }
   } catch (err: unknown) {
     // A late refusal of replaced data or of another session is no conflict of the data shown now.
-    if (auth.status !== 'authenticated' || auth.generation !== authGeneration || account.context?.data_epoch !== clickEpoch) {
+    if (!auth.sessionOpen || auth.generation !== authGeneration || account.context?.data_epoch !== clickEpoch) {
       dropAnswer()
       return
     }

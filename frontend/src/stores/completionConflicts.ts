@@ -122,7 +122,7 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
   }
 
   function belongsToSession(record: CompletionConflict): boolean {
-    return auth.status === 'authenticated' &&
+    return auth.sessionOpen &&
       auth.owner?.id === record.ownerId &&
       auth.generation === record.authGeneration &&
       currentEpoch() === record.dataEpoch
@@ -154,7 +154,7 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
   })
 
   function currentKey(challengeId: string, localDate: string): string | null {
-    if (auth.status !== 'authenticated' || !auth.owner) return null
+    if (!auth.sessionOpen || !auth.owner) return null
     return conflictKey(auth.owner.id, challengeId, localDate)
   }
 
@@ -379,7 +379,7 @@ export const useCompletionConflictsStore = defineStore('completionConflicts', ()
 
     const current = getConflict(challengeId, localDate)
     if (current === record) remove(challengeId, localDate)
-    if (auth.generation !== authGeneration || auth.status !== 'authenticated' ||
+    if (auth.generation !== authGeneration || !auth.sessionOpen ||
       result.data_epoch !== pending.dataEpoch || currentEpoch() !== pending.dataEpoch) return { status: 'discarded' }
 
     await sync.recordMutationAck(result.account_revision, result.data_epoch, authGeneration)
