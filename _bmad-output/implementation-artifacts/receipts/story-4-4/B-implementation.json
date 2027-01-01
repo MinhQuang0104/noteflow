@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "051f7a3b80b145cd624d186a71e88eac1e3fb9a3",
+  "baseline_commit": "a0d1b0707618d50c25186c3df3e6b4ed9e42e271",
+  "subject_digest": "sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536",
+  "created_from_head": "051f7a3b80b145cd624d186a71e88eac1e3fb9a3",
+  "changed_paths_sha256": "sha256:0e8d94a01e05d8d1f109d8e7380569e909cd4a180a5591fbd4bff73a59c6323a",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done ctx_8578d2e6fa4f; vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done ctx_8578d2e6fa4f; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/NoteMoveDialog.spec.ts src/components/__tests__/NoteDeleteDialog.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done ctx_8578d2e6fa4f; vitest 5.0.1, 3 files, 54 tests passed"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_a01d7bb1d8f7",
+      "task_id": "task_76f7dc2ccdef",
+      "dispatch_ids": [
+        "ctx_8578d2e6fa4f"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "dfbe3baf08ad84789bf2a69697a3fd36d6cf9493cb3d8c9ab4f4e1ccff1aa62f",
+    "worker_report_sha256": "03078a6e463826a3351e3bf1490d55d0c3cb184ea895678a12b2d791051c4f3e",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "a0d1b0707618d50c25186c3df3e6b4ed9e42e271",
+      "allowed": [
+        "frontend/src/components/NoteDeleteDialog.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/NoteMoveDialog.vue",
+        "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/note-move-delete.spec.ts"
+      ],
+      "changed": [
+        "frontend/src/components/NoteDeleteDialog.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/NoteMoveDialog.vue",
+        "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/note-move-delete.spec.ts"
+      ]
+    }
+  }
+}

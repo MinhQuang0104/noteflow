@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import type { NoteSearchResult } from '../api/notes'
+import RestoreStatusBanner from './RestoreStatusBanner.vue'
+import NoteSearchOverlay,{ SEARCH_OPEN_REQUEST, type SearchOpenRequest } from './NoteSearchOverlay.vue'
 import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useJournalDraftsStore } from '../stores/journalDrafts'
+import { useNoteDraftsStore } from '../stores/noteDrafts'
 import { useSyncStore } from '../stores/sync'
 
 const auth = useAuthStore()
 const account = useAccountStore()
 const journalDrafts = useJournalDraftsStore()
 const sync = useSyncStore()
+const noteDrafts = useNoteDraftsStore()
 const router = useRouter()
 const route = useRoute()
 const navigationOpen = ref(false)
@@ -25,23 +30,120 @@ const navigation = [
   { to: '/calendar', label: 'Lịch' },
 ]
 
+const searchOpen = ref(false)
+const searchAvailable = computed(() => auth.status === 'authenticated' && isPrivateRoute.value)
+const searchOpenRequest = ref<SearchOpenRequest | null>(null)
+provide(SEARCH_OPEN_REQUEST, searchOpenRequest)
+
+// Search results are private: they go with the session.
+watch(searchAvailable, (available) => {
+  if (!available) searchOpen.value = false
+})
+
+/** Ctrl/Cmd+K; the header button is the alternative where the browser keeps the shortcut. */
+function onShortcut(event: KeyboardEvent): void {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) return
+  if (event.key.toLowerCase() !== 'k' || !searchAvailable.value) return
+  if (searchOpen.value) {
+    // Ignored, but not handed to the browser's own search field either.
+    event.preventDefault()
+    return
+  }
+  // No background shortcut while a dialog is up.
+  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]:not(dialog), [role="alertdialog"]:not(dialog)')) return
+  event.preventDefault()
+  searchOpen.value = true
+}
+
+function openSearchResult(result: NoteSearchResult): void {
+  searchOpen.value = false
+  searchOpenRequest.value = { notebookId: result.notebook_id, noteId: result.id }
+  void router.push({ path: '/notes', query: { notebook: result.notebook_id, note: result.id } }).catch(() => {})
+}
+
+function hasUnsaved(): boolean {
+  return journalDrafts.hasUnsavedDrafts() || noteDrafts.hasUnsavedNotes()
+}
+
+// Note saves are not retried on a timer: coming back online or a reopened write state sends them.
+watch(
+  () => sync.isOnline && account.context?.write_state === 'open',
+  (canWrite, couldWrite) => {
+    if (canWrite && !couldWrite) noteDrafts.flushAll()
+  },
+)
+
+// A sync that works again after it was paused or failed sends them too, once. The status passes
+// through syncing on the way, so the interruption is remembered until then; a session that is
+// still being checked would refuse the saves, so it keeps the interruption as well.
+let syncInterrupted = false
+watch(
+  () => sync.syncStatus,
+  (status) => {
+    if (status === 'paused' || status === 'error') {
+      syncInterrupted = true
+    } else if (status === 'synced' && syncInterrupted && auth.status === 'authenticated') {
+      syncInterrupted = false
+      noteDrafts.flushAll()
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
+
+/**
+ * What a screen reader hears about the sync: only the changes to and from offline and error. The
+ * status passes through syncing and synced on every poll, which would otherwise be read each time.
+ */
+const syncAnnouncement = ref('')
+let announcedSync: 'offline' | 'error' | 'synced' = 'synced'
+const SYNC_ANNOUNCEMENTS = { offline: 'Đang ngoại tuyến.', error: 'Đồng bộ bị lỗi.', synced: 'Đã đồng bộ lại.' }
+watch(
+  () => {
+    if (auth.status === 'guest') return 'signed-out'
+    if (auth.status !== 'authenticated') return null
+    if (!sync.isOnline) return 'offline'
+    return sync.syncStatus === 'error' || sync.syncStatus === 'synced' ? sync.syncStatus : null
+  },
+  (state) => {
+    if (state === 'signed-out') {
+      announcedSync = 'synced'
+      syncAnnouncement.value = ''
+      return
+    }
+    if (state === null || state === announcedSync) return
+    announcedSync = state
+    syncAnnouncement.value = SYNC_ANNOUNCEMENTS[state]
+  },
+  { immediate: true },
+)
+
+/** The section of the current route, also on a detail page inside it. */
+function isOpenSection(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
+/** After the session ended, whether its drafts are still only in this tab; nothing more is told about them. */
+const hasRetained = computed(() => journalDrafts.hasRetainedDrafts() || noteDrafts.hasRetainedNotes())
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!journalDrafts.hasUnsavedDrafts()) return
+  if (!hasUnsaved() && !hasRetained.value) return
   event.preventDefault()
   event.returnValue = ''
 }
 
 onMounted(() => {
   window.addEventListener('beforeunload', warnBeforeUnload)
+  window.addEventListener('keydown', onShortcut)
   void sync.start()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', warnBeforeUnload)
+  window.removeEventListener('keydown', onShortcut)
 })
 
 async function logOut(): Promise<void> {
-  if (journalDrafts.hasUnsavedDrafts() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
+  if (hasUnsaved() && !window.confirm('Bạn có bản nháp chưa lưu. Đăng xuất sẽ xóa bản nháp trong phiên này. Tiếp tục?')) {
     return
   }
 
@@ -54,6 +156,8 @@ async function logOut(): Promise<void> {
     await router.replace('/sign-in')
   } catch {
     logoutError.value = 'Không thể đăng xuất. Phiên làm việc và bản nháp vẫn được giữ.'
+    // A 401 during the logout stops the coordinator; it has to poll again to find out whether the session ended.
+    void sync.start()
   } finally {
     loggingOut.value = false
   }
@@ -78,14 +182,15 @@ async function logOut(): Promise<void> {
           <h1 class="text-xl font-semibold tracking-tight">NoteFlow</h1>
         </RouterLink>
 
+        <!-- Always present, so that a later change is announced; the indicator below is only shown. -->
+        <p class="sr-only" role="status" aria-live="polite" data-testid="sync-announcement">{{ syncAnnouncement }}</p>
+
         <!-- Sync Status Indicator -->
         <div
           v-if="auth.status === 'authenticated'"
           id="sync-status"
           data-testid="sync-status"
           class="flex items-center gap-2 text-xs"
-          role="status"
-          aria-live="polite"
         >
           <span
             v-if="!sync.isOnline"
@@ -112,7 +217,7 @@ async function logOut(): Promise<void> {
             v-else-if="sync.syncStatus === 'syncing'"
             class="inline-flex items-center gap-1.5 text-slate-500"
           >
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
+            <span class="h-1.5 w-1.5 animate-pulse rounded-full motion-reduce:animate-none bg-indigo-500" />
             Đang đồng bộ...
           </span>
           <span
@@ -125,10 +230,22 @@ async function logOut(): Promise<void> {
         </div>
 
         <button
+          v-if="searchAvailable"
+          type="button"
+          data-testid="search-button"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          class="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-4"
+          @click="searchOpen = true"
+        >
+          Tìm ghi chú
+        </button>
+
+        <button
           v-if="auth.status === 'authenticated'"
           aria-controls="primary-navigation"
           :aria-expanded="navigationOpen"
-          class="ml-auto rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium md:hidden"
+          class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium md:hidden"
           type="button"
           @click="navigationOpen = !navigationOpen"
         >
@@ -139,21 +256,23 @@ async function logOut(): Promise<void> {
           v-if="auth.status === 'authenticated'"
           id="primary-navigation"
           aria-label="Điều hướng chính"
-          class="w-full items-center gap-1 md:ml-auto md:flex md:w-auto"
+          class="w-full items-center gap-1 md:flex md:w-auto"
           :class="navigationOpen ? 'block' : 'hidden md:flex'"
         >
           <RouterLink
             v-for="item in navigation"
             :key="item.to"
-            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100"
+            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-800"
             :to="item.to"
+            :aria-current="isOpenSection(item.to) ? 'page' : undefined"
             @click="navigationOpen = false"
           >
             {{ item.label }}
           </RouterLink>
           <RouterLink
-            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 md:ml-3"
+            class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 md:ml-3 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-800"
             to="/settings"
+            :aria-current="isOpenSection('/settings') ? 'page' : undefined"
             @click="navigationOpen = false"
           >
             Cài đặt
@@ -178,16 +297,15 @@ async function logOut(): Promise<void> {
       {{ logoutError }}
     </div>
 
-    <!-- Write State Warning Banner -->
-    <div
-      v-if="auth.status === 'authenticated' && account.context?.write_state && account.context.write_state !== 'open'"
-      role="alert"
-      class="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-xs font-medium text-amber-900 sm:px-6"
-    >
-      Tài khoản đang trong trạng thái tạm khóa ghi ({{ account.context.write_state }}). Các thao tác thêm mới hoặc chỉnh sửa tạm thời bị khóa.
-    </div>
+    <!-- App-wide restore lock: every route, every device, while writes are paused. -->
+    <RestoreStatusBanner />
 
-    <main id="main-content" class="mx-auto w-full min-w-0 max-w-6xl px-4 py-10 sm:px-6" tabindex="-1">
+    <main
+      id="main-content"
+      class="mx-auto w-full min-w-0 max-w-6xl px-4 py-10 sm:px-6"
+      tabindex="-1"
+      :data-write-locked="auth.status === 'authenticated' && sync.writeFenceHeld ? 'true' : 'false'"
+    >
       <RouterView v-if="!isPrivateRoute || auth.status === 'authenticated'" />
       <section
         v-else
@@ -200,13 +318,22 @@ async function logOut(): Promise<void> {
         <p class="mt-2 text-sm text-amber-900">
           Nội dung riêng tư đã được ẩn. Đăng nhập lại để tiếp tục phiên làm việc của bạn.
         </p>
+        <p v-if="hasRetained" data-testid="session-expired-unsaved" class="mt-2 text-sm font-medium text-amber-950">
+          Còn thay đổi chưa lưu trong tab này. Hãy đăng nhập lại ở đây, đừng tải lại hoặc đóng trang.
+        </p>
         <RouterLink
           class="mt-4 inline-flex rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
-          to="/sign-in"
+          :to="{ path: '/sign-in', query: { redirect: route.fullPath } }"
         >
           Đăng nhập lại
         </RouterLink>
       </section>
     </main>
   </div>
+
+  <NoteSearchOverlay
+    v-if="searchOpen && searchAvailable"
+    @close="searchOpen = false"
+    @open-result="openSearchResult"
+  />
 </template>

@@ -194,3 +194,22 @@ test('rework records the CHANGES_REQUIRED reviewer and refuses a malformed one o
     assert.deepEqual(JSON.parse(readFileSync(path.join(f.root, REWORK_RECEIPT), 'utf8')).reviewer, reviewer)
   } finally { f.cleanup() }
 })
+
+// V4 loosening P5a: only the current attempt's receipts are re-validated; history receipts keep their path/digest shape.
+test('tampered history receipt bytes no longer invalidate a Plan, a tampered current receipt still does', () => {
+  const f = fixture()
+  try {
+    const original = readFileSync(path.join(f.root, OLD_RECEIPT), 'utf8')
+    assert.equal(validateStoryPlan(f.root, '9.1').status, 'READY')
+    const tamper = () => write(f.root, OLD_RECEIPT, `${JSON.stringify({ ...JSON.parse(original), commands: [{ command: 'fixture D', exit_code: 9, tool: 'fixture', environment: 'node-test' }] }, null, 2)}\n`)
+    tamper()
+    assert.notEqual(validateStoryPlan(f.root, '9.1').status, 'READY', 'current receipt tamper must invalidate')
+    write(f.root, OLD_RECEIPT, original)
+    const prepared = prepareRework(f.root, f.request)
+    assert.equal(applyRequest(f, prepared.preview).status, 'APPLIED')
+    assert.equal(validateStoryPlan(f.root, '9.1').status, 'READY')
+    tamper()
+    assert.notEqual(readFileSync(path.join(f.root, OLD_RECEIPT), 'utf8'), original)
+    assert.equal(validateStoryPlan(f.root, '9.1').status, 'READY', 'history receipt bytes are not re-validated')
+  } finally { f.cleanup() }
+})

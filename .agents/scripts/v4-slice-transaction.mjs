@@ -10,6 +10,8 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { atomicJson, readJsonOrNull as readJson } from './story-git.mjs'
+import { pointerIdle } from './story-lifecycle.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
@@ -82,21 +84,6 @@ function transactionPaths(root, identity, descriptor) {
     lockPath: path.join(transactionRoot, `scope-${scopeKey}.lock`),
     journalPath: path.join(transactionRoot, `transaction-${transactionId}.json`)
   }
-}
-
-function atomicJson(file, value) {
-  mkdirSync(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' })
-    renameSync(temporary, file)
-  } finally {
-    if (existsSync(temporary)) unlinkSync(temporary)
-  }
-}
-
-function readJson(file) {
-  try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return null }
 }
 
 function updateJournal(journal, patch) {
@@ -874,6 +861,56 @@ function normalizeMetadataDescriptor(descriptor) {
   return { ...descriptor, implementation_paths: [], metadata_paths: metadata }
 }
 
+// An abandoned `verify_slice` metadata transaction that wrote nothing is retired by the next one for the same
+// Story/slice: journal + lock go to `retired-<id>` (journal marked ABORTED, original bytes kept). Any written effect,
+// dirty path or other holder of the lock is left exactly as before. Returns true when the lock was retired.
+function retireUnwrittenMetadata(root, identity, paths, descriptor) {
+  if (descriptor.action !== 'verify_slice' || !existsSync(paths.lockPath)) return false
+  const lock = readJson(paths.lockPath)
+  if (!lock || !TRANSACTION_ID.test(lock.transaction_id ?? '') || lock.transaction_id === descriptor.transaction_id) return false
+  const journalPath = path.join(paths.transactionRoot, `transaction-${lock.transaction_id}.json`)
+  const live = readJson(journalPath)
+  if (!live) return false
+  const archive = path.join(paths.transactionRoot, `retired-${lock.transaction_id}`)
+  const archivedJournal = path.join(archive, 'journal.json')
+  // A retire interrupted after the ABORTED mark resumes from the archived original.
+  const resumed = live.phase === 'ABORTED' && live.recovery_abort?.reason === 'UNWRITTEN_METADATA'
+  if (live.phase === 'ABORTED' && !resumed) return false
+  const journal = resumed ? readJson(archivedJournal) : live
+  if (!journal) return false
+  const checkpoint = journal.checkpoint_commit
+  if (journal.phase !== 'RECOVERY_REQUIRED' || journal.error !== 'SUCCESSOR_PROJECTION_MISMATCH' ||
+      journal.transaction_id !== lock.transaction_id || journal.action !== descriptor.action ||
+      journal.story_id !== descriptor.story_id || journal.slice_id !== descriptor.slice_id ||
+      journal.repository !== identity.repository || journal.worktree !== identity.worktree ||
+      journal.scope_key !== paths.scopeKey || journal.lock_path !== paths.lockPath || !jsonEqual(lock, journal.lock_identity) ||
+      journal.metadata_commit || journal.metadata_hashes || journal.staged_paths?.length || journal.implementation_paths?.length !== 0 ||
+      journal.resume_phase && !['LOCK_ACQUIRED', 'METADATA_PREPARED'].includes(journal.resume_phase) ||
+      !journal.initial_inventory || Object.values(journal.initial_inventory).some(items => !Array.isArray(items) || items.length) ||
+      !SHA.test(checkpoint ?? '') || journal.expected_head !== checkpoint || gitOutput(root, ['rev-parse', 'HEAD']).trim() !== checkpoint) return false
+  const inventory = worktreeInventory(root)
+  if (inventory.staged.length || inventory.unstaged.length || inventory.untracked.length) return false
+  for (const relative of canonicalPaths(journal.metadata_paths)) {
+    if (!safeRelative(relative)) return false
+    const blob = gitOutput(root, ['ls-tree', checkpoint, '--', relative]).trim().split(/\s+/)[2]
+    const file = path.join(root, relative)
+    if (!blob ? existsSync(file) : !existsSync(file) || gitOutput(root, ['hash-object', `--path=${relative}`, '--', relative]).trim() !== blob) return false
+  }
+  if (!pointerIdle(root)) return false
+  mkdirSync(archive, { recursive: true })
+  const archivedLock = path.join(archive, 'scope.lock')
+  if (!resumed) {
+    const original = readFileSync(journalPath)
+    if (existsSync(archivedJournal) ? !readFileSync(archivedJournal).equals(original) : (writeFileSync(archivedJournal, original), false)) return false
+    maybeFail(descriptor, 'BEFORE_RETIRE_MARK')
+    atomicJson(journalPath, { ...live, phase: 'ABORTED', recovery_required: false, updated_at: new Date().toISOString(),
+      recovery_abort: { reason: 'UNWRITTEN_METADATA', retired_by: descriptor.transaction_id, archive_journal_path: archivedJournal, archive_lock_path: archivedLock } })
+  }
+  maybeFail(descriptor, 'AFTER_ABORT_JOURNAL')
+  renameSync(paths.lockPath, archivedLock)
+  return true
+}
+
 function runMetadataTransaction(root, rawDescriptor) {
   const descriptor = normalizeMetadataDescriptor(rawDescriptor)
   const identity = repositoryIdentity(root)
@@ -931,6 +968,7 @@ function runMetadataTransaction(root, rawDescriptor) {
       lock = readJson(paths.lockPath)
       if (!lock || lock.transaction_id !== descriptor.transaction_id || lock.scope_key !== paths.scopeKey) throw new Error('RECOVERY_LOCK_MISMATCH')
     } else {
+      retireUnwrittenMetadata(root, identity, paths, descriptor)
       lock = acquire(root, descriptor, identity, paths)
       lockAcquired = true
       if (descriptor.assertFence) descriptor.assertFence(root)

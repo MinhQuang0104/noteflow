@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "chain_id": "epic4-pilot",
+  "n": 2,
+  "reason": "Slice A rework attempt 3 stopped: AI review F-1 (TodayView handleMarkDone, ChallengeArchiveDialog confirmArchive, ChallengeWeekHistory changeCompletion send writes while the fence is held) needs three Vue files outside slice A's scope; a caller search found no other unguarded writer. Files and their specs added to slice A. No AC change.",
+  "before_plan_sha256": "3bfa6f0d7105df9de74e204a121a01260c5792a8291ab2a59ca4c69ad5a96bb9",
+  "after_plan_sha256": "839d06013811af70599570421484c1c2a9f525f051e72cda955dcc08bc8b86a6",
+  "paths_added": [
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/today.spec.ts"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-22T05:13:04.037Z"
+}

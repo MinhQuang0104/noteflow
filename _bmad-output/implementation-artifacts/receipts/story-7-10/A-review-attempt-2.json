@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "story_id": "7.10",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "fbda55cda88a7d98dd09e7822ab6ed37d2312f28",
+  "baseline_commit": "f06fe162a2c8ca8c9631d53c2602846d63d5f289",
+  "subject_digest": "sha256:012dc8491f8d2a5ffb06687d18afa614b8dd31592546f282748956f037d870e4",
+  "created_from_head": "fbda55cda88a7d98dd09e7822ab6ed37d2312f28",
+  "changed_paths_sha256": "sha256:5265c6cb1f178b3fe3ec8ec191e9c408c55f098b421fa5422ba4b3147cbb5489",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Story worktree story-7-10, Windows 11, HEAD 975eba00; 203 passed, 25 skipped, 0 failed; backup-restore.spec.ts 'Back after a finished restore, then a second file' passed on laptop and phone"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base f06fe162a2c8ca8c9631d53c2602846d63d5f289 --head fbda55cda88a7d98dd09e7822ab6ed37d2312f28 --path frontend/src/components/BackupImportPanel.vue --path frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-10, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 0,
+      "body_digest": "sha256:1678069b9ab245a3bbdc776440536cf4547ebff84f8e8dd7d7bc3e06a3fc1c4d"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 1,
+      "body_digest": "sha256:72b4cbcb70e52ad2a971e0487fb89d31b34798a683c48de9e44085cc3bc6cdee"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 2,
+      "body_digest": "sha256:92885bd6a8f39e04166108d4cc83b289387370471c1d1d9b06b9e7ce463a1321"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 3,
+      "body_digest": "sha256:4eae56373d5ecbebd430f38c8839bd0076cfb8e875df7fa6a087b4d638a5c461"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 4,
+      "body_digest": "sha256:cd7c5512fce4fe72e0c72e2277c266becdfe37bd874f44c328f6170f349fdd79"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "hunk_index": 5,
+      "body_digest": "sha256:7f2c7b8fe9268953b26d40bb1e316f01c35327d9b9580fb2ef5c722ce43b197a"
+    },
+    {
+      "path": "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:890416dc1cd1c0c93af5adb5075552eb0071006b0d0ff1deb120b3f74411e3df"
+    }
+  ],
+  "scope_digest": "sha256:553505dd0cec60aea17e82668bd19cc371dba7f986126a98a251aa356cf7f7dc",
+  "risk_context_digest": "sha256:e13d51f379e9168fae53af5ed1696f69a6982dcd6da8550b1006f0c6e17ce8f1",
+  "reviewed_commit": "fbda55cda88a7d98dd09e7822ab6ed37d2312f28",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "60de4e32-6256-4507-82ee-cb5bf2a680c5",
+    "prompt_digest": "sha256:05337bbc050da5a2a6c3e3b1f4ed1f66d520e987ae307267d46f7511a95e1322"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "When the account read fails, account.context is null and the chooser stays enabled (BackupImportPanel.vue:27). This is not a defect: the router awaits account.refresh() before mounting, no running import is known in that state, the lock is checked again after preflight, and confirm() in backupImport.ts:143 refuses to send unless the account is ready and open.",
+      "paths": [
+        "frontend/src/components/BackupImportPanel.vue"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportPanel.spec.ts proves with the real store that after a succeeded and after a failed import, a new mount and another file show the confirmation of the new file with its own name and counts, and send nothing before the confirmation",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportPanel.spec.ts proves no file can be chosen while an import is sending, running or unknown",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "backupImport.spec.ts and backup.spec.ts prove the signal of the upload is aborted when the wait ends, the state is unknown, and a late answer changes nothing",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupExportPanel.spec.ts proves the warning for a file one byte over the limit, no warning at the limit, and that the file is saved in both cases",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportDialog.spec.ts proves the timezone of the file is shown when it differs from the account",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-restore.spec.ts with Back after a finished restore and a second file",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

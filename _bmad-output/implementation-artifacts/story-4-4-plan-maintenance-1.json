@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "chain_id": "epic4-pilot",
+  "n": 1,
+  "reason": "Lead maintenance 2026-12-15 (run 2026-12-15T00-45-35Z NEEDS_HUMAN): slice A scope adds NoteSearchTest, NotebookPersistenceTest and notes.spec.ts, broken by the new notes columns and Note fields",
+  "before_plan_sha256": "0988506b7ebac44f4c13c12afc8d8f7f7762aef4ffca8e1ae6f1419dd8bc28d3",
+  "after_plan_sha256": "98a27de2da9ab9b86e7d3002b0724a741040cf272cf6bba1b6e86c48374588b9",
+  "paths_added": [
+    "backend/tests/Feature/NoteSearchTest.php",
+    "backend/tests/Feature/NotebookPersistenceTest.php"
+  ],
+  "paths_removed": [],
+  "slices_changed": [
+    "A"
+  ],
+  "executors_changed": [],
+  "recorded_at": "2026-12-15T01:00:17.669Z"
+}

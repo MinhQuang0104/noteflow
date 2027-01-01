@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { inspectStory, normativeDigest } from './check-artifact-contract.mjs'
 import { frontmatter, validate as validateStoryPlan } from './check-story-plan.mjs'
 import { separatedStory } from './v4-separated-plan.mjs'
 import { recordContextDelivered } from './v4-observations.mjs'
-import { selectExperience } from './v4-experience.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/i
 const AUTOPILOT_REFERENCE = '.agents/skills/v4-story-runner/references/autopilot.md'
@@ -38,7 +37,7 @@ const ACTIONS = new Map([
     lazy: [
       '.agents/skills/v4-story-runner/references/implementation-techniques.md',
       '.agents/skills/v4-story-runner/references/runner-payloads.md',
-      '.agents/skills/v4-story-runner/references/agy-executor.md',
+      '.agents/skills/v4-story-runner/references/worker-executor.md',
       '.agents/skills/v4-story-runner/references/recovery.md',
     ],
     stop: [
@@ -77,6 +76,10 @@ const ACTIONS = new Map([
     ],
   }],
 ])
+
+// Control-plane instruction sources come from the kernel's own checkout (V4 loosening P4: a Story branch may predate the kernel's
+// docs); the Plan, Story and product sources come from the Story worktree. `options.docRoot` overrides it (tests).
+const KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 const COMMON_INSTRUCTION_PATHS = [
   'AGENTS.md',
@@ -228,21 +231,21 @@ function knownField(value, name, sourcePath, property) {
   }
 }
 
-function actionSources(root, action) {
+function actionSources(docRoot, action) {
   const spec = ACTIONS.get(action)
   const lazy = spec.lazy.map(relative => ({
     path: relative,
     trigger: relative.endsWith('autopilot.md')
       ? AUTOPILOT_TRIGGER
-      : relative.endsWith('agy-executor.md')
-      ? 'Load only when the current slice declares executor: agy.'
+      : relative.endsWith('worker-executor.md')
+      ? 'Load only when the current slice declares a worker executor (agy or claude).'
       : relative.endsWith('recovery.md')
       ? 'Load only when a partial, locked, or recovery-required transaction is observed.'
       : 'Load only when the selected action requires its compact implementation technique or review recipe.',
   }))
   const paths = [...COMMON_INSTRUCTION_PATHS, spec.document]
-  const bindings = paths.map(relative => sourceBinding(root, relative, relative === spec.document ? 'action' : 'instruction'))
-  const lazyBindings = lazy.map(item => sourceBinding(root, item.path, 'lazy-reference', false))
+  const bindings = paths.map(relative => sourceBinding(docRoot, relative, relative === spec.document ? 'action' : 'instruction'))
+  const lazyBindings = lazy.map(item => sourceBinding(docRoot, item.path, 'lazy-reference', false))
   return { spec, bindings: [...bindings, ...lazyBindings], lazy }
 }
 
@@ -296,7 +299,7 @@ function knownScope(slice, plan, planPath) {
   }
 }
 
-function buildProjection(root, storyId, action, selectedSliceId, expectedHead, plan, planPath, story, storyPath, pointer, sourceInfo, experienceAdvice = []) {
+function buildProjection(root, storyId, action, selectedSliceId, expectedHead, plan, planPath, story, storyPath, pointer, sourceInfo) {
   const spec = sourceInfo.spec
   const slice = selectedSliceId ? plan.slices.find(item => item.id === selectedSliceId) : null
   const requirements = story && slice
@@ -354,7 +357,6 @@ function buildProjection(root, storyId, action, selectedSliceId, expectedHead, p
     known_scope: knownScope(slice, plan, planPath),
     output_contract_ref: outputContractRef,
     stop_conditions: [...spec.stop],
-    experience_advice: experienceAdvice,
   }
   const projectionBytes = Buffer.byteLength(stableJson(projectionBase), 'utf8')
   const instructionBytes = sourceInfo.bindings
@@ -412,14 +414,7 @@ export function compileActionContext(root, storyId, action, sliceId, options = {
       const status = storyProjection.reason.includes('DIGEST') ? 'STALE' : 'INVALID'
       return result(status, [storyProjection.reason], { actualHead, expectedHead, validation })
     }
-    const sourceInfo = actionSources(root, action)
-    const experienceSelection = selectExperience(root, {
-      story_id: storyId,
-      slice_id: selectedSliceId,
-      action,
-      risk: storyProjection.story?.risk ?? null,
-      current_head: actualHead,
-    })
+    const sourceInfo = actionSources(options.docRoot ?? KERNEL_ROOT, action)
     const projection = buildProjection(
       root,
       storyId,
@@ -432,7 +427,6 @@ export function compileActionContext(root, storyId, action, sliceId, options = {
       storyProjection.storyPath,
       pointer,
       sourceInfo,
-      experienceSelection.status === 'OK' ? experienceSelection.entries : [],
     )
     const observation = recordContextDelivered(root, {
       story_id: storyId,

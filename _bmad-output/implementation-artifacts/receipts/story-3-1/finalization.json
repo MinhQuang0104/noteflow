@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "story_finalization",
+  "story_id": "3.1",
+  "story_normative_digest": "sha256:7718c877f2aa84305de0b125cf909556cda34fcd244a68dffacbd0a7e6df4287",
+  "upstream_epic_digest": "sha256:fae1cc15a2508e6820a6d736da1776103bc8036f43092ceb51de5426d538dd61",
+  "prepared_from_head": "3db8777b752a7df246fcb1beb0cfac1ae0f38c5f",
+  "slice_set_digest": "sha256:5a252bd0cae146fd467ce2bfb30b3354022891afca421e7c8c483fbb73ad47e7",
+  "receipt_set_digest": "sha256:d9f8072d1328c77e273c1fcf5ec0efcff4fe6be97fc1c73290ea023ff4621af3",
+  "ac_coverage_digest": "sha256:494f007b212c587c6d9911d3161f48c49d82e73a65ea25b8e92c7cb94367ba1f",
+  "canonical_disclosures_digest": "sha256:25e965f81d4713da45bf6565f6d003491d20c7cb16ead3354815114a267569a3",
+  "scope_path_count": 20,
+  "scope_paths_digest": "sha256:8ec59c1e98c8dfae31067e96fbbcc1eedd6b87285867626e474a9633d98e6a39",
+  "implementation_commit_set_digest": "sha256:e4f32a025d3eef6d5beacbb06fe98648772be3b6a8501ceaefc57254683681de",
+  "final_scoped_tree_digest": "sha256:5be828642af3cd135dd9269b71474a55c55782735a695254f42675069b4eb66b",
+  "paths_digest": "sha256:8ec59c1e98c8dfae31067e96fbbcc1eedd6b87285867626e474a9633d98e6a39",
+  "commit_set_digest": "sha256:e4f32a025d3eef6d5beacbb06fe98648772be3b6a8501ceaefc57254683681de",
+  "scoped_tree_digest": "sha256:5be828642af3cd135dd9269b71474a55c55782735a695254f42675069b4eb66b",
+  "done_gate_disposition": "SATISFIED",
+  "lifecycle_from": "in-progress",
+  "lifecycle_target": "review",
+  "slice_summaries": [
+    {
+      "id": "A",
+      "status": "reviewed",
+      "checkpoint": "f524422e72db5671f5e6ecf5883efef1ea3fb5de",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    },
+    {
+      "id": "B",
+      "status": "reviewed",
+      "checkpoint": "bfec7ac54231d584ebb3dfcdf922bbb9a8ee03dc",
+      "progression_eligible": true,
+      "review_required": false,
+      "review_verdict": "APPROVE",
+      "review_freshness": "FRESH_REUSED"
+    }
+  ]
+}

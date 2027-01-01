@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "story_id": "4.4",
+  "slice_id": "B",
+  "kind": "implementation",
+  "attempt_id": 2,
+  "checkpoint_commit": "9d70111f8864db58a7f9a3be3e5faa25e44669f7",
+  "baseline_commit": "eaefd3b269f55dfacf2d913ab3c6b007578743ed",
+  "subject_digest": "sha256:ed8f861b187ceefb357fd143e5fca6a7d4636f6c3936150824bd4521c2f32536",
+  "created_from_head": "9d70111f8864db58a7f9a3be3e5faa25e44669f7",
+  "changed_paths_sha256": "sha256:c904048a73730107c709ca8328e0791a0ba3eae59f363a58653b4951096c108b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done for correction attempt 2 (Dispatch ctx_dabc4971feef); vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done for correction attempt 2 (Dispatch ctx_dabc4971feef); oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/components/__tests__/NoteMoveDialog.spec.ts src/components/__tests__/NoteDeleteDialog.spec.ts src/views/__tests__/notes.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done for correction attempt 2 (Dispatch ctx_dabc4971feef); vitest 5.0.1, 3 files, 54 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 4.4 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-4, Windows 11, Git Bash, Node via npm --prefix frontend, Lead rerun after worker_done for correction attempt 2 (Dispatch ctx_dabc4971feef); full e2e suite, 118 passed, 10 skipped, 0 failed, including quick-note.spec.ts and note-move-delete.spec.ts"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_a01d7bb1d8f7",
+      "task_id": "task_76f7dc2ccdef",
+      "dispatch_ids": [
+        "ctx_dabc4971feef"
+      ]
+    },
+    "attempt": 2,
+    "contract_sha256": "f79fbbbe1279a6bff8075869db16bdba4aeb80ec2ea3e8220cc7a84c873b89da",
+    "worker_report_sha256": "e062541118aa04c7fb639e00ed08278215a0a8ad19ea6ba108d82064168f0fc0",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "eaefd3b269f55dfacf2d913ab3c6b007578743ed",
+      "allowed": [
+        "frontend/src/components/NoteDeleteDialog.vue",
+        "frontend/src/components/NoteEditor.vue",
+        "frontend/src/components/NoteMoveDialog.vue",
+        "frontend/src/components/__tests__/NoteDeleteDialog.spec.ts",
+        "frontend/src/components/__tests__/NoteMoveDialog.spec.ts",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/helpers/db-helper.php",
+        "tests/e2e/note-move-delete.spec.ts",
+        "tests/e2e/quick-note.spec.ts"
+      ],
+      "admitted": [],
+      "changed": [
+        "tests/e2e/quick-note.spec.ts"
+      ]
+    }
+  }
+}

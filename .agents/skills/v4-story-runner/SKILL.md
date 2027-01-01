@@ -5,21 +5,24 @@ description: Use when a human explicitly asks to implement or continue a named B
 
 # V4 Lite Story Runner — common entry
 
-Routing/invariant context only; it never executes a Story action. Enter only for an explicit Story request after read-only `.agent-state/active-run.json` check: continue on clear `IDLE` with no contradiction. Resolve Story identity from canonical artifacts, never chat or branch.
+Routing/invariant context only; it never executes a Story action. Enter only for an explicit Story request, after the router's read-only pointer check. Resolve Story identity from canonical artifacts, never chat or branch.
 
 ## Action selection
 
 Read the validated Plan action and exactly one contract: `start_story` → `actions/start-story.md`; `reconcile_lifecycle` → `actions/reconcile-lifecycle.md`; `implement_slice` → `actions/implement-slice.md`; `verify_slice` → `actions/verify-slice.md`; `finalize_story` → `actions/finalize-story.md`; `complete_story` → `actions/complete-story.md`.
 
-`finalize_story` stops at review/Human Gate; `complete_story` is disabled without fresh exact-scope human approval. Automatic approval, automatic review-to-done, generic continuation, `review_slice`, and automatic V3 fallback remain disabled.
+`finalize_story` stops at review/Human Gate; `complete_story` is disabled without fresh exact-scope human approval. Automatic approval and automatic review-to-done stay disabled; the full list and the chain exception are in root `AGENTS.md`.
 
 ## Shared bootstrap
 
-1. Inspect Git status/branch/HEAD/common directories/worktree/inventory without mutation; failure is an error. When a linked worktree's branch names the Story (`story-<epic>-<story>`), act only from that worktree; the Runner returns `WRONG_CHECKOUT` elsewhere.
+1. Run kernel scripts from the canonical integration-branch checkout by absolute path with cwd = the Story worktree (root `AGENTS.md`, Checkout safety). Inspect Git status/branch/HEAD/common directories/worktree/inventory without mutation; failure is an error. When a linked worktree's branch names the Story (`story-<epic>-<story>`), act only from that worktree; the Runner returns `WRONG_CHECKOUT` elsewhere.
 2. For an existing Plan run `check-story-plan.mjs check <epic.story>` and preserve JSON/status. Only `READY`/`RECONCILIATION_REQUIRED` are usable; `STALE`/`INVALID`/`ERROR` stop.
-3. Read only referenced Story, Plan, sprint entry, action, and anchors; bind source, checkpoint, receipt, lifecycle, freshness, and exact scope. Load recovery only for partial/locked/recovery and techniques only for the selected recipe.
+3. After any pause or interruption run `node .agents/scripts/v4-reconcile.mjs <story-id> --json` first (read-only: continue in-scope WIP, never delete it).
+4. Read only referenced Story, Plan, sprint entry, action, and anchors; bind source, checkpoint, receipt, lifecycle, freshness, and exact scope.
 
 Resume from Plan, Git graph/worktree/index, sprint status, and product source, never chat. Product artifacts own Story/AC, Plan continuity, Git implementation, and sprint lifecycle. Missing Plan is `PLAN_MISSING` and stops mutation.
+
+Session phases (one session each): start; each `executor: lead` slice; worker-slice verify and review; finalize and propose; land, cleanup and anchor PR.
 
 ## CLI contract
 
@@ -33,7 +36,6 @@ node .agents/scripts/v4-story-runner.mjs run <epic.story> \
 
 Supported operations are `prepare`, `checkpoint`, `verify`, `record-owner-review`, `record-review`
 (`record_review` is accepted as an alias), `prepare-rework`, `apply-rework`,
-`prepare-recovery-abort`, `abort-unwritten-metadata`,
 `prepare-staged-recovery`, and `apply-staged-recovery`. The JSON file must
 contain one object payload; the Runner binds its Story/action/slice/head to the
 validated Plan before dispatch. `--operation` and `--input` are a pair. A
@@ -64,6 +66,6 @@ the `ERROR` code and never become success:
 
 ## Lazy context and stop
 
-Default context is Story section, Plan, sprint entry, Git identity, current slice, and selected action. Do not eager-load repo, PRD, V3 policy, BMAD output, or skill library; load action-required skills only when needed.
+Default context is Story section, Plan, sprint entry, Git identity, current slice, and selected action. Do not eager-load repo, PRD, L2 policy, BMAD output, or skill library; load action-required skills only when needed.
 
 Stop for the owner on unresolved authority, destructive/irreversible work without authorization, unclear lifecycle, external credentials, exceeded V4 capability, incomplete inventory, or repeated repair failure.

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "story_id": "4.3",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+  "baseline_commit": "6a934ee73d74a0332c7fac5c6db8b7f6f5aa7bb4",
+  "subject_digest": "sha256:3818af6aa16b457afe1246db0a98eb3be20c8ccfab5f061bc03553ce28417d27",
+  "created_from_head": "0a9f60a9378e5ad0b50c98fc88c3face6dc74449",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 6a934ee7, Windows 11, Node via Git Bash; vue-tsc --build clean"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 6a934ee7, Windows 11, Node via Git Bash; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run src/stores/__tests__/noteDrafts.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 4.3 worktree C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-4-3 at HEAD 6a934ee7, Windows 11, Node via Git Bash; vitest 5.0.1, 16 passed of 16"
+    }
+  ]
+}

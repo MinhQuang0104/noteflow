@@ -1,14 +1,22 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  createLatestNoteSearch,
   createNote,
+  deleteNote,
   getNotebookNotes,
+  isAbortError,
+  isNoteNotFoundError,
+  moveNote,
   NoteApiError,
+  searchNotes,
   updateNote,
   type Note,
+  type NoteSearchResult,
 } from '../notes'
 
 const notebookId = '00000000-0000-4000-8000-000000000001'
+const otherNotebookId = '00000000-0000-4000-8000-000000000002'
 
 const bodyOnlyNote: Note = {
   id: '00000000-0000-4000-8000-0000000000a1',
@@ -17,6 +25,8 @@ const bodyOnlyNote: Note = {
   body: '\nMua sữa\r\nMua bánh',
   label: 'Mua sữa',
   row_version: 1,
+  content_version: 1,
+  membership_version: 1,
   created_at: '2026-11-14T10:00:00+00:00',
   updated_at: '2026-11-14T10:00:00+00:00',
 }
@@ -103,6 +113,10 @@ test.each([
   ['an unknown note key', { notes: [{ ...bodyOnlyNote, excerpt: 'Mua' }] }],
   ['a non-string body', { notes: [{ ...bodyOnlyNote, body: null }] }],
   ['a zero row_version', { notes: [{ ...bodyOnlyNote, row_version: 0 }] }],
+  ['a missing content_version', { notes: [{ ...bodyOnlyNote, content_version: undefined }] }],
+  ['a zero content_version', { notes: [{ ...bodyOnlyNote, content_version: 0 }] }],
+  ['a missing membership_version', { notes: [{ ...bodyOnlyNote, membership_version: undefined }] }],
+  ['a non-integer membership_version', { notes: [{ ...bodyOnlyNote, membership_version: 1.5 }] }],
   ['an extra top-level key', { notes: [bodyOnlyNote], total: 1 }],
 ])('getNotebookNotes rejects a list with %s instead of rendering it', async (_label, body) => {
   stubFetch(jsonResponse(body))
@@ -187,7 +201,7 @@ test('updateNote patches the note with base_version and returns the new version'
 })
 
 test('a version conflict carries the current note snapshot with its label', async () => {
-  const current = { ...titledNote, body: 'Từ thiết bị khác', row_version: 2 }
+  const current = { ...titledNote, body: 'Từ thiết bị khác', row_version: 2, content_version: 2 }
   stubFetch(jsonResponse({
     message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 2, current_snapshot: current,
   }, 409, 'application/problem+json'))
@@ -214,6 +228,113 @@ test.each([
   expect(error.problem).toBeUndefined()
 })
 
+const searchResult: NoteSearchResult = {
+  id: '00000000-0000-4000-8000-0000000000b1',
+  notebook_id: notebookId,
+  notebook_name: 'Ghi chú nhanh',
+  label: 'Học tiếng Anh',
+  snippet: 'Ôn <b>từ vựng</b> mỗi sáng',
+  row_version: 3,
+}
+
+/** A fetch that never settles by itself and rejects with AbortError when its signal aborts. */
+function abortableFetch() {
+  return vi.fn<typeof fetch>().mockImplementation((_path, init) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+  }))
+}
+
+test('searchNotes sends the trimmed query as q with a same-origin GET and returns the results', async () => {
+  const fetchSpy = stubFetch(jsonResponse({ results: [searchResult] }))
+
+  const result = await searchNotes('  HOC TIENG & ANH \n')
+
+  expect(result.results).toEqual([searchResult])
+  expect(result.results[0]!.snippet).toBe('Ôn <b>từ vựng</b> mỗi sáng')
+  const [path, init] = fetchSpy.mock.calls[0]!
+  expect(path).toBe('/api/v1/notes/search?q=HOC+TIENG+%26+ANH')
+  expect(new URL(path as string, 'http://localhost').searchParams.get('q')).toBe('HOC TIENG & ANH')
+  expect(init).toMatchObject({ credentials: 'same-origin' })
+  expect(init?.method).toBeUndefined()
+  expect(init?.headers).not.toHaveProperty('X-XSRF-TOKEN')
+})
+
+test('searchNotes refuses a blank query without a request', async () => {
+  const fetchSpy = stubFetch(jsonResponse({ results: [] }))
+
+  const error = await rejection(searchNotes(' \n\t '))
+
+  expect(error.status).toBe(422)
+  expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+test('searchNotes passes its signal to fetch and an aborted search rejects with AbortError, not NoteApiError', async () => {
+  const fetchSpy = abortableFetch()
+  vi.stubGlobal('fetch', fetchSpy)
+  const controller = new AbortController()
+
+  const pending = searchNotes('học', controller.signal)
+  controller.abort()
+  const error: unknown = await pending.then(() => undefined, (reason: unknown) => reason)
+
+  expect(fetchSpy.mock.calls[0]![1]?.signal).toBe(controller.signal)
+  expect(isAbortError(error)).toBe(true)
+  expect(error).not.toBeInstanceOf(NoteApiError)
+})
+
+test('a new latest search aborts the superseded request through its signal', async () => {
+  const fetchSpy = abortableFetch()
+  vi.stubGlobal('fetch', fetchSpy)
+  const latest = createLatestNoteSearch()
+
+  const first = latest.search('học')
+  const firstSignal = fetchSpy.mock.calls[0]![1]?.signal
+  fetchSpy.mockResolvedValueOnce(jsonResponse({ results: [searchResult] }))
+  const second = latest.search('học tiếng')
+  const secondSignal = fetchSpy.mock.calls[1]![1]?.signal
+
+  expect(firstSignal?.aborted).toBe(true)
+  expect(isAbortError(await first.then(() => undefined, (reason: unknown) => reason))).toBe(true)
+  expect((await second).results).toEqual([searchResult])
+  expect(secondSignal?.aborted).toBe(false)
+
+  const third = latest.search('anh')
+  latest.cancel()
+  expect(fetchSpy.mock.calls[2]![1]?.signal?.aborted).toBe(true)
+  expect(isAbortError(await third.then(() => undefined, (reason: unknown) => reason))).toBe(true)
+})
+
+test.each([
+  ['a missing snippet', { results: [{ ...searchResult, snippet: undefined }] }],
+  ['a non-string snippet', { results: [{ ...searchResult, snippet: 1 }] }],
+  ['an empty label', { results: [{ ...searchResult, label: '' }] }],
+  ['an empty notebook name', { results: [{ ...searchResult, notebook_name: '' }] }],
+  ['a zero row_version', { results: [{ ...searchResult, row_version: 0 }] }],
+  ['an unknown result key', { results: [{ ...searchResult, body: 'x' }] }],
+  ['an extra top-level key', { results: [searchResult], total: 1 }],
+  ['a missing results list', { notes: [] }],
+  ['more than 50 results', { results: Array.from({ length: 51 }, () => searchResult) }],
+])('searchNotes rejects a response with %s instead of rendering it', async (_label, body) => {
+  stubFetch(jsonResponse(body))
+
+  const error = await rejection(searchNotes('học'))
+
+  expect(error.status).toBe(200)
+  expect(error.problem).toBeUndefined()
+})
+
+test('a refused search keeps the validation errors and a failed search is an error, not an empty list', async () => {
+  stubFetch(jsonResponse({ message: 'Validation failed', errors: { q: ['Từ khóa tối đa 200 ký tự.'] } }, 422))
+  const refused = await rejection(searchNotes('a'.repeat(201)))
+  expect(refused.validation?.errors.q).toEqual(['Từ khóa tối đa 200 ký tự.'])
+
+  stubFetch(jsonResponse({ message: 'Unauthenticated.' }, 401))
+  expect((await rejection(searchNotes('học'))).status).toBe(401)
+
+  stubFetch(jsonResponse({ results: [] }))
+  expect((await searchNotes('học')).results).toEqual([])
+})
+
 test('create never accepts a version conflict and update never accepts note_empty', async () => {
   stubFetch(jsonResponse({
     message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 1, current_snapshot: titledNote,
@@ -229,4 +350,152 @@ test('create never accepts a version conflict and update never accepts note_empt
   const notFound = await rejection(updateNote(titledNote.id, updatePayload))
   expect(notFound.status).toBe(404)
   expect(notFound.problem).toBeUndefined()
+})
+
+test('Story 4.5: a 404 on a content save is a not-found error distinct from network and validation errors', async () => {
+  stubFetch(jsonResponse({ message: 'Note not found' }, 404))
+  const notFound = await rejection(updateNote(titledNote.id, updatePayload))
+  expect(notFound.status).toBe(404)
+  expect(notFound.message).toBe('Note not found')
+  expect(isNoteNotFoundError(notFound)).toBe(true)
+
+  stubFetch(jsonResponse({ message: 'Dữ liệu không hợp lệ.', errors: { title: ['Quá dài.'] } }, 422))
+  const invalid = await rejection(updateNote(titledNote.id, updatePayload))
+  expect(invalid.status).toBe(422)
+  expect(isNoteNotFoundError(invalid)).toBe(false)
+
+  stubFetch(jsonResponse({ message: 'Server error' }, 503))
+  expect(isNoteNotFoundError(await rejection(updateNote(titledNote.id, updatePayload)))).toBe(false)
+
+  // A transport failure never becomes a NoteApiError, so it is never read as not found.
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))
+  const network: unknown = await updateNote(titledNote.id, updatePayload).then(() => undefined, (reason: unknown) => reason)
+  expect(network).toBeInstanceOf(TypeError)
+  expect(isNoteNotFoundError(network)).toBe(false)
+  expect(isNoteNotFoundError({ status: 404 })).toBe(false)
+  expect(isNoteNotFoundError(undefined)).toBe(false)
+})
+
+test('a conflict on PATCH reports the content_version, so a move of the note does not mismatch it', async () => {
+  const moved = { ...titledNote, notebook_id: otherNotebookId, row_version: 3, content_version: 2, membership_version: 2 }
+  stubFetch(jsonResponse({
+    message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 2, current_snapshot: moved,
+  }, 409, 'application/problem+json'))
+
+  expect((await rejection(updateNote(titledNote.id, updatePayload))).problem).toMatchObject({ current_snapshot: moved })
+})
+
+const movePayload = {
+  command_id: '33333333-3333-4333-8333-333333333333',
+  data_epoch: 1,
+  base_membership_version: 1,
+  notebook_id: otherNotebookId,
+}
+
+const deletePayload = {
+  command_id: '44444444-4444-4444-8444-444444444444',
+  data_epoch: 1,
+  base_content_version: 1,
+  base_membership_version: 1,
+}
+
+test('moveNote posts one command to the move endpoint and returns the note in its new notebook', async () => {
+  const moved = { ...titledNote, notebook_id: otherNotebookId, row_version: 2, membership_version: 2 }
+  const fetchSpy = stubFetch(jsonResponse({ note: moved, account_revision: 5, data_epoch: 1 }))
+
+  const result = await moveNote(titledNote.id, movePayload)
+
+  expect(result.note).toEqual(moved)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  const [path, init] = fetchSpy.mock.calls[0]!
+  expect(path).toBe(`/api/v1/notes/${titledNote.id}/move`)
+  expect(init?.method).toBe('POST')
+  expect(JSON.parse(init?.body as string)).toEqual(movePayload)
+  expect(init?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' })
+})
+
+test('deleteNote sends the command in a DELETE body and returns the acknowledgement', async () => {
+  const acknowledgement = { deleted_note_id: titledNote.id, notebook_id: notebookId, account_revision: 6, data_epoch: 1 }
+  const fetchSpy = stubFetch(jsonResponse(acknowledgement))
+
+  expect(await deleteNote(titledNote.id, deletePayload)).toEqual(acknowledgement)
+  const [path, init] = fetchSpy.mock.calls[0]!
+  expect(path).toBe(`/api/v1/notes/${titledNote.id}`)
+  expect(init?.method).toBe('DELETE')
+  expect(JSON.parse(init?.body as string)).toEqual(deletePayload)
+  expect(init?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'test-csrf-token' })
+})
+
+test.each([
+  ['a missing notebook_id', { deleted_note_id: titledNote.id, account_revision: 6, data_epoch: 1 }],
+  ['an extra key', { deleted_note_id: titledNote.id, notebook_id: notebookId, account_revision: 6, data_epoch: 1, trashed: true }],
+  ['a zero account_revision', { deleted_note_id: titledNote.id, notebook_id: notebookId, account_revision: 0, data_epoch: 1 }],
+  ['an empty deleted_note_id', { deleted_note_id: '', notebook_id: notebookId, account_revision: 6, data_epoch: 1 }],
+])('a delete acknowledgement with %s is never treated as deleted', async (_label, body) => {
+  stubFetch(jsonResponse(body))
+
+  const error = await rejection(deleteNote(titledNote.id, deletePayload))
+
+  expect(error.status).toBe(200)
+})
+
+test('a move acknowledgement without the component versions is never treated as moved', async () => {
+  const { membership_version: _membership, ...withoutMembership } = { ...titledNote, notebook_id: otherNotebookId }
+  stubFetch(jsonResponse({ note: withoutMembership, account_revision: 5, data_epoch: 1 }))
+
+  expect((await rejection(moveNote(titledNote.id, movePayload))).status).toBe(200)
+})
+
+test('a stale move carries the current snapshot whose membership_version is the current_version', async () => {
+  const current = { ...titledNote, notebook_id: otherNotebookId, row_version: 2, membership_version: 2 }
+  stubFetch(jsonResponse({
+    message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 2, current_snapshot: current,
+  }, 409, 'application/problem+json'))
+  expect((await rejection(moveNote(titledNote.id, movePayload))).problem).toMatchObject({ code: 'version_conflict', current_snapshot: current })
+
+  stubFetch(jsonResponse({
+    message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 1, current_snapshot: current,
+  }, 409, 'application/problem+json'))
+  expect((await rejection(moveNote(titledNote.id, movePayload))).problem).toBeUndefined()
+})
+
+test('a stale delete carries the current snapshot whose row_version is the current_version', async () => {
+  const current = { ...titledNote, body: 'Đã sửa', row_version: 3, content_version: 2, membership_version: 2 }
+  stubFetch(jsonResponse({
+    message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 3, current_snapshot: current,
+  }, 409, 'application/problem+json'))
+  expect((await rejection(deleteNote(titledNote.id, deletePayload))).problem).toMatchObject({ code: 'version_conflict', current_snapshot: current })
+
+  stubFetch(jsonResponse({
+    message: 'Conflict', code: 'version_conflict', resource_id: titledNote.id, current_version: 2, current_snapshot: current,
+  }, 409, 'application/problem+json'))
+  expect((await rejection(deleteNote(titledNote.id, deletePayload))).problem).toBeUndefined()
+})
+
+test.each([
+  ['stale_data_epoch', 409],
+  ['idempotency_key_reused', 409],
+  ['write_fence_active', 423],
+] as const)('moveNote and deleteNote expose the %s state problem', async (code, status) => {
+  stubFetch(jsonResponse({ message: 'Problem', code }, status, 'application/problem+json'))
+  const moved = await rejection(moveNote(titledNote.id, movePayload))
+  expect(moved.status).toBe(status)
+  expect(moved.problem).toEqual({ message: 'Problem', code })
+
+  stubFetch(jsonResponse({ message: 'Problem', code }, status, 'application/problem+json'))
+  const deleted = await rejection(deleteNote(titledNote.id, deletePayload))
+  expect(deleted.problem).toEqual({ message: 'Problem', code })
+})
+
+test('an unknown note or notebook and a validation error reject move and delete without a problem', async () => {
+  stubFetch(jsonResponse({ message: 'Notebook not found' }, 404))
+  const notFound = await rejection(moveNote(titledNote.id, movePayload))
+  expect(notFound.status).toBe(404)
+  expect(notFound.message).toBe('Notebook not found')
+  expect(notFound.problem).toBeUndefined()
+
+  stubFetch(jsonResponse({ message: 'Validation failed', errors: { base_content_version: ['The base content version field must be at least 1.'] } }, 422))
+  const invalid = await rejection(deleteNote(titledNote.id, { ...deletePayload, base_content_version: 0 }))
+  expect(invalid.status).toBe(422)
+  expect(invalid.validation?.errors.base_content_version).toHaveLength(1)
 })

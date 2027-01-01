@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "2.5",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "83a51caa68b6af5cdf2d7cc01ac3d14410ccc94d",
+  "checkpoint_commit": "fd50abc321139a9788aa933eb3fb1722fcf36727",
+  "implementation_receipt_digest": "sha256:0cdeda7977f7f75b36427a988bf8fd9440b41232f49f05c0b8c228efb526ffe8",
+  "rework_paths": [
+    "frontend/src/components/ChallengeArchiveDialog.vue",
+    "frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "tests/e2e/challenge-archive.spec.ts",
+    "tests/e2e/helpers/db-helper.php"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "F-25B-1",
+      "class": "VALID",
+      "severity": "medium",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "summary": "A stale or refused archive leaves the cached challenge unchanged: handleArchiveError only stores the message and invalidates nothing, so the dialog's base_version stays the old row_version. Retrying \"Lưu trữ\" in the same session sends the same stale base_version and gets version_conflict again, and a challenge already archived on another device (challenge_archived) keeps showing as active with its Lưu trữ action until a later focus/visibility reconcile. The edit flow already invalidates ['challenges'] on version_conflict; the archive flow does not. The unit test mocks a Vietnamese message and never checks the retry.",
+      "fix": "On an archive failure with status 409 (version_conflict or challenge_archived) invalidate the ['challenges'] and ['archived-challenges'] queries so the detail and the next archive use the server's current row_version and archived state. Keep the challenge active and the message shown. Add a unit test that after a version_conflict the list is refetched and a second confirm sends the refreshed base_version, and one that challenge_archived refetches both lists."
+    },
+    {
+      "id": "F-25B-2",
+      "class": "VALID",
+      "severity": "low",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ],
+      "summary": "The \"Đã lưu trữ\" entry under the active list shows archivedChallenges.length as a count, but the archived query is enabled only while the archived tab is open or an archived challenge is selected. On a normal load with archived challenges the entry shows \"0\", which is wrong data.",
+      "fix": "Either drop the count from the entry, or load the archived list for it so the number is real; add a unit test that the entry never shows a count that disagrees with the archived list."
+    }
+  ],
+  "findings_digest": "sha256:d38cab50b3b38218dc2a955cdc90d050fd5a658b056d71abe8535361105db6b0"
+}

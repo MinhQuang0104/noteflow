@@ -1,0 +1,22 @@
+{
+  "schema": "agent-kit-project-v1",
+  "integrationBranch": "develop",
+  "protectedBranches": [
+    "develop",
+    "main",
+    "prod"
+  ],
+  "checks": {
+    "focused": [
+      "node --test <test files>",
+      "npm --prefix frontend run lint",
+      "npm --prefix frontend run type-check"
+    ],
+    "full": [
+      "npm run test:v4",
+      "scripts/local.ps1 test",
+      "scripts/local.ps1 e2e"
+    ]
+  },
+  "architectureDoc": ".agents/docs/ARCHITECTURE.md"
+}

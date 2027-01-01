@@ -1,4 +1,4 @@
-import { PLAN, SPRINT, STORY, EPIC, digest, git, write, fixture, run, withFixture, expectStatus } from './check-story-finalization-fixture.mjs'
+import { PLAN, SPRINT, STORY, EPIC, digest, git, write, checkFixture as fixture, runCheck as run, withCheckFixture as withFixture, expectStatus } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

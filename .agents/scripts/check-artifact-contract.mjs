@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { reviewDecision } from './v4-finalization-contract.mjs'
+import { reviewDecision } from './finalization-contract.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/
 const DIGEST = /^sha256:[0-9a-f]{64}$/
@@ -122,37 +123,59 @@ export function attemptReceiptPath(storyId, sliceId, attemptId, kind) {
   return `_bmad-output/implementation-artifacts/receipts/story-${storyId.replace('.', '-')}/${sliceId}-${kind}-attempt-${attemptId}.json`
 }
 
-function equalPathList(left, right) {
-  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false
-  const a = [...left].sort(), b = [...right].sort()
-  return a.every((value, index) => value === b[index])
+// The worker's gate must stay within the slice scope; the scope may grow later without invalidating old evidence.
+function pathListWithin(allowed, scope) {
+  if (!Array.isArray(allowed) || !Array.isArray(scope)) return false
+  const set = new Set(scope)
+  return allowed.every(value => set.has(value))
 }
 
 function validateWorkerReceiptBinding(slice, receipt, kind, errors) {
   if (kind !== 'implementation') return
-  if (slice?.executor === 'agy') {
+  if (isWorkerExecutor(slice?.executor)) {
     const worker = receipt.worker
     if (!worker || typeof worker !== 'object' || Array.isArray(worker)) {
       errors.push('WORKER_EVIDENCE_MISSING')
       return
     }
     const gate = worker.scope_gate
-    if (worker.executor !== 'agy' || !gate || typeof gate !== 'object' || Array.isArray(gate) ||
+    if (worker.executor !== slice.executor || !gate || typeof gate !== 'object' || Array.isArray(gate) ||
         gate.status !== 'PASS' || gate.base !== receipt.baseline_commit ||
-        !equalPathList(gate.allowed, slice.scope?.paths)) errors.push('WORKER_EVIDENCE_MISMATCH')
+        !pathListWithin(gate.allowed, slice.scope?.paths)) errors.push('WORKER_EVIDENCE_MISMATCH')
   } else if (Object.hasOwn(receipt, 'worker')) {
     errors.push('WORKER_EVIDENCE_UNEXPECTED')
   }
 }
 
-export function validateReviewPayload(review, executor = 'lead') {
+const AI_REVIEWER_DIGEST = /^(sha256:)?[0-9a-f]{64}$/
+const nonEmpty = value => typeof value === 'string' && value.trim() !== ''
+
+// An ai_reviewer is a fresh, driver-launched Claude session (night chain, v4-night-chain-design.md §4).
+function validAiReviewer(reviewer) {
+  return reviewer.vendor === 'claude' && reviewer.independent === true && nonEmpty(reviewer.model) &&
+    nonEmpty(reviewer.session_id) && AI_REVIEWER_DIGEST.test(reviewer.prompt_digest ?? '')
+}
+
+// NC-10: a SPEC_AMBIGUITY finding resolved by the Lead carries `resolution: { decision, rationale }`. It is required
+// under a covered chain (`options.chain`), and its shape is checked wherever it is present.
+function validResolution(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 &&
+    nonEmpty(value.decision) && nonEmpty(value.rationale)
+}
+
+// An owner decision closes a NEEDS_HUMAN_DECISION finding: `owner_decision: { decision, rationale }`, the same two-string shape as a
+// resolution. It is valid only on that class and only under a `human` reviewer, i.e. the owner's own rework (`owner-payload.mjs rework`
+// with findingsBy owner); an AI reviewer or the Lead never carries one. `finding.id` is the history uid of the finding it decides.
+export const validOwnerDecision = validResolution
+
+export function validateReviewPayload(review, executor = 'lead', { chain = false } = {}) {
   const errors = []
   const reviewer = review?.reviewer
   if (reviewer !== undefined && typeof reviewer !== 'string') {
     if (!reviewer || typeof reviewer !== 'object' || Array.isArray(reviewer) ||
-        !['lead', 'human'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
-        typeof reviewer.independent !== 'boolean') errors.push('REVIEWER_INVALID')
-    else if (reviewer.independent !== (reviewer.type === 'lead' && executor === 'agy')) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
+        !['lead', 'human', 'ai_reviewer'].includes(reviewer.type) || !['codex', 'claude', null].includes(reviewer.vendor) ||
+        typeof reviewer.independent !== 'boolean' || (reviewer.type === 'ai_reviewer' && !validAiReviewer(reviewer))) errors.push('REVIEWER_INVALID')
+    else if (reviewer.independent !== (reviewer.type === 'ai_reviewer' || (reviewer.type === 'lead' && isWorkerExecutor(executor)))) errors.push('REVIEWER_INDEPENDENCE_MISMATCH')
   }
   if (Object.hasOwn(review ?? {}, 'findings')) {
     const findings = review.findings
@@ -161,12 +184,15 @@ export function validateReviewPayload(review, executor = 'lead') {
         !['VALID', 'FALSE_POSITIVE', 'SPEC_AMBIGUITY', 'NEEDS_HUMAN_DECISION'].includes(item.class) ||
         typeof item.summary !== 'string' || !item.summary.trim() || !Array.isArray(item.paths) ||
         item.paths.some(value => typeof value !== 'string' || !value || path.isAbsolute(value) || path.win32.isAbsolute(value) ||
-          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..'))) ||
+          value.includes('\\') || value.split('/').some(part => !part || part === '.' || part === '..')) ||
+        ((Object.hasOwn(item, 'resolution') || (chain && item.class === 'SPEC_AMBIGUITY')) && !validResolution(item.resolution))) ||
         new Set(findings?.map?.(item => item?.id)).size !== findings?.length) errors.push('REVIEW_FINDINGS_INVALID')
     else {
+      if (findings.some(item => Object.hasOwn(item, 'owner_decision') &&
+          !(item.class === 'NEEDS_HUMAN_DECISION' && reviewer?.type === 'human' && validOwnerDecision(item.owner_decision)))) errors.push('REVIEW_OWNER_DECISION_INVALID')
       const decision = reviewDecision(review)
       if (decision.error) errors.push(decision.error)
-      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE')) errors.push('REVIEW_FINDINGS_OPEN')
+      else if (decision.value === 'APPROVE' && findings.some(item => item.class !== 'FALSE_POSITIVE' && !(reviewer?.type === 'ai_reviewer' && item.class === 'SPEC_AMBIGUITY'))) errors.push('REVIEW_FINDINGS_OPEN')
     }
   }
   return errors
@@ -270,6 +296,9 @@ export const REWORK_RECEIPT_READERS = {
     if (!Array.isArray(receipt.findings) || !receipt.findings.length || receipt.findings_digest !== receiptDigest(receipt.findings) ||
         !Array.isArray(receipt.rework_paths) || !receipt.rework_paths.length) errors.push('INVALID_RECEIPT_PAYLOAD')
     if (receipt.reviewer !== null && validateReviewPayload({ reviewer: receipt.reviewer }, slice?.executor ?? 'lead').length) errors.push('REVIEWER_INVALID')
+    // An owner decision in the committed findings must come from the human reviewer of this receipt.
+    if (Array.isArray(receipt.findings) && receipt.findings.some(item => item && typeof item === 'object' && Object.hasOwn(item, 'owner_decision')) &&
+        validateReviewPayload({ judgment: 'CHANGES_REQUIRED', reviewer: receipt.reviewer, findings: receipt.findings }, slice?.executor ?? 'lead').length) errors.push('REWORK_OWNER_DECISION_INVALID')
     return errors
   }
 }

@@ -1,0 +1,157 @@
+{
+  "schema_version": 2,
+  "story_id": "5.1",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 2,
+  "checkpoint_commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "baseline_commit": "97a93eb977ace3b3cab2722b2f85a932451ad0c9",
+  "subject_digest": "sha256:cfe079c5f4c371b83b6c8087af78826b56246b2322f943ebbe4509ed1c4a74a1",
+  "created_from_head": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "changed_paths_sha256": "sha256:91d6fdc027000b142865c001823a214c24ec49475bb7473ad504ff0748fc128b",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "powershell",
+      "environment": "Story worktree story-5-1, Windows 11 host, Docker test runtime noteflow-test-5f4fa58accda"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 97a93eb977ace3b3cab2722b2f85a932451ad0c9 --head 4b9397aa59360e5bf2ee642dd51e62868aece9bb --path frontend/src/api/__tests__/events.spec.ts --path frontend/src/api/events.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-1, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "NO_APPLICABLE_RECIPE"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "NO_APPLICABLE_RECIPE: no review recipe applies; slice reviewed against the Story ACs, the verification obligations and the earlier finding."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/api/__tests__/events.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:a6bb3fb138416a029d3e757fba3d365da655043c3ea3ddd90b9c3353629f4c4b"
+    },
+    {
+      "path": "frontend/src/api/events.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:3f4e83aedda36ba368ea19628ab71fad4b488769593c7b0dfb649e6792f7286c"
+    }
+  ],
+  "scope_digest": "sha256:44fcc512d14af0c2901e8c2a9ab15eb470df2fa1c9f4c9c38d15ceac2f1ba4d5",
+  "risk_context_digest": "sha256:4b2eff5dc9533abf443bcbf3124dc596d0195acf945fc69ad232b0f48cb37b88",
+  "reviewed_commit": "4b9397aa59360e5bf2ee642dd51e62868aece9bb",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "c76a5360-fc5b-4432-9022-43f95598abd7",
+    "prompt_digest": "sha256:c33b2f78b34bb26613f17021e7bcaade7dbe6a7ab09b7b101bdf488bf2241a7b"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "backend-pint"
+        },
+        {
+          "check": "backend-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/events.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-events-spec"
+        }
+      ]
+    },
+    {
+      "obligation": "EventIntervalTest proves account-local start and end in Asia/Ho_Chi_Minh become the right UTC instants, an end equal to or before the start is rejected on the end field, an interval crossing midnight is accepted, a local time that does not exist in a DST timezone (America/New_York spring gap) is rejected, an ambiguous local time (America/New_York autumn overlap) takes the earlier instant, and malformed date-times are rejected",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "EventPersistenceTest proves PostgreSQL rejects an event whose ends_at is not after starts_at and an event without an owner, and that starts_at and ends_at are stored as timestamptz",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "EventUseCasesTest covers create, update with a real change, update without a real change keeping account_revision and row_version, delete as a hard delete, name trimming and the 200 and 5000 character limits, end not after start rejected with no mutation, an event crossing midnight, replay, reused command ID, stale base_version with the current snapshot, stale data epoch, closed write fence, another owner's event as not found and one account_revision step per real change",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "EventRangeQueryTest proves the day range uses the account timezone and not the server or device timezone, an event appears on every account-local day its half-open interval intersects, an event ending exactly at midnight does not appear on the next day, each event lists exactly the account-local dates it covers inside the span, an event starting before the range and ending inside it appears, the order is starts_at then id, more than 42 days or to not after from is rejected, and another owner's events never appear",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "EventConcurrencyTest proves two concurrent identical creates leave one event and one account_revision step, and two concurrent updates on the same base_version leave one winner and one version conflict",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "EventApiTest and EventContractTest cover guest 401, another owner's event 404, unknown fields 422, field errors for name, start_local, end_local and description, every problem code and every success and problem response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backend-event-tests"
+        }
+      ]
+    }
+  ]
+}

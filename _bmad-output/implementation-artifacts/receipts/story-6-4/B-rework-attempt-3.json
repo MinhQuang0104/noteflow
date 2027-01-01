@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "6.4",
+  "slice_id": "B",
+  "attempt_id": 3,
+  "previous_attempt_id": 2,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "2a87913e44684ef1cd6e4b0fd5d1e243e39b7005",
+  "checkpoint_commit": "1ca8e55a97842dc79274dfc4211f5a80e6c0a394",
+  "implementation_receipt_digest": "sha256:277b6fe7f23b7c8dfe61bd72af98208eb079f8e9d9cb420d5dbf4aaab226277b",
+  "rework_paths": [
+    "tests/e2e/backup-restore.spec.ts",
+    "tests/e2e/challenge-progress.spec.ts",
+    "tests/e2e/done-conflict.spec.ts"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "L-B-2",
+      "class": "VALID",
+      "summary": "The Plan e2e obligation (scripts/local.ps1 e2e, full suite) still fails at verify of slice B attempt 2: 178 passed, 1 failed. Only tests/e2e/backup-restore.spec.ts:74 [phone] (the two-device test) fails: it times out at line 94, `pageB.getByTestId(/^note-item-/).filter({ hasText: ORIGINAL }).click()`, because on the phone project (Pixel 5, 390x844) /notes is a one-pane drill-down layout: with a note open the list is hidden, so the note item resolves but is never visible. The challenge-progress and done-conflict fixes of L-B-1 pass. Fix the test only, no product change: make device B open ORIGINAL on the phone layout the way the existing phone notes specs do (see tests/e2e/note-autosave.spec.ts AC-4 narrow-viewport drill-down: go back to the list, then open the item), using the isMobile fixture, and make every later step of this test that relies on the three-column layout work on phone too. Only if a step cannot work in the one-pane layout, follow the project precedent of note-autosave.spec.ts AC-2 (`test.skip(isMobile, ...)` with a reason) for this two-device test, and say so in the report. Keep the laptop run unchanged. Then rerun the full e2e suite (scripts/local.ps1 e2e) and confirm 0 failed.",
+      "paths": [
+        "tests/e2e/backup-restore.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:3e4929b9b97bcb4886fb18ee7dc13af33719cf313f5fb18d3d18ec7c7333d144"
+}

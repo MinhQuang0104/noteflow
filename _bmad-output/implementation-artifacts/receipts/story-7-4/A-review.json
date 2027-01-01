@@ -1,0 +1,348 @@
+{
+  "schema_version": 2,
+  "story_id": "7.4",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "5a737db11877d8043515763615a613f9ae361fc3",
+  "baseline_commit": "4220cc7e4b23d1663de858f00ba9a93de46cff7e",
+  "subject_digest": "sha256:3de0ba01652ee3ff6fd87b8f6e7d4836aef6514a498b94723a6e0968bad29ac7",
+  "created_from_head": "5a737db11877d8043515763615a613f9ae361fc3",
+  "changed_paths_sha256": "sha256:7dd424a0bf8080694550f839a4dc78695edae4f702c5072317aea0897d0079ae",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-7-4 worktree at HEAD 67792082, Windows 11, Compose test profile, after the slice checkpoint: 188 passed, 18 skipped, 0 failed (includes note-conflict, note-move-delete and note-autosave)"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 4220cc7e4b23d1663de858f00ba9a93de46cff7e --head 5a737db11877d8043515763615a613f9ae361fc3 --path frontend/src/stores/__tests__/noteDrafts.spec.ts --path frontend/src/stores/noteDrafts.ts --path frontend/src/views/NotesView.vue --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/note-conflict.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-4, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. All five changed paths (noteDrafts.ts, noteDrafts.spec.ts, NotesView.vue, notes.spec.ts, note-conflict.spec.ts) are in the slice scope and map to T-1 to T-6. The scoped files note-move-delete.spec.ts and note-autosave.spec.ts are unchanged and are only required to keep passing. Commits after the checkpoint touch only the plan and the receipt."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 0,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 1,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/stores/noteDrafts.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 13,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 14,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 15,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 16,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 17,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 18,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 19,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 20,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 21,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 22,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 23,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 24,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 25,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 26,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/NotesView.vue",
+      "unit_index": 27,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 28,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 29,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    },
+    {
+      "path": "tests/e2e/note-conflict.spec.ts",
+      "unit_index": 30,
+      "evidence_set_digest": "bbfa182804a0e5c0d8d5d3291fc2d90aaeb9dabcffb0b36cacd3da5fe91e7d66"
+    }
+  ],
+  "scope_digest": "sha256:09b029178a8e37f60b21356559c20a2a3e4b61c3f2b34a504a09757f1708d763",
+  "risk_context_digest": "sha256:6f706f0f29862f095c4c24aa6292a37193eec68eae045dff79571eb9649622a4",
+  "reviewed_commit": "5a737db11877d8043515763615a613f9ae361fc3",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "120d93f0-2414-4d58-b86e-6c1ee7ac3bf9",
+    "prompt_digest": "sha256:8ecde0ff373d4e221aca2c9390fd811910d1c8622d1a4b91cee432a7e9dbd668"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "The new e2e test reads storedNote(...).notebook_id although the StoredNote interface does not declare it, so the assertion looked as if it might compare undefined. The get-note case of db-helper.php does return notebook_id, so the assertion is real at runtime. The missing field is only a typing gap in a file that the frontend type-check does not include.",
+      "paths": [
+        "tests/e2e/note-conflict.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "Quarantined drafts keep a plain-text announcement without a button and get no row, which looked like a gap in AC-4. The Story's risk boundary says that quarantined drafts are neither moved, opened nor sent by this Story, so the exclusion is intended.",
+      "paths": [
+        "frontend/src/views/NotesView.vue"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a blocked draft missing from a fresh list sends exactly one save, a 404 marks it remote-deleted with its text kept and nothing sent afterwards, and a 200 that names another notebook leaves it saved in that notebook",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a conflict whose snapshot names another notebook survives a list of the old notebook, belongs to the new notebook and can be settled by either choice, and that the local choice for a note deleted meanwhile ends remote-deleted without a new note",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a list of the target notebook moves a blocked, dirty or conflicting draft there without changing its content_version, an older list of the old notebook does not move it back, a draft marked remote-deleted becomes a conflict when its note is listed again, and a quarantined draft is not changed",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the same editor element keeps the focus and the selected notebook follows when a save answer names another notebook, for a notebook with no cached list, with a cached list that lacks the note, and for one that is not in the notebook list yet",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves a remote-deleted draft that is neither listed nor open has a row and an announcement button, both open its notice with the text, also when its notebook is gone, and discarding it removes both",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves the rename form sends the row_version it was opened with after the notebook list was refreshed",
+      "evidence": [
+        {
+          "check": "unit-shard-1"
+        },
+        {
+          "check": "unit-shard-2"
+        },
+        {
+          "check": "unit-shard-3"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-conflict.spec.ts (device A moves a note while device B types in it, B keeps typing in the same editor and both parts of the text are stored in the target notebook; device A deletes a note whose edit on B is not saved, B shows the notice after its save and the note count stays unchanged) and the existing note-move-delete.spec.ts and note-autosave.spec.ts",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

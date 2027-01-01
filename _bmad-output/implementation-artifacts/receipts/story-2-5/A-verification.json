@@ -1,0 +1,3073 @@
+{
+  "schema_version": 1,
+  "story_id": "2.5",
+  "slice_id": "A",
+  "kind": "verification",
+  "checkpoint_commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "baseline_commit": "b85baa7ad18cc01accd6d778ca371246c5b04105",
+  "subject_digest": "sha256:6c8dd6e8ac2b147f002f95ca9fc400f97f2d289ab4c764dd9fbc574d304b73f8",
+  "created_from_head": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438",
+  "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+  "commands": [
+    {
+      "command": "check:backend-full-suite",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL via scripts/local.ps1 test\"}"
+    },
+    {
+      "command": "check:backend-archive-focused",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL\"}"
+    },
+    {
+      "command": "check:backend-pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-0c3017ba88cf-backend-test-1\"}"
+    },
+    {
+      "command": "check:backend-analyse",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"noteflow-test-0c3017ba88cf-backend-test-1\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:frontend-type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:frontend-lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    },
+    {
+      "command": "check:frontend-focused-tests",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-2-5 worktree (feature/story-2-5)\",\"os\":\"Windows 11\",\"runtime\":\"Node frontend\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 2,
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Http/Controllers/ChallengeController.php",
+      "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+      "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+      "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveTest.php",
+      "backend/tests/Feature/ChallengeCompletionTest.php",
+      "backend/tests/Feature/ChallengeJournalTest.php",
+      "backend/tests/Feature/ChallengePersistenceTest.php",
+      "backend/tests/Feature/ChallengeUseCasesTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "matchedPaths": [
+      "backend/app/Http/Controllers/ChallengeController.php",
+      "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+      "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+      "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveTest.php",
+      "backend/tests/Feature/ChallengeCompletionTest.php",
+      "backend/tests/Feature/ChallengeJournalTest.php",
+      "backend/tests/Feature/ChallengePersistenceTest.php",
+      "backend/tests/Feature/ChallengeUseCasesTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "coveredPaths": [
+      "backend/app/Http/Controllers/ChallengeController.php",
+      "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+      "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+      "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+      "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+      "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+      "backend/routes/api.php",
+      "backend/tests/Contract/ChallengeContractTest.php",
+      "backend/tests/Feature/ChallengeApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveApiTest.php",
+      "backend/tests/Feature/ChallengeArchiveTest.php",
+      "backend/tests/Feature/ChallengeCompletionTest.php",
+      "backend/tests/Feature/ChallengeJournalTest.php",
+      "backend/tests/Feature/ChallengePersistenceTest.php",
+      "backend/tests/Feature/ChallengeUseCasesTest.php",
+      "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "contracts/openapi.yaml",
+      "frontend/src/api/__tests__/challenges.spec.ts",
+      "frontend/src/api/challenges.ts",
+      "frontend/src/api/schema.generated.ts"
+    ],
+    "unmatchedPaths": [],
+    "recipes": [
+      {
+        "schema_version": 1,
+        "featureId": "challenge-list",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:39a9910a2e92c70d058f6d293d90db0399a4618ce8ff5331245fc6a7fb467844"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:c57d75de1ef508816a7f49df3224bb17f3618b0907d4638f6eba79d75bd0bac8"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "journal-frontend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:b5a27cee7ad27e56cd23fa23d54cea47ec261015b2abf336e44edf29b0760726"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  3 passed (3)",
+            "evidence_ref": "sha256:eee995b84d736a0b38c815b9f3e0f1d83d2d8d4fe06d66f8608f4381930e7bf8"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "today-view",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/challenges.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:40c5c7ca8c658fd3fcff4d4ed4d3938cb30ab07426169fd13c3ab109e9fc4ec2"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  2 passed (2)",
+            "evidence_ref": "sha256:341e9b40c7504d29d5be5f4672033d86705dba4aa8bc8bcac2d38dceb7c3116c"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:f5376fc8f97f18dcdf9e312e61a63500a7b6350c22a1c14fbc2d6af5e4a04710"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-0c3017ba88cf-backend-test-1  Healthy",
+            "evidence_ref": "sha256:acec2dacd1d4b6591eef8fb7d9db1a43333f29fc5a4f0dcc48bf53cd54b357db"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:9d9aa55b3ef646bfcd0d0dacff82102cf51568083acd89079e5f096046fe0b03"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notebooks-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ad5bb4ee8cbb42e45f02dcf3a6e183f5544d850f0582eea30f60e797b75263e1"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:a967e7475532221bea0b28e59d3342444d9b565759a925f546b82551ec94215d"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:dc556be6ee2e43a3685687d554a8cde78d7e440041972bb13c2d0d892df6ba37"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-0c3017ba88cf-backend-test-1  Healthy",
+            "evidence_ref": "sha256:acec2dacd1d4b6591eef8fb7d9db1a43333f29fc5a4f0dcc48bf53cd54b357db"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:9d9aa55b3ef646bfcd0d0dacff82102cf51568083acd89079e5f096046fe0b03"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "notes-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:844511ecea3f8d4c03cb3065df77ecac0291b5d3bcbb3c05b8bcc730dd8b59f9"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:2448b30418dfdda397ed26ba6768b2309365e4b0930af7d7f022f63428ea45f8"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/app/Http/Controllers/ChallengeController.php",
+            "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+            "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+            "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+            "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+            "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+            "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+            "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+            "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+            "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+            "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+            "backend/routes/api.php",
+            "backend/tests/Contract/ChallengeContractTest.php",
+            "backend/tests/Feature/ChallengeApiTest.php",
+            "backend/tests/Feature/ChallengeArchiveApiTest.php",
+            "backend/tests/Feature/ChallengeArchiveTest.php",
+            "backend/tests/Feature/ChallengeCompletionTest.php",
+            "backend/tests/Feature/ChallengeJournalTest.php",
+            "backend/tests/Feature/ChallengePersistenceTest.php",
+            "backend/tests/Feature/ChallengeUseCasesTest.php",
+            "backend/tests/Feature/ChallengeWeekDaysTest.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:f68d791ef44a71f9a30414eda97e0c4ff749c95222e47aee1809f1b06a602edb"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-0c3017ba88cf-backend-test-1  Healthy",
+            "evidence_ref": "sha256:acec2dacd1d4b6591eef8fb7d9db1a43333f29fc5a4f0dcc48bf53cd54b357db"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:9d9aa55b3ef646bfcd0d0dacff82102cf51568083acd89079e5f096046fe0b03"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "challenges-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/__tests__/challenges.spec.ts",
+            "frontend/src/api/challenges.ts",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:0789cf5cdd8f8f6d7b08253b9392244c32a703c2b3ef67d5a4c6bf5df136eb5e"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:4dd0a04f8a439fada877a8b70dac424310d457ddb6a9cc838c7c5601ad58a457"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-backend",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "coveredPaths": [
+          "backend/routes/api.php",
+          "contracts/openapi.yaml"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "backend/routes/api.php",
+            "contracts/openapi.yaml"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:9255232d7bfd748f7e44ad9bb0575572a10e9c1ff1030650dac1f531e01aced6"
+          },
+          {
+            "id": "live-backend-test",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Container noteflow-test-0c3017ba88cf-backend-test-1  Healthy",
+            "evidence_ref": "sha256:acec2dacd1d4b6591eef8fb7d9db1a43333f29fc5a4f0dcc48bf53cd54b357db"
+          },
+          {
+            "id": "contract-validate",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "\u001b[39m",
+            "evidence_ref": "sha256:9d9aa55b3ef646bfcd0d0dacff82102cf51568083acd89079e5f096046fe0b03"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "events-client",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "coveredPaths": [
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "contracts/openapi.yaml"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "contracts/openapi.yaml",
+            "frontend/src/api/schema.generated.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:5df49176d10606b379f0885855d18ed54f9395669e437e6328cb5b8ef8f3676c"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "contract-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> node scripts/generate-openapi-types.mjs --check",
+            "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      },
+      {
+        "schema_version": 1,
+        "featureId": "completion-conflicts",
+        "changedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "matchedPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "coveredPaths": [],
+        "unmatchedPaths": [
+          "backend/app/Http/Controllers/ChallengeController.php",
+          "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+          "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+          "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+          "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+          "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+          "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+          "backend/routes/api.php",
+          "backend/tests/Contract/ChallengeContractTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "contracts/openapi.yaml",
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/api/challenges.ts",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "dependencyOnlyPaths": [
+          "frontend/src/api/challenges.ts"
+        ],
+        "map": {
+          "status": "STALE",
+          "expectedChangedAnchors": [
+            "frontend/src/api/challenges.ts"
+          ],
+          "unexplainedDrift": [],
+          "missingAnchors": []
+        },
+        "checks": [
+          {
+            "id": "map",
+            "status": "PASS",
+            "exitCode": 1,
+            "summary": "STALE",
+            "evidence_ref": "sha256:ccae2d6121a166fc8416460817a1ad0f2a1fe9a6ed3e154d70662c6828b5361b"
+          },
+          {
+            "id": "type-check",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> vue-tsc --build",
+            "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8"
+          },
+          {
+            "id": "lint",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "> eslint . --cache",
+            "evidence_ref": "sha256:ccddf31de5f51de7b05c5df452d546489868dba7fd78d75413b04a02ddf7cbc0"
+          },
+          {
+            "id": "mapped-tests",
+            "status": "PASS",
+            "exitCode": 0,
+            "summary": "Test Files  1 passed (1)",
+            "evidence_ref": "sha256:16d1f887b6b24fc1fb735db267d571f7c73960ae9a1f6f2f7c43480307c3ba34"
+          }
+        ],
+        "escalationReasons": [
+          "UNMAPPED_CHANGED_PATH",
+          "DEPENDENCY_ONLY_CHANGED_PATH"
+        ],
+        "status": "INCOMPLETE",
+        "complete": false
+      }
+    ],
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:39a9910a2e92c70d058f6d293d90db0399a4618ce8ff5331245fc6a7fb467844",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:111dedcd8b84bd9208ef1c9c81a3906ad29266e3f948c1ddeabf70b1c81cb7a8",
+        "recipe_refs": [
+          "challenge-list",
+          "journal-frontend",
+          "today-view",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client",
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:c57d75de1ef508816a7f49df3224bb17f3618b0907d4638f6eba79d75bd0bac8",
+        "recipe_refs": [
+          "challenge-list"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:b5a27cee7ad27e56cd23fa23d54cea47ec261015b2abf336e44edf29b0760726",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:eee995b84d736a0b38c815b9f3e0f1d83d2d8d4fe06d66f8608f4381930e7bf8",
+        "recipe_refs": [
+          "journal-frontend"
+        ]
+      },
+      {
+        "id": "contract-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> node scripts/generate-openapi-types.mjs --check",
+        "evidence_ref": "sha256:81caac27066c43fcf72e587365176e1662b76f40e7dc52c7a0cdf0d2664ad4c4",
+        "recipe_refs": [
+          "journal-frontend",
+          "notebooks-client",
+          "notes-client",
+          "challenges-client",
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:40c5c7ca8c658fd3fcff4d4ed4d3938cb30ab07426169fd13c3ab109e9fc4ec2",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  2 passed (2)",
+        "evidence_ref": "sha256:341e9b40c7504d29d5be5f4672033d86705dba4aa8bc8bcac2d38dceb7c3116c",
+        "recipe_refs": [
+          "today-view"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:f5376fc8f97f18dcdf9e312e61a63500a7b6350c22a1c14fbc2d6af5e4a04710",
+        "recipe_refs": [
+          "notebooks-backend"
+        ]
+      },
+      {
+        "id": "live-backend-test",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Container noteflow-test-0c3017ba88cf-backend-test-1  Healthy",
+        "evidence_ref": "sha256:acec2dacd1d4b6591eef8fb7d9db1a43333f29fc5a4f0dcc48bf53cd54b357db",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "contract-validate",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "\u001b[39m",
+        "evidence_ref": "sha256:9d9aa55b3ef646bfcd0d0dacff82102cf51568083acd89079e5f096046fe0b03",
+        "recipe_refs": [
+          "notebooks-backend",
+          "notes-backend",
+          "challenges-backend",
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ad5bb4ee8cbb42e45f02dcf3a6e183f5544d850f0582eea30f60e797b75263e1",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:a967e7475532221bea0b28e59d3342444d9b565759a925f546b82551ec94215d",
+        "recipe_refs": [
+          "notebooks-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:dc556be6ee2e43a3685687d554a8cde78d7e440041972bb13c2d0d892df6ba37",
+        "recipe_refs": [
+          "notes-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:844511ecea3f8d4c03cb3065df77ecac0291b5d3bcbb3c05b8bcc730dd8b59f9",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:2448b30418dfdda397ed26ba6768b2309365e4b0930af7d7f022f63428ea45f8",
+        "recipe_refs": [
+          "notes-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:f68d791ef44a71f9a30414eda97e0c4ff749c95222e47aee1809f1b06a602edb",
+        "recipe_refs": [
+          "challenges-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:0789cf5cdd8f8f6d7b08253b9392244c32a703c2b3ef67d5a4c6bf5df136eb5e",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:4dd0a04f8a439fada877a8b70dac424310d457ddb6a9cc838c7c5601ad58a457",
+        "recipe_refs": [
+          "challenges-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:9255232d7bfd748f7e44ad9bb0575572a10e9c1ff1030650dac1f531e01aced6",
+        "recipe_refs": [
+          "events-backend"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:5df49176d10606b379f0885855d18ed54f9395669e437e6328cb5b8ef8f3676c",
+        "recipe_refs": [
+          "events-client"
+        ]
+      },
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:ccae2d6121a166fc8416460817a1ad0f2a1fe9a6ed3e154d70662c6828b5361b",
+        "recipe_refs": [
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:ccddf31de5f51de7b05c5df452d546489868dba7fd78d75413b04a02ddf7cbc0",
+        "recipe_refs": [
+          "completion-conflicts"
+        ]
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  1 passed (1)",
+        "evidence_ref": "sha256:16d1f887b6b24fc1fb735db267d571f7c73960ae9a1f6f2f7c43480307c3ba34",
+        "recipe_refs": [
+          "completion-conflicts"
+        ]
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-full-suite",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 34146,
+      "command_digest": "sha256:9417b864d7ee98d14c979e543edc099e2f466d12eac2f1347136d76b81a12250",
+      "output_digest": "sha256:07c9a4a0a979279f2e877f3404324d37b9cd540751607d7da2575b355be8c8fd",
+      "diagnostic_excerpt": "INFO  Nothing to migrate.  \n\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma day before the start date is before_start and a day after account-today is future\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive date closes the window after it, ahead of the future reason\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma start date equal to account-today accepts only that day\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed or impossible dates are never inside the window\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\NoteLabelTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label is the trimmed title when the title has a non-whitespace\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma whitespace-only title falls back to the first body line with a non-whitespace character, trimmed\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mleading blank body lines are skipped, with LF, CRLF and CR line breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma note with no non-whitespace text is labelled Không tiêu đề\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label never changes the title or body it is derived from\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\AccountContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe account context endpoint is private and never cacheable for gue\u001b[3",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4fd3a41a912df3e6a5da9d0cb710c17fc7392373f64c7244cbaa1d5047044c78"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:11.669Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-c709a0fe18dd746acaa75144ec5cb9d405c3ec371f65c917",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-c709a0fe18dd746acaa75144ec5cb9d405c3ec371f65c917.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-archive-focused",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10893,
+      "command_digest": "sha256:ae1eecbada742c12f514a87ed6fb5c8dd6a42e99f00c1b11f5d607060bb9e161",
+      "output_digest": "sha256:8c2b693d1ab538c9d4b20b03e90eed655ac6fc603e3ab7786d26da79ae0ba5bf",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\ChallengeArchiveTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive dates the challenge by the account-today of the time contex\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.52s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive on the start date keeps that single day inside the range\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive keeps completions, journals and target periods up to the ar\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archived challenge cannot be archived again and nothing changes\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mreplaying an archive returns the stored acknowledgement without a s\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma command ID reused with another payload or by another command type\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale base_version is a version conflict carrying the current sna\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale data epoch or a closed write fence archives nothing\u001b[39m\u001b[90m         \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90manother owner challenge is not found and stays active\u001b[39m\u001b[90m               \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery real archive steps row_version and account_revision exactly o\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\ChallengeArchiveApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mguests and non-owners cannot archive\u001b[39m\u001b[90m                                \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive returns the archived snapshot, leaves the active list at on\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown status value is a status field error\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive rejects unknown, missing and loosely typed f",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Contract/ChallengeContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:77d5075fa2cc89ec56b9b54e34c2a38623cc05974c54ff868b67491944288f87"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:46.131Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-0015eaa093f6ca781a7df4b9187e33b3fbd230e426ecea53",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-0015eaa093f6ca781a7df4b9187e33b3fbd230e426ecea53.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1424,
+      "command_digest": "sha256:f942128206a9f3c5dd4df61340175a26ac8f733ba1f9449609e76b3b0c096e8b",
+      "output_digest": "sha256:82650786b1c790ef5458ad2df22d24f26bf077ec624060ee1f3c7b18d96a3fdc",
+      "diagnostic_excerpt": "............................................................................\n  ................................................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 140 files",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2ad9b7469701eb4af23124049f37650c4ab29232efe059365ce5ad55ca074020"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:57.332Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-26b06dbcb41092164f1d1108526c5ec7d67efc61fe331030",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-26b06dbcb41092164f1d1108526c5ec7d67efc61fe331030.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1570,
+      "command_digest": "sha256:973905448562440f4c22f4cffb37b31ac5eca9fdb164457af476e28b915548db",
+      "output_digest": "sha256:314e53609790af7a3c6c6be1bcfed276140d9915ed06bb45feff74fb216af536",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/71 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 71/71 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2401e3517e53cf0d5893bc77c4ede486f8487a137d19a4c096587c8a99c5e66d"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:59.062Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-38ae08ba8fbb85c3b6af400d5d67044ac2a63e1b6f4b46c4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-38ae08ba8fbb85c3b6af400d5d67044ac2a63e1b6f4b46c4.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2900,
+      "command_digest": "sha256:844a555bcb439c362b4a1bad28dcc6d07f2a0b3d94308a6b729c24bb01deeed2",
+      "output_digest": "sha256:2cf988a974b0eaa818f094c4bf248e998c8ca2c2aed8f2f439b7dcb57aca410c",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.84.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 69ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:70ed0d39c84985912606e2df0bb0e9e8ebc03244abd0595e2ba5b2dff01f5c16"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:00.946Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-735884f2f91286abdab0ac0df03cba3d304cbd22c10ede36",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-735884f2f91286abdab0ac0df03cba3d304cbd22c10ede36.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 525,
+      "command_digest": "sha256:dbf438d1012f5b21a5fcee80797c00491cdaabb8cd40313a6206ed67a1406361",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:c0f84d63302061b8de2cb9c1cd6797742f4e9d84befd5ca5cb67f4e700705549"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:04.153Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-1181ee616d1dd800de1f6de7b298dd36dcf5f8ab978063e8",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-1181ee616d1dd800de1f6de7b298dd36dcf5f8ab978063e8.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6779,
+      "command_digest": "sha256:07fd5b23ba193ec55097ed7b4c65ae9fc47c4ef9b8f761dd1f1b14511f8b8df8",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:9feb0279e4fc7384425c7e4bcf4c84ec5f31dd83bd70d9b9434c13f168e957dd"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:04.992Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-c9f409c8ad8d45fbc2aa6c4e66dc6d90cd1c59d6e30fd3ac",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-c9f409c8ad8d45fbc2aa6c4e66dc6d90cd1c59d6e30fd3ac.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3691,
+      "command_digest": "sha256:be7ab3f342608475f9359d2239022c251dcc3d97bbbd17befb74cd6274d006ed",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:edad09f9dbb99f2e409938c2533159fd4e989323316882ac20ce829d5d85e62f"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:12.086Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-18aa2f50625746bb0a14e03b6e5039ff1739a79adbedc4fa",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-18aa2f50625746bb0a14e03b6e5039ff1739a79adbedc4fa.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3943,
+      "command_digest": "sha256:68364712eb6fff75c3bf258167f2a31d9f86394c7e1d00f2236ef32ea58ccfcc",
+      "output_digest": "sha256:30b457e1317c7bd901fdae0c7495a91644d19e61bb2c6fcf4f82c1353f894fff",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-2-5/frontend\n\n\n Test Files  3 passed (3)\n      Tests  58 passed (58)\n   Start at  16:34:16\n   Duration  3.01s (environment 64%, transform 20%, tests 10%, import 6%)",
+      "subject": {
+        "commit": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/today.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:2821ce8058fec36d9f9bbd15c65e4903d23037bbec1ccf183f31adac455611df"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:16.083Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-ee661f6b67dd8b53523ebc5b146d4b1821468ef15fb75104",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-ee661f6b67dd8b53523ebc5b146d4b1821468ef15fb75104.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Http/Controllers/ChallengeController.php",
+        "backend/app/Modules/Challenges/Application/Commands/ArchiveChallengeCommand.php",
+        "backend/app/Modules/Challenges/Application/UseCases/ArchiveChallengeUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeDetailQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeListQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+        "backend/app/Modules/Challenges/Application/UseCases/MarkCompletionUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/SaveJournalUseCase.php",
+        "backend/app/Modules/Challenges/Application/UseCases/UpdateChallengeMetadataUseCase.php",
+        "backend/app/Modules/Challenges/Domain/Exceptions/ChallengeArchivedException.php",
+        "backend/database/migrations/2026_11_28_040000_add_archive_to_challenges_table.php",
+        "backend/routes/api.php",
+        "backend/tests/Contract/ChallengeContractTest.php",
+        "backend/tests/Feature/ChallengeApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveApiTest.php",
+        "backend/tests/Feature/ChallengeArchiveTest.php",
+        "backend/tests/Feature/ChallengeCompletionTest.php",
+        "backend/tests/Feature/ChallengeJournalTest.php",
+        "backend/tests/Feature/ChallengePersistenceTest.php",
+        "backend/tests/Feature/ChallengeUseCasesTest.php",
+        "backend/tests/Feature/ChallengeWeekDaysTest.php",
+        "contracts/openapi.yaml",
+        "frontend/src/api/__tests__/challenges.spec.ts",
+        "frontend/src/api/challenges.ts",
+        "frontend/src/api/schema.generated.ts"
+      ],
+      "changed_paths_sha256": "sha256:72a4db94c43c6c3a52d6f899c956cdd07292145ff8943cb2b2008b039e9dc318",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backend-full-suite",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 34146,
+      "command_digest": "sha256:9417b864d7ee98d14c979e543edc099e2f466d12eac2f1347136d76b81a12250",
+      "output_digest": "sha256:07c9a4a0a979279f2e877f3404324d37b9cd540751607d7da2575b355be8c8fd",
+      "diagnostic_excerpt": "INFO  Nothing to migrate.  \n\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\AccountTimeContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90maccount time uses Ho Chi Minh midnight and Monday week boundaries with dataset \"first second of Monday in the account timezone\"\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma use case captures the authoritative clock exactly once\u001b[39m\u001b[90m            \u001b[39m \u001b[90m0.01s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\ChallengeDayWindowTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe start date, account-today and the days between are inside the w\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.02s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma day before the start date is before_start and a day after account-today is future\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archive date closes the window after it, ahead of the future reason\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma start date equal to account-today accepts only that day\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mmalformed or impossible dates are never inside the window\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\NoteLabelTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label is the trimmed title when the title has a non-whitespace\u001b[39m\u001b[90m… \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma whitespace-only title falls back to the first body line with a non-whitespace character, trimmed\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mleading blank body lines are skipped, with LF, CRLF and CR line breaks\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma note with no non-whitespace text is labelled Không tiêu đề\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe label never changes the title or body it is derived from\u001b[39m\n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\AccountContextTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mthe account context endpoint is private and never cacheable for gue\u001b[3",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL via scripts/local.ps1 test"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:4fd3a41a912df3e6a5da9d0cb710c17fc7392373f64c7244cbaa1d5047044c78"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:11.669Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-c709a0fe18dd746acaa75144ec5cb9d405c3ec371f65c917",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-c709a0fe18dd746acaa75144ec5cb9d405c3ec371f65c917.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-archive-focused",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10893,
+      "command_digest": "sha256:ae1eecbada742c12f514a87ed6fb5c8dd6a42e99f00c1b11f5d607060bb9e161",
+      "output_digest": "sha256:8c2b693d1ab538c9d4b20b03e90eed655ac6fc603e3ab7786d26da79ae0ba5bf",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\ChallengeArchiveTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive dates the challenge by the account-today of the time contex\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.52s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive on the start date keeps that single day inside the range\u001b[39m\u001b[90m    \u001b[39m \u001b[90m0.07s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive keeps completions, journals and target periods up to the ar\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man archived challenge cannot be archived again and nothing changes\u001b[39m\u001b[90m  \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mreplaying an archive returns the stored acknowledgement without a s\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma command ID reused with another payload or by another command type\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale base_version is a version conflict carrying the current sna\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma stale data epoch or a closed write fence archives nothing\u001b[39m\u001b[90m         \u001b[39m \u001b[90m0.09s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90manother owner challenge is not found and stays active\u001b[39m\u001b[90m               \u001b[39m \u001b[90m0.10s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mevery real archive steps row_version and account_revision exactly o\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.09s\u001b[39m  \n\n  \u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Feature\\ChallengeArchiveApiTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90mguests and non-owners cannot archive\u001b[39m\u001b[90m                                \u001b[39m \u001b[90m0.12s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive returns the archived snapshot, leaves the active list at on\u001b[39m\u001b[90m…\u001b[39m \u001b[90m0.13s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unknown status value is a status field error\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.08s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90marchive rejects unknown, missing and loosely typed f",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1 with PostgreSQL"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "backend/tests/Feature/ChallengeArchiveTest.php",
+          "backend/tests/Feature/ChallengeArchiveApiTest.php",
+          "backend/tests/Feature/ChallengeCompletionTest.php",
+          "backend/tests/Feature/ChallengeJournalTest.php",
+          "backend/tests/Feature/ChallengeWeekDaysTest.php",
+          "backend/tests/Feature/ChallengeUseCasesTest.php",
+          "backend/tests/Feature/ChallengeApiTest.php",
+          "backend/tests/Feature/ChallengePersistenceTest.php",
+          "backend/tests/Contract/ChallengeContractTest.php"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:77d5075fa2cc89ec56b9b54e34c2a38623cc05974c54ff868b67491944288f87"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:46.131Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-0015eaa093f6ca781a7df4b9187e33b3fbd230e426ecea53",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-0015eaa093f6ca781a7df4b9187e33b3fbd230e426ecea53.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1424,
+      "command_digest": "sha256:f942128206a9f3c5dd4df61340175a26ac8f733ba1f9449609e76b3b0c096e8b",
+      "output_digest": "sha256:82650786b1c790ef5458ad2df22d24f26bf077ec624060ee1f3c7b18d96a3fdc",
+      "diagnostic_excerpt": "............................................................................\n  ................................................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 140 files",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2ad9b7469701eb4af23124049f37650c4ab29232efe059365ce5ad55ca074020"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:57.332Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-26b06dbcb41092164f1d1108526c5ec7d67efc61fe331030",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-26b06dbcb41092164f1d1108526c5ec7d67efc61fe331030.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backend-analyse",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1570,
+      "command_digest": "sha256:973905448562440f4c22f4cffb37b31ac5eca9fdb164457af476e28b915548db",
+      "output_digest": "sha256:314e53609790af7a3c6c6be1bcfed276140d9915ed06bb45feff74fb216af536",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n  0/71 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 71/71 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "noteflow-test-0c3017ba88cf-backend-test-1"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:2401e3517e53cf0d5893bc77c4ede486f8487a137d19a4c096587c8a99c5e66d"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:33:59.062Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-38ae08ba8fbb85c3b6af400d5d67044ac2a63e1b6f4b46c4",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-38ae08ba8fbb85c3b6af400d5d67044ac2a63e1b6f4b46c4.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2900,
+      "command_digest": "sha256:844a555bcb439c362b4a1bad28dcc6d07f2a0b3d94308a6b729c24bb01deeed2",
+      "output_digest": "sha256:2cf988a974b0eaa818f094c4bf248e998c8ca2c2aed8f2f439b7dcb57aca410c",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.84.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 69ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:70ed0d39c84985912606e2df0bb0e9e8ebc03244abd0595e2ba5b2dff01f5c16"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:00.946Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-735884f2f91286abdab0ac0df03cba3d304cbd22c10ede36",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-735884f2f91286abdab0ac0df03cba3d304cbd22c10ede36.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 525,
+      "command_digest": "sha256:dbf438d1012f5b21a5fcee80797c00491cdaabb8cd40313a6206ed67a1406361",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "contracts/openapi.yaml",
+          "frontend/src/api/schema.generated.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:c0f84d63302061b8de2cb9c1cd6797742f4e9d84befd5ca5cb67f4e700705549"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:04.153Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-1181ee616d1dd800de1f6de7b298dd36dcf5f8ab978063e8",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-1181ee616d1dd800de1f6de7b298dd36dcf5f8ab978063e8.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 6779,
+      "command_digest": "sha256:07fd5b23ba193ec55097ed7b4c65ae9fc47c4ef9b8f761dd1f1b14511f8b8df8",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:9feb0279e4fc7384425c7e4bcf4c84ec5f31dd83bd70d9b9434c13f168e957dd"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:04.992Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-c9f409c8ad8d45fbc2aa6c4e66dc6d90cd1c59d6e30fd3ac",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-c9f409c8ad8d45fbc2aa6c4e66dc6d90cd1c59d6e30fd3ac.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3691,
+      "command_digest": "sha256:be7ab3f342608475f9359d2239022c251dcc3d97bbbd17befb74cd6274d006ed",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:edad09f9dbb99f2e409938c2533159fd4e989323316882ac20ce829d5d85e62f"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:12.086Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-18aa2f50625746bb0a14e03b6e5039ff1739a79adbedc4fa",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-18aa2f50625746bb0a14e03b6e5039ff1739a79adbedc4fa.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "frontend-focused-tests",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3943,
+      "command_digest": "sha256:68364712eb6fff75c3bf258167f2a31d9f86394c7e1d00f2236ef32ea58ccfcc",
+      "output_digest": "sha256:30b457e1317c7bd901fdae0c7495a91644d19e61bb2c6fcf4f82c1353f894fff",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts src/views/__tests__/challenges.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-2-5/frontend\n\n\n Test Files  3 passed (3)\n      Tests  58 passed (58)\n   Start at  16:34:16\n   Duration  3.01s (environment 64%, transform 20%, tests 10%, import 6%)",
+      "subject": {
+        "kind": "commit",
+        "value": "87e4c4ffe6b78ddc7d53159bd9b3544f55eba438"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-2-5 worktree (feature/story-2-5)",
+        "os": "Windows 11",
+        "runtime": "Node frontend"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/api/__tests__/challenges.spec.ts",
+          "frontend/src/views/__tests__/today.spec.ts",
+          "frontend/src/views/__tests__/challenges.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-2-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": "frontend",
+        "argv_digest": "sha256:2821ce8058fec36d9f9bbd15c65e4903d23037bbec1ccf183f31adac455611df"
+      },
+      "reasons": [],
+      "observed_at": "2026-11-29T09:34:16.083Z",
+      "observation": {
+        "status": "CONFLICT",
+        "event_id": "hook-check_finished-ee661f6b67dd8b53523ebc5b146d4b1821468ef15fb75104",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-2-5\\.agent-state\\v4-observations\\events\\hook-check_finished-ee661f6b67dd8b53523ebc5b146d4b1821468ef15fb75104.json",
+        "coverage": "UNKNOWN",
+        "reason": "EVENT_ID_PAYLOAD_CONFLICT"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_MIGRATION_DESTRUCTIVE",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH",
+      "JUDGMENT_TIME_INVARIANT"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3"
+    ],
+    "evidence_refs": [
+      "backend-full-suite",
+      "backend-archive-focused",
+      "contract-validate",
+      "contract-check",
+      "frontend-focused-tests"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:6ab66cb1630a20a47a476feb73828914ddddc75d8ba6f7b30c8d8a3e42e9fdf7"
+}

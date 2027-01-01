@@ -1,7 +1,7 @@
 ---
 story_id: "4.3"
 title: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
-status: ready-for-dev
+status: done
 ---
 
 # Story 4.3: Chỉnh sửa, tự lưu và chuyển note không gián đoạn
@@ -69,3 +69,53 @@ As a chủ tài khoản, I want chuyển note trong khi autosave, So that tôi l
 - ux: docs/ux/ux-spec.md#81-tự-lưu-và-bản-đang-nhập
 - ux: docs/ux/ux-spec.md#12-responsive-behavior
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-4-3/finalization.json
+- Done Gate disposition: SATISFIED
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-3/A-verification.json (sha256:64e53ce2cf85572f9062818d759a64429d3a7dde9086d3d3e5ecd1efe978764d); _bmad-output/implementation-artifacts/receipts/story-4-3/B-verification.json (sha256:1c50bf011fc9ac0842411d8fdc0d7339ce297778c66cebfb052f19d1f56f849e); _bmad-output/implementation-artifacts/receipts/story-4-3/C-verification-attempt-2.json (sha256:c93f9afb9305a080fd9da50a73b29582330566230969bc63764863d35f364010)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-3/A-verification.json (sha256:64e53ce2cf85572f9062818d759a64429d3a7dde9086d3d3e5ecd1efe978764d); _bmad-output/implementation-artifacts/receipts/story-4-3/B-verification.json (sha256:1c50bf011fc9ac0842411d8fdc0d7339ce297778c66cebfb052f19d1f56f849e); _bmad-output/implementation-artifacts/receipts/story-4-3/C-verification-attempt-2.json (sha256:c93f9afb9305a080fd9da50a73b29582330566230969bc63764863d35f364010)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-3/A-verification.json (sha256:64e53ce2cf85572f9062818d759a64429d3a7dde9086d3d3e5ecd1efe978764d); _bmad-output/implementation-artifacts/receipts/story-4-3/B-verification.json (sha256:1c50bf011fc9ac0842411d8fdc0d7339ce297778c66cebfb052f19d1f56f849e); _bmad-output/implementation-artifacts/receipts/story-4-3/C-verification-attempt-2.json (sha256:c93f9afb9305a080fd9da50a73b29582330566230969bc63764863d35f364010)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required; APPLICABLE/PASS; complete=true; disclosure=not-required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-4-3/B-verification.json (sha256:1c50bf011fc9ac0842411d8fdc0d7339ce297778c66cebfb052f19d1f56f849e)
+  Canonical disposition: APPLICABLE/PASS; complete=true; disclosure=not-required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** note thay đổi và ngừng gõ 800 ms **When** autosave chạy **Then** save đúng note với client revision/base version/epoch.
+- Evidenced behavior: **Given** đang sửa A **When** chọn B **Then** flush A bất đồng bộ, mở B ngay và giữ state riêng của A.
+- Evidenced behavior: **Given** ACK của A về khi B đang mở **When** xử lý **Then** không đổi editor/focus của B và chỉ latest revision A được marked saved.
+- Evidenced behavior: **Given** resize/mobile back-forward **When** layout đổi **Then** không remount mất draft, selection hoặc scroll hợp lệ.
+
+### File List
+
+- frontend/src/components/AppShell.vue
+- frontend/src/components/NoteEditor.vue
+- frontend/src/components/__tests__/AppShell.spec.ts
+- frontend/src/stores/__tests__/noteDrafts.spec.ts
+- frontend/src/stores/noteDrafts.ts
+- frontend/src/views/NotesView.vue
+- frontend/src/views/__tests__/notes.spec.ts
+- tests/e2e/helpers/db-helper.php
+- tests/e2e/note-autosave.spec.ts
+- tests/e2e/notebooks.spec.ts
+- tests/e2e/quick-note.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

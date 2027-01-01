@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "5.1",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "57ba646b196077c1f8d311e9500973bc798fee85",
+  "checkpoint_commit": "c0597f8c446d3238da7bf091dbd740d2a658c642",
+  "implementation_receipt_digest": "sha256:27df9666c0902cf461c80ea016d772dfd35e5324726cbf424e1f9e81bf9ff628",
+  "rework_paths": [
+    "backend/app/Http/Controllers/EventController.php",
+    "backend/app/Modules/Events/Application/Commands/CreateEventCommand.php",
+    "backend/app/Modules/Events/Application/Commands/DeleteEventCommand.php",
+    "backend/app/Modules/Events/Application/Commands/UpdateEventCommand.php",
+    "backend/app/Modules/Events/Application/UseCases/CreateEventUseCase.php",
+    "backend/app/Modules/Events/Application/UseCases/DeleteEventUseCase.php",
+    "backend/app/Modules/Events/Application/UseCases/GetEventQuery.php",
+    "backend/app/Modules/Events/Application/UseCases/GetEventsInRangeQuery.php",
+    "backend/app/Modules/Events/Application/UseCases/UpdateEventUseCase.php",
+    "backend/app/Modules/Events/Domain/EventInterval.php",
+    "backend/app/Modules/Events/Domain/Exceptions/InvalidEventException.php",
+    "backend/database/migrations/2026_11_28_030000_create_events_table.php",
+    "backend/routes/api.php",
+    "backend/tests/Contract/EventContractTest.php",
+    "backend/tests/Feature/EventApiTest.php",
+    "backend/tests/Feature/EventConcurrencyTest.php",
+    "backend/tests/Feature/EventPersistenceTest.php",
+    "backend/tests/Feature/EventRangeQueryTest.php",
+    "backend/tests/Feature/EventUseCasesTest.php",
+    "backend/tests/Unit/EventIntervalTest.php",
+    "contracts/openapi.yaml",
+    "frontend/src/api/__tests__/events.spec.ts",
+    "frontend/src/api/events.ts",
+    "frontend/src/api/schema.generated.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "fe17aec2-e054-48c2-a2e9-294b8f616a70",
+    "prompt_digest": "sha256:81e308f471d4dd3d63ecfa2d677b45388942744add8d58d3d1450996ebcd8bd9"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "frontend/src/api/events.ts hasEventFields checks name and description length with JS String.length (UTF-16 code units), while the server (mb_strlen), PostgreSQL (char_length) and the OpenAPI maxLength count code points. A legitimately saved event whose name or description contains astral characters (e.g. emoji) near the 200/5000 limit is rejected by the client's checks: a successful create or update is reported as not saved, and getEventsInRange throws for the whole span, hiding every event in it. No events.spec.ts case covers non-BMP text. Count code points (e.g. [...s].length) and add a spec case at the limit with emoji.",
+      "paths": [
+        "frontend/src/api/events.ts",
+        "frontend/src/api/__tests__/events.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:0c6fd7e8acb58ad72354702d4da659f070c33b0108d5bbc23e64fe63b5231058"
+}

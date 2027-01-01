@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "7.12",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 3,
+  "checkpoint_commit": "18f6515c46fc78397d15081110c2a8a214ddcd5a",
+  "baseline_commit": "73654919592b85f319c5a35154d4579de7834fae",
+  "subject_digest": "sha256:aad1cbb6070f15b247feed92ba129685783cd3fa4a3e810c50c3582bfff73760",
+  "created_from_head": "18f6515c46fc78397d15081110c2a8a214ddcd5a",
+  "changed_paths_sha256": "sha256:d9391b75cf31595ffc9cdc11dc935ee2590afb15120f207e76e83f076080fc0a",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-12, Windows 11; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-12, Windows 11; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-12, Windows 11; jsdom, 45 files, 1183 passed"
+    }
+  ]
+}

@@ -50,38 +50,60 @@ development_status:
   2-2-xem-challenge-và-done-nhanh-từ-hôm-nay: done
   2-3-ghi-và-sửa-journal-tùy-chọn: done
   2-4-ghi-bù-và-sửa-lần-done-sai: done
-  2-5-lưu-trữ-challenge: ready-for-dev
+  2-5-lưu-trữ-challenge: done
   2-6-hội-tụ-và-giải-quyết-xung-đột-done: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: ready-for-dev
-  3-2-áp-dụng-tuần-khởi-động: ready-for-dev
-  3-3-tính-streak-theo-tuần-cho-target-1-6-7: ready-for-dev
-  3-4-tính-streak-theo-ngày-cho-target-7-7: ready-for-dev
-  3-5-lên-lịch-thay-đổi-target: ready-for-dev
-  3-6-tính-lại-và-chốt-streak-khi-archive: ready-for-dev
+  epic-3: in-progress
+  3-1-xem-tiến-độ-tuần-và-lịch-sử-theo-target: done
+  3-2-áp-dụng-tuần-khởi-động: done
+  3-3-tính-streak-theo-tuần-cho-target-1-6-7: done
+  3-4-tính-streak-theo-ngày-cho-target-7-7: done
+  3-5-lên-lịch-thay-đổi-target: done
+  3-6-tính-lại-và-chốt-streak-khi-archive: done
   epic-3-retrospective: optional
 
   epic-4: in-progress
   4-1-quản-lý-vở-và-vở-mặc-định: done
   4-2-tạo-quick-note-với-title-tùy-chọn: done
-  4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn: ready-for-dev
-  4-4-chuyển-và-xóa-note-an-toàn: ready-for-dev
-  4-5-giải-quyết-conflict-note-và-remote-delete: ready-for-dev
-  4-6-tìm-và-mở-note-đã-lưu: ready-for-dev
+  4-3-chỉnh-sửa-tự-lưu-và-chuyển-note-không-gián-đoạn: done
+  4-4-chuyển-và-xóa-note-an-toàn: done
+  4-5-giải-quyết-conflict-note-và-remote-delete: done
+  4-6-tìm-và-mở-note-đã-lưu: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-tạo-và-quản-lý-event-có-giờ: ready-for-dev
-  5-2-xem-lịch-tháng-và-danh-sách-ngày: ready-for-dev
-  5-3-hiển-thị-challenge-done-trên-lịch: backlog
-  5-4-xem-event-trong-hôm-nay: ready-for-dev
+  epic-5: in-progress
+  5-1-tạo-và-quản-lý-event-có-giờ: done
+  5-2-xem-lịch-tháng-và-danh-sách-ngày: done
+  5-3-hiển-thị-challenge-done-trên-lịch: done
+  5-4-xem-event-trong-hôm-nay: done
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-xuất-backup-đầy-đủ-và-nhất-quán: backlog
-  6-2-kiểm-tra-backup-trước-xác-nhận-import: backlog
-  6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: backlog
-  6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: backlog
+  epic-6: in-progress
+  6-1-xuất-backup-đầy-đủ-và-nhất-quán: done
+  6-2-kiểm-tra-backup-trước-xác-nhận-import: done
+  6-3-khôi-phục-toàn-bộ-dataset-nguyên-tử: done
+  6-4-khóa-ghi-và-phục-hồi-sau-kết-quả-import-chưa-rõ: done
   epic-6-retrospective: optional
+
+  epic-7: in-progress
+  7-1-ghi-done-đúng-ngày-và-không-lặp-lệnh-cũ: done
+  7-2-giữ-chữ-đang-gõ-và-hiện-đúng-trạng-thái-chưa-lưu: done
+  7-3-giữ-gốc-phiên-bản-khi-chuyển-vở: done
+  7-4-giữ-bản-nháp-khi-ghi-chú-đổi-vở-hoặc-bị-xóa-từ-xa: done
+  7-5-khôi-phục-bản-nháp-sau-khi-đăng-nhập-lại: done
+  7-6-lưu-lại-bản-nháp-bị-từ-chối: done
+  7-7-đồng-bộ-đúng-ngay-khi-mở-ứng-dụng: done
+  7-8-thấy-thay-đổi-của-thiết-bị-khác-mà-không-tải-lại-trang: done
+  7-9-hủy-và-back-không-làm-sai-ý-người-dùng: done
+  7-10-nhập-và-xuất-bản-sao-lưu-báo-đúng-kết-quả: done
+  7-11-bản-nháp-nhật-ký-và-form-đang-mở-an-toàn-sau-khôi-phục: done
+  7-12-trạng-thái-trống-focus-và-màn-hình-nhỏ: done
+  7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do: done
+  7-14-tìm-thấy-từ-đứng-cạnh-dấu-câu: done
+  7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai: done
+  7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả: done
+  7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận: done
+  7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch: done
+  7-19-nhớ-yêu-cầu-chưa-rõ-kết-quả-ở-mọi-màn-hình: done
+  epic-7-retrospective: optional

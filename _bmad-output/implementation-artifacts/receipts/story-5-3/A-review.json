@@ -1,0 +1,221 @@
+{
+  "schema_version": 2,
+  "story_id": "5.3",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "f9cfd31955d883ca32b19460ee3521790d16f557",
+  "baseline_commit": "62338ec611a9eaa61ed90e8f1f57fbb57947d3e2",
+  "subject_digest": "sha256:9f80deacc4ab6ff5b031020d47d6a2f1933ec74072bd1096ebcba4b7157acce3",
+  "created_from_head": "f9cfd31955d883ca32b19460ee3521790d16f557",
+  "changed_paths_sha256": "sha256:0d0542a4097ac165a9ea8223f198a80a42e3aea3ed74628a6d08395ac02a4856",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-5-3, Windows 11, Docker backend-test; full backend suite 546 passed (4030 assertions), no failures"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 62338ec611a9eaa61ed90e8f1f57fbb57947d3e2 --head f9cfd31955d883ca32b19460ee3521790d16f557 --path backend/app/Http/Controllers/ChallengeCompletionRangeController.php --path backend/app/Modules/Challenges/Application/UseCases/GetCompletionsInRangeQuery.php --path backend/routes/api.php --path backend/tests/Contract/CompletionRangeContractTest.php --path backend/tests/Feature/CompletionRangeApiTest.php --path backend/tests/Feature/CompletionRangeQueryTest.php --path contracts/openapi.yaml --path frontend/src/api/__tests__/challenges.spec.ts --path frontend/src/api/challenges.ts --path frontend/src/api/schema.generated.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-5-3, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path: all 10 changed paths are listed in slice A scope.paths."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Http/Controllers/ChallengeCompletionRangeController.php",
+      "unit_index": 0,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetCompletionsInRangeQuery.php",
+      "unit_index": 1,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 2,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/routes/api.php",
+      "unit_index": 3,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/tests/Contract/CompletionRangeContractTest.php",
+      "unit_index": 4,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/tests/Feature/CompletionRangeApiTest.php",
+      "unit_index": 5,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "backend/tests/Feature/CompletionRangeQueryTest.php",
+      "unit_index": 6,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 7,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 8,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "f9edeec04dfafeeea514fc04cb2cb7e720aee779c9f521f006018c2dffe10c58"
+    }
+  ],
+  "scope_digest": "sha256:043601a21c41f8c2448960fad26fb37c95b9be672e3dff542780ceccf07716f1",
+  "risk_context_digest": "sha256:501d849e2ddf202990d2051d9bcb3cfe4d987a04def96be6440924a726b51813",
+  "reviewed_commit": "f9cfd31955d883ca32b19460ee3521790d16f557",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-5",
+    "session_id": "09f9330b-d4b8-4b0f-96f1-1a8bb759a774",
+    "prompt_digest": "sha256:d30d57c0f02c0a14ba68e0f346d0d2638f520f083ff4f2f2907b7c0a9915ecd0"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "FALSE_POSITIVE",
+      "summary": "The frontend guard isCompletionRangeItem accepts any non-empty challenge_id, while the contract says format uuid. The backend contract test rejects non-UUID ids and the server always sends challenges.id, so this does not break any acceptance criterion or invariant.",
+      "paths": [
+        "frontend/src/api/challenges.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "FALSE_POSITIVE",
+      "summary": "The ordering test uses only ASCII names, so how Vietnamese names sort depends on the database collation. The Story only requires the server's order by local_date, then name, then challenge_id, and the frontend checks only order by local_date, so it never rejects a valid server order.",
+      "paths": [
+        "backend/app/Modules/Challenges/Application/UseCases/GetCompletionsInRangeQuery.php",
+        "backend/tests/Feature/CompletionRangeQueryTest.php"
+      ]
+    }
+  ],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "pint"
+        },
+        {
+          "check": "phpstan"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        },
+        {
+          "check": "lint"
+        },
+        {
+          "check": "challenges-spec"
+        }
+      ]
+    },
+    {
+      "obligation": "CompletionRangeQueryTest proves the span uses the account timezone and not the server or device timezone, from is inclusive and to exclusive, a Done record and a backfilled Done record appear on their account-local date, a record with is_done false and a day without a record do not, an undo removes the record from the next read, an archived challenge's Done days up to its archive date still appear, events never appear, the order is local_date then challenge name then challenge_id, and another owner's records never appear",
+      "evidence": [
+        {
+          "check": "backend-completion-range"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "CompletionRangeApiTest and CompletionRangeContractTest cover guest 401, a span over 42 days, to not after from and malformed dates as field problems, an empty span result, and every success and problem response against the OpenAPI schemas",
+      "evidence": [
+        {
+          "check": "backend-completion-range"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "challenges.spec.ts proves the client sends from and to, parses the items, uses a query key under the [\"challenges\"] prefix, and surfaces a field problem",
+      "evidence": [
+        {
+          "check": "challenges-spec"
+        }
+      ]
+    }
+  ]
+}

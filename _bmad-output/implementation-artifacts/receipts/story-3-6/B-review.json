@@ -1,0 +1,167 @@
+{
+  "schema_version": 2,
+  "story_id": "3.6",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "2e82af5297e3237a1fe5b58ac67298481c351919",
+  "baseline_commit": "7ef419cae2049ecfecf81309e1edf1b1927d4ae9",
+  "subject_digest": "sha256:c8dfeb276b741e7cec281d5978961eee3fee37d00d5e0b1fd4f0c7ea1199e8ed",
+  "created_from_head": "2e82af5297e3237a1fe5b58ac67298481c351919",
+  "changed_paths_sha256": "sha256:1824620b227fe52b306a2f032ea9250141dee322e3eea91a1ee4dcd87d1009f1",
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "story-3-6 frontend at checkpoint 2e82af52, 0 errors"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "eslint",
+      "environment": "story-3-6 frontend at checkpoint 2e82af52, 0 problems"
+    },
+    {
+      "command": "npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-6 frontend, 4 files / 84 tests pass"
+    },
+    {
+      "command": "npx vitest run",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "story-3-6 frontend full unit, 25 files / 370 tests pass"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-6 worktree after the slice B checkpoint 2e82af52 (map anchor c2ee48d5 only adds metadata): 105 passed, 5 skipped, 0 failed, including challenge-archive-streak.spec.ts on laptop and phone"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 7ef419cae2049ecfecf81309e1edf1b1927d4ae9 --head 2e82af5297e3237a1fe5b58ac67298481c351919 --path frontend/src/components/ChallengeProgressSummary.vue --path frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts --path frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts --path tests/e2e/challenge-archive-streak.spec.ts --path tests/e2e/challenge-streak.spec.ts --path tests/e2e/helpers/db-helper.php",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-3-6, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Independent Lead review of the Claude worker diff (6 paths, scope gate PASS, no commits). Canonical verification PASS and all focused checks PASS. ChallengeProgressSummary.vue only switches the current streak label to 'Chuỗi khi kết thúc theo dõi' when final is true, keeping the unit and the record; the unmet archive week label comes from slice A and is now proven in ChallengeWeekHistory.spec.ts. Refetch needs no production change: summary, Today and history queries share the ['challenges'] key that every acknowledged Done, backfill, undo or conflict resolution invalidates, and the new specs prove each refetch. db-helper adds two bounded, validated test-only actions (set-challenge-archived-on, age-challenge shifting whole weeks beyond the seeded history). The new real-backend e2e covers 1–6/7 met and unmet archive weeks, 7/7 archive day Done and not Done, an archived history edit and no change after time moves on. Lead reran type-check, lint, focused and full unit tests and the full e2e after the checkpoint: 105 passed, 0 failed."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "tests/e2e/challenge-archive-streak.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "tests/e2e/challenge-streak.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 7,
+      "evidence_set_digest": "2cd18f46c4812fcedf5d47de2fcf706aca11aa9f8243c0aea689a730fe210c91"
+    }
+  ],
+  "scope_digest": "sha256:8bff8f20eeadb0be87c09202678595a382d5a130726e377118c4f2f970b9f0c3",
+  "risk_context_digest": "sha256:e89dcd43008dd0b1a8b95397f94e414688869049baab1512d13d93f1d9e3c993",
+  "reviewed_commit": "2e82af5297e3237a1fe5b58ac67298481c351919",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "command": 0
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "command": 1
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeProgressSummary.spec.ts src/components/__tests__/ChallengeWeekHistory.spec.ts src/views/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummary.spec.ts and ChallengeWeekHistory.spec.ts prove an archived challenge shows \"Chuỗi khi kết thúc theo dõi\" with its unit and record, an unmet archive week is labelled \"Kết thúc theo dõi\", and the summary, history and Today refetch after a Done, backfill, undo or conflict resolution",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-archive-streak.spec.ts (archive a 1–6/7 challenge mid-week with the week met and not met, archive a 7/7 challenge with the archive day Done and not Done, edit the archived history within range and see the final streak and record change, and see no change after the account date moves on) and the existing challenge e2e",
+      "evidence": [
+        {
+          "command": 4
+        }
+      ]
+    }
+  ]
+}

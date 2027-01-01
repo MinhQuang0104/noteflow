@@ -48,6 +48,8 @@ test('guests are unauthenticated on every note endpoint', function () {
     $this->getJson("/api/v1/notebooks/{$id}/notes")->assertUnauthorized();
     $this->postJson('/api/v1/notes', noteApiCommand(['notebook_id' => $id, 'title' => 'X', 'body' => '']))->assertUnauthorized();
     $this->patchJson("/api/v1/notes/{$id}", noteApiCommand(['base_version' => 1, 'title' => 'X', 'body' => '']))->assertUnauthorized();
+    $this->postJson("/api/v1/notes/{$id}/move", noteApiCommand(['base_membership_version' => 1, 'notebook_id' => $id]))->assertUnauthorized();
+    $this->deleteJson("/api/v1/notes/{$id}", noteApiCommand(['base_content_version' => 1, 'base_membership_version' => 1]))->assertUnauthorized();
 });
 
 test('a non-owner identity is forbidden on every note endpoint', function () {
@@ -57,6 +59,38 @@ test('a non-owner identity is forbidden on every note endpoint', function () {
     $this->actingAs($user)->getJson("/api/v1/notebooks/{$id}/notes")->assertForbidden();
     $this->actingAs($user)->postJson('/api/v1/notes', noteApiCommand(['notebook_id' => $id, 'title' => 'X', 'body' => '']))->assertForbidden();
     $this->actingAs($user)->patchJson("/api/v1/notes/{$id}", noteApiCommand(['base_version' => 1, 'title' => 'X', 'body' => '']))->assertForbidden();
+    $this->actingAs($user)->postJson("/api/v1/notes/{$id}/move", noteApiCommand(['base_membership_version' => 1, 'notebook_id' => $id]))->assertForbidden();
+    $this->actingAs($user)->deleteJson("/api/v1/notes/{$id}", noteApiCommand(['base_content_version' => 1, 'base_membership_version' => 1]))->assertForbidden();
+});
+
+test('Story 7.15 AC-1: a parameter name that is not valid UTF-8 never gives 500', function () {
+    $owner = noteApiAccount();
+
+    $response = $this->actingAs($owner)->getJson('/api/v1/notes/search?q=x&a%FF=1')->assertUnprocessable();
+    expect($response->json('errors'))->toBe(['a?' => ['The a? field is not allowed.']]);
+    // The write endpoints read the JSON body only, so a query parameter is not one of their fields.
+    $this->actingAs($owner)->postJson('/api/v1/notes?a%FF=1', noteApiCommand(['notebook_id' => noteApiDefaultId($owner), 'title' => 'X', 'body' => '']))
+        ->assertCreated();
+});
+
+test('Story 7.15 AC-1: note integer fields accept only JSON integers', function () {
+    $owner = noteApiAccount();
+    $notebookId = noteApiDefaultId($owner);
+    $create = ['notebook_id' => $notebookId, 'title' => 'X', 'body' => ''];
+    $id = $this->actingAs($owner)->postJson('/api/v1/notes', noteApiCommand($create))->assertCreated()->json('note.id');
+
+    foreach ([
+        ['POST', '/api/v1/notes', $create, ['data_epoch']],
+        ['PATCH', "/api/v1/notes/{$id}", ['base_version' => 1, 'title' => 'Y', 'body' => ''], ['data_epoch', 'base_version']],
+        ['POST', "/api/v1/notes/{$id}/move", ['base_membership_version' => 1, 'notebook_id' => $notebookId], ['data_epoch', 'base_membership_version']],
+        ['DELETE', "/api/v1/notes/{$id}", ['base_content_version' => 1, 'base_membership_version' => 1], ['data_epoch', 'base_content_version', 'base_membership_version']],
+    ] as [$method, $url, $body, $fields]) {
+        foreach ($fields as $field) {
+            $this->actingAs($owner)->json($method, $url, noteApiCommand([...$body, $field => '1']))
+                ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+        }
+    }
+    expect(noteApiRevision($owner))->toBe(1);
 });
 
 test('AC-2 and AC-4: create, list and update return the note with its label and private no-store caching', function () {
@@ -73,6 +107,8 @@ test('AC-2 and AC-4: create, list and update return the note with its label and 
         ->assertJsonPath('note.body', $body)
         ->assertJsonPath('note.label', 'Mua sữa')
         ->assertJsonPath('note.row_version', 1)
+        ->assertJsonPath('note.content_version', 1)
+        ->assertJsonPath('note.membership_version', 1)
         ->assertJsonPath('account_revision', 1)
         ->assertJsonPath('data_epoch', 1);
     expect($created->headers->get('cache-control'))->toContain('private')->toContain('no-store');
@@ -84,7 +120,9 @@ test('AC-2 and AC-4: create, list and update return the note with its label and 
     $list->assertOk()
         ->assertJsonCount(1, 'notes')
         ->assertJsonPath('notes.0.id', $id)
-        ->assertJsonPath('notes.0.label', 'Mua sữa');
+        ->assertJsonPath('notes.0.label', 'Mua sữa')
+        ->assertJsonPath('notes.0.content_version', 1)
+        ->assertJsonPath('notes.0.membership_version', 1);
     expect($list->headers->get('cache-control'))->toContain('private')->toContain('no-store');
 
     $this->actingAs($owner)->patchJson("/api/v1/notes/{$id}", noteApiCommand([
@@ -93,6 +131,8 @@ test('AC-2 and AC-4: create, list and update return the note with its label and 
         ->assertJsonPath('note.title', ' Đi chợ ')
         ->assertJsonPath('note.label', 'Đi chợ')
         ->assertJsonPath('note.row_version', 2)
+        ->assertJsonPath('note.content_version', 2)
+        ->assertJsonPath('note.membership_version', 1)
         ->assertJsonPath('account_revision', 2);
 
     $this->actingAs($owner)->patchJson("/api/v1/notes/{$id}", noteApiCommand([
@@ -216,7 +256,9 @@ test('stale version, stale epoch, write fence and idempotency reuse return their
         ->assertJsonPath('current_version', 2)
         ->assertJsonPath('current_snapshot.title', 'Mới')
         ->assertJsonPath('current_snapshot.label', 'Mới')
-        ->assertJsonPath('current_snapshot.row_version', 2);
+        ->assertJsonPath('current_snapshot.row_version', 2)
+        ->assertJsonPath('current_snapshot.content_version', 2)
+        ->assertJsonPath('current_snapshot.membership_version', 1);
     expect($conflict->headers->get('content-type'))->toContain('application/problem+json');
 
     DB::table('account_states')->where('owner_id', $owner->id)->update(['data_epoch' => 2]);

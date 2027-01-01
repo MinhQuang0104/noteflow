@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { attemptReceiptPath, inspectStory, normativeDigest, readReceipt, readReceiptForAttempt, validateTaskSlices, validateReceipt } from './check-artifact-contract.mjs'
-import { validateFinalizationReceipt } from './finalization-contract.mjs'
+import { noReviewFinalReady, validateApproval, validateFinalizationReceipt } from './finalization-contract.mjs'
 import { normalizeAllowed } from './check-worker-scope.mjs'
-import { noReviewFinalReady } from './v4-finalization-contract.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/
 const SHA = /^[0-9a-f]{40,64}$/
@@ -46,7 +46,9 @@ function isAncestor(root, ancestor, descendant) {
   return spawnSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], { cwd: root, windowsHide: true }).status === 0
 }
 
-function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, required = true) {
+// `content` false (history attempts, loosening P5a): only the structural shape of the ref is checked (path, digest format, file
+// present). The bytes are not re-hashed; they stay in git at the attempt's checkpoint, which is the audit trail.
+function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, required = true, content = true) {
   const ref = attempt.receipt_refs?.[kind]
   if (!ref) {
     if (required) invalid(`ATTEMPT_${kind.toUpperCase()}_RECEIPT_REQUIRED`)
@@ -57,7 +59,7 @@ function validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, re
   const file = safePath(root, ref.path)
   if (!file || !DIGEST.test(ref.digest ?? '')) invalid('INVALID_ATTEMPT_RECEIPT_REF')
   else if (!existsSync(file)) invalid('INVALID_ATTEMPT_RECEIPT_FILE')
-  else {
+  else if (content) {
     const loaded = readReceiptForAttempt(root, plan, slice.id, attempt, kind)
     for (const error of loaded.errors) {
       if (error === 'RECEIPT_DIGEST_MISMATCH' || error.endsWith('_MISMATCH')) stale(`ATTEMPT_${error}`)
@@ -94,7 +96,7 @@ function validateAttemptMetadata(root, plan, slice, invalid, stale) {
       invalid('INVALID_ATTEMPT_RECEIPTS')
       continue
     }
-    for (const kind of attemptReceiptKinds(attempt.status)) validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale)
+    for (const kind of attemptReceiptKinds(attempt.status)) validateAttemptRef(root, plan, slice, attempt, kind, invalid, stale, true, false)
     for (const kind of Object.keys(attempt.receipt_refs)) {
       if (!['implementation', 'verification', 'review'].includes(kind)) invalid('INVALID_ATTEMPT_RECEIPT_REF')
     }
@@ -133,38 +135,13 @@ function validateAttemptMetadata(root, plan, slice, invalid, stale) {
 function validateHumanApproval(root, plan, result, finalization) {
   const approval = plan.human_approval
   if (approval === undefined || approval === null) return
-  if (!approval || typeof approval !== 'object' || Array.isArray(approval)) {
-    result.reasons.push('INVALID_HUMAN_APPROVAL')
-    return
-  }
-  if (Object.keys(approval).some(key => ['account_id', 'approver_id', 'email', 'transcript'].includes(key))) {
-    result.reasons.push('HUMAN_APPROVAL_SENSITIVE_FIELD')
-  }
-  if (approval.schema_version !== 1) result.reasons.push('INVALID_HUMAN_APPROVAL_SCHEMA_VERSION')
-  if (approval.approver_type !== 'human') result.reasons.push('INVALID_HUMAN_APPROVER_TYPE')
-  if (approval.decision !== 'APPROVED') result.reasons.push('HUMAN_APPROVAL_DECISION_NOT_APPROVED')
-  if (approval.approved_action !== 'complete_story') result.reasons.push('HUMAN_APPROVAL_ACTION_MISMATCH')
-  if (approval.disclosures_acknowledged !== true) result.reasons.push('DISCLOSURES_NOT_ACKNOWLEDGED')
-  if (typeof approval.approved_at !== 'string' || Number.isNaN(Date.parse(approval.approved_at))) result.reasons.push('INVALID_HUMAN_APPROVAL_TIMESTAMP')
-  if (!SHA.test(approval.approved_commit ?? '')) result.reasons.push('INVALID_HUMAN_APPROVAL_COMMIT')
-  else if (commitState(root, approval.approved_commit) !== 'FRESH') result.reasons.push('HUMAN_APPROVAL_COMMIT_STALE')
-  if (!SHA.test(approval.approved_review_head ?? '')) result.reasons.push('INVALID_HUMAN_APPROVAL_REVIEW_HEAD')
-  else if (approval.approved_review_head !== approval.approved_commit) result.reasons.push('HUMAN_APPROVAL_COMMIT_REVIEW_HEAD_MISMATCH')
-  const bindings = [
-    ['story_id', plan.story_id, 'HUMAN_APPROVAL_STORY_ID_MISMATCH'],
-    ['story_normative_digest', plan.story?.normative_digest, 'HUMAN_APPROVAL_STORY_DIGEST_MISMATCH'],
-    ['finalization_receipt_digest', finalization?.receipt_digest, 'HUMAN_APPROVAL_RECEIPT_DIGEST_MISMATCH'],
-    ['scope_paths_digest', finalization?.scope_paths_digest, 'HUMAN_APPROVAL_SCOPE_DIGEST_MISMATCH'],
-    ['implementation_commit_set_digest', finalization?.implementation_commit_set_digest, 'HUMAN_APPROVAL_COMMIT_SET_DIGEST_MISMATCH'],
-    ['final_scope_digest', finalization?.final_scoped_tree_digest, 'HUMAN_APPROVAL_FINAL_SCOPE_DIGEST_MISMATCH'],
-    ['final_scoped_tree_digest', finalization?.final_scoped_tree_digest, 'HUMAN_APPROVAL_TREE_DIGEST_MISMATCH']
-  ]
-  for (const [field, expected, reason] of bindings) {
-    const valid = field === 'story_id' ? approval[field] === expected : DIGEST.test(approval[field] ?? '')
-    if (!valid) result.reasons.push('INVALID_HUMAN_APPROVAL_' + field.toUpperCase())
-    else if (approval[field] !== expected) result.reasons.push(reason)
-  }
-  if (!DIGEST.test(approval.done_gate_summary_digest ?? '')) result.reasons.push('INVALID_HUMAN_APPROVAL_DONE_GATE_SUMMARY_DIGEST')
+  result.reasons.push(...validateApproval(
+    approval,
+    { ...finalization, finalization_receipt_digest: finalization?.receipt_digest },
+    { story_id: plan.story_id, story_normative_digest: plan.story?.normative_digest },
+    { commitState: sha => commitState(root, sha) },
+    'plan'
+  ))
 }
 
 export function separatedStory(root, plan) {
@@ -243,12 +220,12 @@ export function validateSeparatedPlan(root, id, plan, result) {
     if (slice.purpose !== undefined || slice.implementation !== undefined ||
         slice.verification?.focused_checks !== undefined) invalid('MIXED_SCHEMA_PLAN')
     // Schema-v2 scope is only the V4 allowlist shape `{paths: [...]}`; any other
-    // shape is a schema-v1 scope object. AGY entries get their own reasons.
+    // shape is a schema-v1 scope object. Worker (agy/claude) entries get their own reasons.
     if (slice.scope !== undefined) {
       const scope = slice.scope
       if (!scope || typeof scope !== 'object' || Array.isArray(scope) ||
           Object.keys(scope).length !== 1 || !Array.isArray(scope.paths)) invalid('MIXED_SCHEMA_PLAN')
-      else if (slice.executor !== 'agy' && (!scope.paths.length ||
+      else if (!isWorkerExecutor(slice.executor) && (!scope.paths.length ||
           scope.paths.some(entry => normalizeAllowed(entry) !== entry))) invalid('SLICE_SCOPE_INVALID')
     }
     if (slice.receipt_refs !== undefined && (!slice.receipt_refs || typeof slice.receipt_refs !== 'object' || Array.isArray(slice.receipt_refs) ||

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.11",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "22ca7c1d8cf8551a1d6a88cd4532bf80da727201",
+  "checkpoint_commit": "fd94c9b8f25cac67b89ef322f63ba12398e78a4a",
+  "implementation_receipt_digest": "sha256:7e1cae450e49ac90f8a9bac6c4922f0de3ac5e17464fa3409764e2ae012cc8fa",
+  "rework_paths": [
+    "frontend/src/components/BackupImportDialog.vue",
+    "frontend/src/components/ChallengeJournalEditor.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/ContentConflictDialog.vue",
+    "frontend/src/components/EventDeleteDialog.vue",
+    "frontend/src/components/EventFormDialog.vue",
+    "frontend/src/components/QuarantinedDraftNotice.vue",
+    "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/components/__tests__/ContentConflictDialog.spec.ts",
+    "frontend/src/components/__tests__/EventDeleteDialog.spec.ts",
+    "frontend/src/components/__tests__/EventFormDialog.spec.ts",
+    "frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts",
+    "frontend/src/stores/__tests__/journalDrafts.spec.ts",
+    "frontend/src/stores/__tests__/sync.spec.ts",
+    "frontend/src/stores/journalDrafts.ts",
+    "frontend/src/stores/sync.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "frontend/src/views/__tests__/journal-draft-lifecycle.spec.ts",
+    "frontend/src/views/__tests__/journal.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "tests/e2e/backup-restore.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "ae9505b2-7611-4a05-be11-42ce3f77a573",
+    "prompt_digest": "sha256:47075bb2a75d26642fbfcad1d9ff70782421f65f8cc53adf3ca08b0beca93806"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-3 is not met for a notebook rename when the restored data no longer has that notebook. handleRenameSubmit stores the EPOCH_CHANGED_MESSAGE refusal only in renameError (NotesView.vue:1064), which is rendered inside the rename form in that notebook's v-for row (NotesView.vue:1523-1545). When the write preflight itself discovers the restore, it refetches the list before returning allowed, so the row, the form, the typed name and the message are gone: nothing is sent, but the user is not told why and the typed text is lost (T-3 requires it to stay readable). The delete path handles exactly this case through droppedResultNotice (NotesView.vue:1210-1216). The notes.spec.ts rename case only changes data_epoch and keeps the notebook listed. Fix: report the refusal above the list, keep the typed name readable when the row is gone, and add a test where the preflight moves the epoch and the restored list lacks the notebook.",
+      "paths": [
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/notes.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "AC-5 says a draft with the same content as the saved version is not unsaved, and T-6 calls a draft clean when its text equals the acknowledged text and it has no pending command. Neither says what applies while a version conflict is open. settleUnchanged skips drafts with a conflictSnapshot or conflict status, so a conflicted draft whose text equals the acknowledged or the server text still counts as unsaved and blocks a restore until it is resolved or discarded.",
+      "paths": [
+        "frontend/src/stores/journalDrafts.ts"
+      ],
+      "resolution": {
+        "decision": "Keep the current behaviour: for AC-5 the saved version is the last acknowledged text of a draft without an open conflict or pending command. A draft with an open version conflict stays unsaved until the owner resolves it or uses 'Bỏ thay đổi chưa lưu'.",
+        "rationale": "With an open conflict there are two candidate saved versions and the owner has not yet chosen, which is the decision AC-6 protects. The draft is not stuck, because the conflict dialog and the discard button both clear it without a restore, so the acceptance criterion text does not change."
+      }
+    }
+  ],
+  "findings_digest": "sha256:48fa0bda7839303b4519b8b6f7a102b9d2778b7948385144b5516182b26489ec"
+}

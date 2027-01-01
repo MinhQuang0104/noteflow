@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -11,12 +11,13 @@ import { explicitApprovalInput, inspectCompletion } from './check-story-completi
 import { applyCompletion, recordHumanApproval } from './complete-story.mjs'
 import { inspectStart, applyStart } from './start-story.mjs'
 import { applyRework, checkpointImplementation, prepareAction, prepareRework, recordSliceReview, verifySlice, prepareStagedRecovery, applyStagedRecovery } from './v4-action-kernel.mjs'
-import { prepareMetadataAbort, applyMetadataAbort } from './v4-metadata-recovery.mjs'
 import { recordActionFinished, recordActionStarted, recordStoryCompleted, recordStoryReviewSnapshot } from './v4-observations.mjs'
-import { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
-import { checkLeadGeneration, assertLeadGeneration } from './story-registry.mjs'
+import { pointerIdle, storyCheckoutState } from './story-lifecycle.mjs'
+import { checkLeadGeneration, assertLeadGeneration, activeMinutes, readRegistryRecord } from './story-registry.mjs'
+import { normalizeChainBudgets, storyChainCoverage, storyChainStart } from './v4-chain-authorization.mjs'
+import { isWorkerExecutor } from './v4-worker-executors.mjs'
 
-export { pointerIdle, storyCheckoutState } from './v4-lifecycle-transaction.mjs'
+export { pointerIdle, storyCheckoutState } from './story-lifecycle.mjs'
 
 export const V4_AUTHORIZED_ACTIONS = new Set([
   'start_story',
@@ -81,12 +82,10 @@ const CLI_OPERATIONS = new Set([
   'record-owner-review',
   'prepare-rework',
   'apply-rework',
-  'prepare-recovery-abort',
-  'abort-unwritten-metadata',
   'prepare-staged-recovery',
   'apply-staged-recovery'
 ])
-const CLI_USAGE = 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>]'
+const CLI_USAGE = 'USAGE: run <epic.story> [--expected-head <sha>] [--operation <operation> --input <file>] [--approve-exact-scope] [--authorize-autopilot <json> | --revoke-autopilot | --extend-autopilot <json>] [--result-out <file under .agent-state/v4-scratch>]'
 const AUTOPILOT_STATUS_ACTIONS = new Set(['implement_slice', 'verify_slice', 'finalize_story'])
 const FENCED_OPERATIONS = new Set(['checkpoint', 'verify', 'record-review', 'record_review', 'prepare-rework', 'apply-rework'])
 
@@ -106,30 +105,46 @@ function gitOutput(root, args, failure) {
   return result.stdout.trim()
 }
 
-function autopilotInput(value, storyId, plan) {
+export function autopilotInput(value, storyId, plan) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).some(key => !['action', 'story_id', 'budgets', 'lead_vendor'].includes(key)) ||
       value.action !== 'authorize_autopilot' || value.story_id !== storyId ||
       !['codex', 'claude'].includes(value.lead_vendor) ||
       !value.budgets || typeof value.budgets !== 'object' || Array.isArray(value.budgets) ||
-      Object.keys(value.budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice'].includes(key))) return null
+      Object.keys(value.budgets).some(key => !['max_slices', 'max_rework_per_slice', 'max_minutes_per_slice', 'max_extension_minutes_per_slice'].includes(key))) return null
   const budgets = {
     max_slices: value.budgets.max_slices ?? plan.slices?.length,
     max_rework_per_slice: value.budgets.max_rework_per_slice ?? 0,
-    max_minutes_per_slice: value.budgets.max_minutes_per_slice ?? 60
+    max_minutes_per_slice: value.budgets.max_minutes_per_slice ?? 60,
+    // The owner ceiling for Lead time extensions (V4 loosening P2); 0 = none.
+    max_extension_minutes_per_slice: value.budgets.max_extension_minutes_per_slice ?? 0
   }
   if (!Number.isInteger(budgets.max_slices) || budgets.max_slices < 1 ||
       !Number.isInteger(budgets.max_rework_per_slice) || budgets.max_rework_per_slice < 0 || budgets.max_rework_per_slice > 3 ||
-      !Number.isInteger(budgets.max_minutes_per_slice) || budgets.max_minutes_per_slice < 5 || budgets.max_minutes_per_slice > 240) return null
+      !Number.isInteger(budgets.max_minutes_per_slice) || budgets.max_minutes_per_slice < 5 || budgets.max_minutes_per_slice > 240 ||
+      !Number.isInteger(budgets.max_extension_minutes_per_slice) || budgets.max_extension_minutes_per_slice < 0 || budgets.max_extension_minutes_per_slice > 480) return null
   return { budgets, lead_vendor: value.lead_vendor }
 }
 
-function extensionInput(value, storyId, plan) {
+/**
+ * The owner ceiling for Lead time extensions of the current slice: `granted` is the sum of every grant (Plan `time_extensions` of the
+ * authorization and registry `timeExtensions` of a chain Story) for `sliceId`.
+ */
+export function extensionLedger(authority, record, sliceId) {
+  const ceiling = authority?.budgets?.max_extension_minutes_per_slice ?? 0
+  const granted = [...(authority?.time_extensions ?? []), ...(record?.timeExtensions ?? [])]
+    .filter(item => item?.slice_id === sliceId).reduce((sum, item) => sum + (Number(item.minutes) || 0), 0)
+  return { ceiling, granted, remaining: Math.max(0, ceiling - granted) }
+}
+
+/** `options.ceiling`: a Lead extension, refused past the owner ceiling (EXTENSION_CEILING_EXCEEDED). The owner's own extension is unbounded. */
+export function extensionInput(value, storyId, plan, options = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).length !== 4 || Object.keys(value).some(key => !['action', 'story_id', 'slice_id', 'minutes'].includes(key)) ||
       value.action !== 'extend_autopilot' || value.story_id !== storyId ||
       !Number.isInteger(value.minutes) || value.minutes < 5 || value.minutes > 240) return { error: 'AUTOPILOT_EXTENSION_INVALID' }
   if (value.slice_id !== plan.current_slice) return { error: 'AUTOPILOT_EXTENSION_SLICE_NOT_CURRENT' }
+  if (options.ceiling === true && value.minutes > extensionLedger(plan.autopilot, options.record, value.slice_id).remaining) return { error: 'EXTENSION_CEILING_EXCEEDED' }
   return { slice_id: value.slice_id, minutes: value.minutes }
 }
 
@@ -139,11 +154,10 @@ function sameAutopilotRecord(left, right) {
   return JSON.stringify(stable(left)) === JSON.stringify(stable(right))
 }
 
-// The latest owner extension for the current slice opens a fresh time window
-// from when it was granted; without one the window starts at the slice's first
-// commit.
-function sliceTimeWindow(authority, sliceId) {
-  const granted = (authority.time_extensions ?? []).filter(item => item?.slice_id === sliceId)
+// The latest extension for the current slice (an owner grant in the Plan, or a Lead grant in the registry record of a chain Story)
+// opens a fresh time window from when it was granted.
+function sliceTimeWindow(authority, sliceId, record = null) {
+  const granted = [...(authority.time_extensions ?? []), ...(record?.timeExtensions ?? [])].filter(item => item?.slice_id === sliceId)
     .sort((left, right) => Date.parse(left.granted_at) - Date.parse(right.granted_at)).at(-1)
   return granted ? { start: Date.parse(granted.granted_at), minutes: granted.minutes, extended_at: granted.granted_at } : null
 }
@@ -161,6 +175,7 @@ function authorityYaml(record) {
     '  budgets:', `    max_slices: ${record.budgets.max_slices}`,
     `    max_rework_per_slice: ${record.budgets.max_rework_per_slice}`,
     `    max_minutes_per_slice: ${record.budgets.max_minutes_per_slice}`,
+    ...(record.budgets.max_extension_minutes_per_slice > 0 ? [`    max_extension_minutes_per_slice: ${record.budgets.max_extension_minutes_per_slice}`] : []),
     `  lead_vendor: ${record.lead_vendor}`, '  revoked: false'].join('\n')
 }
 
@@ -433,7 +448,7 @@ export function runV4Story(root, storyId, options = {}) {
     if (explicitKernelOperation !== undefined) {
       let input = options.input ?? options.kernel?.input
       if (!input || typeof input !== 'object' || Array.isArray(input)) return invalidResult('KERNEL_INPUT_REQUIRED')
-      if (plan.autopilot?.revoked === false && FENCED_OPERATIONS.has(explicitKernelOperation) &&
+      if ((plan.autopilot?.revoked === false || storyChainStart(root, storyId)) && FENCED_OPERATIONS.has(explicitKernelOperation) &&
           input.recovery_authorized !== true && input.recovery?.authorized !== true) {
         const fence = checkLeadGeneration(root, storyId, options.leadGeneration)
         if (fence.status !== 'READY') return { ...fence, authorized: false }
@@ -460,8 +475,6 @@ export function runV4Story(root, storyId, options = {}) {
         if (input.story_id !== storyId || input.action !== 'verify_slice' || input.slice_id !== plan.next_action.target) {
           return invalidResult('KERNEL_INPUT_PLAN_MISMATCH')
         }
-        if (explicitKernelOperation === 'prepare-recovery-abort') return prepareMetadataAbort(root, input)
-        if (explicitKernelOperation === 'abort-unwritten-metadata') return applyMetadataAbort(root, input)
         if (explicitKernelOperation === 'prepare') return prepareAction(root, { ...input, operation: 'prepare' })
         if (explicitKernelOperation === 'verify') return verifySlice(root, { ...input, operation: 'verify' })
         if (explicitKernelOperation === 'record-review' || explicitKernelOperation === 'record_review') {
@@ -470,6 +483,7 @@ export function runV4Story(root, storyId, options = {}) {
         }
         if (explicitKernelOperation === 'record-owner-review') {
           const reviewer = input.review?.reviewer
+          if (reviewer?.type === 'ai_reviewer') return invalidResult('OWNER_REVIEW_REJECTS_AI_REVIEWER')
           return recordSliceReview(root, { ...input, operation: 'record-review', review: {
             ...input.review,
             reviewer: { ...(reviewer && typeof reviewer === 'object' ? reviewer : { vendor: null, independent: false }), type: 'human' }
@@ -521,7 +535,7 @@ export function runV4Story(root, storyId, options = {}) {
     }
     if (plan.next_action?.kind === 'finalize_story') {
       let assertFence
-      if (plan.autopilot?.revoked === false) {
+      if (plan.autopilot?.revoked === false || storyChainStart(root, storyId)) {
         const fence = checkLeadGeneration(root, storyId, options.leadGeneration)
         if (fence.status !== 'READY') return { ...fence, authorized: false }
         assertFence = freshRoot => assertLeadGeneration(freshRoot, storyId, options.leadGeneration)
@@ -574,15 +588,26 @@ function sliceScope(slice) {
   return []
 }
 
-function firstSliceCommit(root, authorizedHead, slice) {
+export function firstSliceCommit(root, authorizedHead, slice) {
   const end = SHA.test(slice?.checkpoint_commit ?? '') ? slice.checkpoint_commit : 'HEAD'
   if (!isAncestor(root, authorizedHead, end) || authorizedHead === end) return null
-  const args = ['log', '--format=%H%x09%ct', '--reverse', `${authorizedHead}..${end}`]
+  // A slice that records where it started owns its own window: a later slice
+  // sharing scope paths with an earlier one must not inherit the earlier
+  // slice's first commit. Only a baseline between the authorization and the
+  // end is usable; anything else keeps the authorization-wide window.
+  const baseline = slice?.baseline_commit
+  const own = SHA.test(baseline ?? '') && isAncestor(root, authorizedHead, baseline) && isAncestor(root, baseline, end)
+  const from = own ? baseline : authorizedHead
+  if (from === end) return null
   const paths = sliceScope(slice)
-  if (paths.length) args.push('--', ...paths)
-  const result = git(root, args)
-  if (result.status !== 0) throw new Error('SLICE_COMMIT_HISTORY_UNAVAILABLE')
-  const line = result.stdout.trim().split(/\r?\n/).find(Boolean)
+  const read = withPaths => {
+    const args = ['log', '--format=%H%x09%ct', '--reverse', `${from}..${end}`]
+    if (withPaths && paths.length) args.push('--', ...paths)
+    const result = git(root, args)
+    if (result.status !== 0) throw new Error('SLICE_COMMIT_HISTORY_UNAVAILABLE')
+    return result.stdout.trim().split(/\r?\n/).find(Boolean)
+  }
+  const line = read(true) ?? (own ? read(false) : undefined)
   if (!line) return null
   const match = /^([0-9a-f]{40,64})\t(\d+)$/.exec(line.trim())
   if (!match) throw new Error('SLICE_COMMIT_TIMESTAMP_INVALID')
@@ -610,7 +635,9 @@ function recoveryPending(root, storyId) {
   return false
 }
 
-function autopilotBudgetSnapshot(root, plan) {
+// V4 loosening P1: the slice time budget counts active minutes from the registry activity ledger (fed by driver heartbeats),
+// since the latest owner extension when there is one. A Story with no activity yet counts 0, never wall-clock time.
+function autopilotBudgetSnapshot(root, plan, record = null) {
   const authority = plan.autopilot
   const maxSlices = authority.budgets.max_slices
   const maxRework = authority.budgets.max_rework_per_slice
@@ -622,11 +649,9 @@ function autopilotBudgetSnapshot(root, plan) {
   const attemptId = currentAttempt(slice)
   const reworkUsed = Math.max(0, attemptId - 1)
   const first = firstSliceCommit(root, authority.authorized_head, slice)
-  const extensionWindow = sliceTimeWindow(authority, plan.current_slice)
+  const extensionWindow = sliceTimeWindow(authority, plan.current_slice, record)
   const maxMinutes = extensionWindow?.minutes ?? authority.budgets.max_minutes_per_slice
-  const elapsedMinutes = extensionWindow
-    ? Math.max(0, (Date.now() - extensionWindow.start) / 60000)
-    : first ? Math.max(0, (Date.now() - first.timestamp * 1000) / 60000) : 0
+  const elapsedMinutes = activeMinutes(record, plan.current_slice, extensionWindow ? extensionWindow.start : 0)
   return {
     slices: {
       used: checkpointedSlices,
@@ -643,13 +668,70 @@ function autopilotBudgetSnapshot(root, plan) {
       max_minutes: maxMinutes,
       remaining_minutes: Math.max(0, maxMinutes - elapsedMinutes),
       first_commit: first?.commit ?? null,
-      ...(extensionWindow ? { extended_at: extensionWindow.extended_at } : {})
+      ...(extensionWindow ? { extended_at: extensionWindow.extended_at } : {}),
+      extension: extensionLedger(authority, record, plan.current_slice)
     }
   }
 }
 
-function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null) {
-  return { status: 'STOP', next_action: nextAction ?? null, reasons, budgets_remaining: budgetsRemaining }
+function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null, extra = {}) {
+  return { status: 'STOP', next_action: nextAction ?? null, reasons, budgets_remaining: budgetsRemaining, ...extra }
+}
+
+/**
+ * The phase boundary the Plan's next action opens, or null inside a phase.
+ * Phases (owner decisions PB-1..PB-3, 2026-12-12): start; each Lead slice
+ * (implement_slice of an `executor: lead` slice, with its verify and rework);
+ * verification and review of a worker slice (verify_slice after the worker's
+ * dispatch and checkpoint); finalize. Dispatching a worker slice, and its
+ * rework, stay inside the current phase.
+ */
+export function phaseBoundary(plan) {
+  const kind = plan?.next_action?.kind
+  if (kind === 'finalize_story') return 'finalize_story'
+  if (kind !== 'implement_slice' && kind !== 'verify_slice') return null
+  const sliceId = plan.next_action.target ?? plan.current_slice
+  const slice = (Array.isArray(plan.slices) ? plan.slices : []).find(item => item?.id === sliceId)
+  const worker = isWorkerExecutor(slice?.executor)
+  if (kind === 'implement_slice' && !worker) return `implement_slice:${sliceId}`
+  if (kind === 'verify_slice' && worker) return `verify_slice:${sliceId}`
+  return null
+}
+
+/**
+ * The authority a Story runs under: its Plan `autopilot` record, or else the covering chain authorization of a Story started in chain
+ * mode (budgets from its entry, counted from the chain base). Returns `{ authority, kind }` or `{ reasons }`.
+ */
+function resolveAuthority(root, storyId, plan) {
+  let authority = plan.autopilot
+  let kind = 'autopilot'
+  if (!authority) {
+    const start = storyChainStart(root, storyId)
+    const coverage = start ? storyChainCoverage(root, storyId, plan.story?.normative_digest) : null
+    if (!coverage?.covered) return { reasons: coverage?.reasons?.includes('CHAIN_REVOKED') ? ['REVOKED'] : ['NO_AUTHORIZATION'] }
+    const budgets = normalizeChainBudgets(coverage.budgets, Array.isArray(plan.slices) ? plan.slices.length : 0)
+    if (!budgets) return { reasons: ['CHAIN_BUDGETS_INVALID'] }
+    authority = { budgets, authorized_head: start.chainBaseCommit, revoked: false }
+    kind = 'chain'
+  }
+  return authority.revoked === true ? { reasons: ['REVOKED'] } : { authority, kind }
+}
+
+/**
+ * What the Lead may do on its own under the Story's authorization (V4 loosening P2): the authority, its kind, and the budget snapshot
+ * (rework used/remaining, time and the extension ceiling). `{ status: 'READY', kind, authority, budgets }` or `{ status: 'BLOCKED', reasons }`.
+ */
+export function leadAuthority(root, storyId) {
+  try {
+    const relative = planRelative(storyId)
+    if (!existsSync(path.join(root, relative))) return { status: 'BLOCKED', reasons: ['PLAN_MISSING'] }
+    const plan = frontmatter(readFileSync(path.join(root, relative), 'utf8'))
+    const resolved = resolveAuthority(root, storyId, plan)
+    if (resolved.reasons) return { status: 'BLOCKED', reasons: resolved.reasons }
+    const loaded = readRegistryRecord(root, storyId)
+    const record = loaded.status === 'READY' ? loaded.record : null
+    return { status: 'READY', reasons: [], kind: resolved.kind, authority: resolved.authority, record, budgets: autopilotBudgetSnapshot(root, { ...plan, autopilot: resolved.authority }, record) }
+  } catch (error) { return { status: 'ERROR', reasons: [error.message] } }
 }
 
 /**
@@ -658,11 +740,12 @@ function autopilotStatusStop(nextAction, reasons, budgetsRemaining = null) {
  * check and must not create observations or infer in-memory verification
  * substates.
  */
-export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
+export function autopilotStatus(root, storyId, expectedHead, leadGeneration, session) {
   let plan = null
   try {
     if (!/^\d+\.\d+$/.test(storyId ?? '')) return autopilotStatusStop(null, ['INVALID_STORY_ID'])
     if (!SHA.test(expectedHead ?? '')) return autopilotStatusStop(null, ['INVALID_EXPECTED_HEAD'])
+    if (typeof session !== 'string' || !session.trim()) return autopilotStatusStop(null, ['SESSION_REQUIRED'])
     const relative = planRelative(storyId)
     if (!existsSync(path.join(root, relative))) return autopilotStatusStop(null, ['PLAN_MISSING'])
     if (!pointerIdle(root)) return autopilotStatusStop(null, ['V3_POINTER_NOT_IDLE'])
@@ -673,8 +756,12 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     if (recoveryPending(root, storyId)) return autopilotStatusStop(null, ['RECOVERY_REQUIRED'])
     plan = frontmatter(readFileSync(path.join(root, relative), 'utf8'))
     const nextAction = plan.next_action ?? null
-    if (!plan.autopilot) return autopilotStatusStop(nextAction, ['NO_AUTHORIZATION'])
-    if (plan.autopilot.revoked === true) return autopilotStatusStop(nextAction, ['REVOKED'])
+    // A covering chain authorization acts as the autopilot authorization of a Story started in chain mode (night chain C4a):
+    // budgets come from its entry and count from the commit the Story started from. An owner autopilot record, when present,
+    // wins and so does its revocation.
+    const resolved = resolveAuthority(root, storyId, plan)
+    if (resolved.reasons) return autopilotStatusStop(nextAction, resolved.reasons)
+    const { authority } = resolved
 
     const planCheck = validateStoryPlan(root, storyId)
     const autopilotReasons = planCheck.reasons.filter(reason => reason.startsWith('AUTOPILOT_'))
@@ -689,15 +776,17 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
 
     const fence = checkLeadGeneration(root, storyId, leadGeneration)
     if (fence.status !== 'READY') return autopilotStatusStop(nextAction, fence.reasons)
-    const budgetsRemaining = autopilotBudgetSnapshot(root, plan)
+    const lead = fence.record.lead
+    if (lead.sessionId !== session) return autopilotStatusStop(nextAction, ['SESSION_NOT_LEAD'])
+    const budgetsRemaining = autopilotBudgetSnapshot(root, { ...plan, autopilot: authority }, fence.record)
     if (nextAction?.kind === 'complete_story') return autopilotStatusStop(nextAction, ['HUMAN_GATE'], budgetsRemaining)
     if (!AUTOPILOT_STATUS_ACTIONS.has(nextAction?.kind)) {
       return autopilotStatusStop(nextAction, ['ACTION_NOT_AUTOPILOT_ALLOWED'], budgetsRemaining)
     }
     const current = (plan.slices ?? []).find(slice => slice?.id === plan.current_slice)
     const currentCheckpointed = SHA.test(current?.checkpoint_commit ?? '') &&
-      current.checkpoint_commit !== plan.autopilot.authorized_head &&
-      isAncestor(root, plan.autopilot.authorized_head, current.checkpoint_commit)
+      current.checkpoint_commit !== authority.authorized_head &&
+      isAncestor(root, authority.authorized_head, current.checkpoint_commit)
     if (budgetsRemaining.slices.used >= budgetsRemaining.slices.max &&
         nextAction.kind === 'implement_slice' && !currentCheckpointed) {
       return autopilotStatusStop(nextAction, ['BUDGET_SLICES'], budgetsRemaining)
@@ -707,6 +796,21 @@ export function autopilotStatus(root, storyId, expectedHead, leadGeneration) {
     }
     if (budgetsRemaining.time.elapsed_minutes >= budgetsRemaining.time.max_minutes) {
       return autopilotStatusStop(nextAction, ['BUDGET_TIME'], budgetsRemaining)
+    }
+    // One session works one phase: at the next boundary it stops for a fresh
+    // session (resume or takeover) unless it was bound to this boundary, or the
+    // owner waived it (one boundary, or the whole LOW-risk Story).
+    const boundary = phaseBoundary(plan)
+    if (boundary && lead.boundary !== boundary && lead.waiver !== 'story') {
+      return autopilotStatusStop(nextAction, ['PHASE_BOUNDARY'], budgetsRemaining, { boundary })
+    }
+    // Under a chain authorization a HIGH slice, or a MEDIUM slice its own Lead implemented, is reviewed by the
+    // driver-launched AI reviewer instead of waiting for the owner (night chain, C1). The driver handles the stop.
+    const level = String(current?.risk?.level ?? current?.risk ?? plan.risk?.level ?? plan.risk ?? '').toUpperCase()
+    if (nextAction.kind === 'verify_slice' && current?.status === 'checkpointed' &&
+        (level === 'HIGH' || (level === 'MEDIUM' && !isWorkerExecutor(current.executor))) &&
+        storyChainCoverage(root, storyId, plan.story?.normative_digest).covered) {
+      return autopilotStatusStop(nextAction, ['AI_REVIEW_REQUIRED'], budgetsRemaining)
     }
     return { status: 'CONTINUE', next_action: nextAction, reasons: [], budgets_remaining: budgetsRemaining }
   } catch (error) {
@@ -768,14 +872,16 @@ export function runAction(root, storyId, expectedHead, options = {}) {
 function parseArguments(argv) {
   const [verb, storyId, ...tail] = argv
   if (verb === 'autopilot-status') {
-    let expectedHead, leadGeneration
+    const usage = 'USAGE: autopilot-status <epic.story> --expected-head <sha> --session <id> [--lead-generation <n>]'
+    let expectedHead, leadGeneration, session
     for (let index = 0; index < tail.length; index++) {
       if (tail[index] === '--expected-head' && !expectedHead && SHA.test(tail[index + 1] ?? '')) expectedHead = tail[++index]
+      else if (tail[index] === '--session' && session === undefined && (tail[index + 1] ?? '').trim() && !tail[index + 1].startsWith('--')) session = tail[++index]
       else if (tail[index] === '--lead-generation' && leadGeneration === undefined && /^[1-9]\d*$/.test(tail[index + 1] ?? '') && Number.isSafeInteger(Number(tail[index + 1]))) leadGeneration = Number(tail[++index])
-      else return { error: 'USAGE: autopilot-status <epic.story> --expected-head <sha> [--lead-generation <n>]' }
+      else return { error: usage }
     }
-    if (!/^\d+\.\d+$/.test(storyId ?? '') || !expectedHead) return { error: 'USAGE: autopilot-status <epic.story> --expected-head <sha> [--lead-generation <n>]' }
-    return { command: 'autopilot-status', storyId, expectedHead, leadGeneration }
+    if (!/^\d+\.\d+$/.test(storyId ?? '') || !expectedHead || !session) return { error: usage }
+    return { command: 'autopilot-status', storyId, expectedHead, leadGeneration, session }
   }
   if (!['run', 'execute'].includes(verb) || !/^\d+\.\d+$/.test(storyId ?? '')) return { error: CLI_USAGE }
   let expectedHead
@@ -788,8 +894,10 @@ function parseArguments(argv) {
   let revokeAutopilot = false
   let autopilotExtension
   let leadGeneration
+  let resultOut
   for (let index = 0; index < tail.length; index += 1) {
-    if (tail[index] === '--approve-exact-scope') approveExactScope = true
+    if (tail[index] === '--result-out' && tail[index + 1] && !tail[index + 1].startsWith('--') && !resultOut) resultOut = tail[++index]
+    else if (tail[index] === '--approve-exact-scope') approveExactScope = true
     else if (tail[index] === '--expected-head' && SHA.test(tail[index + 1] ?? '')) { expectedHead = tail[++index] }
     else if (tail[index] === '--start-fingerprint' && /^sha256:[0-9a-f]{64}$/.test(tail[index + 1] ?? '') && !startFingerprint) { startFingerprint = tail[++index] }
     else if (tail[index] === '--exclude-unrelated' && tail[index + 1]) { excludeUnrelated.push(tail[++index]) }
@@ -811,7 +919,16 @@ function parseArguments(argv) {
   const autopilotOperations = [autopilotAuthorization !== undefined, revokeAutopilot, autopilotExtension !== undefined].filter(Boolean).length
   if (autopilotOperations > 1 ||
       (autopilotOperations && (operation || approveExactScope || startFingerprint || excludeUnrelated.length))) return { error: CLI_USAGE }
-  return { command: 'run', storyId, expectedHead, operation, inputFile, approveExactScope, startFingerprint, excludeUnrelated, autopilotAuthorization, revokeAutopilot, autopilotExtension, leadGeneration }
+  return { command: 'run', storyId, expectedHead, operation, inputFile, approveExactScope, startFingerprint, excludeUnrelated, autopilotAuthorization, revokeAutopilot, autopilotExtension, leadGeneration, resultOut }
+}
+
+/**
+ * PB-1 mistake guard, not a security boundary: inside Claude Code a session
+ * flag must name this Claude session. Other vendors pass the flag alone.
+ */
+export function sessionEnvMismatch(session, env = process.env) {
+  const own = env.CLAUDE_CODE_SESSION_ID
+  return typeof own === 'string' && own.trim() && own !== session ? 'SESSION_ENV_MISMATCH' : null
 }
 
 function readCliInput(root, inputFile) {
@@ -826,11 +943,62 @@ function readCliInput(root, inputFile) {
   }
 }
 
-function main() {
+const SCRATCH_RELATIVE = '.agent-state/v4-scratch'
+
+/** The absolute --result-out file, only inside the worktree's ignored v4-scratch directory. */
+export function resolveResultOut(root, resultOut) {
+  const scratch = path.resolve(root, SCRATCH_RELATIVE)
+  const target = path.resolve(root, resultOut)
+  const relative = path.relative(scratch, target)
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null
+  return target
+}
+
+function failedCheckEntries(value, found = [], depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 8 || found.length >= 20) return found
+  if (Array.isArray(value)) { for (const item of value) failedCheckEntries(item, found, depth + 1); return found }
+  if (typeof value.check_id === 'string' && 'exit_code' in value && value.exit_code !== 0) {
+    found.push({ check_id: value.check_id, exit_code: value.exit_code, status: value.status ?? null,
+      error_tail: String(value.diagnostic_excerpt ?? '').slice(-300) })
+  } else {
+    for (const item of Object.values(value)) failedCheckEntries(item, found, depth + 1)
+  }
+  return found
+}
+
+/** Compact stdout for a result that was written in full to `file` (relative path shown to the child). */
+export function compactResult(result, file) {
+  const failing = failedCheckEntries(result)
+  const pending = result.pending && typeof result.pending === 'object' ? result.pending : null
+  const summary = {
+    status: result.status,
+    authorized: result.authorized,
+    ...(result.operation ? { operation: result.operation } : {}),
+    ...(result.reasons?.length ? { reasons: result.reasons.slice(0, 10) } : {}),
+    ...(result.next_action ? { next_action: result.next_action } : {}),
+    ...(pending ? { pending: { story_id: pending.story_id, slice_id: pending.slice_id, risk: pending.risk,
+      checkpoint_commit: pending.checkpoint_commit, changed_paths: Array.isArray(pending.changed_paths) ? pending.changed_paths.length : undefined } } : {}),
+    ...(failing.length ? { failing_checks: failing } : {}),
+    result_file: file,
+    note: 'Full result JSON is in result_file; use Grep or Read with offset/limit, never read it whole.'
+  }
+  return summary
+}
+
+function main(cli = {}) {
   const parsed = parseArguments(process.argv.slice(2))
   if (parsed.error) return invalidResult(parsed.error)
   const root = path.resolve(gitOutput(process.cwd(), ['rev-parse', '--show-toplevel'], 'GIT_ROOT_UNAVAILABLE'))
-  if (parsed.command === 'autopilot-status') return autopilotStatus(root, parsed.storyId, parsed.expectedHead, parsed.leadGeneration)
+  if (parsed.resultOut) {
+    const target = resolveResultOut(root, parsed.resultOut)
+    if (!target) return invalidResult('RESULT_OUT_OUTSIDE_SCRATCH')
+    cli.resultOut = { target, shown: path.relative(root, target).split(path.sep).join('/') }
+  }
+  if (parsed.command === 'autopilot-status') {
+    const mismatch = sessionEnvMismatch(parsed.session)
+    if (mismatch) return invalidResult(mismatch)
+    return autopilotStatus(root, parsed.storyId, parsed.expectedHead, parsed.leadGeneration, parsed.session)
+  }
   if (!existsSync(path.join(root, planRelative(parsed.storyId)))) return invalidResult('PLAN_MISSING')
   const loaded = parsed.inputFile ? readCliInput(root, parsed.inputFile) : { value: undefined }
   if (loaded.error) return invalidResult(loaded.error)
@@ -850,8 +1018,16 @@ function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    const result = main()
-    process.stdout.write(JSON.stringify(result) + '\n')
+    const cli = {}
+    const result = main(cli)
+    const full = JSON.stringify(result) + '\n'
+    let out = full
+    if (cli.resultOut) {
+      mkdirSync(path.dirname(cli.resultOut.target), { recursive: true })
+      writeFileSync(cli.resultOut.target, full)
+      out = JSON.stringify(compactResult(result, cli.resultOut.shown)) + '\n'
+    }
+    process.stdout.write(out)
     process.exitCode = exitCodeForStatus(result.status)
   } catch (error) {
     process.stdout.write(JSON.stringify({ status: 'ERROR', authorized: false, reasons: [error.message] }) + '\n')

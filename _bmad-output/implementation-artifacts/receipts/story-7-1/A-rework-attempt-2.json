@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.1",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "fdba14a439b8f9eac9f4720c867a873be8404d41",
+  "checkpoint_commit": "9bc80871223584e43faf05126c2ced525b9e50dd",
+  "implementation_receipt_digest": "sha256:c99fd44e11013799572a06a2aaddab2d128d2444f7a2e07f8e3b5b67f45446de",
+  "rework_paths": [
+    "frontend/src/components/CalendarMonthGrid.vue",
+    "frontend/src/components/ChallengeJournalEditor.vue",
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/TodayEvents.vue",
+    "frontend/src/components/__tests__/CalendarMonthGrid.spec.ts",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/components/__tests__/TodayEvents.spec.ts",
+    "frontend/src/stores/__tests__/sync.spec.ts",
+    "frontend/src/stores/sync.ts",
+    "frontend/src/views/CalendarView.vue",
+    "frontend/src/views/NotesView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/calendar.spec.ts",
+    "frontend/src/views/__tests__/journal.spec.ts",
+    "frontend/src/views/__tests__/notes.spec.ts",
+    "frontend/src/views/__tests__/today.spec.ts",
+    "tests/e2e/calendar-done.spec.ts",
+    "tests/e2e/done-conflict.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "25e233c2-9f72-4568-af27-d8d55b166df5",
+    "prompt_digest": "sha256:877678188cf23751d637c5c8085bfc0d0143e222d4596f50bb520ee174980967"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "ChallengeWeekHistory.vue:659 only hides a failed change while the saved state equals the intended one; the failed entry with its old command ID and base version stays in actionStates. Sequence: Done (base 0) is applied as v1 but the response is lost; a refetch shows Done v1 and hides the error; another device undoes it (v2); the old error and 'Thử lại' reappear. The retry resends the old ID with base 0 (lines 266-268), MarkCompletionUseCase.php:70-75 returns the stored success without writing, and the client writes Done v1 and a saved state until the refetch shows not Done. The user's Done is not stored. This violates AC-3 (old ID reused after its outcome is known) and AC-5 (error returns after a final result). TodayView deletes the state in clearSettledFailure and tests that the error does not return; the week history does neither. Fix: delete the failed state when week data shows the intended state, also when that read arrives before the failure, and add a test that continues through the undo and asserts no error or retry and a new ID with base version 2 on the next Done.",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "SPEC_AMBIGUITY",
+      "summary": "When a retry of a failed Done crosses the day change in the preflight, T-1 asks for the new-day message while T-2 asks for the unconfirmed-old-day message. TodayView.vue:307-309 stores NEW_DAY_MESSAGE, but once the row has moved the template shows only 'Chưa xác nhận được Done của ngày <ngày cũ>...'.",
+      "paths": [
+        "frontend/src/views/TodayView.vue"
+      ],
+      "resolution": {
+        "decision": "Keep the T-2 message for a retry that crosses the day change; the T-1 new-day message applies to a click that is not a retry of a failed command.",
+        "rationale": "AC-2 still holds: nothing is sent for the old day, and the message names the old day beside the normal Done button of the new day. The earlier attempt may have been applied, so saying that Done was not recorded could be false. No acceptance criterion changes."
+      }
+    }
+  ],
+  "findings_digest": "sha256:0d6026660e5539b1bbf98bf9d8c7b3ef947de1add0b3e206c38b0ceb9c510bca"
+}

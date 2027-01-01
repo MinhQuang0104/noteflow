@@ -105,7 +105,7 @@ test.describe('Story 4.1 — Quản lý vở và vở mặc định', () => {
     await expect(secondItem.getByTestId('default-badge')).toBeHidden()
   })
 
-  test('AC-2: Given tên hợp lệ When tạo/đổi tên vở Then vở xuất hiện đúng một cấp', async ({ page }) => {
+  test('AC-2: Given tên hợp lệ When tạo/đổi tên vở Then vở xuất hiện đúng một cấp', async ({ page, isMobile }) => {
     let currentNotebooks = [defaultNotebook]
     const createdNotebook = {
       id: 'nb-new-004',
@@ -174,6 +174,14 @@ test.describe('Story 4.1 — Quản lý vở và vở mặc định', () => {
     await expect(list.locator(':scope > li')).toHaveCount(2)
     await expect(list).toContainText('Vở công việc')
     expect(await list.locator('ul').count()).toBe(0)
+
+    // A narrow viewport opens the new notebook's note list; go back to the notebooks
+    await expect(page.getByTestId('selected-notebook-title')).toHaveText('Vở công việc')
+    if (isMobile) {
+      await expect(list).toBeHidden()
+      await page.getByTestId('list-back-button').click()
+      await expect(list).toBeVisible()
+    }
 
     // 2. Rename the created notebook
     await page.getByTestId(`rename-notebook-button-${createdNotebook.id}`).click()
@@ -284,5 +292,56 @@ test.describe('Story 4.1 — Quản lý vở và vở mặc định', () => {
     await expect(page.getByTestId('selected-notebook-title')).toHaveText('Ghi chú nhanh')
     const defaultItemButton = page.getByTestId(`notebook-item-${defaultNotebook.id}`)
     await expect(defaultItemButton).toBeFocused()
+  })
+
+  test('Story 7.17: the last note of a notebook opens again, the arrow keys move between rows and a moved row keeps the focus', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'The three columns stand side by side only on a wide screen')
+    const note = (id: string, version = 1) => ({
+      id, notebook_id: defaultNotebook.id, title: `Ghi chú ${id}`, body: `Nội dung ${id}`, label: `Ghi chú ${id}`,
+      row_version: version, content_version: version, membership_version: 1,
+      created_at: '2026-11-14T08:00:00Z', updated_at: '2026-11-14T08:00:00Z',
+    })
+    let notes = [note('A'), note('B'), note('C')]
+    let revision = 1
+    await page.route('**/api/v1/account', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Asia/Ho_Chi_Minh',
+          account_date: '2026-11-14',
+          week: { start_date: '2026-11-09', end_date: '2026-11-15' },
+          account_revision: revision,
+          data_epoch: 1,
+          write_state: 'open',
+        }),
+      }))
+    await page.route('**/api/v1/notebooks', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ notebooks: [defaultNotebook, regularNotebook] }) }))
+    await page.route(`**/api/v1/notebooks/${defaultNotebook.id}/notes`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ notes }) }))
+    await page.goto('/notes')
+
+    await page.getByTestId('note-item-B').click()
+    await page.getByTestId(`notebook-item-${regularNotebook.id}`).click()
+    await expect(page.getByTestId('note-title-input')).toHaveCount(0)
+    await page.getByTestId(`notebook-item-${defaultNotebook.id}`).click()
+    await expect(page.getByTestId('note-title-input')).toHaveValue('Ghi chú B')
+
+    await page.getByTestId('note-item-B').focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByTestId('note-item-C')).toBeFocused()
+
+    // The next poll sees a newer revision and loads the list, in which the focused note is now the first.
+    notes = [note('C', 2), note('A'), note('B')]
+    revision = 2
+    await expect(page.getByTestId('note-list').locator('[data-testid^="note-item-"]').first())
+      .toHaveAttribute('data-testid', 'note-item-C', { timeout: 15_000 })
+    await expect(page.getByTestId('note-item-C')).toBeFocused()
+    await expect(page.getByTestId('note-title-input')).toHaveValue('Ghi chú B')
   })
 })

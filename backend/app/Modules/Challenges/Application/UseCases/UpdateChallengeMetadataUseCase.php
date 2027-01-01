@@ -3,17 +3,22 @@
 namespace App\Modules\Challenges\Application\UseCases;
 
 use App\Modules\Challenges\Application\Commands\UpdateChallengeMetadataCommand;
+use App\Modules\Challenges\Domain\Exceptions\ChallengeArchivedException;
 use App\Modules\Challenges\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Challenges\Domain\Exceptions\InvalidChallengeNameException;
 use App\Modules\Challenges\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Challenges\Domain\Exceptions\VersionConflictException;
 use App\Modules\Challenges\Domain\Exceptions\WriteFenceActiveException;
+use App\Modules\Challenges\Domain\Progress\TargetTimeline;
+use App\Modules\Identity\Application\AccountTimeContextFactory;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 final readonly class UpdateChallengeMetadataUseCase
 {
+    public function __construct(private AccountTimeContextFactory $timeContextFactory) {}
+
     /**
      * @return array{
      *     challenge: array{
@@ -21,6 +26,7 @@ final readonly class UpdateChallengeMetadataUseCase
      *         name: string,
      *         description: ?string,
      *         start_date: string,
+     *         archived_on: null,
      *         target_days: int,
      *         row_version: int,
      *         created_at: string,
@@ -75,7 +81,7 @@ final readonly class UpdateChallengeMetadataUseCase
 
             if ($existingCommand !== null) {
                 if ($existingCommand->request_hash === $requestHash) {
-                    /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
+                    /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, archived_on?: null, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }
 
@@ -90,14 +96,17 @@ final readonly class UpdateChallengeMetadataUseCase
             if ($challenge === null) {
                 return null;
             }
+            // An archived challenge's name and description are read-only.
+            if ($challenge->archived_on !== null) {
+                throw ChallengeArchivedException::alreadyArchived((string) $challenge->archived_on);
+            }
 
-            // Scope target period query by owner_id (Item 1)
-            $targetPeriod = DB::table('challenge_target_periods')
+            // The target in effect for the account-today week, never a pending one (Story 3.5).
+            $targetDays = TargetTimeline::fromRows(DB::table('challenge_target_periods')
                 ->where('owner_id', $command->ownerId)
                 ->where('challenge_id', $challenge->id)
-                ->orderBy('effective_from', 'desc')
-                ->first();
-            $targetDays = $targetPeriod !== null ? (int) $targetPeriod->target_days : 1;
+                ->get(['effective_from', 'target_days']))
+                ->targetOn($this->timeContextFactory->capture((string) $accountState->timezone)->accountDate);
 
             if ($command->baseVersion !== (int) $challenge->row_version) {
                 throw new VersionConflictException(
@@ -110,6 +119,7 @@ final readonly class UpdateChallengeMetadataUseCase
                         'start_date' => (string) $challenge->start_date,
                         'target_days' => $targetDays,
                         'row_version' => (int) $challenge->row_version,
+                        'archived_on' => null,
                     ],
                 );
             }
@@ -131,6 +141,7 @@ final readonly class UpdateChallengeMetadataUseCase
                         'name' => (string) $challenge->name,
                         'description' => $challenge->description !== null ? (string) $challenge->description : null,
                         'start_date' => (string) $challenge->start_date,
+                        'archived_on' => null,
                         'target_days' => $targetDays,
                         'row_version' => (int) $challenge->row_version,
                         'created_at' => $createdAt,
@@ -178,6 +189,7 @@ final readonly class UpdateChallengeMetadataUseCase
                     'name' => $trimmedName,
                     'description' => $trimmedDescription,
                     'start_date' => (string) $challenge->start_date,
+                    'archived_on' => null,
                     'target_days' => $targetDays,
                     'row_version' => $newVersion,
                     'created_at' => $createdAt,

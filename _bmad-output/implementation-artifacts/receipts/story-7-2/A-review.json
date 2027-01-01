@@ -1,0 +1,213 @@
+{
+  "schema_version": 2,
+  "story_id": "7.2",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "230d3c5425e6637aaf9d013f75769be436f19c39",
+  "baseline_commit": "78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710",
+  "subject_digest": "sha256:3938d5f62bb037e0ba6cccbad655c3b38a762307593d10a5a20fb2970535da25",
+  "created_from_head": "230d3c5425e6637aaf9d013f75769be436f19c39",
+  "changed_paths_sha256": "sha256:0b8a1807614a8886586d31ffa44229760279ab8e929005caa07f3b851762f3bd",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree at b5bbd4d1, Windows 11, Docker test runtime; 185 passed, 15 skipped, 13.3m; Story 7.2 IME e2e passed on laptop (skipped on phone by design)"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 78b54d58b3fbd7b40cae4d4c71a4f9a006a4f710 --head 230d3c5425e6637aaf9d013f75769be436f19c39 --path frontend/src/components/ChallengeJournalEditor.vue --path frontend/src/components/NoteEditor.vue --path frontend/src/views/__tests__/journal.spec.ts --path frontend/src/views/__tests__/notes.spec.ts --path tests/e2e/backup-restore.spec.ts --path tests/e2e/note-autosave.spec.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-2, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Independent Lead review of the claude worker diff 78b54d58..230d3c54 (6 in-scope paths). AC-1 and AC-2: v-model is kept and each input event also passes the field value to the unchanged draft stores, which ignore an identical value, so composed text reaches the draft at once without rewriting the field and without a second save after compositionend; a remote version arriving during composition keeps the old base version and ends in a conflict choice (unit tests for note and journal). AC-3: the note shows 'Chưa lưu' without a live region while dirty, with the held reason when no save error shows it; blank new, conflict, quarantined and remote-deleted drafts keep prior behaviour. AC-4: a dirty journal shows 'Chưa lưu thay đổi.' also before the first save and after leaving and returning, green only for 'Đã lưu nhật ký.'. Changed assertions state the opposite of the old ones as T-5 requires. Consumer and unhappy paths are covered; real phone keyboards remain for the owner at the Human Gate."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/ChallengeJournalEditor.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 3,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/components/NoteEditor.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/journal.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 13,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 14,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "frontend/src/views/__tests__/notes.spec.ts",
+      "unit_index": 15,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "tests/e2e/backup-restore.spec.ts",
+      "unit_index": 16,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    },
+    {
+      "path": "tests/e2e/note-autosave.spec.ts",
+      "unit_index": 17,
+      "evidence_set_digest": "0330df3d62a2f5674a77b88a37addbf8532cd708144a9a2a967e2f79e34ed0f5"
+    }
+  ],
+  "scope_digest": "sha256:f3ee26af09f5f8a6ba4dcbb196c62e1005c7e47206a3854753699a8f8466a735",
+  "risk_context_digest": "sha256:4b4419c42dd10eae898e250b40debc96c02fdbc1a2b4a5f18002d15aed628385",
+  "reviewed_commit": "230d3c5425e6637aaf9d013f75769be436f19c39",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves that after compositionstart and input without compositionend the draft holds the full title and body, \"Đã lưu\" is not shown, the autosave sends the full text, and compositionend with the same text sends nothing more",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves that a newer saved version hydrated while a word is composed on a clean draft does not replace the text, the save sends the old base version and a 409 opens the conflict choice with the remote text kept",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "journal.spec.ts proves the same two cases for the journal, where the save sends the old base_version",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves \"Chưa lưu\" is shown from the first edit until the save starts, \"Đang lưu…\" and \"Đã lưu\" still follow, a dirty draft held by the write fence shows its reason, and a new blank note shows no status",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "journal.spec.ts proves \"Chưa lưu thay đổi.\" for a first journal typed and not saved, for a saved journal edited again, and after leaving the day and returning, that it does not use the success colour, and that an acknowledgement for one challenge leaves the label of another alone",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including note-autosave.spec.ts (a word composed with Input.imeSetComposition and never committed is stored in full on the server before \"Đã lưu\" appears) and backup-restore.spec.ts (the note typed under the restore lock shows \"Chưa lưu\")",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

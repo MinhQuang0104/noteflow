@@ -1,5 +1,66 @@
 import { expect, test } from '@playwright/test'
 
+import { resetTestDatabase } from './helpers/db-state'
+
+test.describe('Story 7.19 — a lost create on the real server', () => {
+  test.beforeEach(() => resetTestDatabase())
+
+  test('AC-1, AC-2 — a retry with another name and target leaves one challenge and changes only the name', async ({ page }) => {
+    await page.goto('/sign-in')
+    await page.locator('input[name="email"]').fill('owner@example.test')
+    await page.locator('input[name="password"]').fill('secret123')
+    await page.locator('button[type="submit"]').click()
+    await expect(page).toHaveURL(/\/today$/)
+
+    const creates: unknown[] = []
+    const laterWrites: { method: string; path: string; name?: string }[] = []
+    await page.route(/\/api\/v1\/challenges(\/.*)?$/, async (route) => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fallback()
+      const path = new URL(request.url()).pathname
+      if (!path.endsWith('/challenges')) {
+        laterWrites.push({ method: request.method(), path, name: request.postDataJSON()?.name })
+        return route.fallback()
+      }
+      creates.push(request.postDataJSON())
+      const response = await route.fetch()
+      if (creates.length === 1) {
+        expect(response.status()).toBe(201)
+        return route.abort('failed')
+      }
+      return route.fulfill({ response })
+    })
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Đọc sách')
+    await page.locator('#create-target').fill('3')
+    await page.locator('#create-submit-btn').click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Chưa xác định được' })).toBeVisible()
+
+    await page.locator('#create-name').fill('Đọc sách buổi tối')
+    await page.locator('#create-target').fill('5')
+    await page.locator('#create-submit-btn').click()
+
+    await expect(page.locator('#challenge-detail-name')).toHaveText('Đọc sách buổi tối')
+    await expect(page.locator('#challenge-detail-target')).toContainText('3 ngày / tuần')
+    await expect(page.locator('#created-target-notice')).toContainText('được tạo với mục tiêu 3 ngày/tuần')
+    expect(creates).toHaveLength(2)
+    expect(creates[1]).toEqual(creates[0])
+    expect(laterWrites).toEqual([
+      { method: 'PATCH', path: expect.stringMatching(/\/challenges\/[^/]+$/), name: 'Đọc sách buổi tối' },
+    ])
+
+    // A new page load reads what the server holds.
+    const listRead = page.waitForResponse((response) =>
+      response.request().method() === 'GET' && /\/api\/v1\/challenges$/.test(response.url()))
+    await page.reload()
+    const { challenges } = await (await listRead).json()
+    expect(challenges).toHaveLength(1)
+    expect(challenges[0]).toMatchObject({ name: 'Đọc sách buổi tối', target_days: 3 })
+  })
+})
+
 test.describe('Challenges User Journey', () => {
   let blockNextAccountRequest: (() => Promise<void>) | null = null
   let signalAccountRequestBlocked: (() => void) | null = null
@@ -156,6 +217,76 @@ test.describe('Challenges User Journey', () => {
 
     await page.waitForTimeout(300)
     expect(patchRequests).toEqual([])
+  })
+
+  test('Story 7.9 AC-1 — a create cancelled during the preflight is never sent', async ({ page }) => {
+    let posts = 0
+    await page.route('**/api/v1/challenges', async (route) => {
+      if (route.request().method() === 'POST') {
+        posts += 1
+        return route.abort()
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'private, no-store' },
+        body: JSON.stringify({ challenges: [] }),
+      })
+    })
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Đã hủy')
+
+    let releasePreflight!: () => void
+    const preflightStarted = new Promise<void>((resolve) => {
+      signalAccountRequestBlocked = resolve
+    })
+    blockNextAccountRequest = () => new Promise<void>((resolve) => {
+      releasePreflight = resolve
+    })
+    await page.locator('#create-submit-btn').click()
+    await preflightStarted
+    await page.locator('#create-cancel-btn').click()
+    await expect(page.locator('#create-name')).toHaveCount(0)
+
+    const accountRead = page.waitForResponse('**/api/v1/account')
+    releasePreflight()
+    await accountRead
+    await page.waitForTimeout(300)
+    expect(posts).toBe(0)
+  })
+
+  test('Story 7.15 AC-3 — a description of 5,001 characters shows the error at the field and is not sent', async ({ page }) => {
+    let posts = 0
+    await page.route('**/api/v1/challenges', async (route) => {
+      if (route.request().method() === 'POST') {
+        posts += 1
+        return route.abort()
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'private, no-store' },
+        body: JSON.stringify({ challenges: [] }),
+      })
+    })
+
+    await page.goto('/challenges')
+    await page.locator('#create-challenge-btn').click()
+    await page.locator('#create-name').fill('Mô tả dài')
+    await page.locator('#create-description').fill('ữ'.repeat(5001))
+    await page.locator('#create-submit-btn').click()
+
+    await expect(page.locator('#create-description-error')).toHaveText('Mô tả tối đa 5000 ký tự.')
+    await expect(page.locator('#create-description')).toHaveAttribute('aria-invalid', 'true')
+    expect(posts).toBe(0)
+
+    // 5,000 characters pass the field check and reach the server.
+    await page.locator('#create-description').fill('ữ'.repeat(5000))
+    await page.locator('#create-submit-btn').click()
+    await expect.poll(() => posts).toBe(1)
+    await expect(page.locator('#create-description-error')).toHaveCount(0)
   })
 
   test('AC1, AC2, AC3 — complete challenge lifecycle on desktop and mobile viewports', async ({ page }) => {

@@ -1,0 +1,269 @@
+{
+  "schema_version": 2,
+  "story_id": "3.1",
+  "slice_id": "A",
+  "kind": "review",
+  "checkpoint_commit": "f524422e72db5671f5e6ecf5883efef1ea3fb5de",
+  "baseline_commit": "9c09aca3d1216497c71ec8ed87e20d6b907eb41a",
+  "subject_digest": "sha256:e7b2bc32ebbfe54d3f53b4434507884d61db7ce2131be7451baee5072bd3b7e4",
+  "created_from_head": "f524422e72db5671f5e6ecf5883efef1ea3fb5de",
+  "changed_paths_sha256": "sha256:fb748a626afad5427ad127fabcf93185240604ebcde93512e45b2d8aebd4cf31",
+  "commands": [
+    {
+      "command": "git diff 9c09aca3d1216497c71ec8ed87e20d6b907eb41a f524422e72db5671f5e6ecf5883efef1ea3fb5de",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "story-3-1 worktree (feature/story-3-1), Windows 11, Node, Git Bash; read-only review of the checkpoint diff"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 9c09aca3d1216497c71ec8ed87e20d6b907eb41a --head f524422e72db5671f5e6ecf5883efef1ea3fb5de --path <the 15 changed paths>",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "story-3-1 worktree (feature/story-3-1), Windows 11, Node, Git Bash; status OK, one evidence set"
+    },
+    {
+      "command": "powershell.exe -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "story-3-1 worktree (feature/story-3-1), Windows 11, Node, Git Bash; Docker test runtime noteflow-test-8294a8fc5f10; Lead run on the final slice A tree before checkpoint: 292 passed (2117 assertions), zero warning or deprecation lines in the output"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "APPROVE <nhận xét của bạn> Canonical verification PASS with all nine focused checks PASS; bounded diff of the 15 changed paths reviewed in one evidence set. Engine: TargetTimeline picks the latest period effective on or before the week Monday, else the initial period (start week), and keeps the old default of 1 without periods; ProgressEngine counts distinct Done days from max(Monday, start date) to min(Sunday, account-today, archived_on), status met once done >= target even mid-week, not_met when Sunday < account-today, otherwise in_progress; pure, no DB/clock/framework. GetCurrentWeekProgressQuery (Today via the completion response, the challenge list) and GetChallengeWeekDaysQuery both call the engine; week_progress keeps its shape; the week day history adds evaluation {done_days, target_days, status}. Disclosed design choices: (1) only CreateChallenge writes target periods (effective_from = start_date), so live results are unchanged by the Monday rule; (2) archive does not end a week: an archived below-target week is not_met only after its Sunday, and Story 3.6 owns the archive freeze label; (3) evaluation is in every response but not in OpenAPI required, because journal.spec.ts and completionConflicts.spec.ts, outside every Story 3.1 slice, hold typed ChallengeWeekDaysResult literals (Story 2.5 archived_on precedent); the client validates it whenever present; (4) ChallengeWeekDaysController needed no change and is not in the diff."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 0,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 1,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetChallengeWeekDaysQuery.php",
+      "unit_index": 2,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php",
+      "unit_index": 3,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php",
+      "unit_index": 4,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php",
+      "unit_index": 5,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+      "unit_index": 6,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Progress/TargetTimeline.php",
+      "unit_index": 7,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/app/Modules/Challenges/Domain/Progress/WeekEvaluation.php",
+      "unit_index": 8,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 9,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Contract/ChallengeContractTest.php",
+      "unit_index": 10,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysApiTest.php",
+      "unit_index": 11,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysApiTest.php",
+      "unit_index": 12,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "unit_index": 13,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "unit_index": 14,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekDaysTest.php",
+      "unit_index": 15,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Feature/ChallengeWeekProgressTest.php",
+      "unit_index": 16,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Unit/ProgressEngineTest.php",
+      "unit_index": 17,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "backend/tests/Unit/TargetTimelineTest.php",
+      "unit_index": 18,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 19,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 20,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "contracts/openapi.yaml",
+      "unit_index": 21,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "frontend/src/api/__tests__/challenges.spec.ts",
+      "unit_index": 22,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 23,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "frontend/src/api/challenges.ts",
+      "unit_index": 24,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    },
+    {
+      "path": "frontend/src/api/schema.generated.ts",
+      "unit_index": 25,
+      "evidence_set_digest": "7b8452fa5ec964a7875e629d5e081f81e30481229b1334944a4e5c82fc3697b4"
+    }
+  ],
+  "scope_digest": "sha256:8922dedea980d55a6f9f65e8bd589d73de9d8caa9ec7dff67f7a28e148670b6f",
+  "risk_context_digest": "sha256:ae9e34b41d3afe5aac6fc30d2fbda08f9f438d2ba8c12345a0d1d3e3cbca7711",
+  "reviewed_commit": "f524422e72db5671f5e6ecf5883efef1ea3fb5de",
+  "reviewer": {
+    "type": "human",
+    "vendor": null,
+    "independent": false
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 test from the Story worktree - full backend suite passes with no warnings",
+      "evidence": [
+        {
+          "check": "backend-full-suite"
+        },
+        {
+          "command": 2
+        }
+      ]
+    },
+    {
+      "obligation": "vendor/bin/pint --test and composer analyse inside the worktree backend-test container",
+      "evidence": [
+        {
+          "check": "backend-pint"
+        },
+        {
+          "check": "backend-analyse"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run contract:validate and npm run contract:check in frontend",
+      "evidence": [
+        {
+          "check": "contract-validate"
+        },
+        {
+          "check": "contract-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run type-check, npm run lint and npm run test:unit -- --run src/api/__tests__/challenges.spec.ts src/views/__tests__/today.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        },
+        {
+          "check": "frontend-lint"
+        },
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "TargetTimelineTest proves the target in effect for a week is the latest period effective on or before that week's Monday, the initial period applies from the start date, and a period effective next Monday does not apply to the current week",
+      "evidence": [
+        {
+          "check": "backend-progress-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ProgressEngineTest proves a 3/7 challenge with 2 to 7 Done days in a week returns 2/3 to 7/3, days before the start date, after account-today and after archived_on do not count, a week not ended and below target is in_progress, a week reaching its target is met even before it ends, an ended week below target is not_met, and each week uses its own target when periods change",
+      "evidence": [
+        {
+          "check": "backend-progress-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekProgressTest and ChallengeWeekDaysTest prove Today, the challenge list and the week day history return the same done_days and target_days for the same week through the engine, an older week with an earlier target is evaluated with it, and the week day history carries the evaluation",
+      "evidence": [
+        {
+          "check": "backend-progress-focused"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeWeekDaysApiTest and ChallengeContractTest cover the evaluation in every week day history response against the OpenAPI schemas and the unchanged week_progress shape of the list",
+      "evidence": [
+        {
+          "check": "backend-progress-focused"
+        },
+        {
+          "check": "contract-validate"
+        }
+      ]
+    }
+  ]
+}

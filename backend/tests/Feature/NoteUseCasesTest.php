@@ -3,12 +3,14 @@
 use App\Models\User;
 use App\Modules\Notes\Application\Commands\CreateNotebookCommand;
 use App\Modules\Notes\Application\Commands\CreateNoteCommand;
+use App\Modules\Notes\Application\Commands\MoveNoteCommand;
 use App\Modules\Notes\Application\Commands\UpdateNoteCommand;
 use App\Modules\Notes\Application\DefaultNotebookProvisioner;
 use App\Modules\Notes\Application\UseCases\CreateNotebookUseCase;
 use App\Modules\Notes\Application\UseCases\CreateNoteUseCase;
 use App\Modules\Notes\Application\UseCases\GetNotebookListQuery;
 use App\Modules\Notes\Application\UseCases\GetNoteListQuery;
+use App\Modules\Notes\Application\UseCases\MoveNoteUseCase;
 use App\Modules\Notes\Application\UseCases\UpdateNoteUseCase;
 use App\Modules\Notes\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Notes\Domain\Exceptions\InvalidNoteContentException;
@@ -94,7 +96,9 @@ test('AC-2: create uses the notebook it is given, the default or another one', f
         ->and($inDefault['note']['row_version'])->toBe(1)
         ->and($inDefault['account_revision'])->toBe(2)
         ->and($inDefault['data_epoch'])->toBe(1)
-        ->and(array_keys($inDefault['note']))->toBe(['id', 'notebook_id', 'title', 'body', 'label', 'row_version', 'created_at', 'updated_at'])
+        ->and(array_keys($inDefault['note']))->toBe(['id', 'notebook_id', 'title', 'body', 'label', 'row_version', 'content_version', 'membership_version', 'created_at', 'updated_at'])
+        ->and($inDefault['note']['content_version'])->toBe(1)
+        ->and($inDefault['note']['membership_version'])->toBe(1)
         ->and($inWork['note']['notebook_id'])->toBe($workId)
         ->and($inWork['account_revision'])->toBe(3)
         ->and(DB::table('notes')->where('notebook_id', $defaultId)->count())->toBe(1)
@@ -230,6 +234,53 @@ test('a real update advances row_version and account_revision exactly once', fun
     $again = updateNoteFor($owner, $id, 2, 'Tiêu đề', 'Chỉ đổi body');
     expect($again['note']['row_version'])->toBe(3)
         ->and($again['account_revision'])->toBe(3);
+});
+
+test('a content update checks and advances content_version and row_version and leaves membership_version', function () {
+    $owner = noteUseCaseOwner();
+    $id = createNoteFor($owner, noteDefaultNotebookId($owner), '', 'Bản nháp')['note']['id'];
+
+    $updated = updateNoteFor($owner, $id, 1, '', 'Sửa một');
+    expect($updated['note']['content_version'])->toBe(2)
+        ->and($updated['note']['row_version'])->toBe(2)
+        ->and($updated['note']['membership_version'])->toBe(1);
+
+    $stale = updateNoteFor($owner, $id, 1, '', 'Sửa cũ');
+    expect(array_keys($stale))->toBe(['conflict'])
+        ->and($stale['conflict']['content_version'])->toBe(2)
+        ->and(DB::table('notes')->where('id', $id)->value('body'))->toBe('Sửa một');
+
+    $persisted = DB::table('notes')->where('id', $id)->first();
+    expect((int) $persisted->content_version)->toBe(2)
+        ->and((int) $persisted->row_version)->toBe(2)
+        ->and((int) $persisted->membership_version)->toBe(1)
+        ->and(noteRevision($owner))->toBe(2);
+});
+
+test('a content update based on the content_version still succeeds after a move of the same note', function () {
+    $owner = noteUseCaseOwner();
+    $defaultId = noteDefaultNotebookId($owner);
+    $workId = app(CreateNotebookUseCase::class)->execute(new CreateNotebookCommand(
+        ownerId: $owner->id, commandId: (string) Str::uuid(), dataEpoch: 1, name: 'Công việc',
+    ))['notebook']['id'];
+    $id = createNoteFor($owner, $defaultId, 'Giữ', 'Ban đầu')['note']['id'];
+
+    $moved = app(MoveNoteUseCase::class)->execute(new MoveNoteCommand(
+        ownerId: $owner->id, noteId: $id, commandId: (string) Str::uuid(), dataEpoch: 1,
+        baseMembershipVersion: 1, notebookId: $workId,
+    ));
+    expect($moved['note']['row_version'])->toBe(2)
+        ->and($moved['note']['content_version'])->toBe(1);
+
+    // The autosave was based on the content_version it saw before the move.
+    $saved = updateNoteFor($owner, $id, 1, 'Giữ', 'Sau khi chuyển');
+
+    expect($saved['note']['body'])->toBe('Sau khi chuyển')
+        ->and($saved['note']['notebook_id'])->toBe($workId)
+        ->and($saved['note']['content_version'])->toBe(2)
+        ->and($saved['note']['membership_version'])->toBe(2)
+        ->and($saved['note']['row_version'])->toBe(3)
+        ->and(noteRevision($owner))->toBe(4);
 });
 
 test('clearing all text keeps the note, labelled Không tiêu đề', function () {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { createCompletionFixture } from './completion-fixture.mjs'
+import { createCompletionFixture } from './story-fixture.mjs'
 import { recordHumanApproval, applyCompletion } from './complete-story.mjs'
 import { claimStory, registryPaths } from './story-registry.mjs'
 

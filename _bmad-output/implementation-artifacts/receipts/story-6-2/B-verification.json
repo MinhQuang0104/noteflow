@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "story_id": "6.2",
+  "slice_id": "B",
+  "kind": "verification",
+  "checkpoint_commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "baseline_commit": "2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"Story 6.2 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"Story 6.2 worktree\",\"os\":\"Windows 11\"}"
+    },
+    {
+      "command": "check:unit-backup-import",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"Story 6.2 worktree\",\"os\":\"Windows 11\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 1,
+    "featureId": "today-view",
+    "changedPaths": [
+      "frontend/src/components/BackupImportDialog.vue",
+      "frontend/src/components/BackupImportPanel.vue",
+      "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+      "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+      "frontend/src/views/AccountSettingsView.vue",
+      "frontend/src/views/__tests__/account-time.spec.ts",
+      "tests/e2e/account-time.spec.ts",
+      "tests/e2e/backup-preflight.spec.ts",
+      "tests/e2e/fixtures/backup-invalid.json"
+    ],
+    "matchedPaths": [
+      "frontend/src/views/__tests__/account-time.spec.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/views/__tests__/account-time.spec.ts"
+    ],
+    "unmatchedPaths": [
+      "frontend/src/components/BackupImportDialog.vue",
+      "frontend/src/components/BackupImportPanel.vue",
+      "frontend/src/views/AccountSettingsView.vue"
+    ],
+    "dependencyOnlyPaths": [],
+    "derived_coverage": [],
+    "map": {
+      "status": "STALE",
+      "expectedChangedAnchors": [
+        "frontend/src/views/__tests__/account-time.spec.ts"
+      ],
+      "unexplainedDrift": [],
+      "missingAnchors": []
+    },
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:a9342cb54507e1f1b86a99e31f81959bfe28019cba67b656cd664d722d891f78"
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:fc508f330c1b69196d3ce9c14f9f027db1dfac6bf62ab0f3628fa2f482f1be3a"
+      },
+      {
+        "id": "mapped-tests",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "Test Files  3 passed (3)",
+        "evidence_ref": "sha256:d8e6166150724c67108bb895603b84ad506322e4f248c978a43e830aafcd9e5a"
+      }
+    ],
+    "escalationReasons": [
+      "UNMAPPED_CHANGED_PATH"
+    ],
+    "status": "INCOMPLETE",
+    "complete": false
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9383,
+      "command_digest": "sha256:7909ab7baac8ef3693d7e1423598ea0d2087b9ca8ccc33ef85dd66bcf1bf3bd0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:41.722Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-03844a56382cbc1d1391ea2837ea30e2b83c31e6ddcab687",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-03844a56382cbc1d1391ea2837ea30e2b83c31e6ddcab687.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/account-time.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/fixtures/backup-invalid.json"
+      ],
+      "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3848,
+      "command_digest": "sha256:17cdf828eced2d5ede0a05deb4852dc4b13e234ae23a7aa549dfe98326073a1e",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:51.419Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-00f3473ad0f12b7bda48a2a49da089c5851f9651f9938a94",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-00f3473ad0f12b7bda48a2a49da089c5851f9651f9938a94.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/account-time.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/fixtures/backup-invalid.json"
+      ],
+      "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-backup-import",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3669,
+      "command_digest": "sha256:7c4f5bf8105f037ebed1ad5a4a4b07656c2f7e25394f199441e93c1608e05a99",
+      "output_digest": "sha256:6fcb7bdaf43a5723a3870e9ba32d3b4bc84153a182c962a57c346c084acdd253",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/BackupImportPanel.spec.ts src/components/__tests__/BackupImportDialog.spec.ts src/views/__tests__/account-time.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-2/frontend\n\n\n Test Files  3 passed (3)\n      Tests  21 passed (21)\n   Start at  08:58:56\n   Duration  2.54s (environment 64%, transform 20%, import 9%, tests 6%)",
+      "subject": {
+        "commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+          "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+          "frontend/src/views/__tests__/account-time.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:fed849b43bc52d9ff15e72091ff0bcfb0464fd342483464aae91da3f92154189"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:55.590Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-ac860abfc292aad703631b819702e33879d7c3b00ada85b1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-ac860abfc292aad703631b819702e33879d7c3b00ada85b1.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/views/AccountSettingsView.vue",
+        "frontend/src/views/__tests__/account-time.spec.ts",
+        "tests/e2e/account-time.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/fixtures/backup-invalid.json"
+      ],
+      "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 9383,
+      "command_digest": "sha256:7909ab7baac8ef3693d7e1423598ea0d2087b9ca8ccc33ef85dd66bcf1bf3bd0",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:41.722Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-03844a56382cbc1d1391ea2837ea30e2b83c31e6ddcab687",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-03844a56382cbc1d1391ea2837ea30e2b83c31e6ddcab687.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3848,
+      "command_digest": "sha256:17cdf828eced2d5ede0a05deb4852dc4b13e234ae23a7aa549dfe98326073a1e",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:51.419Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-00f3473ad0f12b7bda48a2a49da089c5851f9651f9938a94",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-00f3473ad0f12b7bda48a2a49da089c5851f9651f9938a94.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit-backup-import",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3669,
+      "command_digest": "sha256:7c4f5bf8105f037ebed1ad5a4a4b07656c2f7e25394f199441e93c1608e05a99",
+      "output_digest": "sha256:6fcb7bdaf43a5723a3870e9ba32d3b4bc84153a182c962a57c346c084acdd253",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/components/__tests__/BackupImportPanel.spec.ts src/components/__tests__/BackupImportDialog.spec.ts src/views/__tests__/account-time.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-2/frontend\n\n\n Test Files  3 passed (3)\n      Tests  21 passed (21)\n   Start at  08:58:56\n   Duration  2.54s (environment 64%, transform 20%, import 9%, tests 6%)",
+      "subject": {
+        "kind": "commit",
+        "value": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "Story 6.2 worktree",
+        "os": "Windows 11"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [
+          "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+          "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+          "frontend/src/views/__tests__/account-time.spec.ts"
+        ],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:fed849b43bc52d9ff15e72091ff0bcfb0464fd342483464aae91da3f92154189"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:58:55.590Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-ac860abfc292aad703631b819702e33879d7c3b00ada85b1",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-ac860abfc292aad703631b819702e33879d7c3b00ada85b1.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "MEDIUM",
+    "reasons": [
+      "MEDIUM_COVERAGE_JUDGMENT",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_UNMAPPED_CHANGED_PATH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-3"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit-backup-import"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:87b3199b19d0f7cfc67e7035f702709e97c490d9a50cdacb518267578bb83438"
+}

@@ -4,20 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Modules\Notes\Application\Commands\CreateNoteCommand;
+use App\Modules\Notes\Application\Commands\DeleteNoteCommand;
+use App\Modules\Notes\Application\Commands\MoveNoteCommand;
 use App\Modules\Notes\Application\Commands\UpdateNoteCommand;
 use App\Modules\Notes\Application\UseCases\CreateNoteUseCase;
+use App\Modules\Notes\Application\UseCases\DeleteNoteUseCase;
 use App\Modules\Notes\Application\UseCases\GetNoteListQuery;
+use App\Modules\Notes\Application\UseCases\MoveNoteUseCase;
+use App\Modules\Notes\Application\UseCases\SearchNotesQuery;
 use App\Modules\Notes\Application\UseCases\UpdateNoteUseCase;
 use App\Modules\Notes\Domain\Exceptions\IdempotencyKeyReusedException;
 use App\Modules\Notes\Domain\Exceptions\InvalidNoteContentException;
 use App\Modules\Notes\Domain\Exceptions\StaleDataEpochException;
 use App\Modules\Notes\Domain\Exceptions\WriteFenceActiveException;
+use App\Modules\Notes\Domain\NoteLabel;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
+/**
+ * @phpstan-import-type NoteView from GetNoteListQuery
+ */
 final class NoteController extends Controller
 {
     private const COMMAND_RULES = [
@@ -38,6 +46,58 @@ final class NoteController extends Controller
         return $notes === null
             ? $this->notFound('Notebook not found')
             : response()->json(['notes' => $notes]);
+    }
+
+    /**
+     * Saved-note search. The only accepted query parameter is q: a string
+     * with a non-whitespace character and at most
+     * SearchNotesQuery::MAX_QUERY_LENGTH characters after trimming.
+     */
+    public function search(Request $request, SearchNotesQuery $query): JsonResponse
+    {
+        /** @var array<string, mixed> $parameters */
+        $parameters = $request->query->all();
+
+        $errors = self::unknownNameErrors($parameters, ['q']);
+
+        $text = $parameters['q'] ?? null;
+        $error = $this->searchQueryError(array_key_exists('q', $parameters), $text);
+        if ($error !== null) {
+            $errors['q'] = [$error];
+        }
+
+        if ($errors !== [] || ! is_string($text)) {
+            return self::validationFailed($errors);
+        }
+
+        return response()->json([
+            'results' => $query->execute($this->owner($request)->id, trim($text)),
+        ]);
+    }
+
+    private function searchQueryError(bool $present, mixed $text): ?string
+    {
+        if (! $present) {
+            return 'The q field is required.';
+        }
+
+        if ($text !== null && ! is_string($text)) {
+            return 'The q field must be a string.';
+        }
+
+        if ($text !== null && (! mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0"))) {
+            return 'The q field must be valid text without a null character.';
+        }
+
+        if ($text === null || ! NoteLabel::hasText($text)) {
+            return 'Nhập từ khóa để tìm.';
+        }
+
+        if (mb_strlen(trim($text)) > SearchNotesQuery::MAX_QUERY_LENGTH) {
+            return 'Từ khóa tối đa '.SearchNotesQuery::MAX_QUERY_LENGTH.' ký tự.';
+        }
+
+        return null;
     }
 
     public function store(Request $request, CreateNoteUseCase $useCase): JsonResponse
@@ -94,19 +154,109 @@ final class NoteController extends Controller
             }
 
             if (isset($result['conflict'])) {
-                $current = $result['conflict'];
-
-                return response()->json([
-                    'code' => 'version_conflict',
-                    'message' => 'The note has been updated by another session or device.',
-                    'resource_id' => $current['id'],
-                    'current_version' => $current['row_version'],
-                    'current_snapshot' => $current,
-                ], 409, ['Content-Type' => 'application/problem+json']);
+                return $this->versionConflict($result['conflict'], $result['conflict']['content_version']);
             }
 
             return response()->json($result);
         });
+    }
+
+    public function move(Request $request, string $id, MoveNoteUseCase $useCase): JsonResponse
+    {
+        if (! Str::isUuid($id)) {
+            return $this->notFound('Note not found');
+        }
+
+        $payload = $this->validatedPayload($request, [
+            ...self::COMMAND_RULES,
+            'base_membership_version' => ['required', 'integer', 'min:1'],
+            'notebook_id' => ['required', 'string', 'uuid'],
+        ], []);
+        if ($payload instanceof JsonResponse) {
+            return $payload;
+        }
+
+        return $this->handle(function () use ($request, $id, $payload, $useCase): JsonResponse {
+            $result = $useCase->execute(new MoveNoteCommand(
+                ownerId: $this->owner($request)->id,
+                noteId: strtolower($id),
+                commandId: (string) $payload['command_id'],
+                dataEpoch: (int) $payload['data_epoch'],
+                baseMembershipVersion: (int) $payload['base_membership_version'],
+                notebookId: strtolower((string) $payload['notebook_id']),
+            ));
+
+            if ($result === null) {
+                return $this->notFound('Note not found');
+            }
+
+            if (isset($result['notebook_not_found'])) {
+                return $this->notFound('Notebook not found');
+            }
+
+            if (isset($result['conflict'])) {
+                return $this->versionConflict($result['conflict'], $result['conflict']['membership_version']);
+            }
+
+            return response()->json($result);
+        });
+    }
+
+    public function destroy(Request $request, string $id, DeleteNoteUseCase $useCase): JsonResponse
+    {
+        if (! Str::isUuid($id)) {
+            return $this->notFound('Note not found');
+        }
+
+        $payload = $this->validatedPayload($request, [
+            ...self::COMMAND_RULES,
+            'base_content_version' => ['required', 'integer', 'min:1'],
+            'base_membership_version' => ['required', 'integer', 'min:1'],
+        ], []);
+        if ($payload instanceof JsonResponse) {
+            return $payload;
+        }
+
+        return $this->handle(function () use ($request, $id, $payload, $useCase): JsonResponse {
+            $result = $useCase->execute(new DeleteNoteCommand(
+                ownerId: $this->owner($request)->id,
+                noteId: strtolower($id),
+                commandId: (string) $payload['command_id'],
+                dataEpoch: (int) $payload['data_epoch'],
+                baseContentVersion: (int) $payload['base_content_version'],
+                baseMembershipVersion: (int) $payload['base_membership_version'],
+            ));
+
+            if ($result === null) {
+                return $this->notFound('Note not found');
+            }
+
+            if (isset($result['conflict'])) {
+                return $this->versionConflict($result['conflict'], $result['conflict']['row_version']);
+            }
+
+            return response()->json($result);
+        });
+    }
+
+    /**
+     * A stale component version: the current note travels with the problem
+     * so the client keeps its draft and learns what changed. current_version
+     * is the version the command compared: content_version for an update,
+     * membership_version for a move, row_version for a delete, which checks
+     * both components.
+     *
+     * @param  NoteView  $current
+     */
+    private function versionConflict(array $current, int $currentVersion): JsonResponse
+    {
+        return response()->json([
+            'code' => 'version_conflict',
+            'message' => 'The note has been updated by another session or device.',
+            'resource_id' => $current['id'],
+            'current_version' => $currentVersion,
+            'current_snapshot' => $current,
+        ], 409, ['Content-Type' => 'application/problem+json']);
     }
 
     private function owner(Request $request): User
@@ -123,44 +273,37 @@ final class NoteController extends Controller
      * note title and body are stored exactly as sent, including surrounding
      * whitespace and line breaks, so the raw body is the source.
      *
-     * Rejects unknown fields, validates the command fields, and requires a
-     * title and body string within their length limits.
+     * Rejects unknown fields, validates the command fields, and requires each
+     * of the given content fields as a string within its length limit.
      *
      * @param  array<string, list<string>>  $rules
+     * @param  list<string>  $contentFields
      * @return array<string, mixed>|JsonResponse
      */
-    private function validatedPayload(Request $request, array $rules): array|JsonResponse
+    private function validatedPayload(Request $request, array $rules, array $contentFields = self::CONTENT_FIELDS): array|JsonResponse
     {
         $content = $request->getContent();
         $payload = $content === '' ? [] : json_decode($content, true);
         if (! is_array($payload) || ($payload !== [] && array_is_list($payload))) {
-            return $this->validationError(['request' => ['The request body must be a JSON object.']]);
+            return self::validationFailed(['request' => ['The request body must be a JSON object.']]);
         }
 
         /** @var array<string, mixed> $payload */
-        $allowed = [...array_keys($rules), ...self::CONTENT_FIELDS];
-        $unexpected = array_diff(array_keys($payload), $allowed);
-        if ($unexpected !== []) {
-            $errors = [];
-            foreach ($unexpected as $field) {
-                $errors[$field] = ["The {$field} field is not allowed."];
-            }
-
-            return $this->validationError($errors);
+        $unknown = self::unknownNameErrors($payload, [...array_keys($rules), ...$contentFields]);
+        if ($unknown !== []) {
+            return self::validationFailed($unknown);
         }
 
-        $validator = Validator::make($payload, $rules);
-        /** @var array<string, list<string>> $errors */
-        $errors = $validator->errors()->toArray();
+        $errors = self::ruleErrors($payload, $rules);
 
-        foreach (self::CONTENT_FIELDS as $field) {
+        foreach ($contentFields as $field) {
             $error = $this->contentError($field, $payload);
             if ($error !== null) {
                 $errors[$field] = [$error];
             }
         }
 
-        return $errors === [] ? $payload : $this->validationError($errors);
+        return $errors === [] ? $payload : self::validationFailed($errors);
     }
 
     /**
@@ -211,7 +354,7 @@ final class NoteController extends Controller
                 return $this->problem($e->reason, $e->getMessage(), 422);
             }
 
-            return $this->validationError([$e->field => [$e->getMessage()]]);
+            return self::validationFailed([$e->field => [$e->getMessage()]]);
         }
     }
 
@@ -221,17 +364,6 @@ final class NoteController extends Controller
             'code' => $code,
             'message' => $message,
         ], $status, ['Content-Type' => 'application/problem+json']);
-    }
-
-    /**
-     * @param  array<string, list<string>>  $errors
-     */
-    private function validationError(array $errors): JsonResponse
-    {
-        return response()->json([
-            'message' => 'Validation failed',
-            'errors' => $errors,
-        ], 422);
     }
 
     private function notFound(string $message): JsonResponse

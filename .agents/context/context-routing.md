@@ -12,8 +12,8 @@ only when the action needs that recipe.
 
 Select one L1 module by default. Add a second only when its concern materially
 affects the same deliverable and record the reason. Never preload all modules or
-unrelated V3 workflow material. Follow references into L2 only as needed, and
-avoid copying detailed V3 rules into V4 guidance.
+unrelated workflow material. Follow references into L2 only as needed, and
+avoid copying detailed L2 rules into the modules.
 
 Keep the router deterministic and modules compact. Modules contain guidance and
 pointers, never runtime state or session facts.

@@ -1,0 +1,163 @@
+{
+  "schema_version": 2,
+  "story_id": "3.5",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "baseline_commit": "889d16e4f27539ca202f728fd526b615b57245b2",
+  "subject_digest": "sha256:746b28bbb586e54014b2845923a22873bb886c95be470c730c687b75fdcb3624",
+  "created_from_head": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "changed_paths_sha256": "sha256:86d9abe5da84140b72e245d8d49fd3c1aa86c92874a56a03b48871bbc2c43aa8",
+  "commands": [
+    {
+      "command": "powershell.exe -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "story-3-5 worktree (feature/story-3-5), Windows 11, Docker Desktop e2e runtime via scripts/local.ps1 e2e; run by the Lead after worker_done on the slice B working tree, byte-identical to the checkpoint e089d200 (metadata bf33eef3 changes only the Plan and receipt, 54d66450 only the challenge-history-view map; owner rule: one green run on the identical tree, no rerun on the commit); 97 passed, 5 skipped, 0 failed, including the 4 challenge-target.spec.ts tests on laptop and phone (set, change and cancel a pending target with next Monday, archive drops it; a seeded unit switch shows the current streak from 0 and both records) and the challenge-streak warm-up tests whose route mock now uses the Story 3.5 summary shape; base 889d16e4 e2e was 89 passed, 5 skipped, 4 failed (those warm-up tests)"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "Review the canonical verification result and bounded change evidence."
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Canonical verification PASS (map, type-check, lint, mapped tests) and the 3 focused checks PASS after the owner-approved map maintenance 54d66450 anchored the 3 new slice B files with their real blobs at the checkpoint. Independent Lead review of the Claude worker diff (9 paths, scope gate PASS, no commits; claude-sonnet-5-5 medium, no Lead hint needed): ChallengeTargetEditor reads the same progress query key as ChallengeProgressSummary, shows the current target and the pending target with its effective Monday, sends one set or cancel command through the slice A client with the challenge row_version as base_version and the account data_epoch after the write preflight, reuses the command_id only for a retry of the same canonical change, records the mutation ack and updates the progress cache and the list row_version so the next change uses the latest base; a value outside 1 to 7 gives a field error, keeps the input and sends nothing; version_conflict, archived and other failures keep the previous state with a message; the view renders the editor only for an active challenge. ChallengeProgressSummary adds the other unit record only when the server reports it, so the current streak stays in the current unit. The edit dialog copy now points target changes to the detail. db-helper gains a uuid-checked clear-target-periods action used only by the unit-switch e2e. Red: at base 889d16e4 the editor spec cannot import the component and the 2 new view and summary tests fail (35 old pass). No findings."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/components/ChallengeProgressSummary.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/components/ChallengeTargetEditor.vue",
+      "unit_index": 2,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeProgressSummary.spec.ts",
+      "unit_index": 4,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts",
+      "unit_index": 5,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 6,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 7,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 8,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/views/ChallengesView.vue",
+      "unit_index": 9,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "frontend/src/views/__tests__/challenges.spec.ts",
+      "unit_index": 10,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "tests/e2e/challenge-streak.spec.ts",
+      "unit_index": 11,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "tests/e2e/challenge-target.spec.ts",
+      "unit_index": 12,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    },
+    {
+      "path": "tests/e2e/helpers/db-helper.php",
+      "unit_index": 13,
+      "evidence_set_digest": "f5ee6b144d0650b94fbf858a54050846918e3b79f9dd1cb0e958664db7aa1440"
+    }
+  ],
+  "scope_digest": "sha256:00af21cba177d42abda4c01d922ab4adfae9904969690ab59b6a9fca32f782a5",
+  "risk_context_digest": "sha256:8d92520ea33f8db6b0b89b166264b2847970b65e45618879e525efb4fbc9d4bc",
+  "reviewed_commit": "e089d2002301909f48a3e25dc206dbcb388840e7",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "frontend-type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "frontend-lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/ChallengeTargetEditor.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeTargetEditor.spec.ts proves the current target, the pending target with its effective Monday, set, change and cancel each sending one command with the latest base_version, a field error for a value outside 1 to 7 keeping the input, a stale or failed change keeping the previous state with a message, and no editor for an archived challenge",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "ChallengeProgressSummary.spec.ts proves a record per unit (\"Kỷ lục: N tuần\" and \"Kỷ lục: N ngày\") once both exist and the current streak in the current unit only",
+      "evidence": [
+        {
+          "check": "frontend-focused-tests"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including challenge-target.spec.ts (set a pending target and see it with next Monday, change it, cancel it, set one and archive the challenge and see no pending target; a seeded unit switch shows the current streak from 0 and both records) and the existing challenge e2e",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

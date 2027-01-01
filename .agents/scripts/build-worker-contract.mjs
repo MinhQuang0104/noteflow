@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url'
 
 import { frontmatter } from './check-story-plan.mjs'
 import { compileActionContext } from './compile-v4-context.mjs'
+import { loadScopePolicy } from './scope-policy.mjs'
 import { sliceResources, resourceConflicts } from './story-scope.mjs'
 import { readRegistryRecord, activeRegistryRecords } from './story-registry.mjs'
+import { checkCommand, claudeWorkerCommand, claudeWorkerSettings, CLAUDE_WORKER, isWorkerExecutor, workerRuntimeLabel } from './v4-worker-executors.mjs'
 
 const SHA = /^[0-9a-f]{40,64}$/i
 const CONTRACT_SCHEMA = 'worker-contract-v1'
@@ -60,9 +62,12 @@ function parseAttempt(value) {
   return attempt
 }
 
+// V4 loosening P1: a worker redispatched after it died keeps its uncommitted work; the contract says so.
+export const RESUME_WIP_SECTION = '## Resumed work\n\nUncommitted changes already in this worktree are your earlier work (a previous worker session on this Task ended before worker_done): continue from them, do not redo them, and stay within the expected scope above.'
+
 export function parseArguments(argv) {
   if (argv[0] !== 'build' || !/^\d+\.\d+$/.test(argv[1] ?? '') || !argv[2]) {
-    throw new InvalidContractInput('USAGE: build <story-id> <slice-id> --expected-head <sha> --attempt <n> --run-id <id> --task-id <id> --preamble-file <path> --out <path> [--correction-of <path> --finding <id>]')
+    throw new InvalidContractInput('USAGE: build <story-id> <slice-id> --expected-head <sha> --attempt <n> --run-id <id> --task-id <id> --preamble-file <path> --out <path> [--correction-of <path> --finding <id>] [--resume-wip]')
   }
   const values = {
     storyId: argv[1],
@@ -75,11 +80,13 @@ export function parseArguments(argv) {
     out: null,
     correctionOf: null,
     findings: [],
+    resumeWip: false,
   }
-  const flags = new Set(['--expected-head', '--attempt', '--run-id', '--task-id', '--preamble-file', '--out', '--correction-of', '--finding'])
+  const flags = new Set(['--resume-wip', '--expected-head', '--attempt', '--run-id', '--task-id', '--preamble-file', '--out', '--correction-of', '--finding'])
   for (let index = 3; index < argv.length; index++) {
     const flag = argv[index]
     if (!flags.has(flag)) throw new InvalidContractInput('UNKNOWN_FLAG')
+    if (flag === '--resume-wip') { values.resumeWip = true; continue }
     const value = argv[++index]
     if (!value) throw new InvalidContractInput(`${flag.slice(2).replaceAll('-', '_').toUpperCase()}_REQUIRED`)
     if (flag === '--expected-head') {
@@ -180,16 +187,42 @@ function checkText(item) {
   return stableJson(item)
 }
 
-function checkLines(projection) {
-  return projection.known_scope.checks.items.map(item => `- ${checkText(item)}`).join('\n')
+// Check commands are numbered by their position in the slice's verification
+// obligations. A Claude worker runs a runnable one through the tail-only runner
+// (full output in a log file); an obligation with no runnable command is
+// evidence the worker still has to produce, so it stays listed.
+function checkEntries(projection) {
+  return projection.known_scope.checks.items.map((item, position) => {
+    const text = checkText(item)
+    return { index: position + 1, text, runnable: checkCommand(text) }
+  })
 }
 
+function checkLines(projection, options, manifestSha) {
+  const lines = checkEntries(projection).map(entry => {
+    if (options.executor !== 'claude') return `- ${entry.text}`
+    if (!entry.runnable) return `- Obligation ${entry.index} (evidence, no runnable command): ${entry.text}`
+    return `- Check ${entry.index}: ${entry.text}; run: node .agents/scripts/run-worker-check.mjs ${entry.index}`
+  })
+  if (options.executor === 'claude') {
+    lines.push(`Checks manifest sha256: ${manifestSha}`)
+    lines.push('Run each check only with the runner: it prints the exit code, failure lines and the output tail, and keeps the full output in a log file. On failure read that log with Grep or Read offset/limit; never print it whole.')
+  }
+  return lines.join('\n')
+}
+
+// Only the references this slice needs: its own risk when it declares one,
+// else the Story risk. Story-wide reference lists stay in the Story file.
 function referenceLines(projection) {
-  const references = projection.requirements.declared_references ?? []
-  const risk = projection.requirements.story_risk?.raw ?? ''
-  const lines = references.map(item => `- ${item.kind}: ${item.ref}`)
-  if (risk) lines.push(`- Story risk/invariants: ${risk.replaceAll('\n', ' ')}`)
-  return lines.length ? lines.join('\n') : '- None projected.'
+  const slice = projection.requirements.slice_risk?.raw
+  const risk = slice || projection.requirements.story_risk?.raw || ''
+  return risk ? `- ${slice ? 'Slice' : 'Story'} risk/invariants: ${String(risk).replaceAll('\n', ' ')}` : '- None projected.'
+}
+
+function manifestText(projection, options) {
+  const checks = checkEntries(projection).filter(entry => entry.runnable)
+    .map(entry => ({ index: entry.index, command: entry.runnable.command, cwd: entry.runnable.cwd }))
+  return `${JSON.stringify({ log_dir: `${workerRootPath(options)}/logs/attempt-${options.attempt}`, checks }, null, 2)}\n`
 }
 
 function workerRootPath(options) {
@@ -220,7 +253,8 @@ function renderContract(template, projection, options) {
     ['<N>', String(options.attempt)],
     ['<durable Task ID and bounded scope; survives terminal/session replacement>', `Task ${options.taskId}; Story ${projection.identity.story_id}; Slice ${projection.identity.slice_id}`],
     ['<generation>', 'not applicable (V4 Lead)'],
-    ['<execution mode / runtime / Run / Task / Dispatch-if-any / worker-or-terminal / worktree IDs>', `V3.2 Antigravity loop; Run ${options.runId}; Task ${options.taskId}; Dispatch IDs supplied by Orca; isolated worker worktree`],
+    ['Worker: Antigravity (fixed)', options.executor === 'claude' ? `Worker: Claude Code, ${CLAUDE_WORKER.model} at effort ${CLAUDE_WORKER.effort} (fixed)` : 'Worker: Antigravity (fixed)'],
+    ['<execution mode / runtime / Run / Task / Dispatch-if-any / worker-or-terminal / worktree IDs>', `${workerRuntimeLabel(options.executor)}; Run ${options.runId}; Task ${options.taskId}; Dispatch IDs supplied by Orca; isolated worker worktree`],
     ['<bounded outcome>', `Implement the projected Story ${projection.identity.story_id} slice ${projection.identity.slice_id} and stop after worker_done.`],
     ['<repo-relative path>', source],
     ['<pinned Git commit>', options.expectedHead],
@@ -228,11 +262,11 @@ function renderContract(template, projection, options) {
     ['<IDs and precise section references; bounded excerpts only>', requirementLines(projection)],
     ['<minimal paths/sections>', contextLines(source)],
     ['<approved decision references and invariants>', referenceLines(projection)],
-    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope.'],
+    ['<scope exclusions; no policy/requirement/integration changes>', 'No policy, Story/Plan requirement, lifecycle, receipt, integration, or authority-file changes. Keep all writes within the expected scope. Test files matching the soft globs (' + loadScopePolicy().soft.map(glob => `\`${glob}\``).join(', ') + ') outside your scope are admitted and recorded; everything else outside scope fails the gate.'],
     ['<worktree; repo-relative exact files or `dir/` entries, one per\n  line, passed verbatim as `--allow` to `.agents/scripts/check-worker-scope.mjs`>', scope.join('\n')],
     ['<full commit SHA the scope gate compares against>', options.expectedHead],
     ['<yes|no>', 'no'],
-    ['<existing exact commands and working directories; each\n  dry-run by the Lead at the dispatch base, with its observed exit code>', checkLines(projection)],
+    ['<existing exact commands and working directories; each\n  dry-run by the Lead at the dispatch base, with its observed exit code>', checkLines(projection, options, sha256(Buffer.from(manifestText(projection, options))))],
     ['<ambiguity, scope conflict, missing dependency, repeated failure>', 'Ambiguity, scope conflict, missing dependency, local permission/trust/sign-in prompt, or repeated verification failure.'],
     ['<assigned verified worktree path>', 'this worker worktree root (repo-relative paths below; gitignored, outside the expected scope)'],
     ['<canonical run directory>', WORKER_EVIDENCE_ROOT],
@@ -240,7 +274,7 @@ function renderContract(template, projection, options) {
     ['<worker artifact directory>', artifactPath],
     ['<attempt-specific log paths>', `${workerRoot}/logs/attempt-${options.attempt}`],
     ['<file-digest>', 'SHA256_HEX_OF_THAT_REPORT_FILE'],
-    // The shared template's trailer points V3 workers at V3 policy; a V4 AGY
+    // The shared template's trailer points V3 workers at V3 policy; a V4 worker
     // worker follows only the AGENTS.md worker role.
     ['Follow root AGENTS.md and V3 policy.', 'Follow only the AGENTS.md "Worker role" section.'],
   ])
@@ -267,7 +301,9 @@ export function buildWorkerContract(root, options) {
   if (projection.known_scope.file_scope.status !== 'KNOWN') return blocked('SCOPE_UNKNOWN', options)
   if (projection.known_scope.checks.status !== 'KNOWN') return blocked('CHECKS_UNKNOWN', options)
   const { plan, slice } = storySlice(root, options.storyId, options.sliceId)
-  if ((slice.executor ?? 'lead') !== 'agy') return blocked('NOT_AGY_SLICE', options)
+  const executor = slice.executor ?? 'lead'
+  if (!isWorkerExecutor(executor)) return blocked('NOT_AGY_SLICE', options)
+  options = { ...options, executor }
   const resources = sliceResources(plan, slice)
   if (resources.length) {
     const loaded = readRegistryRecord(root, options.storyId)
@@ -285,9 +321,21 @@ export function buildWorkerContract(root, options) {
   const template = readFileSync(path.join(root, TEMPLATE_PATH), 'utf8')
   const rendered = renderContract(template, projection, options)
   const resourceText = resources.length ? `\nShared resources held for this dispatch: ${resources.join(', ')}. The Lead retains these reservations until registry release.\n` : ''
-  const bytes = Buffer.from(`${preamble}\n\n${rendered}${resourceText}`, 'utf8')
+  const resumeText = options.resumeWip ? `\n${RESUME_WIP_SECTION}\n` : ''
+  const bytes = Buffer.from(`${preamble}\n\n${rendered}${resourceText}${resumeText}`, 'utf8')
   mkdirSync(path.dirname(outPath), { recursive: true })
   writeFileSync(outPath, bytes)
+  // Next to contract.md, inside .orca-contract/ (outside the scope gate).
+  writeFileSync(path.join(path.dirname(outPath), 'checks.json'), manifestText(projection, options))
+  let launch = null
+  if (executor === 'claude') {
+    // Gitignored like the report, so it never enters the scope gate.
+    const settingsPath = `${workerRootPath(options)}/claude-settings-attempt-${options.attempt}.json`
+    const settings = claudeWorkerSettings(projection.known_scope.checks.items.map(checkText))
+    mkdirSync(path.dirname(path.join(root, settingsPath)), { recursive: true })
+    writeFileSync(path.join(root, settingsPath), `${JSON.stringify(settings, null, 2)}\n`)
+    launch = { agent: 'claude', model: CLAUDE_WORKER.model, effort: CLAUDE_WORKER.effort, settings_path: settingsPath, command: claudeWorkerCommand(settingsPath) }
+  }
   return {
     schema: CONTRACT_SCHEMA,
     status: 'READY',
@@ -297,6 +345,8 @@ export function buildWorkerContract(root, options) {
     allow: [...projection.known_scope.file_scope.paths],
     base: options.expectedHead,
     attempt: options.attempt,
+    executor,
+    ...(launch ? { launch } : {}),
     ...(resources.length ? { resources } : {}),
   }
 }

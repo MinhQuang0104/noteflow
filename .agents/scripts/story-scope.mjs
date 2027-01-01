@@ -3,6 +3,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { normalizeAllowed } from './check-worker-scope.mjs'
+import { loadProjectChecks } from './project-checks.mjs'
 const canonicalScopePath = entry => typeof entry === 'string' && normalizeAllowed(entry) === entry
 
 export function loadHotPaths(file = new URL('../config/hot-paths.json', import.meta.url)) {
@@ -60,13 +61,10 @@ export function inferredResources(checks = []) {
     const command = (typeof check === 'string' ? check :
       typeof check?.command === 'string' ? check.command : Array.isArray(check?.argv) ? check.argv.join(' ') : '').toLowerCase().replaceAll('\\', '/')
     const cwd = String(check?.cwd ?? check?.directory ?? '').toLowerCase().replaceAll('\\', '/')
-    // `scripts/local.ps1 test` runs in a per-checkout Compose test project (Story 1-7), so it no
-    // longer shares a database; any raw backend runner in the same check still takes the lock.
-    const rawBackendRunner = /\bartisan\s+test\b|\bphpunit\b|\bpest\b/.test(command)
-    const isolatedWrapper = /\blocal\.ps1["']?\s+test\b/.test(command)
-    if (rawBackendRunner || (!isolatedWrapper &&
-        (/(^|\/)backend(\/|$)/.test(cwd) || /\bbackend\//.test(command)) && /\btest(?:s)?\b/.test(command))) resources.add('backend-test-db')
-    if (/\be2e\b|\bplaywright\s+test\b/.test(command)) resources.add('e2e-db')
+    for (const rule of loadProjectChecks().resourceRules) {
+      if ((!rule.command || rule.command.test(command)) && (!rule.cwd || rule.cwd.test(cwd)) &&
+          !rule.unless?.test(command)) resources.add(rule.resource)
+    }
   }
   return [...resources].sort()
 }
@@ -133,9 +131,8 @@ export async function checkSlice(root, storyId, sliceId) {
     const plan = frontmatter(readFileSync(path.join(root, `_bmad-output/implementation-artifacts/story-${storyId.replace('.', '-')}-plan.md`), 'utf8'))
     const slice = plan.slices?.find(item => item.id === sliceId), scope = slice?.scope?.paths
     if (!Array.isArray(scope) || !scope.length || scope.some(entry => !canonicalScopePath(entry))) return { status: 'BLOCKED', reasons: ['SCOPE_UNDECLARED'] }
-    if (scope.some(entry => !loaded.record.declaredScope.some(held => held === entry || (held.endsWith('/') && entry.startsWith(held))))) {
-      return { status: 'BLOCKED', reasons: ['SCOPE_UNDECLARED'] }
-    }
+    // The slice scope comes from the committed Plan, not from the claim's frozen copy (V4 loosening P2): it is only checked for
+    // conflicts with the other active claims, which still hold their declared scope.
     const records = [], locations = registryPaths(root)
     for (const name of existsSync(locations.stories) ? readdirSync(locations.stories).filter(name => name.endsWith('.json')) : []) {
       const item = readRegistryRecord(root, name.slice(0, -5))

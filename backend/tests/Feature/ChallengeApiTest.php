@@ -30,6 +30,8 @@ test('guest cannot access challenge endpoints', function () {
     $this->postJson('/api/v1/challenges', [])->assertUnauthorized();
     $this->getJson('/api/v1/challenges/'.Str::uuid())->assertUnauthorized();
     $this->patchJson('/api/v1/challenges/'.Str::uuid(), [])->assertUnauthorized();
+    $this->postJson('/api/v1/challenges/'.Str::uuid().'/archive', [])->assertUnauthorized();
+    $this->getJson('/api/v1/challenges?status=archived')->assertUnauthorized();
 });
 
 test('non-owner cannot access challenge endpoints', function () {
@@ -432,6 +434,124 @@ test('write fence and stale epoch protections return 423 and 409', function () {
         ->assertJsonPath('code', 'stale_data_epoch');
 });
 
+const CHALLENGE_API_ID = 'abcdef00-0000-4000-8000-0000000000ab';
+
+/** A challenge with a known ID that has letters, started a while before the real clock's today. */
+function challengeApiStored(User $owner, ?string $description = null): string
+{
+    DB::table('challenges')->insert([
+        'id' => CHALLENGE_API_ID, 'owner_id' => $owner->id, 'name' => 'Walk', 'description' => $description, 'start_date' => '2026-01-05',
+        'row_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('challenge_target_periods')->insert([
+        'owner_id' => $owner->id, 'challenge_id' => CHALLENGE_API_ID, 'target_days' => 3, 'effective_from' => '2026-01-05',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    return CHALLENGE_API_ID;
+}
+
+/** @param  array<string, mixed>  $fields */
+function challengeApiCommand(array $fields = []): array
+{
+    return ['command_id' => (string) Str::uuid(), 'data_epoch' => 1, ...$fields];
+}
+
+test('Story 7.15 AC-1: every challenge route works with an upper-case ID and answers the lower-case one', function () {
+    $owner = setupChallengeOwner();
+    $id = challengeApiStored($owner);
+    $url = '/api/v1/challenges/'.strtoupper($id);
+    $this->actingAs($owner);
+
+    $this->getJson($url)->assertOk()->assertJsonPath('challenge.id', $id);
+    $this->getJson("{$url}/progress")->assertOk();
+    $this->getJson("{$url}/weeks/2026-01-05/days")->assertOk();
+    $this->putJson("{$url}/completions/2026-01-06", challengeApiCommand(['is_done' => true, 'base_completion_version' => 0]))
+        ->assertOk()->assertJsonPath('completion.challenge_id', $id);
+    $this->putJson("{$url}/journals/2026-01-06", challengeApiCommand(['base_version' => 0, 'journal' => 'Tốt']))
+        ->assertOk()->assertJsonPath('journal.challenge_id', $id);
+    $this->getJson("{$url}/journals/2026-01-06")->assertOk()->assertJsonPath('journal.challenge_id', $id);
+    $this->patchJson($url, challengeApiCommand(['base_version' => 1, 'name' => 'Run']))->assertOk()->assertJsonPath('challenge.id', $id);
+    $this->putJson("{$url}/pending-target", challengeApiCommand(['base_version' => 2, 'target_days' => 5]))->assertOk()->assertJsonPath('challenge.id', $id);
+    $this->deleteJson("{$url}/pending-target", challengeApiCommand(['base_version' => 3]))->assertOk()->assertJsonPath('challenge.id', $id);
+    $this->patchJson($url, challengeApiCommand(['base_version' => 1, 'name' => 'Stale']))->assertStatus(409)->assertJsonPath('resource_id', $id);
+    $this->postJson("{$url}/archive", challengeApiCommand(['base_version' => 4]))->assertOk()->assertJsonPath('challenge.id', $id);
+});
+
+test('Story 7.15 AC-1: year 0000 in a challenge route or range is a field problem, never 500', function () {
+    $owner = setupChallengeOwner();
+    $url = '/api/v1/challenges/'.challengeApiStored($owner);
+    $this->actingAs($owner);
+
+    // 0000-01-03 is a Monday in the proleptic calendar.
+    $this->getJson("{$url}/weeks/0000-01-03/days")->assertUnprocessable()->assertJsonValidationErrors(['week_start']);
+    $this->getJson("{$url}/journals/0000-01-03")->assertUnprocessable()->assertJsonValidationErrors(['local_date']);
+    $this->putJson("{$url}/journals/0000-01-03", challengeApiCommand(['base_version' => 0, 'journal' => 'X']))->assertUnprocessable()->assertJsonValidationErrors(['local_date']);
+    $this->putJson("{$url}/completions/0000-01-03", challengeApiCommand(['is_done' => true, 'base_completion_version' => 0]))->assertUnprocessable()->assertJsonValidationErrors(['local_date']);
+    $this->getJson('/api/v1/challenge-completions?from=0000-01-03&to=0000-01-10')->assertUnprocessable()->assertJsonValidationErrors(['from', 'to']);
+    $this->getJson("{$url}/weeks/0001-01-01/days")->assertOk();
+});
+
+test('Story 7.15 AC-1: a parameter name that is not valid UTF-8 is refused with 422 on every challenge write', function () {
+    $owner = setupChallengeOwner();
+    $id = challengeApiStored($owner);
+    $url = "/api/v1/challenges/{$id}";
+    $this->actingAs($owner);
+
+    foreach ([
+        ['POST', '/api/v1/challenges'],
+        ['PATCH', $url],
+        ['POST', "{$url}/archive"],
+        ['PUT', "{$url}/journals/2026-01-06"],
+        ['PUT', "{$url}/completions/2026-01-06"],
+        ['PUT', "{$url}/pending-target"],
+        ['DELETE', "{$url}/pending-target"],
+    ] as [$method, $path]) {
+        $response = $this->json($method, $path.'?a%FF=1', challengeApiCommand())->assertUnprocessable();
+        expect($response->json('errors'))->toBe(['a?' => ['The a? field is not allowed.']]);
+    }
+});
+
+test('Story 7.15 AC-1: challenge integer fields accept only JSON integers', function () {
+    $owner = setupChallengeOwner();
+    $url = '/api/v1/challenges/'.challengeApiStored($owner);
+    $this->actingAs($owner);
+
+    foreach (['data_epoch', 'target_days'] as $field) {
+        $this->postJson('/api/v1/challenges', challengeApiCommand(['name' => 'X', 'target_days' => 1, $field => '1']))
+            ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+    }
+    foreach (['data_epoch', 'base_version'] as $field) {
+        $this->patchJson($url, challengeApiCommand(['name' => 'X', 'base_version' => 1, $field => '1']))
+            ->assertUnprocessable()->assertJsonPath('errors', [$field => ["The {$field} field must be a JSON integer."]]);
+    }
+    expect(DB::table('mutation_commands')->count())->toBe(0);
+});
+
+test('Story 7.15 AC-3: a description holds at most 5,000 characters on create and update, counted in code points', function () {
+    $owner = setupChallengeOwner();
+    $this->actingAs($owner);
+    $error = ['description' => ['Mô tả tối đa 5000 ký tự.']];
+
+    $this->postJson('/api/v1/challenges', challengeApiCommand(['name' => 'X', 'target_days' => 1, 'description' => str_repeat('😀', 5001)]))
+        ->assertUnprocessable()->assertJsonPath('errors', $error);
+    $created = $this->postJson('/api/v1/challenges', challengeApiCommand(['name' => 'X', 'target_days' => 1, 'description' => str_repeat('😀', 5000)]))
+        ->assertCreated();
+    $url = '/api/v1/challenges/'.$created->json('challenge.id');
+    $this->patchJson($url, challengeApiCommand(['base_version' => 1, 'name' => 'X', 'description' => str_repeat('ữ', 5001)]))
+        ->assertUnprocessable()->assertJsonPath('errors', $error);
+    $this->patchJson($url, challengeApiCommand(['base_version' => 1, 'name' => 'X', 'description' => str_repeat('ữ', 5000)]))->assertOk();
+});
+
+test('Story 7.15 AC-3: a stored description over 5,000 characters stays readable', function () {
+    $owner = setupChallengeOwner();
+    $long = str_repeat('ữ', 5001);
+    $id = challengeApiStored($owner, $long);
+
+    $this->actingAs($owner)->getJson("/api/v1/challenges/{$id}")->assertOk()->assertJsonPath('challenge.description', $long);
+    $this->actingAs($owner)->getJson('/api/v1/challenges')->assertOk()->assertJsonPath('challenges.0.description', $long);
+});
+
 test('accessing nonexistent challenge returns 404', function () {
     $owner = setupChallengeOwner();
     $randomUuid = (string) Str::uuid();
@@ -444,4 +564,34 @@ test('accessing nonexistent challenge returns 404', function () {
         'base_version' => 1,
         'name' => 'Update nonexistent',
     ])->assertNotFound();
+});
+
+test('every challenge snapshot carries archived_on, null while active, including a replay stored before archive existed', function () {
+    $owner = setupChallengeOwner();
+    $create = $this->actingAs($owner)->postJson('/api/v1/challenges', [
+        'command_id' => (string) Str::uuid(), 'data_epoch' => 1, 'name' => 'Snapshot', 'target_days' => 2,
+    ])->assertCreated();
+    $id = $create->json('challenge.id');
+    expect($create->json('challenge'))->toHaveKey('archived_on')
+        ->and($create->json('challenge.archived_on'))->toBeNull();
+
+    $updateCommand = (string) Str::uuid();
+    $update = $this->actingAs($owner)->patchJson("/api/v1/challenges/{$id}", [
+        'command_id' => $updateCommand, 'data_epoch' => 1, 'base_version' => 1, 'name' => 'Snapshot 2',
+    ])->assertOk();
+    expect($update->json('challenge'))->toHaveKey('archived_on')
+        ->and($this->actingAs($owner)->getJson("/api/v1/challenges/{$id}")->json('challenge'))->toHaveKey('archived_on')
+        ->and($this->actingAs($owner)->getJson('/api/v1/challenges')->json('challenges.0'))->toHaveKey('archived_on');
+
+    // An acknowledgement stored before archived_on existed replays with archived_on null.
+    $stored = DB::table('mutation_commands')->where('command_id', $updateCommand)->value('response_payload');
+    $legacy = json_decode((string) $stored, true, 512, JSON_THROW_ON_ERROR);
+    unset($legacy['challenge']['archived_on']);
+    DB::table('mutation_commands')->where('command_id', $updateCommand)->update(['response_payload' => json_encode($legacy, JSON_THROW_ON_ERROR)]);
+    $replay = $this->actingAs($owner)->patchJson("/api/v1/challenges/{$id}", [
+        'command_id' => $updateCommand, 'data_epoch' => 1, 'base_version' => 1, 'name' => 'Snapshot 2',
+    ])->assertOk();
+    expect($replay->json('challenge'))->toHaveKey('archived_on')
+        ->and($replay->json('challenge.archived_on'))->toBeNull()
+        ->and($replay->json('challenge.row_version'))->toBe(2);
 });

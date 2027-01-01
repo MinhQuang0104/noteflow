@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import * as challengesApi from '../api/challenges'
 import type { JournalMutationResult, JournalSnapshot, SaveJournalRequest } from '../api/challenges'
+import { apiErrorMessage, CHALLENGE_ERROR_TEXTS, fieldErrorMessage, unknownEarlierTry } from '../api/errorMessage'
 import { useAccountStore } from './account'
 import { useAuthStore, type PrivateStateResetReason } from './auth'
 import { useSyncStore } from './sync'
@@ -13,6 +14,8 @@ export type JournalConflictChoice = 'local' | 'server'
 export type JournalDraftErrorKind =
   | 'preflight'
   | 'network'
+  /** Refused for now (an expired CSRF token, too many requests): the same text can be sent again at once. */
+  | 'temporary'
   | 'validation'
   | 'conflict'
   | 'blocked'
@@ -27,6 +30,8 @@ export interface PendingJournalCommand {
   readonly dataEpoch: number
   readonly request: Readonly<SaveJournalRequest>
   readonly resolution?: Readonly<PendingJournalResolution>
+  /** A try of this command ended without an answer, so the server may have applied it. */
+  readonly outcomeUnknown?: boolean
 }
 
 export interface PendingJournalResolution {
@@ -52,6 +57,11 @@ export interface JournalDraftRecord {
   error: { kind: JournalDraftErrorKind; message: string } | null
   status: JournalDraftStatus
   requiresReconciliation: boolean
+}
+
+/** A read-only copy of old work; one day can have several, one per restore. */
+export interface QuarantinedJournal extends JournalDraftRecord {
+  quarantineId: string
 }
 
 function resourceKey(ownerId: number, challengeId: string, localDate: string): string {
@@ -107,6 +117,28 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
   const sync = useSyncStore()
   const drafts = ref<Record<string, JournalDraftRecord>>({})
   const inFlight = new Map<string, Promise<void>>()
+  /**
+   * Journal drafts of an earlier data epoch that still held unsaved work when
+   * the epoch changed (a restore), by quarantine ID. Session-only and
+   * read-only: they can be read, copied and discarded, never sent again.
+   */
+  const quarantinedDrafts = ref<Record<string, QuarantinedJournal>>({})
+  let quarantineSequence = 0
+  /** Drafts held by the write fence, by resource key; each is saved once the fence is released in its epoch. */
+  const heldByFence = new Set<string>()
+
+  /** Why nothing is saved now; an earlier try of the command without an answer may have been saved all the same. */
+  function notSavedReason(record: JournalDraftRecord, reason: string): string {
+    return record.pendingCommand?.outcomeUnknown
+      ? unknownEarlierTry('Chưa xác định được kết quả của lần lưu trước.', reason)
+      : reason
+  }
+
+  function holdForFence(key: string, record: JournalDraftRecord, reason: string): void {
+    heldByFence.add(key)
+    record.error = { kind: 'preflight', message: notSavedReason(record, reason) }
+    record.status = record.pendingCommand === null ? 'dirty' : 'blocked'
+  }
 
   function getCurrentKey(challengeId: string, localDate: string): string | null {
     if (auth.status !== 'authenticated' || !auth.owner) return null
@@ -140,29 +172,21 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     record.requiresReconciliation = false
   }
 
+  /** Brings a draft of an earlier session of the same data epoch into this one. */
   function reconcileExisting(
     record: JournalDraftRecord,
-    snapshot: JournalSnapshot,
+    loaded: JournalSnapshot,
     ownerId: number,
     dataEpoch: number,
   ): void {
+    // Within one epoch the version only grows: a lower one is a late answer.
+    const snapshot = loaded.journal_version < record.journalVersion ? record.acknowledgedSnapshot : loaded
     record.requiresReconciliation = false
     record.authGeneration = auth.generation
 
     if (record.ownerId !== ownerId) {
       record.requiresReconciliation = true
       quarantine(record, 'Bản nháp này thuộc chủ tài khoản khác và tiếp tục bị ẩn.')
-      return
-    }
-
-    if (record.dataEpoch !== dataEpoch) {
-      if (!needsAttention(record)) {
-        acknowledgeSnapshot(record, snapshot, dataEpoch)
-        return
-      }
-
-      record.conflictSnapshot = null
-      quarantine(record, 'Chu kỳ dữ liệu tài khoản đã đổi. Bản nháp được giữ lại, không tự chuyển sang chu kỳ mới.')
       return
     }
 
@@ -174,7 +198,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       }
 
       // Keep the request byte-for-byte stable; only the authenticated callback fence is refreshed.
-      record.pendingCommand = Object.freeze({ ...pending, authGeneration: auth.generation })
+      record.pendingCommand = Object.freeze({ ...pending, authGeneration: auth.generation, outcomeUnknown: true })
       record.error = {
         kind: 'network',
         message: 'Chưa xác định được kết quả lưu. Sau khi đối chiếu, lần thử lại sẽ gửi đúng yêu cầu cũ.',
@@ -183,7 +207,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       return
     }
 
-    if (isDirtyRecord(record)) {
+    if (isDirtyRecord(record) && record.text !== record.acknowledgedText) {
       if (snapshot.journal_version !== record.journalVersion) {
         record.conflictSnapshot = snapshot
         record.error = {
@@ -213,6 +237,9 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     const ownerId = auth.owner.id
     const key = resourceKey(ownerId, snapshot.challenge_id, snapshot.local_date)
+    const stored = drafts.value[key]
+    // Old work never moves into the restored data: it is kept as a copy and the restored journal starts a new draft.
+    if (stored && stored.dataEpoch !== account.context.data_epoch) retire(key, stored)
     const existing = drafts.value[key]
     if (existing) {
       if (existing.requiresReconciliation || existing.authGeneration !== auth.generation) {
@@ -223,6 +250,9 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       if (isDirtyRecord(existing) || existing.pendingCommand || existing.status === 'conflict' || existing.status === 'quarantined') {
         return existing
       }
+
+      // Within one epoch the version only grows: a lower one is a late answer.
+      if (snapshot.journal_version < existing.journalVersion) return existing
 
       existing.text = snapshot.journal ?? ''
       existing.acknowledgedText = snapshot.journal ?? ''
@@ -279,6 +309,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     record.error = null
     record.status = isDirtyRecord(record) ? 'dirty' : 'saved'
+    settleUnchanged(record)
   }
 
   function isDirty(challengeId: string, localDate: string): boolean {
@@ -317,40 +348,44 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     record.requiresReconciliation = false
   }
 
-  function rebaseAfterEpochChange(challengeId: string, localDate: string, snapshot: JournalSnapshot): void {
-    if (
-      snapshot.challenge_id !== challengeId ||
-      snapshot.local_date !== localDate ||
-      auth.status !== 'authenticated' ||
-      !auth.owner ||
-      account.status !== 'ready' ||
-      !account.context
-    ) return
-    const record = getDraft(challengeId, localDate) ?? hydrate(snapshot)
-    if (!record) return
-
-    const wasDirty = isDirtyRecord(record)
-    record.acknowledgedText = snapshot.journal ?? ''
-    record.acknowledgedSnapshot = snapshot
-    record.journalVersion = snapshot.journal_version
-    record.dataEpoch = account.context?.data_epoch ?? record.dataEpoch
-    record.authGeneration = auth.generation
-    record.pendingCommand = null
-    record.conflictSnapshot = null
-    record.error = null
-    record.requiresReconciliation = false
-    if (wasDirty) {
-      record.status = 'dirty'
-    } else {
-      record.text = snapshot.journal ?? ''
-      record.acknowledgedClientRevision = record.clientRevision
-      record.status = 'saved'
-    }
-  }
-
   function quarantine(record: JournalDraftRecord, message: string): void {
     record.status = 'quarantined'
     record.error = { kind: 'stale_context', message }
+  }
+
+  /**
+   * Takes a draft of another data epoch out of the live drafts. One with
+   * unsaved work is kept as a read-only copy under its own ID, so a second
+   * restore never replaces the copy of an earlier one; a clean one is dropped.
+   */
+  function retire(key: string, record: JournalDraftRecord): void {
+    heldByFence.delete(key)
+    inFlight.delete(key)
+    delete drafts.value[key]
+    if (!needsAttention(record)) return
+
+    const quarantineId = String(++quarantineSequence)
+    const copy: QuarantinedJournal = {
+      ...record,
+      quarantineId,
+      pendingCommand: null,
+      conflictSnapshot: null,
+      requiresReconciliation: false,
+    }
+    quarantine(copy, 'Dữ liệu tài khoản đã được thay thế bằng bản khôi phục. Nhật ký cũ được giữ lại để đọc và sao chép; nó không bao giờ được gửi lại.')
+    quarantinedDrafts.value[quarantineId] = copy
+  }
+
+  /** A draft whose text is the saved text again has nothing to save, unless a command or a conflict is still open. */
+  function settleUnchanged(record: JournalDraftRecord): void {
+    if (
+      record.pendingCommand || record.conflictSnapshot || record.requiresReconciliation ||
+      record.status === 'saving' || record.status === 'conflict' || record.status === 'quarantined' ||
+      record.text !== record.acknowledgedText
+    ) return
+    record.acknowledgedClientRevision = record.clientRevision
+    record.error = null
+    record.status = 'saved'
   }
 
   function cancelResolution(record: JournalDraftRecord, message: string): void {
@@ -411,38 +446,67 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     if (status === 422) {
       record.pendingCommand = null
-      const message = apiError?.validation?.errors?.journal?.[0] ?? 'Dữ liệu nhật ký không hợp lệ.'
+      const message = fieldErrorMessage(apiError?.validation?.errors?.journal, 'Dữ liệu nhật ký không hợp lệ.')
       record.error = { kind: 'validation', message }
       record.status = 'error'
       return
     }
 
     if (status === 423) {
-      record.error = {
-        kind: 'blocked',
-        message: apiError?.message ?? 'Tài khoản đang tạm khóa ghi. Hãy đồng bộ rồi thử lại.',
+      const message = apiErrorMessage(error)
+      const pending = record.pendingCommand
+      if (pending?.resolution && !pending.outcomeUnknown) {
+        // Refused and never applied: either side can be chosen again, with a new command.
+        cancelResolution(record, message)
+        return
       }
+      // An earlier try of this command may have been applied; this refusal says nothing about it.
+      record.error = { kind: 'blocked', message: notSavedReason(record, message) }
       record.status = 'blocked'
       return
     }
 
     if (status === 401 || status === 403) {
-      record.error = { kind: 'unauthorized', message: 'Phiên làm việc không còn hợp lệ. Hãy đăng nhập lại.' }
+      record.error = {
+        kind: 'unauthorized',
+        message: notSavedReason(record, 'Phiên làm việc không còn hợp lệ. Hãy đăng nhập lại.'),
+      }
       record.status = 'blocked'
       return
     }
 
-    if (status !== null && status >= 400 && status < 500) {
-      record.pendingCommand = null
+    if (status === 419 || status === 429) {
+      const message = status === 419
+        ? 'Phiên bảo mật đã hết hạn nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy thử lại.'
+        : 'Quá nhiều yêu cầu nên nhật ký chưa được lưu. Bản nháp được giữ lại; hãy chờ một lát rồi thử lại.'
+      const pending = record.pendingCommand
+      // Refused before it was applied, so the next save is a new command. Only a command that an
+      // earlier try may have applied is kept: this refusal says nothing about that try.
+      if (pending && !pending.outcomeUnknown) {
+        if (pending.resolution) {
+          cancelResolution(record, message)
+          return
+        }
+        record.pendingCommand = null
+      }
       record.error = {
-        kind: 'unexpected',
-        message: apiError?.message ?? 'Không thể lưu nhật ký. Hãy kiểm tra nội dung rồi thử lại.',
+        kind: 'temporary',
+        message: record.pendingCommand ? `Chưa xác định được kết quả của lần lưu trước. ${apiErrorMessage(error)}` : message,
       }
       record.status = 'error'
       return
     }
 
+    // A 408 leaves the outcome unknown, like a lost answer.
+    if (status !== null && status >= 400 && status < 500 && status !== 408) {
+      record.pendingCommand = null
+      record.error = { kind: 'unexpected', message: apiErrorMessage(error, CHALLENGE_ERROR_TEXTS) }
+      record.status = 'error'
+      return
+    }
+
     // A transport/server failure can happen after the server committed. Preserve the exact command.
+    if (record.pendingCommand) record.pendingCommand = Object.freeze({ ...record.pendingCommand, outcomeUnknown: true })
     record.error = { kind: 'network', message: 'Chưa xác định được kết quả lưu. Lần thử lại sẽ gửi lại đúng yêu cầu cũ.' }
     record.status = 'error'
   }
@@ -457,16 +521,23 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     journalVersionAtStart: number,
     resolutionAtStart?: PendingJournalResolution,
   ): Promise<void> {
-    let preflight: { allowed: boolean; reason?: string }
+    let preflight: { allowed: boolean; reason?: string; fenced?: boolean }
     try {
       preflight = await sync.reconcileBeforeWrite()
     } catch {
       preflight = { allowed: false, reason: 'Không thể đồng bộ trạng thái mới nhất trước khi ghi.' }
     }
 
-    if (drafts.value[key] !== record || record.requiresReconciliation) return
+    if (drafts.value[key] !== record || record.requiresReconciliation || record.status === 'quarantined') return
+    if (!preflight.allowed && preflight.fenced && !resolutionAtStart) {
+      holdForFence(key, record, preflight.reason ?? 'Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại và chưa được lưu.')
+      return
+    }
     if (!preflight.allowed) {
-      record.error = { kind: 'preflight', message: preflight.reason ?? 'Chưa thể lưu nhật ký. Hãy thử lại sau.' }
+      record.error = {
+        kind: 'preflight',
+        message: notSavedReason(record, preflight.reason ?? 'Chưa thể lưu nhật ký. Hãy thử lại sau.'),
+      }
       record.status = 'blocked'
       return
     }
@@ -481,8 +552,15 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       return
     }
 
+    if (
+      !resolutionAtStart && account.status === 'ready' && account.context &&
+      (account.context.write_state !== 'open' || sync.writeFenceHeld)
+    ) {
+      holdForFence(key, record, sync.writeFenceReason ?? 'Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại và chưa được lưu.')
+      return
+    }
     if (account.status !== 'ready' || !account.context || account.context.write_state !== 'open') {
-      record.error = { kind: 'preflight', message: 'Ngữ cảnh tài khoản chưa sẵn sàng để ghi.' }
+      record.error = { kind: 'preflight', message: notSavedReason(record, 'Ngữ cảnh tài khoản chưa sẵn sàng để ghi.') }
       record.status = 'blocked'
       return
     }
@@ -492,6 +570,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       quarantine(record, 'Chu kỳ dữ liệu tài khoản đã đổi. Bản nháp được giữ lại, không tự chuyển sang chu kỳ mới.')
       return
     }
+    heldByFence.delete(key)
 
     if (resolutionAtStart && !resolutionContextMatches(
       record,
@@ -626,6 +705,7 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       record.status = 'saved'
     } else {
       record.status = 'dirty'
+      settleUnchanged(record)
     }
   }
 
@@ -634,7 +714,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     const record = key ? drafts.value[key] : undefined
     if (!key || !record || (!isDirtyRecord(record) && !record.pendingCommand)) return Promise.resolve()
     if (record.requiresReconciliation || record.status === 'conflict' || record.status === 'quarantined') return Promise.resolve()
-    if (record.status === 'error' && !record.pendingCommand && record.error?.kind !== 'network') return Promise.resolve()
+    if (
+      record.status === 'error' && !record.pendingCommand &&
+      record.error?.kind !== 'network' && record.error?.kind !== 'temporary'
+    ) return Promise.resolve()
     if (record.authGeneration !== auth.generation) {
       record.requiresReconciliation = true
       quarantine(record, 'Bản nháp thuộc phiên xác thực cũ. Hãy tải lại và đối chiếu dữ liệu trước khi tiếp tục.')
@@ -643,6 +726,12 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
 
     const existing = inFlight.get(key)
     if (existing) return existing
+
+    // A known closed fence holds the draft without a preflight; it is saved when the fence is released.
+    if (sync.writeFenceHeld) {
+      holdForFence(key, record, sync.writeFenceReason ?? 'Tài khoản đang tạm khóa ghi. Nhật ký được giữ lại và chưa được lưu.')
+      return Promise.resolve()
+    }
 
     const ownerIdAtStart = record.ownerId
     const authGenerationAtStart = auth.generation
@@ -662,9 +751,10 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
       journalVersionAtStart,
     ).finally(() => {
       if (inFlight.get(key) === operation) inFlight.delete(key)
-      if (drafts.value[key] === record && record.status === 'saving') {
-        record.status = isDirtyRecord(record) ? 'dirty' : 'saved'
-      }
+      if (drafts.value[key] !== record) return
+      if (record.status === 'saving') record.status = isDirtyRecord(record) ? 'dirty' : 'saved'
+      // The owner may have typed the saved text back while this save was refused or held.
+      settleUnchanged(record)
     })
     inFlight.set(key, operation)
     return operation
@@ -736,8 +826,111 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     return operation
   }
 
+  /**
+   * A new data epoch (a restore): every journal draft of an earlier epoch that
+   * still holds unsaved text, a pending command, a retry or a conflict leaves
+   * the live drafts for the quarantine with its text kept and its command
+   * cancelled, so an in-flight save, retry or ACK finds it gone. A clean draft
+   * of an earlier epoch is dropped; the refetched journal seeds a fresh one.
+   */
+  function quarantineEpoch(_previousEpoch: number, nextEpoch: number): void {
+    for (const [key, record] of Object.entries(drafts.value)) {
+      if (record.dataEpoch !== nextEpoch) retire(key, record)
+    }
+  }
+
+  /** The current owner's epoch-quarantined drafts of a challenge day, oldest first and read-only. */
+  function getQuarantined(challengeId: string, localDate: string): QuarantinedJournal[] {
+    return quarantinedJournals().filter((record) => record.challengeId === challengeId && record.localDate === localDate)
+  }
+
+  /** The current owner's epoch-quarantined journal drafts, oldest first. */
+  function quarantinedJournals(): QuarantinedJournal[] {
+    if (auth.status !== 'authenticated' || !auth.owner) return []
+    const ownerId = auth.owner.id
+    return Object.values(quarantinedDrafts.value).filter((record) => record.ownerId === ownerId)
+  }
+
+  /** Discards one epoch-quarantined journal draft after the owner read or copied it. Nothing is sent. */
+  function discardQuarantined(quarantineId: string): boolean {
+    if (!quarantinedJournals().some((record) => record.quarantineId === quarantineId)) return false
+    delete quarantinedDrafts.value[quarantineId]
+    return true
+  }
+
+  /** The current owner's journal drafts that hold anything the server has not confirmed, also ones waiting for reconciliation. */
+  function unsavedJournals(): JournalDraftRecord[] {
+    if (auth.status !== 'authenticated' || !auth.owner) return []
+    const ownerId = auth.owner.id
+    return Object.values(drafts.value).filter((record) => record.ownerId === ownerId && needsAttention(record))
+  }
+
+  /** The unsaved draft of a challenge day, also when the day no longer accepts writes; for reading and copying. */
+  function getUnsaved(challengeId: string, localDate: string): JournalDraftRecord | undefined {
+    return unsavedJournals().find((record) => record.challengeId === challengeId && record.localDate === localDate)
+  }
+
+  /**
+   * Drops the unsaved changes of a challenge day and returns to the newest
+   * saved text known here. Nothing is sent. False when there is no draft, or
+   * while a save of it is running.
+   */
+  function discardChanges(challengeId: string, localDate: string): boolean {
+    const key = getCurrentKey(challengeId, localDate)
+    const record = key ? drafts.value[key] : undefined
+    if (!key || !record || inFlight.has(key) || record.status === 'saving') return false
+
+    heldByFence.delete(key)
+    if (
+      record.requiresReconciliation ||
+      record.authGeneration !== auth.generation ||
+      record.dataEpoch !== account.context?.data_epoch
+    ) {
+      // Its saved text may be outdated as well: the next loaded journal starts a fresh draft.
+      delete drafts.value[key]
+      return true
+    }
+    acknowledgeSnapshot(record, record.conflictSnapshot ?? record.acknowledgedSnapshot, record.dataEpoch)
+    return true
+  }
+
+  /** Saves each journal draft the fence held, once, when the fence is released in its data epoch. */
+  function resumeHeldDrafts(dataEpoch: number): void {
+    const held = [...heldByFence]
+    heldByFence.clear()
+    for (const key of held) {
+      const record = drafts.value[key]
+      if (!record || record.dataEpoch !== dataEpoch || record.status === 'quarantined' || record.requiresReconciliation) continue
+      if (auth.status !== 'authenticated' || auth.owner?.id !== record.ownerId) continue
+      record.error = null
+      void save(record.challengeId, record.localDate)
+    }
+  }
+
+  sync.onDataEpochChange(quarantineEpoch)
+  sync.onWritesResumed(resumeHeldDrafts)
+
+  // After a new login the restore is already part of the first account context, so no epoch change is
+  // reported: the drafts of the ended session are compared here, also when their day is never opened.
+  watch(
+    [() => auth.status, () => auth.owner?.id, () => account.status, () => account.context?.data_epoch],
+    () => {
+      const epoch = account.context?.data_epoch
+      if (auth.status !== 'authenticated' || !auth.owner || account.status !== 'ready' || epoch === undefined) return
+      const ownerId = auth.owner.id
+      for (const [key, record] of Object.entries(drafts.value)) {
+        if (record.ownerId === ownerId && record.requiresReconciliation && record.dataEpoch !== epoch) retire(key, record)
+      }
+    },
+  )
+
+  /** The owner whose session expired last; only that owner's drafts count as retained. */
+  const expiredOwnerId = ref<number | null>(null)
+
   function reset(reason: PrivateStateResetReason = 'logout'): void {
+    heldByFence.clear()
     if (reason === 'session_expired') {
+      expiredOwnerId.value = auth.owner?.id ?? expiredOwnerId.value
       for (const record of Object.values(drafts.value)) {
         record.requiresReconciliation = true
         if (needsAttention(record)) {
@@ -749,28 +942,44 @@ export const useJournalDraftsStore = defineStore('journalDrafts', () => {
     }
 
     drafts.value = {}
+    quarantinedDrafts.value = {}
     inFlight.clear()
   }
 
   function hasUnsavedDrafts(): boolean {
-    if (!auth.owner) return false
-    const ownerId = auth.owner.id
-    return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record))
+    return auth.owner ? ownerNeedsAttention(auth.owner.id) : false
+  }
+
+  /** After the session expired and until the next login: whether it left drafts that would be lost with this page. */
+  function hasRetainedDrafts(): boolean {
+    return !auth.owner && expiredOwnerId.value !== null && ownerNeedsAttention(expiredOwnerId.value)
+  }
+
+  function ownerNeedsAttention(ownerId: number): boolean {
+    return Object.values(drafts.value).some(record => record.ownerId === ownerId && needsAttention(record)) ||
+      Object.values(quarantinedDrafts.value).some(record => record.ownerId === ownerId)
   }
 
   auth.registerPrivateStateReset(reset)
 
   return {
     drafts,
+    quarantinedDrafts,
+    quarantinedJournals,
+    getQuarantined,
+    discardQuarantined,
+    unsavedJournals,
+    getUnsaved,
+    discardChanges,
     getDraft,
     hydrate,
     setDraftText,
     isDirty,
     useServerSnapshot,
-    rebaseAfterEpochChange,
     save,
     resolveConflict,
     reset,
     hasUnsavedDrafts,
+    hasRetainedDrafts,
   }
 })

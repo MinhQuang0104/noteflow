@@ -1,0 +1,469 @@
+{
+  "schema_version": 1,
+  "story_id": "7.5",
+  "slice_id": "A",
+  "kind": "verification",
+  "attempt_id": 2,
+  "checkpoint_commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4",
+  "baseline_commit": "86cc0c21268d00f3406ee47a31d186f6c1408126",
+  "subject_digest": "sha256:43c710dec31b72554d03a23bda9d4c1375dc61259484220e1e37d092bbfd00c7",
+  "created_from_head": "fd65fdfb72f196c480596e1002501a51ea85d9d4",
+  "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+  "commands": [
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-5 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-5 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node\"}"
+    },
+    {
+      "command": "check:unit",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"checkout\":\"story-7-5 worktree\",\"os\":\"Windows 11\",\"runtime\":\"Node\"}"
+    }
+  ],
+  "canonical": {
+    "schema_version": 1,
+    "featureId": "note-drafts",
+    "changedPaths": [
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts"
+    ],
+    "matchedPaths": [
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts"
+    ],
+    "coveredPaths": [
+      "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+      "frontend/src/stores/noteDrafts.ts"
+    ],
+    "unmatchedPaths": [],
+    "dependencyOnlyPaths": [],
+    "derived_coverage": [],
+    "map": {
+      "status": "STALE",
+      "expectedChangedAnchors": [
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "unexplainedDrift": [],
+      "missingAnchors": []
+    },
+    "checks": [
+      {
+        "id": "map",
+        "status": "PASS",
+        "exitCode": 1,
+        "summary": "STALE",
+        "evidence_ref": "sha256:3f3ac7199d76f7bd7567c632c8f3e82791650a5b02caac1a320f04a56f26cfe6"
+      },
+      {
+        "id": "type-check",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> vue-tsc --build",
+        "evidence_ref": "sha256:430a7e6d4d4fe5fa4bc8c93de545e0e9b5a10ec73b2f8c069562d97909a93bf2"
+      },
+      {
+        "id": "lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "summary": "> eslint . --cache",
+        "evidence_ref": "sha256:1abb8bc35110341c3add2c8ae2661dd62e8f014f49ea5c173d1ed703c68fb21a"
+      }
+    ],
+    "escalationReasons": [],
+    "status": "PASS",
+    "complete": true
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10237,
+      "command_digest": "sha256:06b0925d2833988622bcb5ee8eb8b00ba571987aab3d577523223ed49bec1a60",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:08.879Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-72bd918afe1ec376b19de77d3458fb0139a088fe1be4834f",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-72bd918afe1ec376b19de77d3458fb0139a088fe1be4834f.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4008,
+      "command_digest": "sha256:ff0b12ac5b9fd9d7479d44ba324800f04a211d668144bdf361b74da89487d76d",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:19.441Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8ff244c7f711b079078e81cc1b13fcce63d091f8eeb90b0b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-8ff244c7f711b079078e81cc1b13fcce63d091f8eeb90b0b.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 34981,
+      "command_digest": "sha256:a31c4bd4c4c50e5a2c4b0b8c2ad96638d2f6d49462733c0770c799eb9f0f1998",
+      "output_digest": "sha256:2ed9e5a6743326557ce72becd887357e00b1f80e3e584b8aefb7510a44fcd538",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --reporter=dot\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-5/frontend\n\n················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································\n\n Test Files  45 ",
+      "subject": {
+        "commit": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:0669ad4426c67e34007488984fde6f900d8dde642ac60a2948cebae8d941ea15"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:23.809Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d6ec6cdd7f3f600235aa86d72a531e0d5284fc0a8ec9bcd6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-d6ec6cdd7f3f600235aa86d72a531e0d5284fc0a8ec9bcd6.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "frontend/src/stores/__tests__/noteDrafts.spec.ts",
+        "frontend/src/stores/noteDrafts.ts"
+      ],
+      "changed_paths_sha256": "sha256:83b716896643caf8b298faf3a418be096fcbd030b43f13e2b5543f3cbf09956b",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10237,
+      "command_digest": "sha256:06b0925d2833988622bcb5ee8eb8b00ba571987aab3d577523223ed49bec1a60",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:08.879Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-72bd918afe1ec376b19de77d3458fb0139a088fe1be4834f",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-72bd918afe1ec376b19de77d3458fb0139a088fe1be4834f.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 4008,
+      "command_digest": "sha256:ff0b12ac5b9fd9d7479d44ba324800f04a211d668144bdf361b74da89487d76d",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:19.441Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-8ff244c7f711b079078e81cc1b13fcce63d091f8eeb90b0b",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-8ff244c7f711b079078e81cc1b13fcce63d091f8eeb90b0b.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "unit",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 34981,
+      "command_digest": "sha256:a31c4bd4c4c50e5a2c4b0b8c2ad96638d2f6d49462733c0770c799eb9f0f1998",
+      "output_digest": "sha256:2ed9e5a6743326557ce72becd887357e00b1f80e3e584b8aefb7510a44fcd538",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run --reporter=dot\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-7-5/frontend\n\n················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································\n\n Test Files  45 ",
+      "subject": {
+        "kind": "commit",
+        "value": "fd65fdfb72f196c480596e1002501a51ea85d9d4"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "checkout": "story-7-5 worktree",
+        "os": "Windows 11",
+        "runtime": "Node"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-7-5-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:0669ad4426c67e34007488984fde6f900d8dde642ac60a2948cebae8d941ea15"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-24T13:11:23.809Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-d6ec6cdd7f3f600235aa86d72a531e0d5284fc0a8ec9bcd6",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-7-5\\.agent-state\\v4-observations\\events\\hook-check_finished-d6ec6cdd7f3f600235aa86d72a531e0d5284fc0a8ec9bcd6.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_CONCURRENCY_STATE",
+      "JUDGMENT_SECURITY_AUTH"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2",
+      "T-3",
+      "T-4",
+      "T-5",
+      "T-6"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2",
+      "AC-3",
+      "AC-4"
+    ],
+    "evidence_refs": [
+      "type-check",
+      "lint",
+      "unit"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "PASS",
+  "context_digest": "sha256:65b19d2e7586b1af39ebc38aa927ea110f30845b9cf50ac5948826ca84c8780c"
+}

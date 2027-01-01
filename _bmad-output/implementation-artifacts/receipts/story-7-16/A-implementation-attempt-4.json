@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "story_id": "7.16",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 4,
+  "checkpoint_commit": "fb3a09d915feca2ef1ec3c19a6285e5db7284ca8",
+  "baseline_commit": "7ebf440dc59bcee0ef04ea558a5338cb2a2ec410",
+  "subject_digest": "sha256:03d60027cdcaead43a1dde11336ae0210ea32fafe227c5e01d043bc151aebe51",
+  "created_from_head": "fb3a09d915feca2ef1ec3c19a6285e5db7284ca8",
+  "changed_paths_sha256": "sha256:69416169cc3e6dce217a7022b22b260d59bd55aa0b231d7d9d4d859b3d4bf361",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree, Windows 11, Node; final attempt 4 change in place; no type errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree, Windows 11, Node; final attempt 4 change in place; no findings"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; final attempt 4 change; first half of the full suite: 24 files, 659 passed, 0 failed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree, Windows 11, Node; final attempt 4 change; second half of the full suite: 23 files, 745 passed, 0 failed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree, Docker Compose, final attempt 4 change in place, before the checkpoint; full suite 226 passed, 0 failed, 30 skipped"
+    }
+  ]
+}

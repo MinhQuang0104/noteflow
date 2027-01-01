@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "A",
+  "kind": "implementation",
+  "attempt_id": 4,
+  "checkpoint_commit": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "baseline_commit": "558fc5e9004f2b8cc03a2bddc7b5342a072be358",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "26b10ca75fe74f84b5009fa1e4409085b757d97e",
+  "changed_paths_sha256": "sha256:03c466874e800ab0c155135013c48735c78d9ef5850853361314ece0993ef153",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; vitest --run 43 files / 819 tests passed, including the new attempt-4 F-1 epoch tests in today.spec.ts and ChallengeArchiveDialog.spec.ts"
+    }
+  ]
+}

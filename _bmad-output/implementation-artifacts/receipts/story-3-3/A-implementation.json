@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "story_id": "3.3",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "09062ae21fd4ee5f0c09a2ee87c6b5a9cad3bbe8",
+  "baseline_commit": "60149cfa5d0031e784da5302bac65261e17eff87",
+  "subject_digest": "sha256:fef523067da1ac6b7ec2d2dae5ec9b844062547082c72947364274fc399d1f1a",
+  "created_from_head": "09062ae21fd4ee5f0c09a2ee87c6b5a9cad3bbe8",
+  "changed_paths_sha256": "sha256:7d3d08974b16ddb5cf657c0441be3a58b84affcb1ef983ce274e558cfa5a1aea",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -File scripts/local.ps1 test",
+      "exit_code": 0,
+      "tool": "pest",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; 335 passed (2295 assertions), no warnings"
+    },
+    {
+      "command": "docker exec <backend-test> vendor/bin/pint --test",
+      "exit_code": 0,
+      "tool": "pint",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; PASS 153 files"
+    },
+    {
+      "command": "docker exec <backend-test> composer analyse",
+      "exit_code": 0,
+      "tool": "phpstan",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; No errors"
+    },
+    {
+      "command": "npm run contract:validate",
+      "exit_code": 0,
+      "tool": "redocly",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; valid"
+    },
+    {
+      "command": "npm run contract:check",
+      "exit_code": 0,
+      "tool": "generate-openapi-types",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; no drift"
+    },
+    {
+      "command": "npm run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; clean"
+    },
+    {
+      "command": "npm run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; clean"
+    },
+    {
+      "command": "npx vitest --run src/api/__tests__/challenges.spec.ts src/components/__tests__/ChallengeProgressSummary.spec.ts src/views/__tests__/challenges.spec.ts",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-3-3 (feature/story-3-3), Windows 11, Docker Desktop test runtime noteflow-test-bfb8d2f9421f, PHP 8 backend-test container, Node 22 frontend; 3 files, 62 passed"
+    }
+  ]
+}

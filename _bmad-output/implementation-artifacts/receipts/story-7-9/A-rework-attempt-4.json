@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.9",
+  "slice_id": "A",
+  "attempt_id": 4,
+  "previous_attempt_id": 3,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "9442ec1e4071a6f427f9dc85f0e7f7b2d05411a9",
+  "checkpoint_commit": "1a25867b4d34e030b0bcf9eb037b6fe2c1a82b0e",
+  "implementation_receipt_digest": "sha256:21fe3bec0d62e55fda901e466331ecf479e3dba957f9a091a370ebd35ed8bff6",
+  "rework_paths": [
+    "frontend/src/components/ContentConflictDialog.vue",
+    "frontend/src/components/__tests__/ContentConflictDialog.spec.ts",
+    "frontend/src/views/ChallengesView.vue",
+    "frontend/src/views/__tests__/challenges.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "17fd3c43-08cf-4864-b75a-220628f94201",
+    "prompt_digest": "sha256:40003758ff272d757013a2c13bbf4a3a87ab1345ddd8a4b522bb23ab06c9cabd"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "An archive failure of one challenge is still shown on another challenge after a create. When the archive of A fails and the dialog is closed, archiveGeneralError stays set. startCreate and resetCreateForm do not clear it. createMutation.onSuccess then sets selectedId to the new challenge C (ChallengesView.vue line 241) before router.replace (line 244), so the watcher condition selectedId.value !== newId at line 161 is false and the error is not cleared. The detail of C shows A's archive failure (line 1288). This violates AC-2: a result belongs to the action that opened it. Bind the error to its challenge ID, or clear it whenever selectedId changes, and add a view test that fails an archive of A, closes the dialog, creates C and expects no #archive-general-error on C.",
+      "paths": [
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    },
+    {
+      "id": "F-2",
+      "class": "VALID",
+      "summary": "No test presses Cancel on the edit form. AC-1 names changing a challenge and pressing Hủy during the preflight, and T-7 requires a deferred preflight for every cancel case, but no spec file refers to edit-cancel-btn or conflict-cancel-btn; the edit tests only leave by a route change. If cancelEdit wrongly refused during the preflight, all tests would still pass and the edit would be sent after the cancel. The current code looks correct when read. Add a view test with a deferred preflight that submits an edit, clicks #edit-cancel-btn, resolves the preflight and expects updateChallengeMetadata not to be called and the form to be closed. Also assert that Cancel is refused once the edit request was sent.",
+      "paths": [
+        "frontend/src/views/__tests__/challenges.spec.ts"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:49ec24b2e5c76fbb884abd4157076fd3561d5477eae394d4574d54931c514cb7"
+}

@@ -412,3 +412,126 @@ test('release: open PR with another title yields BLOCKED OPEN_PR_OTHER_VERSION a
     f.cleanup()
   }
 })
+
+// A full v0.1.0 cycle in the fixture: promotion and release merge commits leave
+// prod and main outside the lower branch, as on GitHub.
+function releaseCycle(f) {
+  f.addCommit('develop', 'feat: work for v0.1.0', 'w.txt', '1\n')
+  f.mergePr('main', 'develop', 'release: promote v0.1.0')
+  const merge = f.mergePr('prod', 'main', 'release: v0.1.0')
+  f.stubGh.setMergedPrs([{ number: 10, title: 'release: v0.1.0', mergeCommit: merge }])
+  f.stubGh.setReleaseCreateHandler(() => {
+    f.gitOrigin('tag', '-a', 'v0.1.0', merge, '-m', 'v0.1.0')
+    return { status: 0, stdout: 'https://github.com/example/repo/releases/tag/v0.1.0\n', stderr: '' }
+  })
+  return merge
+}
+
+function prCreateCalls(stubGh) {
+  return stubGh.calls.filter(c => c[0] === 'pr' && c[1] === 'create')
+}
+
+function argAfter(argv, flag) {
+  return argv[argv.indexOf(flag) + 1]
+}
+
+test('publish: opens the prod -> main back-merge PR after the release and reuses it on rerun', () => {
+  const f = createReleaseFixture()
+  try {
+    const merge = releaseCycle(f)
+    f.stubGh.setPrCreateUrl('https://github.com/example/repo/pull/11')
+    const res = runRelease('publish', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(res.status, 'APPLIED')
+    assert.equal(res.commit, merge)
+    assert.equal(res.backmerge.status, 'CREATED')
+    assert.deepEqual(res.backmerge.pair, ['origin/prod', 'origin/main'])
+    assert.equal(res.backmerge.url, 'https://github.com/example/repo/pull/11')
+    const creates = prCreateCalls(f.stubGh)
+    assert.equal(creates.length, 1)
+    assert.equal(argAfter(creates[0], '--base'), 'main')
+    assert.equal(argAfter(creates[0], '--head'), 'prod')
+    assert.equal(argAfter(creates[0], '--title'), 'release: back-merge v0.1.0 into main')
+
+    f.stubGh.setOpenPrs([{ number: 11, url: 'https://github.com/example/repo/pull/11', title: 'release: back-merge v0.1.0 into main' }])
+    const rerun = runRelease('publish', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(rerun.status, 'READY')
+    assert.equal(rerun.backmerge.status, 'OPEN')
+    assert.equal(rerun.backmerge.prNumber, 11)
+    assert.equal(prCreateCalls(f.stubGh).length, 1)
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('publish: a failed back-merge PR keeps the tag, reports BACKMERGE_PR_FAILED, and a rerun retries it', () => {
+  const f = createReleaseFixture()
+  try {
+    releaseCycle(f)
+    f.stubGh.setPrCreateHandler(() => ({ status: 1, stdout: '', stderr: 'boom' }))
+    const res = runRelease('publish', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(res.status, 'ERROR')
+    assert.deepEqual(res.reasons, ['BACKMERGE_PR_FAILED'])
+    assert.equal(res.tag, 'v0.1.0')
+    assert.equal(res.backmerge.reason, 'boom')
+
+    f.stubGh.setPrCreateHandler(null)
+    const rerun = runRelease('publish', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(rerun.status, 'READY')
+    assert.equal(rerun.backmerge.status, 'CREATED')
+    assert.equal(f.stubGh.calls.filter(c => c[0] === 'release' && c[1] === 'create').length, 1)
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('backmerge: refused with VERSION_NOT_RELEASED when the final tag does not exist', () => {
+  const f = createReleaseFixture()
+  try {
+    const res = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(res.status, 'REFUSED')
+    assert.deepEqual(res.reasons, ['VERSION_NOT_RELEASED'])
+    assert.equal(prCreateCalls(f.stubGh).length, 0)
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('backmerge: walks prod -> main, then main -> develop, and unblocks the next promotion', () => {
+  const f = createReleaseFixture()
+  try {
+    releaseCycle(f)
+    assert.equal(runRelease('publish', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh }).status, 'APPLIED')
+    assert.deepEqual(runRelease('promote', 'v0.2.0', { canonical: f.canonical }, { gh: f.stubGh.gh }).reasons, ['BACKMERGE_REQUIRED'])
+
+    // First back-merge still open: main -> develop is not opened yet.
+    f.stubGh.setOpenPrs([{ number: 11, url: 'https://github.com/example/repo/pull/11', title: 'release: back-merge v0.1.0 into main' }])
+    const waiting = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(waiting.status, 'READY')
+    assert.equal(waiting.stage, 'release-into-candidate')
+    assert.equal(waiting.backmerge.status, 'OPEN')
+    assert.equal(prCreateCalls(f.stubGh).length, 1)
+
+    f.stubGh.setOpenPrs([])
+    f.mergePr('main', 'prod', 'release: back-merge v0.1.0 into main')
+    const second = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(second.status, 'APPLIED')
+    assert.equal(second.stage, 'candidate-into-integration')
+    assert.deepEqual(second.backmerge.pair, ['origin/main', 'origin/develop'])
+    const creates = prCreateCalls(f.stubGh)
+    assert.equal(creates.length, 2)
+    assert.equal(argAfter(creates[1], '--base'), 'develop')
+    assert.equal(argAfter(creates[1], '--head'), 'main')
+    assert.equal(argAfter(creates[1], '--title'), 'release: back-merge v0.1.0 into develop')
+
+    f.mergePr('develop', 'main', 'release: back-merge v0.1.0 into develop')
+    const done = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(done.status, 'READY')
+    assert.equal(done.stage, 'complete')
+    assert.equal(prCreateCalls(f.stubGh).length, 2)
+
+    f.addCommit('develop', 'feat: work for v0.2.0', 'w2.txt', '2\n')
+    assert.equal(runRelease('promote', 'v0.2.0', { canonical: f.canonical }, { gh: f.stubGh.gh }).status, 'APPLIED')
+  } finally {
+    f.cleanup()
+  }
+})

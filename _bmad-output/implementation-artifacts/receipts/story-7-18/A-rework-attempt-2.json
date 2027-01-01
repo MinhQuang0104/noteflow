@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "7.18",
+  "slice_id": "A",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "769c33806a868965ba609e33c9613e434ad7d641",
+  "checkpoint_commit": "6a3ffd106153a571e1ef6687ffa4d236b451870a",
+  "implementation_receipt_digest": "sha256:346fa57e86eb94ef291fb1dc2750d66f816f81ec7f448c74b106ad2aa80b2c1c",
+  "rework_paths": [
+    "backend/app/Modules/Challenges/Domain/Progress/ProgressEngine.php",
+    "backend/tests/Unit/DailyStreakTest.php",
+    "backend/tests/Unit/ProgressEngineTest.php",
+    "backend/tests/Unit/WeeklyStreakTest.php",
+    "docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md",
+    "docs/ux/ux-spec.md",
+    "frontend/src/api/__tests__/challenges.spec.ts",
+    "frontend/src/api/__tests__/http.spec.ts",
+    "frontend/src/api/challenges.ts",
+    "frontend/src/api/http.ts",
+    "frontend/src/views/DeepLinkView.vue",
+    "frontend/src/views/FoundationView.vue",
+    "frontend/src/views/PrivatePlaceholderView.vue",
+    "frontend/src/views/TodayView.vue",
+    "frontend/src/views/__tests__/today.spec.ts"
+  ],
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "d1638aad-f3f4-4e7c-8a0a-6b0eb2652fa9",
+    "prompt_digest": "sha256:54e2cc837654ed8b657cae70ff7ab812a9aeb22d49e4f9a8b2f6b9b536d45c44"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "class": "VALID",
+      "summary": "AC-4 has no test that asserts its outcome. No test in the repository reads docs/ux/ux-spec.md or ARCHITECTURE-SPINE.md, and the only recorded document check proves unchanged headings, not correct content. Add a test that asserts the documents against the application: for example, that section 13.1 marks only Ctrl/Cmd + K as an existing global shortcut, that the listed backend modules equal the directories in backend/app/Modules, and that the documented upload limit equals the configured backup.import_max_bytes. The inspected document text itself is accurate; the defect is missing outcome coverage.",
+      "paths": [
+        "docs/ux/ux-spec.md",
+        "docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md"
+      ]
+    }
+  ],
+  "findings_digest": "sha256:3f9c6a4b19c1f27f703a5df1e266c0363ca6aabd0dcb235fc00d1b464b80c043"
+}

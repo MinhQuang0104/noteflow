@@ -42,6 +42,11 @@
       "enabled": true
     },
     {
+      "featureId": "note-move-delete-view",
+      "path": ".agents/verification/note-move-delete-view.json",
+      "enabled": true
+    },
+    {
       "featureId": "notes-backend",
       "path": ".agents/verification/notes-backend.json",
       "enabled": true

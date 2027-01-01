@@ -1,0 +1,154 @@
+{
+  "schema_version": 2,
+  "story_id": "6.2",
+  "slice_id": "B",
+  "kind": "review",
+  "checkpoint_commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "baseline_commit": "2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "changed_paths_sha256": "sha256:dffd58870dce939b65918dead4593ff09deff7ee45a479b287fe266b440c0a58",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story 6.2 worktree, Windows 11; 173 passed including backup-preflight.spec.ts on laptop and phone"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 2f12e84d3f1c222e5ec456d3f2c50baf6037b0fa --head a3eef486b35b46686f498d4bccdeb2ce1f8da18d --path frontend/src/components/BackupImportDialog.vue --path frontend/src/components/BackupImportPanel.vue --path frontend/src/components/__tests__/BackupImportDialog.spec.ts --path frontend/src/components/__tests__/BackupImportPanel.spec.ts --path frontend/src/views/AccountSettingsView.vue --path frontend/src/views/__tests__/account-time.spec.ts --path tests/e2e/account-time.spec.ts --path tests/e2e/backup-preflight.spec.ts --path tests/e2e/fixtures/backup-invalid.json",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-6-2, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "Reviewed diff a3eef486 against baseline 2f12e84d: BackupImportPanel/Dialog implement a labelled .json chooser, preflight per chosen file with 'Đang kiểm tra tệp…', invalid reason with no continue action, stale-answer guard, dialog with account-timezone export time, counts, replace-all warning, Hủy focused on open, Escape/backdrop cancel, focus trap and return to chooser, scrollable body. No request is sent on cancel; no confirm action offered. Scope gate PASS, e2e/account-time.spec.ts admitted soft path. Unit 21/21, type-check, lint and full e2e (173 passed) green."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/components/BackupImportDialog.vue",
+      "unit_index": 0,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/components/BackupImportPanel.vue",
+      "unit_index": 1,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+      "unit_index": 2,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+      "unit_index": 3,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/views/AccountSettingsView.vue",
+      "unit_index": 4,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/views/AccountSettingsView.vue",
+      "unit_index": 5,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/views/__tests__/account-time.spec.ts",
+      "unit_index": 6,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "frontend/src/views/__tests__/account-time.spec.ts",
+      "unit_index": 7,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "tests/e2e/account-time.spec.ts",
+      "unit_index": 8,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "tests/e2e/backup-preflight.spec.ts",
+      "unit_index": 9,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    },
+    {
+      "path": "tests/e2e/fixtures/backup-invalid.json",
+      "unit_index": 10,
+      "evidence_set_digest": "1403472894354aeeb287eebcbb2ecce29ef47d3ea4ce3b854dec9f080d94fa78"
+    }
+  ],
+  "scope_digest": "sha256:ce059c6df1c022fd06a0e9cf0b945d4a181306c10fce98c18511fa9b680ab5ff",
+  "risk_context_digest": "sha256:5882f66decc89717eab4858616acfb3a39ac67286539c5c9fbd661c664f75496",
+  "reviewed_commit": "a3eef486b35b46686f498d4bccdeb2ce1f8da18d",
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run src/components/__tests__/BackupImportPanel.spec.ts src/components/__tests__/BackupImportDialog.spec.ts src/views/__tests__/account-time.spec.ts in frontend",
+      "evidence": [
+        {
+          "check": "unit-backup-import"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportPanel.spec.ts proves a labelled .json chooser, one preflight per chosen file with a \"Đang kiểm tra tệp…\" status, an invalid file showing its reason with no continue action, a file over 5 MB rejected before upload, choosing another file replacing the previous result, and a valid file opening the inspect dialog",
+      "evidence": [
+        {
+          "check": "unit-backup-import"
+        }
+      ]
+    },
+    {
+      "obligation": "BackupImportDialog.spec.ts proves the export time in the account timezone, the timezone, the counts of notebooks, notes, challenges, Done days, journals and events, the replace-all and no-merge warning, \"Hủy\" focused on open, Hủy, Escape and closing sending no request, focus trapped and returned to the chooser, a scrollable body on a 360 px viewport, and labels for every value",
+      "evidence": [
+        {
+          "check": "unit-backup-import"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including backup-preflight.spec.ts (export a backup, choose it and see its summary and warning, cancel and confirm the data and revision are unchanged; choose backup-invalid.json and an edited export and see their reasons with no continue action; keyboard-only path on a laptop and the dialog on a narrow viewport)",
+      "evidence": [
+        {
+          "command": 0
+        }
+      ]
+    }
+  ]
+}

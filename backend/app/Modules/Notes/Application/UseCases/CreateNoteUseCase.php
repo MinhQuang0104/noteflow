@@ -94,6 +94,8 @@ final readonly class CreateNoteUseCase
                 'title' => $command->title,
                 'body' => $command->body,
                 'row_version' => 1,
+                'content_version' => 1,
+                'membership_version' => 1,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

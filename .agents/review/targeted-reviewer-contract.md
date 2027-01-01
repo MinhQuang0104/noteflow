@@ -4,7 +4,7 @@
 
 Invoke only after `.agents/scripts/check-escalation.mjs` returns `REVIEW_REQUIRED`. The same Lead model judges supplied questions against the supplied delta; no subagent is assigned.
 
-The reviewer must not discover its own diff or scope; search the repository or Git history; rerun checks; read unrelated Story/V3 documents; or modify code.
+The reviewer must not discover its own diff or scope; search the repository or Git history; rerun checks; read unrelated Story/policy documents; or modify code.
 
 ## Input
 
@@ -77,6 +77,6 @@ Exactly one reviewer judgment: `APPROVE`, `CHANGES_REQUIRED`, or `NEED_MORE_EVID
 
 ## Medium pilot
 
-For risk `MEDIUM`, reason `MEDIUM_COVERAGE_JUDGMENT`, and changed path `frontend/src/api/challenges.ts`, require bounded structured hunks for that path. Allowlist that file plus `frontend/src/views/ChallengesView.vue`, `frontend/src/api/__tests__/challenges.spec.ts`, and `frontend/src/views/__tests__/challenges.spec.ts`. Ask: Does changed `getChallenges` behavior remain coherent for its direct view consumer, including affected unhappy paths, and do mapped tests meaningfully cover that behavior?
+For risk `MEDIUM`, reason `MEDIUM_COVERAGE_JUDGMENT`, and a changed client module, require bounded structured hunks for that path. Allowlist that file plus its direct view consumer and the tests mapped to both. Ask: Does the changed behavior remain coherent for that consumer, including affected unhappy paths, and do the mapped tests meaningfully cover that behavior?
 
 Do not classify a baseline missing initial-load failure test as `CHANGES_REQUIRED` unless a supplied hunk affects failure/retry behavior or makes that test necessary to judge changed behavior. Otherwise omit the unrelated gap, or return `NEED_MORE_EVIDENCE` if attribution is materially uncertain.

@@ -413,7 +413,7 @@ already exist and remain coordinator-owned. Create or identify an isolated
 Orca-managed child worktree with durable explicit repo/worktree identifiers and an
 explicit parent; never depend on UI focus or whichever workspace is visually active.
 Start or identify one healthy Antigravity terminal there and deliver the bounded
-contract per the [AGY transport recipe](../skills/v4-story-runner/references/agy-transport.md). Completion, questions and escalations
+contract per the [AGY transport recipe](../skills/v4-story-runner/references/claude-worker-transport.md). Completion, questions and escalations
 arrive as structured Orca messages; `orca terminal read --screen` is diagnostic
 only. Store any raw capture separately from the structured
 report; never redirect terminal output into `resultPath`. Apply the report ingestion
@@ -448,7 +448,7 @@ changing the fixed schema/policy. No silent Codex/Claude worker fallback.
 ### V3.2 Antigravity loop operations
 
 The unchanged delivery, permissions, liveness, block-routing, scope-gate and
-bounded correction recipe is now the [AGY transport reference](../skills/v4-story-runner/references/agy-transport.md).
+bounded correction recipe is now the [AGY transport reference](../skills/v4-story-runner/references/claude-worker-transport.md).
 
 ### V3.1 structured worker evidence (A1)
 

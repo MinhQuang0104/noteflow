@@ -8,7 +8,7 @@
     "contracts/openapi.yaml"
   ],
   "anchor_blobs": {
-    "backend/routes/api.php": "486ed5bf494918fd40bdbee7ebdef326cf6ef916",
-    "contracts/openapi.yaml": "606842d282e8c5292e549055729cd91846cb36af"
+    "backend/routes/api.php": "ac3e6c3fd5d4f578f846bdb0e02e2780c078ba41",
+    "contracts/openapi.yaml": "be7bbd7a3e6bccd88fb6600b5af0f8d5f901447f"
   }
 }

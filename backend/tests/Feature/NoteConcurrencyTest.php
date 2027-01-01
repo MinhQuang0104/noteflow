@@ -1,14 +1,21 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Notes\Application\Commands\CreateNotebookCommand;
 use App\Modules\Notes\Application\Commands\CreateNoteCommand;
+use App\Modules\Notes\Application\Commands\DeleteNoteCommand;
+use App\Modules\Notes\Application\Commands\MoveNoteCommand;
 use App\Modules\Notes\Application\Commands\UpdateNoteCommand;
 use App\Modules\Notes\Application\DefaultNotebookProvisioner;
+use App\Modules\Notes\Application\UseCases\CreateNotebookUseCase;
 use App\Modules\Notes\Application\UseCases\CreateNoteUseCase;
+use App\Modules\Notes\Application\UseCases\DeleteNoteUseCase;
+use App\Modules\Notes\Application\UseCases\MoveNoteUseCase;
 use App\Modules\Notes\Application\UseCases\UpdateNoteUseCase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 function resetNoteConcurrencyTables(): void
@@ -153,4 +160,149 @@ test('two concurrent updates on the same base_version leave one winner and one v
         ->and((int) $persisted->row_version)->toBe(2)
         ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(2)
         ->and($conn2->table('mutation_commands')->where('owner_id', $owner->id)->count())->toBe(2);
+});
+
+/**
+ * A committed note in the default notebook plus a committed second notebook.
+ *
+ * @return array{0: User, 1: string, 2: string, 3: string}
+ */
+function committedMovableNote(): array
+{
+    [$owner, $notebookId] = committedNoteOwner();
+    $targetId = app(CreateNotebookUseCase::class)->execute(new CreateNotebookCommand(
+        ownerId: $owner->id, commandId: (string) Str::uuid(), dataEpoch: 1, name: 'Đích',
+    ))['notebook']['id'];
+    $noteId = app(CreateNoteUseCase::class)->execute(new CreateNoteCommand(
+        ownerId: $owner->id, commandId: (string) Str::uuid(), dataEpoch: 1,
+        notebookId: $notebookId, title: 'Gốc', body: 'Ban đầu',
+    ))['note']['id'];
+
+    return [$owner, $notebookId, $targetId, $noteId];
+}
+
+/**
+ * Runs $first inside an open transaction on the default session, proves
+ * $second waits on the account-row lock from a second session, commits, then
+ * runs $second on that session.
+ *
+ * @return array{0: mixed, 1: mixed}
+ */
+function raceOnAccountLock(Closure $first, Closure $second): array
+{
+    $conn1 = DB::connection('pgsql');
+    $conn2 = DB::connection('pgsql_second');
+
+    $conn1->beginTransaction();
+    $firstResult = $first();
+
+    $conn2->statement("SET lock_timeout = '200ms'");
+    DB::setDefaultConnection('pgsql_second');
+    try {
+        $second();
+        Assert::fail('Expected the second command to wait on the account-row lock.');
+    } catch (QueryException $exception) {
+        expect($exception->getCode())->toBe('55P03');
+    }
+
+    $conn1->commit();
+
+    return [$firstResult, $second()];
+}
+
+test('a concurrent move and content save of the same note both succeed on their own versions', function () {
+    [$owner, $sourceId, $targetId, $noteId] = committedMovableNote();
+    $moveId = (string) Str::uuid();
+    $saveId = (string) Str::uuid();
+
+    [$moved, $saved] = raceOnAccountLock(
+        fn () => app(MoveNoteUseCase::class)->execute(new MoveNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: $moveId, dataEpoch: 1,
+            baseMembershipVersion: 1, notebookId: $targetId,
+        )),
+        fn () => app(UpdateNoteUseCase::class)->execute(new UpdateNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: $saveId, dataEpoch: 1,
+            baseVersion: 1, title: 'Gốc', body: 'Lưu cùng lúc',
+        )),
+    );
+
+    $persisted = DB::connection('pgsql_second')->table('notes')->where('id', $noteId)->first();
+    expect($moved['note']['notebook_id'])->toBe($targetId)
+        ->and($saved['note']['body'])->toBe('Lưu cùng lúc')
+        ->and($saved['note']['notebook_id'])->toBe($targetId)
+        ->and($persisted->notebook_id)->toBe($targetId)
+        ->and($persisted->body)->toBe('Lưu cùng lúc')
+        ->and((int) $persisted->content_version)->toBe(2)
+        ->and((int) $persisted->membership_version)->toBe(2)
+        ->and((int) $persisted->row_version)->toBe(3)
+        ->and(DB::connection('pgsql_second')->table('notes')->where('owner_id', $owner->id)->count())->toBe(1)
+        ->and((int) DB::connection('pgsql_second')->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(4);
+});
+
+test('two concurrent moves on the same base leave one winner and one version conflict', function () {
+    [$owner, $sourceId, $targetId, $noteId] = committedMovableNote();
+    $thirdId = app(CreateNotebookUseCase::class)->execute(new CreateNotebookCommand(
+        ownerId: $owner->id, commandId: (string) Str::uuid(), dataEpoch: 1, name: 'Thứ ba',
+    ))['notebook']['id'];
+    $move = fn (string $notebookId, string $commandId) => fn () => app(MoveNoteUseCase::class)->execute(new MoveNoteCommand(
+        ownerId: $owner->id, noteId: $noteId, commandId: $commandId, dataEpoch: 1,
+        baseMembershipVersion: 1, notebookId: $notebookId,
+    ));
+
+    [$winner, $loser] = raceOnAccountLock($move($targetId, (string) Str::uuid()), $move($thirdId, (string) Str::uuid()));
+
+    $conn2 = DB::connection('pgsql_second');
+    expect($winner['note']['notebook_id'])->toBe($targetId)
+        ->and(array_keys($loser))->toBe(['conflict'])
+        ->and($loser['conflict']['notebook_id'])->toBe($targetId)
+        ->and($loser['conflict']['membership_version'])->toBe(2)
+        ->and($conn2->table('notes')->where('id', $noteId)->value('notebook_id'))->toBe($targetId)
+        ->and($conn2->table('notes')->where('owner_id', $owner->id)->count())->toBe(1)
+        ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(4);
+});
+
+test('a delete that wins over a concurrent content save leaves the note deleted and the save not found', function () {
+    [$owner, , , $noteId] = committedMovableNote();
+
+    [$deleted, $saved] = raceOnAccountLock(
+        fn () => app(DeleteNoteUseCase::class)->execute(new DeleteNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: (string) Str::uuid(), dataEpoch: 1,
+            baseContentVersion: 1, baseMembershipVersion: 1,
+        )),
+        fn () => app(UpdateNoteUseCase::class)->execute(new UpdateNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: (string) Str::uuid(), dataEpoch: 1,
+            baseVersion: 1, title: 'Gốc', body: 'Lưu muộn',
+        )),
+    );
+
+    $conn2 = DB::connection('pgsql_second');
+    expect($deleted['deleted_note_id'])->toBe($noteId)
+        ->and($saved)->toBeNull()
+        ->and($conn2->table('notes')->where('id', $noteId)->exists())->toBeFalse()
+        ->and((int) $conn2->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(3);
+});
+
+test('a content save that wins over a concurrent delete keeps the saved note and refuses the stale delete', function () {
+    [$owner, $sourceId, , $noteId] = committedMovableNote();
+
+    [$saved, $refused] = raceOnAccountLock(
+        fn () => app(UpdateNoteUseCase::class)->execute(new UpdateNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: (string) Str::uuid(), dataEpoch: 1,
+            baseVersion: 1, title: 'Gốc', body: 'Lưu trước',
+        )),
+        fn () => app(DeleteNoteUseCase::class)->execute(new DeleteNoteCommand(
+            ownerId: $owner->id, noteId: $noteId, commandId: (string) Str::uuid(), dataEpoch: 1,
+            baseContentVersion: 1, baseMembershipVersion: 1,
+        )),
+    );
+
+    $persisted = DB::connection('pgsql_second')->table('notes')->where('id', $noteId)->first();
+    expect($saved['note']['content_version'])->toBe(2)
+        ->and(array_keys($refused))->toBe(['conflict'])
+        ->and($refused['conflict']['body'])->toBe('Lưu trước')
+        ->and($persisted)->not->toBeNull()
+        ->and($persisted->body)->toBe('Lưu trước')
+        ->and($persisted->notebook_id)->toBe($sourceId)
+        ->and((int) DB::connection('pgsql_second')->table('account_states')->where('owner_id', $owner->id)->value('account_revision'))->toBe(3)
+        ->and(DB::connection('pgsql_second')->table('mutation_commands')->where('command_type', 'delete_note')->count())->toBe(0);
 });

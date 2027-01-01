@@ -50,7 +50,7 @@ function seedContext(fixture) {
     '.agents/docs/v4-artifact-contract.md',
     '.agents/skills/v4-story-runner/actions/implement-slice.md',
     '.agents/skills/v4-story-runner/references/implementation-techniques.md', '.agents/skills/v4-story-runner/references/runner-payloads.md',
-    '.agents/skills/v4-story-runner/references/agy-executor.md',
+    '.agents/skills/v4-story-runner/references/worker-executor.md',
     '.agents/skills/v4-story-runner/references/recovery.md',
   ]) write(fixture.root, relative, `fixture instruction: ${relative}\n`)
   write(fixture.root, '.agents/templates/worker-contract.md', CONTRACT_TEMPLATE)
@@ -224,6 +224,7 @@ test('AGY executor completes the bounded worker-to-checkpoint flow', () => {
     assert.equal(gate.violations.length, 0)
     assert.ok(!gate.changed.some(item => item.path.startsWith('.agent-state/')))
     rmSync(scenario.built.output)
+    rmSync(path.join(path.dirname(scenario.built.output), 'checks.json'))
 
     const prepared = prepareAction(scenario.fixture.root, scenario.request)
     assert.equal(prepared.status, 'READY', JSON.stringify(prepared))

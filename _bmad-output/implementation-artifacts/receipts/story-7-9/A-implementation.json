@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "story_id": "7.9",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "2e4bf9d9f3dbee813f69c0d80fc6eab4b291ee3d",
+  "baseline_commit": "30c62b62f4ef9fadb7d1902940c93e087aa40d18",
+  "subject_digest": "sha256:fd258c310405db20913399272bb68a138e1fe89fdd019b1d6363fdc271e6cb96",
+  "created_from_head": "2e4bf9d9f3dbee813f69c0d80fc6eab4b291ee3d",
+  "changed_paths_sha256": "sha256:815fe2504bf4a3fb2fd26c8a241392792afb4feb4749ad3ca981f5ff66965f9f",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-9, Windows 11, Git Bash, local Node; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint, eslint",
+      "environment": "Story worktree story-7-9, Windows 11, Git Bash, local Node; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --reporter=dot --silent",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-9, Windows 11, Git Bash, local Node; 45 files, 1066 tests passed"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "Playwright",
+      "environment": "Story worktree story-7-9, Windows 11, Git Bash, local Node; before the checkpoint on the same worktree content; laptop and phone projects, 201 passed, 25 skipped"
+    }
+  ]
+}

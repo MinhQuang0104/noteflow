@@ -9,7 +9,6 @@ export type TodayCompletion = components['schemas']['TodayCompletion']
 export type CompletionSnapshot = components['schemas']['CompletionSnapshot']
 export type CompletionMutationResult = components['schemas']['CompletionMutationResult']
 export type MarkCompletionRequest = components['schemas']['MarkCompletionRequest']
-export type ChallengeDetailResult = components['schemas']['ChallengeDetailResult']
 export type ChallengeMutationResult = components['schemas']['ChallengeMutationResult']
 export type JournalSnapshot = components['schemas']['JournalSnapshot']
 export type JournalReadResult = components['schemas']['JournalReadResult']
@@ -17,6 +16,9 @@ export type JournalMutationResult = components['schemas']['JournalMutationResult
 export type SaveJournalRequest = components['schemas']['SaveJournalRequest']
 export type CreateChallengeRequest = components['schemas']['CreateChallengeRequest']
 export type UpdateChallengeMetadataRequest = components['schemas']['UpdateChallengeMetadataRequest']
+export type ArchiveChallengeRequest = components['schemas']['ArchiveChallengeRequest']
+export type ChallengeArchivedProblemDetails = components['schemas']['ChallengeArchivedProblemDetails']
+export type AfterArchiveProblemDetails = components['schemas']['AfterArchiveProblemDetails']
 export type StateProblemDetails = components['schemas']['StateProblemDetails']
 export type ChallengeConflictProblemDetails = components['schemas']['ChallengeConflictProblemDetails']
 export type JournalConflictProblemDetails = components['schemas']['JournalConflictProblemDetails']
@@ -25,11 +27,21 @@ export type CompletionProblemDetails = components['schemas']['CompletionProblemD
 export type ChallengeWeek = components['schemas']['ChallengeWeek']
 export type ChallengeWeekDay = components['schemas']['ChallengeWeekDay']
 export type ChallengeWeekDaysResult = components['schemas']['ChallengeWeekDaysResult']
+export type WeekEvaluation = components['schemas']['WeekEvaluation']
+export type ChallengeProgressSummary = components['schemas']['ChallengeProgressSummary']
+export type PendingTarget = components['schemas']['PendingTarget']
+export type SetPendingTargetRequest = components['schemas']['SetPendingTargetRequest']
+export type CancelPendingTargetRequest = components['schemas']['CancelPendingTargetRequest']
+export type PendingTargetMutationResult = components['schemas']['PendingTargetMutationResult']
+export type CompletionRangeItem = components['schemas']['CompletionRangeItem']
+export type CompletionRangeResult = components['schemas']['CompletionRangeResult']
 export type ProblemDetails =
   | StateProblemDetails
   | ChallengeConflictProblemDetails
   | JournalConflictProblemDetails
   | CompletionConflictProblemDetails
+  | ChallengeArchivedProblemDetails
+  | AfterArchiveProblemDetails
 export type ValidationError = components['schemas']['ValidationError']
 export type ChallengeProblemDetails = components['schemas']['ChallengeProblemDetails']
 export type JournalProblemDetails = components['schemas']['JournalProblemDetails']
@@ -52,9 +64,20 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  const allowed = new Set(keys)
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
+  const allowed = new Set([...keys, ...optional])
   return Object.keys(value).every((key) => allowed.has(key)) && keys.every((key) => key in value)
+}
+
+const calendarDate = /^\d{4}-\d{2}-\d{2}$/
+
+function isCalendarDate(value: unknown): value is string {
+  return typeof value === 'string' && calendarDate.test(value)
+}
+
+/** archived_on is null while active and a calendar date once archived. */
+function isArchivedOn(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || isCalendarDate(value)
 }
 
 function parseStateProblemDetails(value: unknown): StateProblemDetails | undefined {
@@ -78,7 +101,7 @@ export function isChallengeSnapshot(value: unknown): value is ChallengeSnapshot 
     'start_date',
     'target_days',
     'row_version',
-  ])) return false
+  ], ['archived_on'])) return false
 
   return typeof value.id === 'string' && value.id.length > 0 &&
     typeof value.name === 'string' &&
@@ -86,7 +109,7 @@ export function isChallengeSnapshot(value: unknown): value is ChallengeSnapshot 
     typeof value.start_date === 'string' && value.start_date.length > 0 &&
     typeof value.target_days === 'number' && Number.isInteger(value.target_days) &&
     value.target_days >= 1 && value.target_days <= 7 &&
-    isPositiveInteger(value.row_version)
+    isPositiveInteger(value.row_version) && isArchivedOn(value.archived_on)
 }
 
 function parseChallengeConflictProblemDetails(value: unknown): ChallengeConflictProblemDetails | undefined {
@@ -111,8 +134,32 @@ function parseChallengeConflictProblemDetails(value: unknown): ChallengeConflict
   }
 }
 
+function parseArchiveProblemDetails<TCode extends 'challenge_archived' | 'after_archive'>(
+  value: unknown,
+  code: TCode,
+): { message: string, code: TCode, archived_on: string } | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, ['message', 'code', 'archived_on']) ||
+    value.code !== code || typeof value.message !== 'string' || !isCalendarDate(value.archived_on)) {
+    return undefined
+  }
+
+  return { message: value.message, code, archived_on: value.archived_on }
+}
+
+/** challenge_archived: the challenge is archived, so it cannot be archived again or renamed. */
+export function parseChallengeArchivedProblemDetails(value: unknown): ChallengeArchivedProblemDetails | undefined {
+  return parseArchiveProblemDetails(value, 'challenge_archived')
+}
+
+/** after_archive: the day is after the archive date of an archived challenge. */
+export function parseAfterArchiveProblemDetails(value: unknown): AfterArchiveProblemDetails | undefined {
+  return parseArchiveProblemDetails(value, 'after_archive')
+}
+
 export function parseChallengeProblemDetails(value: unknown): ChallengeProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseChallengeConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseChallengeConflictProblemDetails(value) ??
+    parseChallengeArchivedProblemDetails(value)
 }
 
 export function isJournalSnapshot(value: unknown): value is JournalSnapshot {
@@ -147,7 +194,9 @@ function parseJournalConflictProblemDetails(value: unknown): JournalConflictProb
 }
 
 function parseJournalProblemDetails(value: unknown): JournalProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseJournalConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseJournalConflictProblemDetails(value) ??
+    parseAfterArchiveProblemDetails(value)
 }
 
 export class ChallengeApiError<TProblem extends ProblemDetails = ChallengeProblemDetails> extends Error {
@@ -237,12 +286,14 @@ async function requestJson<T, TProblem extends ProblemDetails = ChallengeProblem
   throw new ChallengeApiError<TProblem>(message, response.status, problem, validation)
 }
 
+/** Active challenges only; Today and the active list never include an archived challenge. */
 export async function getChallenges(): Promise<ChallengeListResult> {
   return requestJson<ChallengeListResult>('/api/v1/challenges')
 }
 
-export async function getChallenge(id: string): Promise<ChallengeDetailResult> {
-  return requestJson<ChallengeDetailResult>(`/api/v1/challenges/${encodeURIComponent(id)}`)
+/** Archived challenges, newest archive date first. */
+export async function getArchivedChallenges(): Promise<ChallengeListResult> {
+  return requestJson<ChallengeListResult>('/api/v1/challenges?status=archived')
 }
 
 export async function createChallenge(payload: CreateChallengeRequest): Promise<ChallengeMutationResult> {
@@ -260,6 +311,27 @@ export async function updateChallengeMetadata(
     method: 'PATCH',
     body: JSON.stringify(payload),
   }, parseChallengeProblemDetails)
+}
+
+/**
+ * Archive a challenge on the server account-today. base_version is the row_version the caller
+ * last saw; there is no reopen. A stale base is a version_conflict with the current snapshot and
+ * an archived challenge is a challenge_archived problem.
+ */
+export async function archiveChallenge(
+  id: string,
+  payload: ArchiveChallengeRequest,
+): Promise<ChallengeMutationResult> {
+  const result = await requestJson<ChallengeMutationResult, ChallengeProblemDetails>(
+    `/api/v1/challenges/${encodeURIComponent(id)}/archive`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    parseChallengeProblemDetails,
+  )
+  if (!isRecord(result) || !isRecord(result.challenge) || result.challenge.id !== id ||
+    !isCalendarDate(result.challenge.archived_on)) {
+    throw new ChallengeApiError('Archive acknowledgement did not match the contract.', 200)
+  }
+  return result
 }
 
 export async function getChallengeJournal(id: string, date: string): Promise<JournalReadResult> {
@@ -329,7 +401,9 @@ function parseCompletionConflictProblemDetails(value: unknown): CompletionConfli
 }
 
 export function parseCompletionProblemDetails(value: unknown): CompletionProblemDetails | undefined {
-  return parseStateProblemDetails(value) ?? parseCompletionConflictProblemDetails(value)
+  return parseStateProblemDetails(value) ??
+    parseCompletionConflictProblemDetails(value) ??
+    parseAfterArchiveProblemDetails(value)
 }
 
 /**
@@ -372,9 +446,31 @@ function isChallengeWeekDay(value: unknown): value is ChallengeWeekDay {
     typeof value.has_journal === 'boolean' && typeof value.editable === 'boolean' && reasonMatches
 }
 
-/** A week is trusted only with exactly seven well-formed days in date order. */
+const weekEvaluationStatuses: ReadonlySet<string> = new Set(['in_progress', 'met', 'not_met', 'tracking_ended'])
+
+function isDayCount(value: unknown, minimum: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= minimum && value <= 7
+}
+
+/**
+ * The server's weekly result; Done days may exceed the target, up to seven. warm_up marks
+ * the warm-up week, whose Done days and status are kept but never count toward a streak.
+ * tracking_ended marks the unmet archive week of an archived challenge.
+ */
+export function isWeekEvaluation(value: unknown): value is WeekEvaluation {
+  return isRecord(value) && hasExactKeys(value, ['done_days', 'target_days', 'status'], ['warm_up']) &&
+    isDayCount(value.done_days, 0) && isDayCount(value.target_days, 1) &&
+    typeof value.status === 'string' && weekEvaluationStatuses.has(value.status) &&
+    (!('warm_up' in value) || typeof value.warm_up === 'boolean')
+}
+
+/**
+ * A week is trusted only with exactly seven well-formed days in date order. The server
+ * sends the evaluation with every week; when present it must be well-formed.
+ */
 export function isChallengeWeekDaysResult(value: unknown): value is ChallengeWeekDaysResult {
-  if (!isRecord(value) || !hasExactKeys(value, ['week', 'days'])) return false
+  if (!isRecord(value) || !hasExactKeys(value, ['week', 'days'], ['evaluation'])) return false
+  if ('evaluation' in value && !isWeekEvaluation(value.evaluation)) return false
   const week = value.week
   if (!isRecord(week) || !hasExactKeys(week, ['start_date', 'end_date', 'has_previous', 'has_next']) ||
     typeof week.start_date !== 'string' || typeof week.end_date !== 'string' ||
@@ -394,4 +490,169 @@ export async function getChallengeWeekDays(id: string, weekStart: string): Promi
     throw new ChallengeApiError('Week day history did not match the contract.', 200)
   }
   return result
+}
+
+/**
+ * A streak carries its unit, week for a 1–6/7 target or day for 7/7, with non-negative counts,
+ * the longest never below the current. A null unit (no streak) comes with both counts null.
+ */
+function isProgressStreak(unit: unknown, current: unknown, longest: unknown): boolean {
+  if (unit === null) {
+    return current === null && longest === null
+  }
+  return (unit === 'week' || unit === 'day') &&
+    isNonNegativeInteger(current) && isNonNegativeInteger(longest) && longest >= current
+}
+
+function isTargetDays(value: unknown): value is number {
+  return isPositiveInteger(value) && value <= 7
+}
+
+/** The one pending target, effective on a Monday; null when none is pending. */
+export function isPendingTarget(value: unknown): value is PendingTarget | null {
+  if (value === null) return true
+  return isRecord(value) && hasExactKeys(value, ['target_days', 'effective_from']) &&
+    isTargetDays(value.target_days) && isCalendarDate(value.effective_from) &&
+    new Date(`${value.effective_from}T00:00:00Z`).getUTCDay() === 1
+}
+
+/**
+ * The record of each unit is kept separately: null for a unit never in effect, and the record of
+ * the current unit equals longest_streak.
+ */
+function isLongestStreakByUnit(value: unknown, unit: unknown, longest: unknown): boolean {
+  if (!isRecord(value) || !hasExactKeys(value, ['week', 'day'])) return false
+  const { week, day } = value
+  if (!(week === null || isNonNegativeInteger(week)) || !(day === null || isNonNegativeInteger(day))) return false
+  if (unit === 'week') return week === longest
+  if (unit === 'day') return day === longest
+  return true
+}
+
+/**
+ * The archive freeze: an active challenge has no final week status; an archived one has met or
+ * tracking_ended for its archive week in the week unit, and none in the day unit.
+ */
+function isFinalWeekStatus(value: unknown, final: unknown, unit: unknown): boolean {
+  if (typeof final !== 'boolean') return false
+  if (final && unit === 'week') return value === 'met' || value === 'tracking_ended'
+  return value === null
+}
+
+/**
+ * The server decides when streaks start counting, whether the warm-up week is running, the
+ * current and longest streak with its unit, the record of each unit, the target in effect, the
+ * pending target and, for an archived challenge, the frozen final streak; clients render them and
+ * never derive them.
+ */
+export function isChallengeProgressSummary(value: unknown): value is ChallengeProgressSummary {
+  return isRecord(value) &&
+    hasExactKeys(value, [
+      'counting_from', 'warm_up_active', 'streak_unit', 'current_streak', 'longest_streak',
+      'current_target', 'pending_target', 'longest_streak_by_unit', 'final', 'final_week_status',
+    ]) &&
+    isFinalWeekStatus(value.final_week_status, value.final, value.streak_unit) &&
+    isCalendarDate(value.counting_from) && typeof value.warm_up_active === 'boolean' &&
+    isProgressStreak(value.streak_unit, value.current_streak, value.longest_streak) &&
+    isTargetDays(value.current_target) && isPendingTarget(value.pending_target) &&
+    isLongestStreakByUnit(value.longest_streak_by_unit, value.streak_unit, value.longest_streak)
+}
+
+export async function getChallengeProgressSummary(id: string): Promise<ChallengeProgressSummary> {
+  const result = await requestJson<unknown>(`/api/v1/challenges/${encodeURIComponent(id)}/progress`)
+  if (!isChallengeProgressSummary(result)) {
+    throw new ChallengeApiError('Progress summary did not match the contract.', 200)
+  }
+  return result
+}
+
+/** The widest span of account-local days one completions request may cover. */
+export const COMPLETION_RANGE_MAX_DAYS = 42
+
+function isCompletionRangeItem(value: unknown): value is CompletionRangeItem {
+  return isRecord(value) && hasExactKeys(value, ['local_date', 'challenge_id', 'challenge_name']) &&
+    isCalendarDate(value.local_date) &&
+    typeof value.challenge_id === 'string' && value.challenge_id.length > 0 &&
+    typeof value.challenge_name === 'string' && value.challenge_name.length > 0
+}
+
+/**
+ * A completions span is trusted only with the exact contract keys and every item on a day from
+ * (inclusive) to to (exclusive), ordered by local_date.
+ */
+export function isCompletionRangeResult(value: unknown): value is CompletionRangeResult {
+  if (!isRecord(value) || !hasExactKeys(value, ['timezone', 'from', 'to', 'items']) ||
+    typeof value.timezone !== 'string' || value.timezone.length === 0 ||
+    !isCalendarDate(value.from) || !isCalendarDate(value.to) || !Array.isArray(value.items)) return false
+  const from = value.from
+  const to = value.to
+  const items: unknown[] = value.items
+  return items.every(isCompletionRangeItem) &&
+    (items as CompletionRangeItem[]).every((item, index, all) =>
+      item.local_date >= from && item.local_date < to &&
+      (index === 0 || item.local_date >= (all[index - 1] as CompletionRangeItem).local_date))
+}
+
+/**
+ * Lives under ['challenges'] so revision polling, the completion acknowledgement and an epoch reset
+ * refresh it with every other challenge read.
+ */
+export function completionRangeQueryKey(from: string, to: string) {
+  return ['challenges', 'completions', from, to] as const
+}
+
+/**
+ * The owner's Done records on the account-local days from (inclusive) to to (exclusive), at most
+ * 42 days, active and archived challenges alike, ordered by day, then name. A bad span is a
+ * ChallengeApiError with its field errors; a failed load is an error, never an empty list.
+ */
+export async function getCompletionsInRange(from: string, to: string): Promise<CompletionRangeResult> {
+  const params = new URLSearchParams({ from, to })
+  const result = await requestJson<unknown>(`/api/v1/challenge-completions?${params.toString()}`)
+  if (!isCompletionRangeResult(result) || result.from !== from || result.to !== to) {
+    throw new ChallengeApiError('Completions did not match the contract.', 200)
+  }
+  return result
+}
+
+function checkPendingTargetResult(id: string, result: unknown, expectPending: boolean): PendingTargetMutationResult {
+  if (!isRecord(result) || !hasExactKeys(result, ['challenge', 'pending_target', 'account_revision', 'data_epoch']) ||
+    !isRecord(result.challenge) || result.challenge.id !== id || !isTargetDays(result.challenge.target_days) ||
+    !isPositiveInteger(result.challenge.row_version) || !isPendingTarget(result.pending_target) ||
+    (expectPending ? result.pending_target === null : result.pending_target !== null) ||
+    !isNonNegativeInteger(result.account_revision) || !isPositiveInteger(result.data_epoch)) {
+    throw new ChallengeApiError('Pending target acknowledgement did not match the contract.', 200)
+  }
+  return result as PendingTargetMutationResult
+}
+
+/**
+ * Set or replace the one pending target, effective the Monday after the server account-today; the
+ * target in effect never changes. base_version is the challenge row_version the caller last saw. A
+ * stale base is a version_conflict with the current snapshot and an archived challenge is a
+ * challenge_archived problem.
+ */
+export async function setPendingTarget(
+  id: string,
+  payload: SetPendingTargetRequest,
+): Promise<PendingTargetMutationResult> {
+  const result = await requestJson<unknown, ChallengeProblemDetails>(
+    `/api/v1/challenges/${encodeURIComponent(id)}/pending-target`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    parseChallengeProblemDetails,
+  )
+  return checkPendingTargetResult(id, result, true)
+}
+
+/** Cancel the pending target before it takes effect; cancelling when none is pending changes nothing. */
+export async function cancelPendingTarget(
+  id: string,
+  payload: CancelPendingTargetRequest,
+): Promise<PendingTargetMutationResult> {
+  const result = await requestJson<unknown, ChallengeProblemDetails>(
+    `/api/v1/challenges/${encodeURIComponent(id)}/pending-target`,
+    { method: 'DELETE', body: JSON.stringify(payload) },
+    parseChallengeProblemDetails,
+  )
+  return checkPendingTargetResult(id, result, false)
 }

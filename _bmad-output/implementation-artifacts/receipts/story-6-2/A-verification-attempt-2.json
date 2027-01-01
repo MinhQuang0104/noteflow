@@ -1,0 +1,1029 @@
+{
+  "schema_version": 1,
+  "story_id": "6.2",
+  "slice_id": "A",
+  "kind": "verification",
+  "attempt_id": 2,
+  "checkpoint_commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "baseline_commit": "122f17836c7e882fb2349b34800d9577df1063ab",
+  "subject_digest": "sha256:0d88e9be950f8ad580b517c942c8616b8b050d53fbe7825c768dee7517da94ba",
+  "created_from_head": "3d82297f0eefe3a0608b44362fb199328b8e4e8d",
+  "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+  "commands": [
+    {
+      "command": "check:backup-preflight-backend",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:pint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:phpstan",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:contract-validate",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:contract-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:type-check",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:lint",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    },
+    {
+      "command": "check:backup-spec",
+      "exit_code": 0,
+      "tool": "v4-check-executor",
+      "environment": "{\"status\":\"KNOWN\",\"name\":\"story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0\"}"
+    }
+  ],
+  "canonical": {
+    "featureId": null,
+    "changedPaths": [
+      "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "backend/tests/Feature/BackupPreflightApiTest.php",
+      "backend/tests/Unit/BackupValidatorTest.php"
+    ],
+    "matchedPaths": [],
+    "coveredPaths": [],
+    "unmatchedPaths": [
+      "backend/app/Modules/Backup/Domain/BackupValidator.php",
+      "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+      "backend/tests/Feature/BackupPreflightApiTest.php",
+      "backend/tests/Unit/BackupValidatorTest.php"
+    ],
+    "applicability": "NOT_APPLICABLE",
+    "status": "INCOMPLETE",
+    "complete": false,
+    "checks": [],
+    "escalationReasons": [
+      "NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-preflight-backend",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 12111,
+      "command_digest": "sha256:0830f2d9f69f76e7310a143c5657d19591ec8bc85a68c588e71397aff25f8dce",
+      "output_digest": "sha256:fb56220ea1549014edd922032c76e23298a8ab4e788f08d6a4c8a5fac93bf786",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot passes\u001b[39m\u001b[90m                                             \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot with empty collections other than the default notebook passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma challenge without stored target periods passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma wrong format marker fails with invalid_format\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (2)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with ('1')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (1.0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (null)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing top-level field fails with missing_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra top-level field fails with unknown_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing record field fails with missing_field and the record path\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notebooks', 1, 'row_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notes', 0, 'content_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenges', 1, 'owner_id')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenge_daily_records', 2, 'completion_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('events', 0, 'password')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m ",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:67244766466e5acc66bf17225173d5b960832fd6f2f1e4366a1228bea2b2da33"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:16:49.903Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-92970b31c5917068d055ff7db951cb3cc56123bf0e8eafc9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-92970b31c5917068d055ff7db951cb3cc56123bf0e8eafc9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2344,
+      "command_digest": "sha256:93678525ff34759873bbfaf44de7d0dce95de092db4d081a702ea483d180c08e",
+      "output_digest": "sha256:674c83fbdef101bf9eba0eb461f49800e120d9a4fddf57fe8186035cb1c9c733",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ...............................................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 215 files",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d9c5d5c24bed9f4e2140810d66ee8fe257011333526eff5512e067b82c67f919"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:02.354Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c41292e354bf229440c7e6966f49bda3544f0627f5fe1bf9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-c41292e354bf229440c7e6966f49bda3544f0627f5fe1bf9.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "phpstan",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1939,
+      "command_digest": "sha256:3bf35aa04a139ca98bb9ae181d888438ffbd42f5698984cbe626146891330f1c",
+      "output_digest": "sha256:d086c1fd4fbbd1ee89ac9300e04f1d4ee54b2544c4d600589ead49f1b21d0791",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/109 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 109/109 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f6ee7d70fe6847bbbd98d29e35909a9f230c58f852a9919f0516e7094dedd8eb"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:05.009Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-af4a87ce6eda50fc269df8cb3b1d207897514c5d3aca6c44",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-af4a87ce6eda50fc269df8cb3b1d207897514c5d3aca6c44.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2906,
+      "command_digest": "sha256:143901f28123c429bf05d943f9e2faf34d3892ac9183e78bd294b00b48bc2bdb",
+      "output_digest": "sha256:ebbed9d55b16c039fb329702566fed0a92b53484083aa16f960495a9e2abae99",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.98.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 72ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:07.260Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-814f24fc3049d341c2b4183e51a1e2c56ded2dfc531b3753",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-814f24fc3049d341c2b4183e51a1e2c56ded2dfc531b3753.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 628,
+      "command_digest": "sha256:58dd8b93a9053270dbaa016b69f460f744f1b8e43bad5cbd768ef251c8691658",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:10.469Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-3328d1833d506070a51c8ae6fcbe008a1c10a5102349be80",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-3328d1833d506070a51c8ae6fcbe008a1c10a5102349be80.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7625,
+      "command_digest": "sha256:820dffc809006409c89b8ab4bfe54dab382ac422687550590afac8dd7495f26b",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:11.394Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-41cd8c5e5334a2e37bf195f1817ff7ef601c0dae7e293d50",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-41cd8c5e5334a2e37bf195f1817ff7ef601c0dae7e293d50.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3687,
+      "command_digest": "sha256:6dfb9869c14fb93c816fd944acb75fa810e2c731d5156708a3143e34aa1f3421",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:19.326Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5dae97a4ac83d62501d45f3c7c77ce26e26fc9764ff80a24",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5dae97a4ac83d62501d45f3c7c77ce26e26fc9764ff80a24.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backup-spec",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2549,
+      "command_digest": "sha256:85efce2354c74dbcfb52cb7c28759c0f65611308e61cd6f39bf504eeacd12fd6",
+      "output_digest": "sha256:4146d948b2b54cae9e22ee26f18a31acd2fb2bd5b498e6bee5c94a11a4e2278f",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/backup.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-2/frontend\n\n\n Test Files  1 passed (1)\n      Tests  39 passed (39)\n   Start at  08:17:24\n   Duration  1.57s (environment 92%, transform 4%, tests 2%, import 1%)",
+      "subject": {
+        "commit": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:22a63d84358717cee88d5ff6502a5c8a50cd3b193009b3614cd9f9da35f45862"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:23.329Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-54dfb198031816cd9b56497100ee0bc507b9c30f22008992",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-54dfb198031816cd9b56497100ee0bc507b9c30f22008992.json",
+        "coverage": "MEASURED"
+      },
+      "result": "PASS",
+      "changed_paths": [
+        "backend/app/Modules/Backup/Domain/BackupValidator.php",
+        "backend/app/Modules/Backup/Domain/Exceptions/InvalidBackupException.php",
+        "backend/tests/Feature/BackupPreflightApiTest.php",
+        "backend/tests/Unit/BackupValidatorTest.php"
+      ],
+      "changed_paths_sha256": "sha256:25b0a661a1031f4b30e6807443768a7a7286c093e95bdf6dd65213f77e6bb87a",
+      "toolchain_digest": "sha256:a99cd890ca06c5e1f58b6586b8e231d94f5bf0a26b7692e6bdfea651a8c138de",
+      "environment_sensitive": false
+    }
+  ],
+  "raw_focused_checks": [
+    {
+      "schema_version": 1,
+      "check_id": "backup-preflight-backend",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 12111,
+      "command_digest": "sha256:0830f2d9f69f76e7310a143c5657d19591ec8bc85a68c588e71397aff25f8dce",
+      "output_digest": "sha256:fb56220ea1549014edd922032c76e23298a8ab4e788f08d6a4c8a5fac93bf786",
+      "diagnostic_excerpt": "\u001b[30;42;1m PASS \u001b[39;49;22m\u001b[39m Tests\\Unit\\BackupValidatorTest\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot passes\u001b[39m\u001b[90m                                             \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma valid snapshot with empty collections other than the default notebook passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma challenge without stored target periods passes\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma wrong format marker fails with invalid_format\u001b[39m\u001b[90m                     \u001b[39m \u001b[90m0.01s\u001b[39m  \n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (2)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with ('1')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (1.0)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man unsupported schema_version fails with (null)\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing top-level field fails with missing_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra top-level field fails with unknown_field\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90ma missing record field fails with missing_field and the record path\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notebooks', 1, 'row_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('notes', 0, 'content_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenges', 1, 'owner_id')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('challenge_daily_records', 2, 'completion_version')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m \u001b[39m\u001b[90man extra record field fails with unknown_field and the record path with ('events', 0, 'password')\u001b[39m\n  \u001b[32;1m✓\u001b[39;22m\u001b[90m ",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:67244766466e5acc66bf17225173d5b960832fd6f2f1e4366a1228bea2b2da33"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:16:49.903Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-92970b31c5917068d055ff7db951cb3cc56123bf0e8eafc9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-92970b31c5917068d055ff7db951cb3cc56123bf0e8eafc9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "pint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2344,
+      "command_digest": "sha256:93678525ff34759873bbfaf44de7d0dce95de092db4d081a702ea483d180c08e",
+      "output_digest": "sha256:674c83fbdef101bf9eba0eb461f49800e120d9a4fddf57fe8186035cb1c9c733",
+      "diagnostic_excerpt": "............................................................................\n  ............................................................................\n  ...............................................................\n\n  ──────────────────────────────────────────────────────────────────── Laravel  \n    PASS   ......................................................... 215 files",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:d9c5d5c24bed9f4e2140810d66ee8fe257011333526eff5512e067b82c67f919"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:02.354Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-c41292e354bf229440c7e6966f49bda3544f0627f5fe1bf9",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-c41292e354bf229440c7e6966f49bda3544f0627f5fe1bf9.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "phpstan",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 1939,
+      "command_digest": "sha256:3bf35aa04a139ca98bb9ae181d888438ffbd42f5698984cbe626146891330f1c",
+      "output_digest": "sha256:d086c1fd4fbbd1ee89ac9300e04f1d4ee54b2544c4d600589ead49f1b21d0791",
+      "diagnostic_excerpt": "[OK] No errors                                                                 \n\n\nNote: Using configuration file /workspace/backend/phpstan.neon.\n   0/109 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   0%\u001b[1G\u001b[2K 109/109 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100%",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:f6ee7d70fe6847bbbd98d29e35909a9f230c58f852a9919f0516e7094dedd8eb"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:05.009Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-af4a87ce6eda50fc269df8cb3b1d207897514c5d3aca6c44",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-af4a87ce6eda50fc269df8cb3b1d207897514c5d3aca6c44.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-validate",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2906,
+      "command_digest": "sha256:143901f28123c429bf05d943f9e2faf34d3892ac9183e78bd294b00b48bc2bdb",
+      "output_digest": "sha256:ebbed9d55b16c039fb329702566fed0a92b53484083aa16f960495a9e2abae99",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:validate\n> redocly lint ../contracts/openapi.yaml --config ../redocly.yaml\n\n\n\n    \u001b[33m╔═══════════════════════════════════════════════════════╗\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m║\u001b[39m  A new version of \u001b[36mRedocly CLI\u001b[39m (\u001b[32m2.98.0\u001b[39m) is available.  \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Update now: `\u001b[36mnpm i -g @redocly/cli@latest\u001b[39m`.          \u001b[33m║\u001b[39m\n    \u001b[33m║\u001b[39m  Changelog: https://redocly.com/docs/cli/changelog/   \u001b[33m║\u001b[39m\n    \u001b[33m║                                                       ║\u001b[39m\n    \u001b[33m╚═══════════════════════════════════════════════════════╝\u001b[39m\n\n\u001b[90mvalidating ..\\contracts\\openapi.yaml...\n\u001b[39m\u001b[90m..\\contracts\\openapi.yaml: validated in 72ms\n\n\u001b[39m\u001b[32mWoohoo! Your API description is valid. 🎉\n\u001b[39m",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:7785b620940e707b7f77ef6887ffb879b4a43f3deac0abe6b45a0b2e8417d41d"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:07.260Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-814f24fc3049d341c2b4183e51a1e2c56ded2dfc531b3753",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-814f24fc3049d341c2b4183e51a1e2c56ded2dfc531b3753.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "contract-check",
+      "classification": "contract",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 628,
+      "command_digest": "sha256:58dd8b93a9053270dbaa016b69f460f744f1b8e43bad5cbd768ef251c8691658",
+      "output_digest": "sha256:f5f19200ac9e00c76a87e09edcb533887bcfaaaf02e4db6930fce9e85d20ee19",
+      "diagnostic_excerpt": "> frontend@0.0.0 contract:check\n> node scripts/generate-openapi-types.mjs --check",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:c31f62129b1b71130133cc450567950cc9d3f981d42c186c7d87ceaef1338454"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:10.469Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-3328d1833d506070a51c8ae6fcbe008a1c10a5102349be80",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-3328d1833d506070a51c8ae6fcbe008a1c10a5102349be80.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "type-check",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 7625,
+      "command_digest": "sha256:820dffc809006409c89b8ab4bfe54dab382ac422687550590afac8dd7495f26b",
+      "output_digest": "sha256:d49b3656eb9402550a0f331ae50a4ba70f8b153f191dd2c6ff7c1d545491044b",
+      "diagnostic_excerpt": "> frontend@0.0.0 type-check\n> vue-tsc --build",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:e5a6a7d6d3035a48a2fe15f898aca06f92de056510869eae5ffd80c319474e3f"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:11.394Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-41cd8c5e5334a2e37bf195f1817ff7ef601c0dae7e293d50",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-41cd8c5e5334a2e37bf195f1817ff7ef601c0dae7e293d50.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "lint",
+      "classification": "static",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 3687,
+      "command_digest": "sha256:6dfb9869c14fb93c816fd944acb75fa810e2c731d5156708a3143e34aa1f3421",
+      "output_digest": "sha256:bc6cdceab12617b2bcdca6213a87da59a46254c4c7c1460189d598173accbb2b",
+      "diagnostic_excerpt": "> frontend@0.0.0 lint\n> run-s \"lint:*\"\n\n\n> frontend@0.0.0 lint:oxlint\n> oxlint .\n\n\n> frontend@0.0.0 lint:eslint\n> eslint . --cache",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:8e558c960ae9145bc33b148de4ced50975d9ef9ac584ebf8c8651bed72655a73"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:19.326Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-5dae97a4ac83d62501d45f3c7c77ce26e26fc9764ff80a24",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-5dae97a4ac83d62501d45f3c7c77ce26e26fc9764ff80a24.json",
+        "coverage": "MEASURED"
+      }
+    },
+    {
+      "schema_version": 1,
+      "check_id": "backup-spec",
+      "classification": "behavioral",
+      "required": true,
+      "status": "PASS",
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 2549,
+      "command_digest": "sha256:85efce2354c74dbcfb52cb7c28759c0f65611308e61cd6f39bf504eeacd12fd6",
+      "output_digest": "sha256:4146d948b2b54cae9e22ee26f18a31acd2fb2bd5b498e6bee5c94a11a4e2278f",
+      "diagnostic_excerpt": "> frontend@0.0.0 test:unit\n> vitest --run src/api/__tests__/backup.spec.ts\n\n\n RUN  v5.0.1 C:/Users/ACER/orca/workspaces/New_Project_My_Note/story-6-2/frontend\n\n\n Test Files  1 passed (1)\n      Tests  39 passed (39)\n   Start at  08:17:24\n   Duration  1.57s (environment 92%, transform 4%, tests 2%, import 1%)",
+      "subject": {
+        "kind": "commit",
+        "value": "3d82297f0eefe3a0608b44362fb199328b8e4e8d"
+      },
+      "environment": {
+        "status": "KNOWN",
+        "name": "story-6-2-worktree-windows11-docker-noteflow-test-4517ae5e29d0"
+      },
+      "toolchain": {
+        "node_version": "v24.21.0",
+        "executable": "C:\\Program Files\\nodejs\\node.exe",
+        "platform": "win32",
+        "arch": "x64",
+        "supported_node_range": null,
+        "npm_version": null,
+        "supported_npm_range": null
+      },
+      "input_bindings": {
+        "referenced_paths": [],
+        "source": {
+          "kind": "focused-manifest",
+          "path": "_bmad-output/implementation-artifacts/story-6-2-plan.md"
+        }
+      },
+      "provenance": {
+        "executor": "v4-check-executor",
+        "process_adapter": "spawnSync",
+        "shell": false,
+        "cwd": ".",
+        "argv_digest": "sha256:22a63d84358717cee88d5ff6502a5c8a50cd3b193009b3614cd9f9da35f45862"
+      },
+      "reasons": [],
+      "observed_at": "2026-12-22T01:17:23.329Z",
+      "observation": {
+        "status": "RECORDED",
+        "event_id": "hook-check_finished-54dfb198031816cd9b56497100ee0bc507b9c30f22008992",
+        "path": "C:\\Users\\ACER\\orca\\workspaces\\New_Project_My_Note\\story-6-2\\.agent-state\\v4-observations\\events\\hook-check_finished-54dfb198031816cd9b56497100ee0bc507b9c30f22008992.json",
+        "coverage": "MEASURED"
+      }
+    }
+  ],
+  "escalation": {
+    "decision": "REVIEW_REQUIRED",
+    "risk": "HIGH",
+    "reasons": [
+      "HIGH_RISK_REVIEW",
+      "JUDGMENT_PUBLIC_CONTRACT",
+      "JUDGMENT_SECURITY_AUTH",
+      "VERIFICATION_INCOMPLETE",
+      "VERIFICATION_NO_APPLICABLE_RECIPE"
+    ]
+  },
+  "semantic_coverage": {
+    "decision": "COVERED",
+    "task_refs": [
+      "T-1",
+      "T-2"
+    ],
+    "acceptance_criteria": [
+      "AC-1",
+      "AC-2"
+    ],
+    "evidence_refs": [
+      "backup-preflight-backend",
+      "pint",
+      "phpstan",
+      "contract-validate",
+      "contract-check",
+      "type-check",
+      "lint",
+      "backup-spec"
+    ]
+  },
+  "progression_eligible": true,
+  "status": "INCOMPLETE",
+  "context_digest": "sha256:3444b53d6b024b585a7587b9d0910023aa1af0e27a42f59a94f4e6315f95d119"
+}

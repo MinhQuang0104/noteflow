@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "story_id": "6.4",
+  "slice_id": "B",
+  "kind": "implementation",
+  "checkpoint_commit": "7b2495b257a9669b0cd1e8f315f2280f2a8fc409",
+  "baseline_commit": "888d1337eeadd3b7a119441b7d87546b46fe8a03",
+  "subject_digest": "sha256:c7a3b2d440c51183c20ce28f1a1c323a2bf2ecb968fd83b9e4e5b4b8c34de169",
+  "created_from_head": "7b2495b257a9669b0cd1e8f315f2280f2a8fc409",
+  "changed_paths_sha256": "sha256:2c88b66e73ffd60971de9c60dbe85cdb888598870481d785e34d37c7314edbdc",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; Lead rerun after worker_done, vue-tsc --build, no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint+eslint",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; Lead rerun after worker_done, oxlint and eslint clean"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story 6.4 worktree, Windows 11, Node, frontend; Lead rerun after worker_done, 45 files / 850 tests passed (base 43 / 819), including new BackupImportDialog, BackupImportPanel, RestoreStatusBanner, QuarantinedDraftNotice, AppShell, notes and journal specs"
+    }
+  ],
+  "worker": {
+    "executor": "claude",
+    "orca": {
+      "run_id": "run_a7ef7fee5f21",
+      "task_id": "task_48c8bfbac6d6",
+      "dispatch_ids": [
+        "ctx_bb158f2816aa"
+      ]
+    },
+    "attempt": 1,
+    "contract_sha256": "f4280cbbfbff9ed3ae633f38b7633525b3e576c3ac78637edda7e7bb68153568",
+    "worker_report_sha256": "876fb5ec1550b10d0c884f6b32d79316a312194f624a9325d1cf514ffd529126",
+    "lead_vendor": "claude",
+    "scope_gate": {
+      "schema": "worker-scope-v1",
+      "status": "PASS",
+      "base": "888d1337eeadd3b7a119441b7d87546b46fe8a03",
+      "allowed": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/QuarantinedDraftNotice.vue",
+        "frontend/src/components/RestoreStatusBanner.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts",
+        "frontend/src/components/__tests__/RestoreStatusBanner.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/backup-restore.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "admitted": [
+        "tests/e2e/backup-preflight.spec.ts"
+      ],
+      "changed": [
+        "frontend/src/components/AppShell.vue",
+        "frontend/src/components/BackupImportDialog.vue",
+        "frontend/src/components/BackupImportPanel.vue",
+        "frontend/src/components/ChallengeJournalEditor.vue",
+        "frontend/src/components/QuarantinedDraftNotice.vue",
+        "frontend/src/components/RestoreStatusBanner.vue",
+        "frontend/src/components/__tests__/AppShell.spec.ts",
+        "frontend/src/components/__tests__/BackupImportDialog.spec.ts",
+        "frontend/src/components/__tests__/BackupImportPanel.spec.ts",
+        "frontend/src/components/__tests__/QuarantinedDraftNotice.spec.ts",
+        "frontend/src/components/__tests__/RestoreStatusBanner.spec.ts",
+        "frontend/src/views/CalendarView.vue",
+        "frontend/src/views/ChallengesView.vue",
+        "frontend/src/views/NotesView.vue",
+        "frontend/src/views/__tests__/journal.spec.ts",
+        "frontend/src/views/__tests__/notes.spec.ts",
+        "tests/e2e/backup-preflight.spec.ts",
+        "tests/e2e/backup-restore.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ]
+    }
+  }
+}

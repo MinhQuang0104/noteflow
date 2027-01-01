@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "rework",
+  "story_id": "3.1",
+  "slice_id": "B",
+  "attempt_id": 2,
+  "previous_attempt_id": 1,
+  "judgment": "CHANGES_REQUIRED",
+  "baseline_commit": "eb0d5166bb0e5465058d194c357f2762e98c2dce",
+  "checkpoint_commit": "53d0488c619648188e5a53f7b3efe29bb05a3120",
+  "implementation_receipt_digest": "sha256:2db9f9db8210c56bf072b257e3153fe40ab5a6593bed97eb8269774e4665a8d5",
+  "rework_paths": [
+    "frontend/src/components/ChallengeWeekHistory.vue",
+    "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts",
+    "frontend/src/views/__tests__/challenges.spec.ts",
+    "tests/e2e/challenge-progress.spec.ts",
+    "tests/e2e/helpers/db-helper.php"
+  ],
+  "reviewer": {
+    "type": "lead",
+    "vendor": "claude",
+    "independent": true
+  },
+  "findings": [
+    {
+      "id": "F-31B-1",
+      "class": "VALID",
+      "severity": "medium",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts"
+      ],
+      "summary": "writeWeekDay derives the week evaluation on the client. For the current week it recomputes status from week_progress with its own rule (done >= target, else end_date < accountDate); for any other week, and for the conflict snapshot path (no week_progress), it adds or subtracts 1 from done_days and recomputes status. The Story invariant (AD-3) and the OpenAPI WeekEvaluation description say progress is derived only by the server engine and clients render it and never derive it; this copy of the rule can drift from the engine (Story 3.2 warm-up, 3.6 archive freeze) and the unit test fixture re-implements the same rule, so it proves nothing about the server.",
+      "fix": "Do not compute done_days, target_days or status in the component. Keep writeWeekDay updating only the day (is_done, completion_version) and, after a successful write or a conflict, invalidate the week query (weekQueryKey(challengeId, start)) so the evaluation shown is the server's. Add a unit test where the refetched server evaluation differs from a naive +1 (for example the server returns done_days 3 target_days 4 status in_progress after a Done) and assert the history shows exactly the server values after the write."
+    },
+    {
+      "id": "F-31B-2",
+      "class": "VALID",
+      "severity": "medium",
+      "paths": [
+        "frontend/src/components/ChallengeWeekHistory.vue",
+        "frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts"
+      ],
+      "summary": "The no-data state (#week-history-empty) only renders when days is empty, which never happens: the contract requires exactly seven days (minItems/maxItems 7) and isChallengeWeekDaysResult rejects any other count, so the unit test feeds a payload the API boundary would refuse. A loaded week with no Done day therefore shows no empty state at all. UX spec section 9 defines the history empty state as \"Chưa có ngày hoàn thành.\", shown only after a successful load.",
+      "fix": "After a successful load, when no day of the week is Done, show the no-data state with the text \"Chưa có ngày hoàn thành.\" (role status) while still rendering the seven days so a day can be backfilled; never show it while loading or on error. Remove the unreachable days.length === 0 branch. Replace the empty-days unit test with one that loads a valid seven-day week with no Done day and asserts the no-data text, the seven days and no error; keep the loading and error tests asserting the no-data state is absent."
+    },
+    {
+      "id": "F-31B-3",
+      "class": "VALID",
+      "severity": "low",
+      "paths": [
+        "tests/e2e/challenge-progress.spec.ts",
+        "tests/e2e/helpers/db-helper.php"
+      ],
+      "summary": "challenge-progress.spec.ts stubs every API call with page.route, so the AC-2 case (an older week seeded with another target) never reaches the server engine, and the three db-helper actions added for seeding (seed-target-period, set-challenge-start-date, seed-daily-record) are never called by any spec. The AC-1 case (2/3 then 4/3 in the current week) may stay stubbed: the e2e backend has no clock control and a real current week has fewer than four countable days early in the week.",
+      "fix": "Add the AC-2 case against the real backend like challenge-archive.spec.ts and done-conflict.spec.ts (tests/e2e/helpers/db-state.ts and db-helper.php): create the challenge through the app, move its start date at least two weeks back, seed a target period effective on that older week's Monday and another effective on the current week's Monday (the initial period keeps the original start date, so it would not cover the current week by itself), and Done days in the fully past week through db-helper (Story 3.5 has no target command yet), open the history, go to that week and assert its own x/y target and status, then the current week with the later target. Compute dates from the real account-today, never fixed dates. Keep the stubbed AC-1 and failed-load cases. Remove from db-helper.php any action no spec calls."
+    }
+  ],
+  "findings_digest": "sha256:fecadc344e1869fce8d0d2d6563bc3b97b236e289c93c0caca494db618324a3e"
+}

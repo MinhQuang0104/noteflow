@@ -1,0 +1,164 @@
+{
+  "schema_version": 2,
+  "story_id": "7.8",
+  "slice_id": "A",
+  "kind": "review",
+  "attempt_id": 3,
+  "checkpoint_commit": "879f253cdbbaa58bba72e12981d4a68eb2c1de99",
+  "baseline_commit": "8ec322e84f949ed327edfdf4a71c3a799f23b5ce",
+  "subject_digest": "sha256:5998fdd9fef138b486ef63c5bd4704b467d3858e9db13f6804726040bb37e707",
+  "created_from_head": "879f253cdbbaa58bba72e12981d4a68eb2c1de99",
+  "changed_paths_sha256": "sha256:fd29e52500f4cb026d79ce31de90fdce07f07cd24cedc22e9eb6664ff87e00f0",
+  "commands": [
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-8, Windows 11, HEAD d2f5878c: 195 passed, 25 skipped, 0 failed (two-device tests of cross-device-sync.spec.ts run on laptop, skipped on phone)"
+    },
+    {
+      "command": "git diff aa2c2dd6c5a81dc8b1968d8ec082ab966ad4f528 HEAD -- tests/e2e/cross-device-sync.spec.ts",
+      "exit_code": 0,
+      "tool": "git",
+      "environment": "Story worktree story-7-8, HEAD d2f5878c: adds two-device tests without reload for note edit, note delete, notebook rename, new event and archived challenge"
+    },
+    {
+      "command": "node .agents/scripts/prepare-change-evidence.mjs --comparison explicit-pair --base 8ec322e84f949ed327edfdf4a71c3a799f23b5ce --head 879f253cdbbaa58bba72e12981d4a68eb2c1de99 --path frontend/src/stores/__tests__/sync.spec.ts --path frontend/src/stores/sync.ts",
+      "exit_code": 0,
+      "tool": "prepare-change-evidence",
+      "environment": "lead-payload builder in story-7-8, win32, Node v24.21.0"
+    }
+  ],
+  "judgment": "APPROVE",
+  "questions": [
+    {
+      "id": "question-1",
+      "question": "UNMAPPED_CHANGED_PATH"
+    }
+  ],
+  "answers": [
+    {
+      "id": "question-1",
+      "answer": "No unmapped changed path. Both changed files, frontend/src/stores/sync.ts and frontend/src/stores/__tests__/sync.spec.ts, are in the slice scope and map to T-1, T-2, T-4 and T-7 (rework of R1-F-1). The later commit d2f5878c changes only the plan and the implementation receipt."
+    }
+  ],
+  "evidence_refs": [
+    {
+      "path": "frontend/src/stores/__tests__/sync.spec.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:e48d7f0278be6a19c8a1705512c7cd0bcb5567422d265222024012bc209da4e4"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "hunk_index": 0,
+      "body_digest": "sha256:e800c28a44285fac21fa8d6eba47a899fabf06f327fa7fcb6c40842e83213c9f"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "hunk_index": 1,
+      "body_digest": "sha256:c85a08ae802c9e044407b69028a5f73c5481012d7567f499d6f154371d6065cc"
+    },
+    {
+      "path": "frontend/src/stores/sync.ts",
+      "hunk_index": 2,
+      "body_digest": "sha256:ab848f3b7149c4010894902a1afb82a3d6800e89933ef305c2a509764844fd0b"
+    }
+  ],
+  "scope_digest": "sha256:1a1beca345e5f3a46cd8cbc7e7b9d6f838fa925a911b4676b2aea2f3c8346868",
+  "risk_context_digest": "sha256:40eac4661d27441b51baa2867b8925b5448d0524bd490af96035f32ee676559e",
+  "reviewed_commit": "879f253cdbbaa58bba72e12981d4a68eb2c1de99",
+  "reviewer": {
+    "type": "ai_reviewer",
+    "vendor": "claude",
+    "independent": true,
+    "model": "claude-opus-5-6",
+    "session_id": "5c8a5c74-4bef-40c6-a2a4-9258cc7e6c2f",
+    "prompt_digest": "sha256:cc69b3eeaf5710c3b3379ea26ddc69f92b068d07d7fc32ba4323533cbe4d2ee0"
+  },
+  "findings": [],
+  "obligation_evidence": [
+    {
+      "obligation": "npm run type-check in frontend",
+      "evidence": [
+        {
+          "check": "type-check"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run lint in frontend",
+      "evidence": [
+        {
+          "check": "lint"
+        }
+      ]
+    },
+    {
+      "obligation": "npm run test:unit -- --run in frontend - the full unit suite passes",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves a higher revision invalidates the four lists, an equal one requests nothing, a failed list refetch leaves the sync state synced and writes allowed, and only the failed list is read again after the next reconcile",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "sync.spec.ts proves an acknowledgement two revisions ahead refreshes the four lists and one that is one ahead requests none of them, and that inactive challenge queries are stale but not fetched",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "the specs of TodayEvents, CalendarMonthGrid and CalendarView prove a new account context with the same revision requests nothing",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves with the focus in the editor that a refetch without the open clean note, or without its notebook, opens no other note, shows the notice, moves the focus out of the editor, and that further key events change no draft, on wide and narrow screens",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "notes.spec.ts proves a delete by this device still opens the neighbour and that a first load still opens the newest note",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "noteDrafts.spec.ts proves a list answer requested before a delete, move or create does not bring back or drop the note, also for the first load of a list, and that a create acknowledged while NotesView is not mounted updates the list and the note count",
+      "evidence": [
+        {
+          "check": "unit"
+        }
+      ]
+    },
+    {
+      "obligation": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e from the Story worktree after the slice checkpoint - full e2e suite passes, including two devices without any reload for a note edit, a note delete, a notebook rename, an event and an archived challenge",
+      "evidence": [
+        {
+          "command": 0
+        },
+        {
+          "command": 1
+        }
+      ]
+    }
+  ]
+}

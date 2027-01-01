@@ -1,4 +1,4 @@
-import { createCompletionFixture, FINALIZATION } from './completion-fixture.mjs'
+import { createCompletionFixture, FINALIZATION } from './story-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import {
   prepareCompletion,
   recordHumanApproval
 } from './complete-story.mjs'
-import { lifecyclePaths } from './v4-lifecycle-transaction.mjs'
+import { lifecyclePaths } from './story-lifecycle.mjs'
 
 test('completion transaction exports the bounded approval and completion interfaces', () => {
   assert.equal(typeof recordHumanApproval, 'function')
