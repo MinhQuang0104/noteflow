@@ -107,3 +107,14 @@ development_status:
   7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch: done
   7-19-nhớ-yêu-cầu-chưa-rõ-kết-quả-ở-mọi-màn-hình: done
   epic-7-retrospective: optional
+
+  epic-8: in-progress
+  8-1-màu-chữ-và-khung-điều-hướng-mới: ready-for-dev
+  8-2-hôm-nay-với-dải-ngày-liền-mạch: ready-for-dev
+  8-3-danh-sách-và-form-challenge-theo-giao-diện-mới: ready-for-dev
+  8-4-chi-tiết-challenge-với-chuỗi-lớn-và-lịch-sử-12-tuần: ready-for-dev
+  8-5-ghi-chú-với-hàng-vở-và-trang-giấy-liền: ready-for-dev
+  8-6-tìm-chuyển-xóa-và-giải-quyết-xung-đột-ghi-chú: ready-for-dev
+  8-7-lịch-tháng-với-dải-màu-challenge: ready-for-dev
+  8-8-đăng-nhập-cài-đặt-và-nền-tối: ready-for-dev
+  epic-8-retrospective: optional

@@ -5,6 +5,7 @@
 - **Trạng thái:** Đặc tả từ UX direction và UX-01–UX-10 đã được chủ sản phẩm đồng ý trong hội thoại; chưa có kết quả kiểm thử giao diện.
 - **Nguồn sản phẩm:** [PRD v1.1](../product/prd.md) và [Project Brief v1.3](../product/project-brief.md). Khi khác nhau, áp dụng PRD.
 - **Nguồn quyết định UX:** Yêu cầu desktop-first, tối giản, ghi chú nhanh và phê duyệt toàn bộ khuyến nghị UX-01–UX-10 của chủ sản phẩm.
+- **Giao diện mới (Epic 8):** hình thức và bố cục theo [bản thiết kế tham chiếu](redesign/README.md). Cho tới khi Story 8.8 xong, các mục 4, 5, 7, 12 và 14 dưới đây còn mô tả giao diện trước đó.
 - **Phạm vi:** Trải nghiệm MVP trên web, cấu trúc màn hình, hành vi và trạng thái; không chọn công nghệ hoặc tạo frontend code.
 
 Chi tiết tương tác dưới đây cụ thể hóa hướng UX đã duyệt. Những khoảng trống sản phẩm chưa được phê duyệt trong PRD được giữ tại mục 16; chúng không tự trở thành quyết định đã chốt chỉ vì xuất hiện trong tài liệu này.
