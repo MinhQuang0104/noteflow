@@ -1,10 +1,10 @@
 {
   "blocks": {},
-  "commit": "072a70f0eb441259c797d0cc317073062e714925",
+  "commit": "72a6ca2e4b571b94e16a52181f17e8de6129de9d",
   "managed": {
     ".agents/context/context-routing.md": "3b38c11d72d4d966c929e80b5e46425318e3ec34bc993843070f239bf754c5f2",
     ".agents/context/verification-context.md": "253fbcee9697729d8a9f0ee823f6dde5862eda3a9acf187b87304d5f147c30f8",
-    ".agents/docs/gitflow/release-runbook.md": "6a4f67a381fe7ef7456d734903392ee442fe6235024865e481decbda3ff403e1",
+    ".agents/docs/gitflow/release-runbook.md": "12a8b76bee2622e1dec1b7f893a483784138d3f869ba9b72a468092733dc1a6f",
     ".agents/docs/v4-artifact-contract.md": "8c4531db82dd708266b693c1975b22a7debe0afdb99c5b58d635956025b111bb",
     ".agents/kit/kit-check.mjs": "b61a4ff98e356b60730ff27a26f5d38bf1ecb46a0ffe872da66b2152d2d4e9ad",
     ".agents/review/targeted-reviewer-contract.md": "fc4c241c65eb8e78090cf3c702aed8fa7ca22b64fa4eaa6814f188d7a4499a2a",
@@ -35,7 +35,7 @@
     ".agents/scripts/owner-payload.mjs": "9f1f77da50efee824ac4a6fb7afdd4e4d201d5ef9f2c31a76f42d84065f3f4f7",
     ".agents/scripts/prepare-change-evidence.mjs": "a77508d4304673fe70b64d9b244a0554f8efc5a06449f1eef212fe0ca24f81c1",
     ".agents/scripts/project-checks.mjs": "6fb6b6c8eef57b6e744b5b5590c4e90d8681fa0a529cebee9d18532761818ab5",
-    ".agents/scripts/release.mjs": "d81bb0cf128f08697fca379ffd9ada9ae20648a9a86f1da91d1e4624ae251464",
+    ".agents/scripts/release.mjs": "649c98451a38e14edcbdd1fd6cdee10e89fe610a23352c17a0bea6f45184a1fe",
     ".agents/scripts/run-worker-check.mjs": "f79dabf3f2dcb83c93e6c025dadc4766910d17b4cfa75ac1c9f280e8e310c7f5",
     ".agents/scripts/scope-policy.mjs": "0010c87fdd1f09e09887f9d549142a3cbb22914386e9a51e77f855b8b94dc007",
     ".agents/scripts/start-story.mjs": "675907e7eb2813856488105b79c2e43c4c188f48d94458bdff56ef1aec3fa402",
@@ -55,7 +55,7 @@
     ".agents/scripts/v4-child-stream.mjs": "d18f0963f2dea77b846c18f309eaca0bfe6ff976ad1587cec4255e07795225c4",
     ".agents/scripts/v4-model-tiers.mjs": "4fc870c56d1386878b7d5a2a4b0fdda45409bef5f1937f9d7c5b693079aa68e6",
     ".agents/scripts/v4-observations.mjs": "3c273e3e17079f9f4deb566625a9102bb6c72febf0cda4c24377d5569f52fe0e",
-    ".agents/scripts/v4-overnight-chain.mjs": "bf9b8818d55d3ac4b18f6861097245aabd7e480ed4a02d71876ac1fa4b8d6103",
+    ".agents/scripts/v4-overnight-chain.mjs": "06059eb0ae046ad2b5ff7a1e49223a8128f631f0ef6b61a8ef8d266012f13472",
     ".agents/scripts/v4-overnight.mjs": "627500d5f061a876bb7c49533bf3a82825c171679921ccaf8794647777adae0d",
     ".agents/scripts/v4-plan-maintenance.mjs": "55fd403e1a1c594fef0be63a451c6632a58208dc17b6439706c5d7350c6de2ad",
     ".agents/scripts/v4-plan-template.mjs": "92a80100e2abb4734a279c14d7712e5a12291140af54e0283bc3924607dfc558",
@@ -130,5 +130,5 @@
     }
   },
   "schema": "agent-kit-lock-v1",
-  "version": "0.4.0"
+  "version": "0.4.1"
 }

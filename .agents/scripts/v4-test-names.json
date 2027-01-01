@@ -1,4 +1,5 @@
 [
+  "--max-actions bounds the actions of one Story also below its default of 80",
   "--result-out outside .agent-state/v4-scratch is rejected without writing",
   "--result-out writes the exact full result under v4-scratch and prints a compact summary",
   "--resume-wip adds the resumed-work section and changes nothing else about the contract",
@@ -206,6 +207,7 @@
   "a forbidden flag or any other reviewer status parks the Story with the reason",
   "a forbidden risk flag in the authorization sends the slice back to a human",
   "a foreign lifecycle lock blocks apply and is left intact",
+  "a git or gh process that gave no exit status is a failure, never a success",
   "a grant the registry refuses is not repeated: the Story parks BUDGET_TIME instead of looping",
   "a green container run passes and receives the snapshot taken before queueing",
   "a green run answers for identical inputs, also after a commit that only adds ignored paths",
@@ -393,7 +395,8 @@
   "autopilot-status stops the claiming session at the next phase and a resumed session continues",
   "autopilot-status stops with AI_REVIEW_REQUIRED for a HIGH or same-Lead MEDIUM slice under a covering chain",
   "backend and E2E command forms automatically declare the shared database resources",
-  "backmerge: refused with VERSION_NOT_RELEASED when the final tag does not exist",
+  "backmerge: a release candidate that needs a fix goes back to develop, and the same version is promoted again",
+  "backmerge: refused with VERSION_NOT_RELEASED when the version has neither a final nor a candidate tag",
   "backmerge: walks prod -> main, then main -> develop, and unblocks the next promotion",
   "baseline bundles keep usage unknown and preserve source/instruction provenance",
   "baseline guards expose stale source, wrong slice, and staged-scope drift",

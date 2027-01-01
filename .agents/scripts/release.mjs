@@ -30,10 +30,11 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+// A process that could not start or was killed has no exit status: that is a failure.
 function runGit(git, args) {
   const res = git(args)
   return {
-    status: res.status ?? 0,
+    status: res.status ?? 1,
     stdout: res.stdout ?? '',
     stderr: res.stderr ?? '',
     error: res.error ?? null
@@ -43,7 +44,7 @@ function runGit(git, args) {
 function runGh(gh, args) {
   const res = gh(args)
   return {
-    status: res.status ?? 0,
+    status: res.status ?? 1,
     stdout: res.stdout ?? '',
     stderr: res.stderr ?? '',
     error: res.error ?? null
@@ -325,13 +326,17 @@ function handlePublish(canonical, version, branching, git, gh) {
 
 // Walks the back-merges in order: release -> candidate first, then candidate ->
 // integration once the first one has merged. Also used after a hotfix release.
+// The version needs its final tag, or a candidate tag: a fix of vX.Y.Z-rc.N goes through develop,
+// and the next promotion needs the merge commit of the first one there.
 function handleBackmerge(canonical, version, branching, git, gh) {
   const { integrationBranch, candidateBranch, releaseBranch } = branching
   const fetchRes = runGit(git, ['fetch', 'origin', '--tags'])
   if (fetchRes.status !== 0) {
     return { status: 'ERROR', reasons: [fetchRes.stderr || 'FETCH_FAILED'], command: 'backmerge', version }
   }
-  if (runGit(git, ['rev-parse', '-q', '--verify', `refs/tags/${version}`]).status !== 0) {
+  const rcRegex = new RegExp(`^${escapeRegex(version)}-rc\\.[1-9]\\d*$`)
+  const tags = runGit(git, ['tag', '-l', `${version}*`]).stdout.split(/\r?\n/).map(s => s.trim())
+  if (!tags.some(tag => tag === version || rcRegex.test(tag))) {
     return { status: 'REFUSED', reasons: ['VERSION_NOT_RELEASED'], command: 'backmerge', version }
   }
 
