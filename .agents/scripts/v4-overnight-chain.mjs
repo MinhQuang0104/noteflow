@@ -558,7 +558,7 @@ function storyLoop(ctx, run, story, state) {
   const extended = new Set()
   let previous = null
   let resumedAt = null
-  for (let step = 0; step < ctx.chainMaxActions; step++) {
+  for (let step = 0; step < ctx.maxActions; step++) {
     if (ctx.now() >= ctx.deadline) { log.stop = { kind: 'DEADLINE', reasons: ['DEADLINE_REACHED'] }; return log }
     if (wholeChainRevoked(ctx)) { log.stop = { kind: 'RUN_STOP', reasons: ['CHAIN_REVOKED'] }; return log }
     const head = git(ctx, story.worktree, ['rev-parse', 'HEAD'])
@@ -818,7 +818,6 @@ export function runChain(ctx) {
   const runDir = path.join(ctx.root, STATE_DIR, runId)
   mkdirSync(runDir, { recursive: true })
   ctx.sleep ??= blockingSleep
-  ctx.chainMaxActions ??= Math.max(ctx.maxActions, 80)
   const { chainBranch } = getBranching(ctx)
   const report = { kind: 'chain', runId, chainId: null, startedAt: ctx.now().toISOString(), finishedAt: null, summary: '', runStop: null, hints: [], stories: [], events: [] }
   const run = { dir: runDir, counter: 0, events: report.events, report }

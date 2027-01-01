@@ -398,8 +398,9 @@ Boundaries:
     independent Lead review caught both. The kernel now refuses an approval
     with a Plan obligation unevidenced (2026-11-21), but it cannot detect a
     review that simply misses a defect.
-  - Overnight: the slice time budget measures wall clock (idle nights count);
-    the owner can open a fresh window for one slice with `--extend-autopilot`.
+  - Overnight: the slice time budget (`BUDGET_TIME`) counts active minutes from
+    the registry `activity` ledger, so idle nights do not count; the owner can
+    open a fresh window for one slice with `--extend-autopilot`.
     A child that ends abnormally stops its Story with `CHILD_ENDED:<reason>`;
     children share the owner's usage limit; owner work on `main` during a run
     stops it.

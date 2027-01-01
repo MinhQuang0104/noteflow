@@ -39,6 +39,12 @@ Moves tested integration work from `develop` to candidate branch `main`.
    - Verifies the PR merge commit equals `origin/main` head.
    - Creates and pushes annotated tag `vX.Y.Z-rc.N` (where N = 1, 2, ...).
 
+4. **Fix a candidate (only when `vX.Y.Z-rc.N` needs a change):**
+   The promotion merge commit exists only on `main`, so the next `promote` is refused with `BACKMERGE_REQUIRED`.
+   - Merge the fix into `develop` through its own PR.
+   - Run `node .agents/scripts/release.mjs backmerge vX.Y.Z --canonical <absolute-path-to-canonical>`: with only a candidate tag it opens PR `main → develop`. Owner merges it with a merge commit.
+   - Repeat steps 1–3 with the same version; `tag-rc` creates the next `-rc.N`.
+
 ---
 
 ## 2. Release Lane (`main` → `prod`)
@@ -82,7 +88,7 @@ Promotes a candidate from `main` to `prod` for production deployment.
      ```bash
      node .agents/scripts/release.mjs backmerge vX.Y.Z --canonical <absolute-path-to-canonical>
      ```
-     It requires tag `vX.Y.Z` and walks the back-merges in order, `stage` in the result:
+     It requires tag `vX.Y.Z` (or a `vX.Y.Z-rc.N` tag, §1 step 4) and walks the back-merges in order, `stage` in the result:
      `release-into-candidate` while `prod → main` is still needed (opens or reuses it),
      `candidate-into-integration` once it merged (opens or reuses PR `main → develop` titled
      `release: back-merge vX.Y.Z into develop`), `complete` when

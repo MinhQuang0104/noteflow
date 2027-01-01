@@ -42,6 +42,16 @@ test('a two-Story chain with a dependency reaches PROVISIONAL_DONE twice, the se
   assert.equal(sh(w.chainRoot, 'status', '--porcelain'), '')
 })
 
+test('--max-actions bounds the actions of one Story also below its default of 80', t => {
+  const w = world(t)
+  w.ctx.maxActions = 1
+  w.statuses('9.1', cont(), gate)
+  w.statuses('9.2', gate)
+  w.script.children.push(implement('backend/app/F1.php'))
+  w.run()
+  assert.deepEqual([w.story('9.1').outcome, w.story('9.1').stop.reasons], ['PARKED', ['MAX_ACTIONS']], JSON.stringify(w.report))
+})
+
 test('a finalize child that reports HUMAN_REVIEW_REQUIRED leads to the chain merge, not a park', t => {
   // Epic 4 pilot run 14: Story 4.6 finalized cleanly and was parked HUMAN_REVIEW_REQUIRED instead of merged.
   const w = world(t)

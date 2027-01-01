@@ -484,13 +484,60 @@ test('publish: a failed back-merge PR keeps the tag, reports BACKMERGE_PR_FAILED
   }
 })
 
-test('backmerge: refused with VERSION_NOT_RELEASED when the final tag does not exist', () => {
+test('backmerge: refused with VERSION_NOT_RELEASED when the version has neither a final nor a candidate tag', () => {
   const f = createReleaseFixture()
   try {
     const res = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
     assert.equal(res.status, 'REFUSED')
     assert.deepEqual(res.reasons, ['VERSION_NOT_RELEASED'])
     assert.equal(prCreateCalls(f.stubGh).length, 0)
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('backmerge: a release candidate that needs a fix goes back to develop, and the same version is promoted again', () => {
+  const f = createReleaseFixture()
+  try {
+    f.addCommit('develop', 'feat: work for v0.1.0', 'w.txt', '1\n')
+    const first = f.mergePr('main', 'develop', 'release: promote v0.1.0')
+    const rc = () => runRelease('tag-rc', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    f.stubGh.setMergedPrs([{ number: 10, title: 'release: promote v0.1.0', mergeCommit: first }])
+    assert.equal(rc().tag, 'v0.1.0-rc.1')
+    f.addCommit('develop', 'fix: defect found in rc.1', 'w.txt', '2\n')
+    const promote = () => runRelease('promote', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    f.git('checkout', 'develop')
+    assert.deepEqual(promote().reasons, ['BACKMERGE_REQUIRED'])
+
+    const res = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(res.status, 'APPLIED')
+    assert.equal(res.stage, 'candidate-into-integration')
+    assert.deepEqual(res.backmerge.pair, ['origin/main', 'origin/develop'])
+    assert.equal(argAfter(prCreateCalls(f.stubGh)[0], '--title'), 'release: back-merge v0.1.0 into develop')
+
+    f.mergePr('develop', 'main', 'release: back-merge v0.1.0 into develop')
+    assert.equal(promote().status, 'APPLIED')
+    const second = f.mergePr('main', 'develop', 'release: promote v0.1.0')
+    f.stubGh.setMergedPrs([{ number: 12, title: 'release: promote v0.1.0', mergeCommit: second }, { number: 10, title: 'release: promote v0.1.0', mergeCommit: first }])
+    assert.equal(rc().tag, 'v0.1.0-rc.2')
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('a git or gh process that gave no exit status is a failure, never a success', () => {
+  const f = createReleaseFixture()
+  try {
+    const killed = () => ({ status: null, signal: 'SIGTERM', stdout: '', stderr: '' })
+    const git = runRelease('backmerge', 'v0.1.0', { canonical: f.canonical }, { git: killed, gh: f.stubGh.gh })
+    assert.equal(git.status, 'ERROR')
+    assert.deepEqual(git.reasons, ['FETCH_FAILED'])
+
+    f.addCommit('develop', 'feat: work', 'w.txt', '1\n')
+    f.stubGh.setPrCreateHandler(killed)
+    const gh = runRelease('promote', 'v0.1.0', { canonical: f.canonical }, { gh: f.stubGh.gh })
+    assert.equal(gh.status, 'ERROR')
+    assert.deepEqual(gh.reasons, ['PR_CREATE_FAILED'])
   } finally {
     f.cleanup()
   }

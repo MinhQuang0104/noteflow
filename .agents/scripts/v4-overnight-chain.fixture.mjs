@@ -145,7 +145,7 @@ export function world(t, { stories = DEFAULT_STORIES, develop = {}, deadlineHour
   }
   w.ctx = {
     root, exec, now: () => new Date(w.clock.now), sleep: ms => { w.clock.sleeps.push(ms); w.clock.now += ms }, claude: 'claude', orca: 'orca', npm: ['npm'],
-    deadline: new Date(NOW.getTime() + deadlineHours * 3600 * 1000), maxActions: 20, childTimeoutMs: 1000, branching: loadBranching(),
+    deadline: new Date(NOW.getTime() + deadlineHours * 3600 * 1000), maxActions: 80, childTimeoutMs: 1000, branching: loadBranching(),
     classify: () => ({ classification: w.script.classify }),
   }
   w.run = () => {
