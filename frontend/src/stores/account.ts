@@ -36,7 +36,14 @@ export const useAccountStore = defineStore('account', () => {
         typeof error === 'object' && error !== null && 'status' in error ? error.status : null
 
       if (responseStatus === 401 || responseStatus === 403) {
-        await auth.refreshSession()
+        try {
+          await auth.refreshSession()
+        } finally {
+          // An ended session has reset this store; otherwise the request is over and nothing is loading.
+          if (requestGeneration === auth.generation && status.value === 'loading') {
+            status.value = context.value ? 'ready' : 'error'
+          }
+        }
         return false
       }
 

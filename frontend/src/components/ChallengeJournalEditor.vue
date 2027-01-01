@@ -111,7 +111,7 @@ const conflictClientRevision = computed(() => record.value?.clientRevision ?? 0)
 const conflictDialogError = computed(() => localActionError.value ?? record.value?.error?.message ?? null)
 
 function isCurrentJournalWrite(authGeneration: number, dataEpoch: number | undefined): boolean {
-  return auth.status === 'authenticated' &&
+  return auth.sessionOpen &&
     auth.generation === authGeneration &&
     account.context?.data_epoch === dataEpoch
 }
@@ -120,7 +120,7 @@ watch(journalData, (result) => {
   if (result) journalDrafts.hydrate(result.journal)
 }, { immediate: true })
 
-watch([journalResourceKey, () => auth.generation, () => auth.status, () => auth.owner?.id], () => {
+watch([journalResourceKey, () => auth.generation, () => auth.sessionOpen, () => auth.owner?.id], () => {
   localValidationError.value = null
   localActionError.value = null
   showSaveStatus.value = false
@@ -282,7 +282,7 @@ async function saveJournal(): Promise<void> {
       @discard="journalDrafts.discardQuarantined(old.quarantineId)"
     />
 
-    <p v-if="auth.status !== 'authenticated'" class="mt-4 text-sm text-rose-800" role="alert">
+    <p v-if="!auth.sessionOpen" class="mt-4 text-sm text-rose-800" role="alert">
       Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.
     </p>
 

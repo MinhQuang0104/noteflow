@@ -144,6 +144,12 @@ PostgreSQL 17, browser, and Nginx verification environments.
 - **Sync and conflict handling:** reconcile account context, data epoch,
   idempotent writes, write fences, authentication expiry, and journal drafts
   across refreshes and device-like sessions.
+- **Notes:** notebooks and notes with autosave, drafts kept while offline, move and
+  delete, conflict resolution, and note search (Ctrl/Cmd+K).
+- **Calendar:** a month view of events and completed challenge days, with event
+  create, edit, and delete.
+- **Backup:** export all data to one file, check a file before import, and restore
+  it as a full replacement of the account data.
 
 The current delivery record is the
 [`sprint status`](_bmad-output/implementation-artifacts/sprint-status.yaml),
@@ -164,7 +170,6 @@ The dependency direction is `Vue UI → JSON API → Application → Domain`.
 Future PHP domain code must remain independent of Laravel, Eloquent, network,
 database, and system-clock APIs.
 
-The current MVP scope does not include Notes, Calendar, Search, or Backup
-domain behavior. It also introduces no public signup, Redis, queue worker,
+The current scope introduces no public signup, Redis, queue worker,
 WebSocket/Reverb service, SSR, external search service, deployment provider, or
 production release action.

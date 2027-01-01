@@ -49,7 +49,7 @@ final readonly class CreateNotebookUseCase
                 ->first();
 
             if ($existingCommand !== null) {
-                if ($existingCommand->request_hash === $requestHash) {
+                if ($existingCommand->command_type === 'create_notebook' && $existingCommand->request_hash === $requestHash) {
                     /** @var array{notebook: NotebookView, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }

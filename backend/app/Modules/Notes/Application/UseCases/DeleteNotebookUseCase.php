@@ -57,7 +57,7 @@ final readonly class DeleteNotebookUseCase
                 ->first();
 
             if ($existingCommand !== null) {
-                if ($existingCommand->request_hash === $requestHash) {
+                if ($existingCommand->command_type === 'delete_notebook' && $existingCommand->request_hash === $requestHash) {
                     /** @var array{deleted_notebook_id: string, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }

@@ -522,3 +522,24 @@ test('the detail of an archived challenge stays readable and carries archived_on
     expect($detail)->toMatchArray(['id' => $archived, 'name' => 'Archived', 'archived_on' => '2026-09-20', 'row_version' => 2])
         ->and(app(GetChallengeDetailQuery::class)->execute($owner->id, $active)['archived_on'])->toBeNull();
 });
+
+test('a command ID that the ledger holds for another kind of command is never replayed', function (string $kind) {
+    $owner = createTestOwner();
+    $create = fn (string $commandId) => app(CreateChallengeUseCase::class)->execute(new CreateChallengeCommand(
+        ownerId: $owner->id, commandId: $commandId, dataEpoch: 1, name: 'Đi bộ', description: null, targetDays: 4,
+    ));
+    $commandId = (string) Str::uuid();
+    if ($kind === 'create') {
+        $run = fn () => $create($commandId);
+    } else {
+        $challengeId = $create((string) Str::uuid())['challenge']['id'];
+        $run = fn () => app(UpdateChallengeMetadataUseCase::class)->execute(new UpdateChallengeMetadataCommand(
+            ownerId: $owner->id, challengeId: $challengeId, commandId: $commandId, dataEpoch: 1, baseVersion: 1,
+            name: 'Chạy bộ', description: null,
+        ));
+    }
+    $run();
+    DB::table('mutation_commands')->where('command_id', $commandId)->update(['command_type' => 'create_event']);
+
+    expect($run)->toThrow(IdempotencyKeyReusedException::class);
+})->with(['create', 'update']);

@@ -31,7 +31,7 @@ const navigation = [
 ]
 
 const searchOpen = ref(false)
-const searchAvailable = computed(() => auth.status === 'authenticated' && isPrivateRoute.value)
+const searchAvailable = computed(() => auth.sessionOpen && isPrivateRoute.value)
 const searchOpenRequest = ref<SearchOpenRequest | null>(null)
 provide(SEARCH_OPEN_REQUEST, searchOpenRequest)
 
@@ -177,7 +177,7 @@ async function logOut(): Promise<void> {
       <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-4 px-4 py-4 sm:px-6">
         <RouterLink
           class="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4"
-          :to="auth.status === 'authenticated' ? '/today' : '/sign-in'"
+          :to="auth.sessionOpen ? '/today' : '/sign-in'"
         >
           <h1 class="text-xl font-semibold tracking-tight">NoteFlow</h1>
         </RouterLink>
@@ -187,7 +187,7 @@ async function logOut(): Promise<void> {
 
         <!-- Sync Status Indicator -->
         <div
-          v-if="auth.status === 'authenticated'"
+          v-if="auth.sessionOpen"
           id="sync-status"
           data-testid="sync-status"
           class="flex items-center gap-2 text-xs"
@@ -242,7 +242,7 @@ async function logOut(): Promise<void> {
         </button>
 
         <button
-          v-if="auth.status === 'authenticated'"
+          v-if="auth.sessionOpen"
           aria-controls="primary-navigation"
           :aria-expanded="navigationOpen"
           class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium md:hidden"
@@ -253,7 +253,7 @@ async function logOut(): Promise<void> {
         </button>
 
         <nav
-          v-if="auth.status === 'authenticated'"
+          v-if="auth.sessionOpen"
           id="primary-navigation"
           aria-label="Điều hướng chính"
           class="w-full items-center gap-1 md:flex md:w-auto"
@@ -306,9 +306,9 @@ async function logOut(): Promise<void> {
       tabindex="-1"
       :data-write-locked="auth.status === 'authenticated' && sync.writeFenceHeld ? 'true' : 'false'"
     >
-      <RouterView v-if="!isPrivateRoute || auth.status === 'authenticated'" />
+      <RouterView v-if="!isPrivateRoute || auth.sessionOpen" />
       <section
-        v-else
+        v-else-if="auth.status === 'guest'"
         id="session-expired-gate"
         role="status"
         aria-live="polite"
@@ -328,6 +328,7 @@ async function logOut(): Promise<void> {
           Đăng nhập lại
         </RouterLink>
       </section>
+      <p v-else role="status" class="text-sm text-slate-600">Đang kiểm tra phiên đăng nhập…</p>
     </main>
   </div>
 

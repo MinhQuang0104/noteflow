@@ -704,3 +704,17 @@ test('an unsaved journal is labelled before the first save, after a new edit and
   expectUnsaved(remounted)
   remounted.unmount()
 })
+
+test('the journal field stays in place while the session is checked again', async () => {
+  const wrapper = await mountJournalEditor()
+  const field = wrapper.get('textarea')
+  await field.setValue('Đang gõ')
+
+  useAuthStore().status = 'loading'
+  await flushPromises()
+
+  expect(wrapper.get('textarea').element).toBe(field.element)
+  expect(field.element.value).toBe('Đang gõ')
+  expect(wrapper.text()).not.toContain('Phiên làm việc chưa được xác thực')
+  wrapper.unmount()
+})

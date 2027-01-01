@@ -78,7 +78,7 @@ final readonly class CreateChallengeUseCase
                 ->first();
 
             if ($existingCommand !== null) {
-                if ($existingCommand->request_hash === $requestHash) {
+                if ($existingCommand->command_type === 'create_challenge' && $existingCommand->request_hash === $requestHash) {
                     /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }

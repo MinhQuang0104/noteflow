@@ -770,7 +770,9 @@ export const useSyncStore = defineStore('sync', () => {
     if (auth.status !== 'authenticated') {
       return {
         allowed: false,
-        reason: 'Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.',
+        reason: auth.sessionOpen
+          ? 'Đang kiểm tra lại phiên đăng nhập. Vui lòng thử lại.'
+          : 'Phiên làm việc chưa được xác thực. Vui lòng đăng nhập lại.',
       }
     }
 
