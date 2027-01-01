@@ -254,15 +254,96 @@ test('Story 7.16: a lost target change stays unknown through a refused preflight
   await submitTarget(mounted, '5')
   expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.`)
 
-  // Another target is another command, whose only try is refused.
+  // Story 7.19: another target does not answer what became of the earlier one.
   vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Không có mạng.' })
   await submitTarget(mounted, '4')
-  expect(mounted.get('#challenge-target-error').text()).toBe('Không có mạng.')
+  expect(mounted.get('#challenge-target-error').text()).toBe(`${unknown} Không có mạng.`)
 
   set.mockImplementationOnce(async () => ack(5, 2))
   await submitTarget(mounted, '5')
   expect(set.mock.calls[2]).toEqual(set.mock.calls[0])
   expect(mounted.find('#challenge-target-error').exists()).toBe(false)
+})
+
+const TARGET_UNKNOWN = 'Chưa xác định được mục tiêu đã được đổi hay chưa.'
+
+/** The two writes of this editor; each runs the same table of cases. */
+const targetWrites = [
+  {
+    write: 'set',
+    spy: () => vi.spyOn(challengesApi, 'setPendingTarget'),
+    acknowledged: 5,
+    act: (mounted: VueWrapper) => submitTarget(mounted, '5'),
+  },
+  {
+    write: 'cancel',
+    spy: () => vi.spyOn(challengesApi, 'cancelPendingTarget'),
+    acknowledged: null,
+    act: async (mounted: VueWrapper) => {
+      await mounted.get('#challenge-target-cancel').trigger('click')
+      await flushPromises()
+    },
+  },
+] as const
+
+async function loseTargetWrite({ spy, act }: (typeof targetWrites)[number]) {
+  serverPending = { target_days: 6, effective_from: effectiveFrom }
+  const send = spy()
+  send.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await act(await mountEditor())
+  wrapper!.unmount()
+  return send
+}
+
+test.each(targetWrites)('Story 7.19 AC-1: a lost target $write is still unknown in a new editor and repeated unchanged, also after a 429', async (row) => {
+  const send = await loseTargetWrite(row)
+  const mounted = await mountEditor()
+  expect(mounted.get('#challenge-target-error').text()).toContain(TARGET_UNKNOWN)
+
+  send.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await row.act(mounted)
+  expect(mounted.get('#challenge-target-error').text()).toContain(TARGET_UNKNOWN)
+  send.mockImplementationOnce(async () => ack(row.acknowledged, 2))
+  await row.act(mounted)
+
+  expect(send).toHaveBeenCalledTimes(3)
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+  expect(send.mock.calls[2]).toEqual(send.mock.calls[0])
+  expect(mounted.find('#challenge-target-error').exists()).toBe(false)
+})
+
+test.each(targetWrites)('Story 7.19 AC-2: after a lost target $write another target repeats it first and follows on its version', async (row) => {
+  const send = await loseTargetWrite(row)
+  const mounted = await mountEditor()
+  const set = vi.spyOn(challengesApi, 'setPendingTarget')
+  if (row.write === 'set') {
+    set.mockImplementationOnce(async () => ack(5, 2)).mockImplementationOnce(async () => ack(4, 3))
+  } else {
+    send.mockImplementationOnce(async () => ack(null, 2))
+    set.mockImplementationOnce(async () => ack(4, 3))
+  }
+  await submitTarget(mounted, '4')
+
+  const repeated = send.mock.calls[1]
+  expect(repeated).toEqual(send.mock.calls[0])
+  const last = set.mock.calls[set.mock.calls.length - 1]!
+  expect(last[1]).toMatchObject({ base_version: 2, target_days: 4 })
+  expect(last[1].command_id).not.toBe(send.mock.calls[0]![1].command_id)
+  expect(mounted.get('#challenge-target-pending').text()).toContain('4 ngày/tuần')
+  expect(mounted.find('#challenge-target-error').exists()).toBe(false)
+})
+
+test.each(targetWrites)('Story 7.19 AC-6: a lost target $write is never sent into a new data epoch', async (row) => {
+  const send = await loseTargetWrite(row)
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+  const mounted = await mountEditor()
+  expect(mounted.find('#challenge-target-error').exists()).toBe(false)
+
+  send.mockImplementationOnce(async () => ({ ...ack(row.acknowledged, 2), data_epoch: 2 }))
+  await row.act(mounted)
+  expect(send).toHaveBeenCalledTimes(2)
+  expect(send.mock.calls[1]![1].data_epoch).toBe(2)
+  expect(send.mock.calls[1]![1].command_id).not.toBe(send.mock.calls[0]![1].command_id)
 })
 
 type Send = (targetDays: number | null) => Promise<'applied' | 'not-applied' | 'gone'>

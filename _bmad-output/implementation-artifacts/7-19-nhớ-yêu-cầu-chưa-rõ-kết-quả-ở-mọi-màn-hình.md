@@ -1,7 +1,7 @@
 ---
 story_id: "7.19"
 title: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
-status: ready-for-dev
+status: done
 ---
 
 # Story 7.19: Nhớ yêu cầu chưa rõ kết quả ở mọi màn hình
@@ -66,3 +66,70 @@ As a chủ tài khoản, I want ứng dụng nhớ mọi yêu cầu ghi chưa r�
 - architecture: docs/architecture/architecture-noteflow-2026-09-12/ARCHITECTURE-SPINE.md#ad-6--versioned-idempotent-mutations-adopted
 - ux: docs/ux/ux-spec.md#11-error-states
 <!-- v4:references:end -->
+
+## Dev Agent Record
+
+<!-- v4:completion:start -->
+### Dev Agent Record
+
+- Finalization receipt: _bmad-output/implementation-artifacts/receipts/story-7-19/finalization.json
+- Done Gate disposition: SATISFIED_WITH_DISCLOSURES
+
+### AC Evidence / Results
+
+- AC-1: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-2: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-3: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-4: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-5: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+- AC-6: evidence=COVERED; mode=fallback; fallback: receipt-level PASS evidence
+  Receipts: _bmad-output/implementation-artifacts/receipts/story-7-19/A-verification-attempt-2.json (sha256:a5c2979921f51359f48af263619d4975fef8e441d13cce9026a714337636f65f); _bmad-output/implementation-artifacts/receipts/story-7-19/B-verification-attempt-2.json (sha256:5c5571eefa9be39261862e1ec6256b039bb71341cc549ee45ef41c4c50188afe)
+  Canonical disposition: APPLICABLE/INCOMPLETE; complete=false; disclosure=required; APPLICABLE/INCOMPLETE; complete=false; disclosure=required
+
+### Completion Notes
+
+- Evidenced behavior: **Given** yêu cầu xóa, sửa, đổi mục tiêu, lưu trữ, Done hoặc đổi tên cho một mục mất phản hồi **When** người dùng đóng hộp thoại hoặc sang màn hình khác rồi quay lại làm tiếp việc đó **Then** client vẫn nói chưa xác định được kết quả, và lầ
+- Evidenced behavior: **Given** yêu cầu trước cho một mục chưa rõ kết quả **When** người dùng gửi nội dung khác cho cùng việc đó **Then** client gửi lại yêu cầu cũ để biết kết quả rồi mới gửi nội dung mới, và không báo xung đột do chính thay đổi trước của người 
+- Evidenced behavior: **Given** yêu cầu tạo challenge hoặc sự kiện mất phản hồi **When** người dùng gửi lại từ form đang mở, có hoặc không sửa nội dung, kể cả sau một lần bị từ chối **Then** chỉ có một challenge hoặc sự kiện được tạo và nó mang tên, thời gian và
+- Evidenced behavior: **Given** form tạo đã bị hủy sau khi mất phản hồi **When** người dùng mở form mới **Then** gửi đúng nội dung cũ không tạo thêm mục nào, còn gửi nội dung khác tạo một mục mới.
+- Evidenced behavior: **Given** Done hoặc bỏ Done của một ngày mất phản hồi ở Hôm nay hoặc ở lịch sử tuần **When** người dùng bấm lại ở một trong hai nơi, hoặc lần thử lại bị từ chối vì quá nhiều yêu cầu **Then** ngày đó vẫn được báo là chưa rõ kết quả cho tới k
+- Evidenced behavior: **Given** dữ liệu được khôi phục từ bản sao lưu, hoặc người dùng đăng xuất **When** người dùng ghi tiếp **Then** yêu cầu cũ không được gửi vào dữ liệu mới, và sau khi đăng xuất nội dung của nó không còn trong ứng dụng.
+
+### File List
+
+- frontend/src/components/ChallengeArchiveDialog.vue
+- frontend/src/components/ChallengeTargetEditor.vue
+- frontend/src/components/ChallengeWeekHistory.vue
+- frontend/src/components/EventDeleteDialog.vue
+- frontend/src/components/EventFormDialog.vue
+- frontend/src/components/__tests__/ChallengeArchiveDialog.spec.ts
+- frontend/src/components/__tests__/ChallengeTargetEditor.spec.ts
+- frontend/src/components/__tests__/ChallengeWeekHistory.spec.ts
+- frontend/src/components/__tests__/EventDeleteDialog.spec.ts
+- frontend/src/components/__tests__/EventFormDialog.spec.ts
+- frontend/src/stores/__tests__/unknownCommands.spec.ts
+- frontend/src/stores/unknownCommands.ts
+- frontend/src/views/ChallengesView.vue
+- frontend/src/views/NotesView.vue
+- frontend/src/views/TodayView.vue
+- frontend/src/views/__tests__/challenges.spec.ts
+- frontend/src/views/__tests__/notes.spec.ts
+- frontend/src/views/__tests__/today.spec.ts
+- tests/e2e/challenges.spec.ts
+- tests/e2e/events.spec.ts
+
+### Change Log
+
+- Finalization recorded for Human Gate: in-progress -> review; next action complete_story.
+- Human approval recorded for the exact review scope: review -> done; next action terminal.
+<!-- v4:completion:end -->

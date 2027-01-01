@@ -2,18 +2,18 @@
 import { useQueryClient } from '@tanstack/vue-query'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { apiErrorMessage, isUnknownOutcome, settlesEarlierTry, unknownEarlierTry } from '../api/errorMessage'
+import { apiErrorMessage, isUnknownOutcome, unknownEarlierTry } from '../api/errorMessage'
 import {
   deleteEvent,
-  generateCommandId,
   isEventVersionConflict,
   type CalendarEvent,
   type DeleteEventRequest,
   EventApiError,
+  type EventDeletionResult,
 } from '../api/events'
 import { useAccountStore } from '../stores/account'
-import { useAuthStore } from '../stores/auth'
-import { EPOCH_CHANGED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore, WRITE_FENCE_MESSAGE } from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
 
 const props = defineProps<{
   /** The saved event the owner is about to delete; its name is shown in the question. */
@@ -26,16 +26,21 @@ const emit = defineEmits<{
 }>()
 
 const account = useAccountStore()
-const auth = useAuthStore()
 const sync = useSyncStore()
+const unknownCommands = useUnknownCommandsStore()
 const queryClient = useQueryClient()
+
+const deleteKey = commandKeys.eventDelete(props.event.id)
+const DELETE_UNKNOWN = 'Chưa xác định được sự kiện đã bị xóa hay chưa.'
 
 const dialogRef = ref<HTMLElement | null>(null)
 const cancelRef = ref<HTMLButtonElement | null>(null)
 const busy = ref(false)
-const error = ref<string | null>(null)
-/** A delete whose outcome is unknown; until that is settled every retry sends exactly this request again. */
-let unknownDelete: Readonly<DeleteEventRequest> | null = null
+/** An earlier delete, of this dialog or of one closed before, has no known outcome; a retry sends exactly that request again. */
+let outcomeUnknown = unknownCommands.isUnknown(deleteKey)
+const error = ref<string | null>(
+  outcomeUnknown ? `${DELETE_UNKNOWN} Lần xóa trước không nhận được phản hồi; xóa lại sẽ gửi đúng yêu cầu đó.` : null,
+)
 /** The question is about the data it was opened on: after a restore the delete is never sent. */
 const openedEpoch = account.context?.data_epoch
 
@@ -55,8 +60,8 @@ function cancel(): void {
 
 /** Why nothing was deleted now; an earlier try without an answer may have deleted the event all the same. */
 function notDeleted(reason: string): string {
-  return unknownDelete
-    ? unknownEarlierTry('Chưa xác định được sự kiện đã bị xóa hay chưa.', reason)
+  return outcomeUnknown
+    ? unknownEarlierTry(DELETE_UNKNOWN, reason)
     : `Sự kiện chưa bị xóa và được giữ nguyên. ${reason}`
 }
 
@@ -81,30 +86,29 @@ async function confirm(): Promise<void> {
     error.value = notDeleted(EPOCH_CHANGED_MESSAGE)
     return
   }
-  const request = unknownDelete ?? Object.freeze({
-    command_id: generateCommandId(),
-    data_epoch: account.context?.data_epoch ?? 1,
-    base_version: props.event.row_version,
-  })
+  const { id } = props.event
 
   try {
-    const result = await deleteEvent(props.event.id, request)
-    unknownDelete = null
+    const { result, accepted } = await unknownCommands.send<DeleteEventRequest, EventDeletionResult>({
+      key: deleteKey,
+      content: { base_version: props.event.row_version },
+      submit: (request) => deleteEvent(id, request),
+    })
+    outcomeUnknown = false
+    // The event was there, so a lost create with its content was applied: that content is a new event from now on.
+    unknownCommands.settle(commandKeys.eventCreate(props.event))
     await queryClient.invalidateQueries({ queryKey: ['events'] })
-    if (auth.status === 'authenticated') {
-      await sync.recordMutationAck(result.account_revision, result.data_epoch, auth.generation)
-    }
     busy.value = false
-    emit('deleted', result.deleted_event_id)
+    if (accepted) emit('deleted', result.deleted_event_id)
+    else error.value = EPOCH_RESULT_DROPPED_MESSAGE
   } catch (err: unknown) {
     busy.value = false
+    outcomeUnknown = isUnknownOutcome(err) || unknownCommands.isUnknown(deleteKey)
     if (isUnknownOutcome(err)) {
-      unknownDelete = request
       error.value = notDeleted('Hãy kiểm tra kết nối rồi thử lại; lần thử lại gửi đúng yêu cầu xóa này.')
       await queryClient.invalidateQueries({ queryKey: ['events'] })
       return
     }
-    if (settlesEarlierTry(err)) unknownDelete = null
     if (isEventVersionConflict(err)) {
       error.value = 'Sự kiện đã thay đổi trên thiết bị khác nên chưa bị xóa. Sự kiện được giữ nguyên; hãy đóng hộp thoại và xem lại.'
       await queryClient.invalidateQueries({ queryKey: ['events'] })

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
   createChallenge,
-  generateCommandId,
   getChallenges,
   getArchivedChallenges,
   updateChallengeMetadata,
@@ -14,13 +13,14 @@ import {
   type ChallengeListItem,
   type ChallengeSnapshot,
   type ChallengeMutationResult,
+  type CreateChallengeRequest,
+  type UpdateChallengeMetadataRequest,
 } from '../api/challenges'
 import {
   apiErrorMessage,
   CHALLENGE_ERROR_TEXTS,
   fieldErrorMessage,
   isUnknownOutcome,
-  settlesEarlierTry,
   unknownEarlierTry,
 } from '../api/errorMessage'
 import ChallengeArchiveDialog from '../components/ChallengeArchiveDialog.vue'
@@ -33,7 +33,8 @@ import { useAccountStore } from '../stores/account'
 import { useAuthStore } from '../stores/auth'
 import { useCompletionConflictsStore } from '../stores/completionConflicts'
 import { useJournalDraftsStore, type QuarantinedJournal } from '../stores/journalDrafts'
-import { EPOCH_CHANGED_MESSAGE, useSyncStore } from '../stores/sync'
+import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../stores/unknownCommands'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,29 +44,27 @@ const auth = useAuthStore()
 const sync = useSyncStore()
 const completionConflicts = useCompletionConflictsStore()
 const journalDrafts = useJournalDraftsStore()
+const unknownCommands = useUnknownCommandsStore()
 
 // State
 const mode = ref<'list' | 'detail' | 'create' | 'edit'>('list')
 const selectedId = ref<string | null>(null)
 const epochChangeBlocked = ref<boolean>(false)
-const activeCreateAuthGen = ref<number | undefined>(undefined)
-const activeEditAuthGen = ref<number | undefined>(undefined)
-
-// Command idempotency tracking (Finding 3)
-const activeCreateCommandId = ref<string | null>(null)
-const lastCreateCanonicalPayload = ref<string | null>(null)
-
-const activeEditCommandId = ref<string | null>(null)
-const lastEditCanonicalPayload = ref<string | null>(null)
 
 const CREATE_UNKNOWN_MESSAGE = 'Chưa xác định được challenge đã được tạo hay chưa.'
 const EDIT_UNKNOWN_MESSAGE = 'Chưa xác định được thay đổi đã được lưu hay chưa.'
+/** The key of the lost create that the open form continues, whatever is typed since; the store holds its request. */
+let lostCreateKey: string | null = null
 /**
- * The content of the open form that was sent without a known outcome. It outlives the command,
- * which an epoch change clears: the earlier try may have been applied all the same.
+ * An earlier save of the open form has no known outcome. The text outlives the request, which is
+ * never sent into another data epoch: the earlier try may have been applied all the same.
  */
-let unknownCreate: string | null = null
-let unknownEdit: string | null = null
+let createOutcomeUnknown = false
+const editOutcomeUnknown = ref(false)
+/** The challenge a repeated create returned, shown until a list has it. */
+const createdChallenge = ref<Challenge | null>(null)
+/** The challenge was created with another target than the form shows by now; the owner decides about it. */
+const createdTargetNotice = ref<{ challengeId: string; text: string } | null>(null)
 const editSubmitInFlight = ref(false)
 /** The challenge the edit form was opened for; the route may name another one meanwhile. */
 const editTargetId = ref<string | null>(null)
@@ -94,6 +93,8 @@ const editErrors = ref<Record<string, string>>({})
 const editGeneralError = ref<string | null>(null)
 const editConflictSnapshot = ref<ChallengeSnapshot | null>(null)
 const editBaseVersion = ref<number>(1)
+/** The create key of the content the open edit form started from; null once the create of the challenge is known. */
+let editCreateKey: string | null = null
 
 // Account context readiness & write state (Finding 5)
 const isMutationBlocked = computed(() => {
@@ -172,7 +173,7 @@ const selectedChallenge = computed<ChallengeListItem | ChallengeSnapshot | Chall
   if (lastArchivedChallenge.value?.id === selectedId.value) {
     return lastArchivedChallenge.value
   }
-  return null
+  return createdChallenge.value?.id === selectedId.value ? createdChallenge.value : null
 })
 
 /** Why the selected challenge is not shown. Only two loaded lists without it prove that it does not exist. */
@@ -229,6 +230,7 @@ watch(
       resetCreateForm()
       mode.value = selectedChallenge.value ? 'detail' : 'list'
     }
+    if (createdTargetNotice.value?.challengeId !== newId) createdTargetNotice.value = null
     if (typeof newId === 'string' && newId) {
       // An archive failure is not shown again after its challenge was left.
       if (selectedId.value !== newId) archiveFailure.value = null
@@ -289,10 +291,8 @@ watch(
           archiveFailure.value = { challengeId, message: `${outcome} ${EPOCH_CHANGED_MESSAGE}` }
         }
       }
-      activeCreateCommandId.value = null
-      lastCreateCanonicalPayload.value = null
-      activeEditCommandId.value = null
-      lastEditCanonicalPayload.value = null
+      createdChallenge.value = null
+      createdTargetNotice.value = null
       editConflictSnapshot.value = null
 
       const isCreateDirty = createForm.value.name.trim() !== '' || (createForm.value.description?.trim() ?? '') !== ''
@@ -308,6 +308,7 @@ async function rebaseOnEpochChange() {
   await queryClient.refetchQueries({ queryKey: ['challenges'] })
   if (mode.value === 'edit' && selectedChallenge.value) {
     editBaseVersion.value = selectedChallenge.value.row_version
+    editCreateKey = commandKeys.challengeCreate(selectedChallenge.value)
   }
   epochChangeBlocked.value = false
 }
@@ -320,41 +321,25 @@ async function handleSyncRetry() {
 }
 
 // Mutations
-const createMutation = useMutation({
-  mutationFn: ({ payload }: { attempt: number; payload: Parameters<typeof createChallenge>[0] }) =>
-    createChallenge(payload),
-  onSuccess: async (result, { attempt }) => {
-    const accepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, activeCreateAuthGen.value)
-    if (!accepted) {
-      return
-    }
-    if (auth.status !== 'authenticated' || (activeCreateAuthGen.value !== undefined && auth.generation !== activeCreateAuthGen.value)) {
-      return
-    }
-    // The form was left: the new challenge appears in the list, but the screen shown now stays.
-    if (attempt !== createAttempt) return
-    selectedId.value = result.challenge.id
-    mode.value = 'detail'
-    resetCreateForm()
-    router.replace({ path: `/challenges/${result.challenge.id}` }).catch(() => {})
-  },
-})
+type ChallengeMetadata = Pick<UpdateChallengeMetadataRequest, 'name'> & { description: string | null }
 
-const updateMutation = useMutation({
-  mutationFn: ({ id, payload }: { attempt: number; id: string; payload: Parameters<typeof updateChallengeMetadata>[1] }) =>
-    updateChallengeMetadata(id, payload),
-  onSuccess: async (result, variables) => {
-    const accepted = await sync.recordMutationAck(result.account_revision, result.data_epoch, activeEditAuthGen.value)
-    if (!accepted) {
-      return
-    }
-    if (auth.status !== 'authenticated' || (activeEditAuthGen.value !== undefined && auth.generation !== activeEditAuthGen.value)) {
-      return
-    }
-    if (variables.attempt !== editAttempt) return
-    leaveEdit()
-  },
-})
+/** Sends name and description of one challenge; an earlier edit without an answer goes first. */
+function sendEdit(
+  id: string,
+  values: ChallengeMetadata,
+  baseVersion: number,
+  createKey: string | null = null,
+  onAcknowledged?: (result: ChallengeMutationResult) => void,
+) {
+  return unknownCommands.send<UpdateChallengeMetadataRequest, ChallengeMutationResult>({
+    key: commandKeys.challengeUpdate(id),
+    createKey,
+    content: { ...values, base_version: baseVersion },
+    submit: (request) => updateChallengeMetadata(id, request),
+    versionOf: (result) => result.challenge.row_version,
+    onAcknowledged,
+  })
+}
 
 /** The limit of the server, in Unicode code points of the trimmed text. */
 const DESCRIPTION_MAX_LENGTH = 5000
@@ -392,9 +377,8 @@ function resetCreateForm() {
   }
   createErrors.value = {}
   createGeneralError.value = null
-  unknownCreate = null
-  activeCreateCommandId.value = null
-  lastCreateCanonicalPayload.value = null
+  lostCreateKey = null
+  createOutcomeUnknown = false
   epochChangeBlocked.value = false
 }
 
@@ -446,6 +430,8 @@ function handleArchiveSuccess(result: ChallengeMutationResult) {
   if (result.data_epoch !== account.context?.data_epoch) return
   const archived = result.challenge
   lastArchivedChallenge.value = archived
+  // The challenge was there, so a lost create with its content was applied: that content is a new challenge from now on.
+  unknownCommands.settleCreateOf(commandKeys.challengeUpdate(archived.id), commandKeys.challengeCreate(archived))
 
   // Remove from active list at once
   queryClient.setQueryData<{ challenges: ChallengeListItem[] }>(['challenges'], (old) => {
@@ -525,19 +511,31 @@ watch(
 
 function startEdit() {
   if (!selectedChallenge.value || selectedChallenge.value.archived_on) return
-  endEditAttempt()
-  editTargetId.value = selectedChallenge.value.id
-  editForm.value = {
-    name: selectedChallenge.value.name,
-    description: selectedChallenge.value.description ?? '',
+  const { id, row_version: rowVersion } = selectedChallenge.value
+  // A lost edit is shown with the version it was based on, so that saving the form as it opens is exactly its retry.
+  const lost = unknownCommands.requestOf<UpdateChallengeMetadataRequest>(commandKeys.challengeUpdate(id))
+  openEdit(id, lost ?? selectedChallenge.value, lost?.base_version ?? rowVersion, commandKeys.challengeCreate(selectedChallenge.value))
+  if (lost) {
+    editOutcomeUnknown.value = true
+    editGeneralError.value = `${EDIT_UNKNOWN_MESSAGE} Lần lưu trước không nhận được phản hồi; nội dung của lần đó được điền sẵn và sẽ được gửi lại đúng như cũ trước.`
   }
-  editBaseVersion.value = selectedChallenge.value.row_version
+}
+
+function openEdit(
+  id: string,
+  values: { name: string; description?: string | null },
+  baseVersion: number,
+  createKey: string | null = null,
+) {
+  endEditAttempt()
+  editCreateKey = createKey
+  editTargetId.value = id
+  editForm.value = { name: values.name, description: values.description ?? '' }
+  editBaseVersion.value = baseVersion
   editErrors.value = {}
   editGeneralError.value = null
   editConflictSnapshot.value = null
-  unknownEdit = null
-  activeEditCommandId.value = null
-  lastEditCanonicalPayload.value = null
+  editOutcomeUnknown.value = false
   epochChangeBlocked.value = false
   mode.value = 'edit'
 }
@@ -554,9 +552,7 @@ function leaveEdit() {
   editErrors.value = {}
   editGeneralError.value = null
   editConflictSnapshot.value = null
-  unknownEdit = null
-  activeEditCommandId.value = null
-  lastEditCanonicalPayload.value = null
+  editOutcomeUnknown.value = false
   epochChangeBlocked.value = false
 }
 
@@ -578,11 +574,17 @@ async function submitCreate(): Promise<void> {
 async function submitCreateInternal(attempt: number): Promise<void> {
   createErrors.value = {}
   createGeneralError.value = null
+  // What the owner submitted: typing during the preflight belongs to a later submit.
   const trimmedName = createForm.value.name.trim()
-  const content = JSON.stringify([trimmedName, createForm.value.description.trim(), Number(createForm.value.target_days)])
+  const normalizedDescription = createForm.value.description.trim() || null
+  const target = Number(createForm.value.target_days)
+  const values = { name: trimmedName, description: normalizedDescription, target_days: target }
+  const key = commandKeys.challengeCreate(values)
+  // Asked before the write check, which can bring a new data epoch.
+  const wasUnknown = createOutcomeUnknown || unknownCommands.isUnknown(key)
   /** Why nothing is created now; an earlier try without an answer may have created the challenge all the same. */
   const notCreated = (reason: string, refused = reason) =>
-    unknownCreate === content ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, reason) : refused
+    wasUnknown ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, reason) : refused
 
   // S14-F03: Block submit if epoch changed on dirty draft until rebase
   if (epochChangeBlocked.value) {
@@ -594,13 +596,10 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     createErrors.value.name = 'Tên challenge không được để trống.'
   }
 
-  const target = Number(createForm.value.target_days)
   if (!Number.isInteger(target) || target < 1 || target > 7) {
     createErrors.value.target_days = 'Mục tiêu số ngày phải là số nguyên từ 1 đến 7.'
   }
 
-  // What the owner submitted: typing during the preflight belongs to a later submit.
-  const normalizedDescription = createForm.value.description.trim() || null
   const descriptionProblem = descriptionError(normalizedDescription)
   if (descriptionProblem) {
     createErrors.value.description = descriptionProblem
@@ -635,47 +634,81 @@ async function submitCreateInternal(attempt: number): Promise<void> {
     return
   }
 
-  // Canonical payload representation for idempotency tracking (Finding 3)
-  const canonicalPayload = JSON.stringify({
-    data_epoch: account.context.data_epoch,
-    name: trimmedName,
-    description: normalizedDescription,
-    target_days: target,
-  })
-
-  let commandId = activeCreateCommandId.value
-  if (!commandId || lastCreateCanonicalPayload.value !== canonicalPayload) {
-    commandId = generateCommandId()
-    activeCreateCommandId.value = commandId
-    lastCreateCanonicalPayload.value = canonicalPayload
-  }
-
-  // S14-F02: Capture auth generation at mutation dispatch
-  activeCreateAuthGen.value = auth.generation
+  const authGeneration = auth.generation
   createRequestSent.value = true
 
+  /** The answer belongs to replaced data or to another session; only the form of this session says so. */
+  const dropAnswer = () => {
+    if (attempt !== createAttempt || auth.generation !== authGeneration) return
+    lostCreateKey = null
+    createOutcomeUnknown = false
+    createGeneralError.value = EPOCH_RESULT_DROPPED_MESSAGE
+  }
+
+  let saved: Challenge
+  let createdTarget: number
+  /** The create was repeated with its own content; what was typed since then follows as one edit. */
+  let edited: boolean
   try {
-    await createMutation.mutateAsync({
-      attempt,
-      payload: {
-        command_id: commandId,
-        data_epoch: account.context.data_epoch,
-        name: trimmedName,
-        description: normalizedDescription,
-        target_days: target,
-      },
+    const { request, result, accepted } = await unknownCommands.send<CreateChallengeRequest, ChallengeMutationResult>({
+      key,
+      continues: lostCreateKey,
+      content: values,
+      submit: createChallenge,
     })
+    if (!accepted) {
+      dropAnswer()
+      return
+    }
+    saved = result.challenge
+    createdTarget = request.target_days
+    edited = request.name !== trimmedName || (request.description ?? null) !== normalizedDescription
   } catch (error) {
     if (attempt !== createAttempt) return
-    if (unknownCreate === content && settlesEarlierTry(error)) unknownCreate = null
+    // A lost create that stays unknown is still the one to repeat, whatever is typed since then.
+    lostCreateKey = [lostCreateKey, key].find((candidate) => candidate !== null && unknownCommands.isUnknown(candidate)) ?? null
+    const refused = !isUnknownOutcome(error)
+    createOutcomeUnknown = !refused || lostCreateKey !== null
     createErrors.value = refusedFields(error, ['name', 'description', 'target_days'])
     void focusFirstInvalid('create', createErrors.value)
     if (Object.keys(createErrors.value).length === 0) {
       const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
-      createGeneralError.value = isUnknownOutcome(error) ? reason : notCreated(reason)
+      createGeneralError.value = refused && createOutcomeUnknown ? unknownEarlierTry(CREATE_UNKNOWN_MESSAGE, reason) : reason
     }
-    if (isUnknownOutcome(error)) unknownCreate = content
+    return
   }
+
+  let editFailure: { error: unknown } | null = null
+  if (edited) {
+    try {
+      const update = await sendEdit(saved.id, { name: trimmedName, description: normalizedDescription }, saved.row_version)
+      if (!update.accepted) {
+        dropAnswer()
+        return
+      }
+      saved = update.result.challenge
+    } catch (error) {
+      editFailure = { error }
+    }
+  }
+
+  // The form was left: the new challenge appears in the list, but the screen shown now stays.
+  if (attempt !== createAttempt) return
+  createdChallenge.value = edited ? saved : null
+  createdTargetNotice.value = createdTarget === target ? null : {
+    challengeId: saved.id,
+    text: `Challenge được tạo với mục tiêu ${createdTarget} ngày/tuần, không phải ${target} ngày/tuần như bạn sửa sau đó. ` +
+      'Bạn có thể đặt mục tiêu khác cho tuần sau ở phần “Đổi mục tiêu”.',
+  }
+  selectedId.value = saved.id
+  resetCreateForm()
+  if (editFailure) {
+    openEdit(saved.id, { name: trimmedName, description: normalizedDescription }, saved.row_version)
+    showEditFailure(editFailure.error, 'Challenge đã được tạo')
+  } else {
+    mode.value = 'detail'
+  }
+  router.replace({ path: `/challenges/${saved.id}` }).catch(() => {})
 }
 
 const FIELD_FALLBACKS = {
@@ -716,10 +749,9 @@ async function submitEditInternal(attempt: number): Promise<void> {
   if (!targetId || selectedId.value !== targetId) return
   editErrors.value = {}
   editGeneralError.value = null
-  const content = JSON.stringify([editForm.value.name.trim(), editForm.value.description.trim()])
   /** Why nothing is saved now; an earlier try without an answer may have been saved all the same. */
   const notSaved = (reason: string) =>
-    unknownEdit === content ? unknownEarlierTry(EDIT_UNKNOWN_MESSAGE, reason) : reason
+    editOutcomeUnknown.value ? unknownEarlierTry(EDIT_UNKNOWN_MESSAGE, reason) : reason
 
   // S14-F03: Block submit if epoch changed on dirty draft until rebase
   if (epochChangeBlocked.value) {
@@ -761,32 +793,6 @@ async function submitEditInternal(attempt: number): Promise<void> {
   const authGeneration = auth.generation
   const dataEpoch = context.data_epoch
 
-  // Capture the complete write identity before preflight can change selection or account context.
-  const canonicalPayload = JSON.stringify({
-    id: targetId,
-    base_version: baseVersion,
-    data_epoch: dataEpoch,
-    name: trimmedName,
-    description: normalizedDescription,
-  })
-
-  let commandId = activeEditCommandId.value
-  if (!commandId || lastEditCanonicalPayload.value !== canonicalPayload) {
-    commandId = generateCommandId()
-    activeEditCommandId.value = commandId
-    lastEditCanonicalPayload.value = canonicalPayload
-  }
-
-  const payload: Parameters<typeof updateChallengeMetadata>[1] = {
-    command_id: commandId,
-    data_epoch: dataEpoch,
-    base_version: baseVersion,
-    name: trimmedName,
-    description: normalizedDescription,
-  }
-
-  activeEditAuthGen.value = authGeneration
-
   // Reconcile account revision, epoch, and write_state before write (AC3, AD-8)
   const writeCheck = await sync.reconcileBeforeWrite()
   // Cancelled or left during the preflight: nothing is sent.
@@ -812,30 +818,60 @@ async function submitEditInternal(attempt: number): Promise<void> {
   }
 
   editRequestSent.value = true
+  let earlierSaved = false
+  /** An acknowledged edit is what the next save of this form is based on. */
+  const onAcknowledged = ({ challenge }: ChallengeMutationResult) => {
+    if (createdChallenge.value?.id === targetId) createdChallenge.value = challenge
+    if (attempt !== editAttempt) return
+    editCreateKey = null
+    earlierSaved = true
+    editOutcomeUnknown.value = false
+    editBaseVersion.value = challenge.row_version
+  }
   try {
-    await updateMutation.mutateAsync({
-      attempt,
-      id: targetId,
-      payload,
-    })
+    const { accepted } = await sendEdit(
+      targetId,
+      { name: trimmedName, description: normalizedDescription },
+      baseVersion,
+      editCreateKey,
+      onAcknowledged,
+    )
+    if (attempt !== editAttempt || auth.generation !== authGeneration) return
+    if (accepted) {
+      leaveEdit()
+    } else {
+      editOutcomeUnknown.value = false
+      editGeneralError.value = EPOCH_RESULT_DROPPED_MESSAGE
+    }
   } catch (error) {
     if (attempt !== editAttempt) return
-    if (unknownEdit === content && settlesEarlierTry(error)) unknownEdit = null
-    if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict') {
-      // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
-      editConflictSnapshot.value = error.problem.current_snapshot ?? null
-      // Invalidate in background so challenge list reflects latest server data
-      queryClient.invalidateQueries({ queryKey: ['challenges'] })
-      return
-    }
-    editErrors.value = refusedFields(error, ['name', 'description'])
-    void focusFirstInvalid('edit', editErrors.value)
-    if (Object.keys(editErrors.value).length === 0) {
-      const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
-      editGeneralError.value = isUnknownOutcome(error) ? reason : notSaved(reason)
-    }
-    if (isUnknownOutcome(error)) unknownEdit = content
+    showEditFailure(error, earlierSaved ? 'Lần lưu trước đã được ghi nhận' : null)
   }
+}
+
+/** Shows why the edit form was not saved. `earlierResult` tells what an earlier request did reach. */
+function showEditFailure(error: unknown, earlierResult: string | null): void {
+  const refused = !isUnknownOutcome(error)
+  const savedBefore = earlierResult && `${earlierResult}, nhưng phần sửa sau đó chưa được lưu.`
+  editOutcomeUnknown.value = !refused ||
+    (editTargetId.value !== null && unknownCommands.isUnknown(commandKeys.challengeUpdate(editTargetId.value)))
+  if (error instanceof ChallengeApiError && error.status === 409 && error.problem?.code === 'version_conflict') {
+    // Finding 4: Preserve dirty inputs, do NOT advance editBaseVersion automatically!
+    editConflictSnapshot.value = error.problem.current_snapshot ?? null
+    // Invalidate in background so challenge list reflects latest server data
+    queryClient.invalidateQueries({ queryKey: ['challenges'] })
+    return
+  }
+  editErrors.value = refusedFields(error, ['name', 'description'])
+  void focusFirstInvalid('edit', editErrors.value)
+  if (Object.keys(editErrors.value).length > 0) {
+    editGeneralError.value = savedBefore
+    return
+  }
+  const reason = apiErrorMessage(error, CHALLENGE_ERROR_TEXTS)
+  if (!editOutcomeUnknown.value) editGeneralError.value = savedBefore ? `${savedBefore} ${reason}` : reason
+  else if (refused) editGeneralError.value = unknownEarlierTry(EDIT_UNKNOWN_MESSAGE, reason)
+  else editGeneralError.value = earlierResult ? `${earlierResult}. ${EDIT_UNKNOWN_MESSAGE} Hãy kiểm tra kết nối rồi lưu lại.` : reason
 }
 </script>
 
@@ -1124,6 +1160,15 @@ async function submitEditInternal(attempt: number): Promise<void> {
         aria-label="Chi tiết hoặc chỉnh sửa Challenge"
         class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"
       >
+        <p
+          v-if="mode !== 'create' && createdTargetNotice && createdTargetNotice.challengeId === selectedId"
+          id="created-target-notice"
+          role="status"
+          class="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {{ createdTargetNotice.text }}
+        </p>
+
         <!-- CREATE FORM -->
         <div v-if="mode === 'create'" class="space-y-5">
           <div class="border-b border-slate-100 pb-3">
@@ -1338,7 +1383,7 @@ async function submitEditInternal(attempt: number): Promise<void> {
 
           <!-- Non-destructive remote update notice: preserves dirty draft while informing user -->
           <div
-            v-if="selectedChallenge && selectedChallenge.row_version > editBaseVersion && !editConflictSnapshot"
+            v-if="selectedChallenge && selectedChallenge.row_version > editBaseVersion && !editConflictSnapshot && !editOutcomeUnknown"
             role="status"
             class="rounded-xl border border-sky-300 bg-sky-50 p-3 text-xs text-sky-900"
           >

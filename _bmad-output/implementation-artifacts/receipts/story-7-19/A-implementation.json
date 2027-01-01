@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "story_id": "7.19",
+  "slice_id": "A",
+  "kind": "implementation",
+  "checkpoint_commit": "f62e8f85f27a129362e292940d6e11945d746815",
+  "baseline_commit": "e7e2c2697f751cd49180fb35d484f73e3435eb87",
+  "subject_digest": "sha256:9cdcfd6b2d209653a4ad1a31567d4a4fe143a204352364a0d7e9865d58d26c2f",
+  "created_from_head": "f62e8f85f27a129362e292940d6e11945d746815",
+  "changed_paths_sha256": "sha256:7a595d2294eaf17e8f62a669455dcdd71a2d04d08affb0f83fce59cf6efb76d1",
+  "commands": [
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=1/2 --maxWorkers=50% --silent --reporter=dot",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; first half of the full unit suite: 24 files, 679 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run test:unit -- --run --shard=2/2 --maxWorkers=50% --silent --reporter=dot",
+      "exit_code": 0,
+      "tool": "vitest",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; second half of the full unit suite: 24 files, 836 tests passed"
+    },
+    {
+      "command": "npm --prefix frontend run type-check",
+      "exit_code": 0,
+      "tool": "vue-tsc",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors"
+    },
+    {
+      "command": "npm --prefix frontend run lint",
+      "exit_code": 0,
+      "tool": "oxlint and eslint",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; no errors"
+    },
+    {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1 e2e -Spec events.spec.ts",
+      "exit_code": 0,
+      "tool": "playwright",
+      "environment": "Story worktree story-7-19, Windows 11, Git Bash, Node; focused run, laptop and phone, 22 passed; it is not the full e2e suite, which belongs to verify_slice"
+    }
+  ]
+}

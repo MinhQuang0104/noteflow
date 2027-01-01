@@ -2,64 +2,14 @@
   "schema_version": 1,
   "chain_id": "epic4-pilot",
   "approver_type": "human",
-  "approved_at": "2026-12-26T04:36:28.559Z",
-  "expires_at": "2027-01-02T04:36:28.559Z",
+  "approved_at": "2026-12-27T05:28:45.498Z",
+  "expires_at": "2027-01-03T05:28:45.498Z",
   "forbidden_review_flags": [],
   "stories": [
     {
-      "id": "7.13",
-      "sprint_key": "7-13-đăng-nhập-lại-đúng-chỗ-và-báo-đúng-lý-do",
-      "plan_normative_digest": "sha256:e070144370ed1365bdfb412784adb06aa5b084edb2ab8f84e02e34840c508f20",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "7.14",
-      "sprint_key": "7-14-tìm-thấy-từ-đứng-cạnh-dấu-câu",
-      "plan_normative_digest": "sha256:50f6920e3f101fc324b7c977f678831a88ea26d9b8070f03465b62abd7cdad62",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "7.15",
-      "sprint_key": "7-15-từ-chối-đúng-dữ-liệu-đầu-vào-sai",
-      "plan_normative_digest": "sha256:263b0704f99f6914f1cd17025ad6d4d0ddbcc6d34bdeef9484f81384a64fc621",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "7.16",
-      "sprint_key": "7-16-câu-báo-rõ-ràng-khi-thao-tác-hỏng-hoặc-chưa-rõ-kết-quả",
-      "plan_normative_digest": "sha256:1c8f432870a79b365c58f3eb63984e9971a48a5c16c87f7e0d76e1e2201ff5a2",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "7.17",
-      "sprint_key": "7-17-danh-sách-ghi-chú-và-giao-diện-dễ-tiếp-cận",
-      "plan_normative_digest": "sha256:b1b03da942b34da1e5b2a96a227199487a1de89b28b92e2f3dd0a35315565612",
-      "budgets": {
-        "max_rework_per_slice": 3,
-        "max_minutes_per_slice": 120,
-        "max_extension_minutes_per_slice": 120
-      }
-    },
-    {
-      "id": "7.18",
-      "sprint_key": "7-18-dọn-code-thừa-và-sửa-tài-liệu-lệch",
-      "plan_normative_digest": "sha256:99861bee1db876c6de86a44316ec36ead7ca45eca589a33bccf14bdf323f4bae",
+      "id": "7.19",
+      "sprint_key": "7-19-nhớ-yêu-cầu-chưa-rõ-kết-quả-ở-mọi-màn-hình",
+      "plan_normative_digest": "sha256:b8cebdd2e3f09029597dbb1c51dd9a86faecb953ecff9a2e03c60da6e2c6e10f",
       "budgets": {
         "max_rework_per_slice": 3,
         "max_minutes_per_slice": 120,

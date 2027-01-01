@@ -10,10 +10,12 @@ import * as challengesApi from '../../api/challenges'
 import * as eventsApi from '../../api/events'
 import * as notebooksApi from '../../api/notebooks'
 import * as notesApi from '../../api/notes'
+import ChallengeWeekHistory from '../../components/ChallengeWeekHistory.vue'
 import { useAccountStore } from '../../stores/account'
 import { useAuthStore } from '../../stores/auth'
 import { useCompletionConflictsStore } from '../../stores/completionConflicts'
 import { EPOCH_CHANGED_MESSAGE, EPOCH_RESULT_DROPPED_MESSAGE, useSyncStore } from '../../stores/sync'
+import { commandKeys, useUnknownCommandsStore } from '../../stores/unknownCommands'
 import NotesView from '../NotesView.vue'
 import TodayView from '../TodayView.vue'
 
@@ -125,8 +127,9 @@ test('Story 7.18 AC-2: opening Today again leaves one registered reset, which ru
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue({ challenges: [] })
   vi.spyOn(authApi, 'logout').mockResolvedValue(undefined)
   const auth = useAuthStore()
-  // This store registers its own reset once; only the resets of the view are counted below.
+  // These stores register their own reset once; only the resets of the view are counted below.
   useCompletionConflictsStore()
+  useUnknownCommandsStore()
   const register = auth.registerPrivateStateReset
   const registered = new Set<unknown>()
   let runs = 0
@@ -1175,13 +1178,14 @@ test('a day change found by the preflight sends nothing and says so; the next cl
   expect(mark).not.toHaveBeenCalled()
   expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe(NEW_DAY_MESSAGE)
   expect(wrapper.find('[data-testid="challenge-retry-button"]').exists()).toBe(false)
-  const abandonedId = newId.mock.results[0]!.value as string
+  // The abandoned click left no command that a later one could take over.
+  expect(newId).not.toHaveBeenCalled()
+  expect(useUnknownCommandsStore().isUnknown(commandKeys.challengeDay(challenge.id, '2026-09-19'))).toBe(false)
 
   load.mockResolvedValue(dayRow('2026-09-20', 1, true))
   await clickDone(wrapper)
   expect(mark).toHaveBeenCalledTimes(1)
   expect(mark.mock.calls[0]![1]).toBe('2026-09-20')
-  expect(mark.mock.calls[0]![2].command_id).not.toBe(abandonedId)
   expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
   expect(wrapper.get('[data-testid="challenge-saved-status"]').text()).toBe('Đã lưu')
   sync.stop()
@@ -1304,7 +1308,7 @@ test('Done again after another device undid a saved Done is a new command on the
   expect(mark.mock.calls[1]![2].base_completion_version).toBe(2)
 })
 
-test('a retry resends the identical command, and a changed base version makes it a new one', async () => {
+test('Story 7.19 AC-5: a retry resends the identical command, also for a day refetched as changed, and its answer settles it', async () => {
   vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
   const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValue(new Error('Network failure'))
   const wrapper = await mountToday()
@@ -1312,12 +1316,22 @@ test('a retry resends the identical command, and a changed base version makes it
   await clickRetry(wrapper)
   expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
 
+  // The Done was applied as version 1 and undone on another device as version 2.
   queryClient.setQueryData(['challenges'], dayRow('2026-09-19', 2))
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue(dayRow('2026-09-19', 2))
   await flushPromises()
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 1))
   await clickRetry(wrapper)
   expect(mark).toHaveBeenCalledTimes(3)
-  expect(mark.mock.calls[2]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
-  expect(mark.mock.calls[2]![2].base_completion_version).toBe(2)
+  expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
+  // The older answer never overwrites the newer day.
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 3))
+  await clickDone(wrapper)
+  expect(mark.mock.calls[3]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
+  expect(mark.mock.calls[3]![2].base_completion_version).toBe(2)
 })
 
 test.each(['after', 'before'] as const)('a failed Done shows no error or retry when its row is read as Done %s the failure', async (order) => {
@@ -1488,6 +1502,118 @@ test('Story 7.16: a Done whose only try was refused is not unknown', async () =>
   vi.mocked(useSyncStore().reconcileBeforeWrite).mockResolvedValueOnce({ allowed: false, reason: 'Mất mạng.' })
   await clickRetry(wrapper)
   expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toBe('Chưa ghi nhận Done. Mất mạng.')
+})
+
+function mountHistory() {
+  return mount(ChallengeWeekHistory, {
+    props: { challengeId: challenge.id, challengeName: challenge.name, accountDate: '2026-09-19', initialWeekStart: '2026-09-14' },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
+  })
+}
+
+/** The week of the row, with today as the server holds it. */
+function serveWeek(today: Partial<challengesApi.ChallengeWeekDay>) {
+  vi.spyOn(challengesApi, 'getChallengeWeekDays').mockResolvedValue({
+    week: { start_date: '2026-09-14', end_date: '2026-09-20', has_previous: false, has_next: false },
+    days: Array.from({ length: 7 }, (_, index) => ({
+      local_date: `2026-09-${14 + index}`,
+      is_done: false,
+      completion_version: 0,
+      has_journal: false,
+      editable: true,
+      not_editable_reason: null,
+      ...(index === 5 ? today : {}),
+    })),
+  })
+}
+
+test('Story 7.19 AC-1, AC-5: a lost Done is still unknown when Today is opened again, and repeated unchanged after a 429', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const first = await mountToday()
+  await clickDone(first)
+  first.unmount()
+
+  const wrapper = await mountToday()
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain(DONE_UNKNOWN)
+  mark.mockRejectedValueOnce(new challengesApi.ChallengeApiError('Too Many Attempts.', 429))
+  await clickRetry(wrapper)
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain(DONE_UNKNOWN)
+
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 1))
+  await clickRetry(wrapper)
+  expect(mark).toHaveBeenCalledTimes(3)
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+  expect(mark.mock.calls[2]).toEqual(mark.mock.calls[0])
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+})
+
+test('Story 7.19 AC-5: a Done lost on Today is repeated by the main button of the week history, and settled for both', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  serveWeek({})
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const today = await mountToday()
+  await clickDone(today)
+  today.unmount()
+
+  const history = mountHistory()
+  await flushPromises()
+  expect(history.get('#history-error-status').text()).toContain('Chưa xác định được ngày này đã được ghi hay chưa.')
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 1))
+  serveWeek({ is_done: true, completion_version: 1 })
+  await history.get('#history-action-btn').trigger('click')
+  await flushPromises()
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+  expect(history.find('#history-error-status').exists()).toBe(false)
+  history.unmount()
+
+  vi.mocked(challengesApi.getChallenges).mockResolvedValue(dayRow('2026-09-19', 1, true))
+  const again = await mountToday()
+  expect(again.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+})
+
+test('Story 7.19 AC-5: an undo lost in the week history is unknown on Today and repeated by its retry', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19', 1, true))
+  serveWeek({ is_done: true, completion_version: 1 })
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const history = mountHistory()
+  await flushPromises()
+  await history.get('#history-action-btn').trigger('click')
+  await history.get('#history-undo-confirm').trigger('click')
+  await flushPromises()
+  history.unmount()
+
+  const wrapper = await mountToday()
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Đã xong')
+  expect(wrapper.get('[data-testid="challenge-error-status"]').text()).toContain('Chưa xác định được Done đã được bỏ hay chưa.')
+  mark.mockResolvedValueOnce({
+    ...doneAck('2026-09-19', 2),
+    completion: { challenge_id: challenge.id, local_date: '2026-09-19', is_done: false, completion_version: 2 },
+  })
+  await clickRetry(wrapper)
+  expect(mark).toHaveBeenCalledTimes(2)
+  expect(mark.mock.calls[1]).toEqual(mark.mock.calls[0])
+  expect(mark.mock.calls[1]![2].is_done).toBe(false)
+  expect(wrapper.get('[data-testid="challenge-today-state"]').text()).toBe('Chưa xong')
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+})
+
+test('Story 7.19 AC-6: a lost Done is not shown in a new data epoch and never sent there', async () => {
+  vi.spyOn(challengesApi, 'getChallenges').mockResolvedValue(dayRow('2026-09-19'))
+  const mark = vi.spyOn(challengesApi, 'markChallengeCompletion').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const first = await mountToday()
+  await clickDone(first)
+  first.unmount()
+  useAccountStore().context = { ...useAccountStore().context!, data_epoch: 2 }
+
+  const wrapper = await mountToday()
+  expect(wrapper.find('[data-testid="challenge-error-status"]').exists()).toBe(false)
+  mark.mockResolvedValueOnce(doneAck('2026-09-19', 1, 2))
+  await clickDone(wrapper)
+  expect(mark.mock.calls[1]![2].data_epoch).toBe(2)
+  expect(mark.mock.calls[1]![2].command_id).not.toBe(mark.mock.calls[0]![2].command_id)
 })
 
 test('the "Ghi chú mới" header entry opens the Notes workspace with a new editor in the default notebook', async () => {
