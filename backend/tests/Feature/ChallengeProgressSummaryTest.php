@@ -454,3 +454,18 @@ test('a switch between 1 to 6/7 and 7/7 starts the current streak at 0 in the ne
     progressSummaryClock('2026-09-28T03:00:00+00:00');
     expect($query())->toBe(progressSummary('2026-09-07', false, 0, 2, byUnit: ['week' => 2, 'day' => 7]));
 });
+
+test('a challenge archived in its warm-up week reports the week as the calendar does', function (array $done, string $status) {
+    $owner = progressSummaryOwner();
+    $id = progressSummaryChallenge($owner, '2026-09-09', targetDays: 1);
+    progressSummaryDone($owner, $id, $done);
+    DB::table('challenges')->where('id', $id)->update(['archived_on' => '2026-09-10']);
+    progressSummaryClock('2026-09-10T03:00:00+00:00');
+
+    // The warm-up week never counts for the streak, but its own status reads its Done days.
+    expect(app(GetChallengeProgressSummaryQuery::class)->execute($owner->id, $id))
+        ->toBe(progressSummary('2026-09-14', true, target: 1, final: true, finalWeek: $status));
+})->with([
+    'target reached' => [['2026-09-09'], 'met'],
+    'nothing done' => [[], 'tracking_ended'],
+]);

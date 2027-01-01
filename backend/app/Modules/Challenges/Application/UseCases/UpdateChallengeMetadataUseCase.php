@@ -80,7 +80,7 @@ final readonly class UpdateChallengeMetadataUseCase
                 ->first();
 
             if ($existingCommand !== null) {
-                if ($existingCommand->request_hash === $requestHash) {
+                if ($existingCommand->command_type === 'update_challenge_metadata' && $existingCommand->request_hash === $requestHash) {
                     /** @var array{challenge: array{id: string, name: string, description: ?string, start_date: string, archived_on?: null, target_days: int, row_version: int, created_at: string, updated_at: string}, account_revision: int, data_epoch: int} */
                     return json_decode((string) $existingCommand->response_payload, true, 512, JSON_THROW_ON_ERROR);
                 }

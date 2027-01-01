@@ -47,6 +47,11 @@ transaction để replay không tạo revision thứ hai.
   `is_done`, `completion_version`, `row_version` và `updated_at`; undo một ngày
   chưa có record thì không tạo record.
 
+Khôi phục backup
+([`ReplaceDatasetUseCase.php`](../../backend/app/Modules/Backup/Application/ReplaceDatasetUseCase.php))
+thay toàn bộ record trong data epoch mới với các version bằng 1; riêng ngày chưa
+có nhật ký nhận `journal_version = 0`, đúng nghĩa "chưa từng lưu nhật ký".
+
 [`GetJournalQuery.php`](../../backend/app/Modules/Challenges/Application/UseCases/GetJournalQuery.php),
 [`GetCurrentWeekProgressQuery.php`](../../backend/app/Modules/Challenges/Application/UseCases/GetCurrentWeekProgressQuery.php)
 và

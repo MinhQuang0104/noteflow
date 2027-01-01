@@ -67,11 +67,12 @@ final readonly class GetChallengeProgressSummaryQuery
             ->where('challenge_id', $challengeId)
             ->get(['effective_from', 'target_days']));
 
+        // From the start, not from counting_from: the status of an archive week inside the warm-up reads its days.
         $doneDates = DB::table('challenge_daily_records')
             ->where('owner_id', $ownerId)
             ->where('challenge_id', $challengeId)
             ->where('is_done', true)
-            ->where('local_date', '>=', $countingFrom)
+            ->where('local_date', '>=', $startDate)
             ->orderBy('local_date')
             ->pluck('local_date')
             ->map(fn ($date): string => (string) $date);

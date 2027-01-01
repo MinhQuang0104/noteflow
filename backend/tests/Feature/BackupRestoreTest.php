@@ -265,7 +265,7 @@ test('a successful replacement leaves exactly the snapshot facts, new epoch and 
         ->and(DB::table('notebooks')->where('owner_id', $owner->id)->pluck('row_version')->unique()->values()->all())->toBe([1])
         ->and(DB::table('notes')->where('owner_id', $owner->id)->get(['row_version', 'content_version', 'membership_version'])->map(fn ($r) => [(int) $r->row_version, (int) $r->content_version, (int) $r->membership_version])->all())->toBe([[1, 1, 1]])
         ->and(DB::table('challenges')->where('owner_id', $owner->id)->pluck('row_version')->all())->toBe([1])
-        ->and(DB::table('challenge_daily_records')->where('owner_id', $owner->id)->get(['row_version', 'completion_version', 'journal_version'])->map(fn ($r) => [(int) $r->row_version, (int) $r->completion_version, (int) $r->journal_version])->all())->toBe([[1, 1, 1], [1, 1, 1]])
+        ->and(DB::table('challenge_daily_records')->where('owner_id', $owner->id)->orderBy('local_date')->get(['row_version', 'completion_version', 'journal_version'])->map(fn ($r) => [(int) $r->row_version, (int) $r->completion_version, (int) $r->journal_version])->all())->toBe([[1, 1, 0], [1, 1, 1]])
         ->and(DB::table('events')->where('owner_id', $owner->id)->pluck('row_version')->all())->toBe([1]);
 
     $account = DB::table('account_states')->where('owner_id', $owner->id)->first();

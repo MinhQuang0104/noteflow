@@ -217,7 +217,8 @@ final readonly class ReplaceDatasetUseCase
             'is_done' => $record['is_done'],
             'journal' => $record['journal'],
             'completion_version' => 1,
-            'journal_version' => 1,
+            // Version zero means that no journal was ever saved for the day, as in the API contract.
+            'journal_version' => $record['journal'] === null ? 0 : 1,
             'row_version' => 1,
             'created_at' => $restoredAt,
             'updated_at' => $restoredAt,

@@ -315,3 +315,18 @@ test('reads and writes are owner scoped and another owner\'s notebook is not fou
         ->and(DB::table('notebooks')->where('id', $foreignId)->value('name'))->toBe('Của người khác')
         ->and(notebookRevision($owner))->toBe(0);
 });
+
+test('a command ID that the ledger holds for another kind of command is never replayed', function (string $kind) {
+    $owner = notebookUseCaseOwner();
+    $id = createNotebookFor($owner, 'Sổ')['notebook']['id'];
+    $commandId = (string) Str::uuid();
+    $run = match ($kind) {
+        'create' => fn () => createNotebookFor($owner, 'Sổ khác', $commandId),
+        'rename' => fn () => renameNotebookFor($owner, $id, 1, 'Đổi tên', $commandId),
+        'delete' => fn () => deleteNotebookFor($owner, $id, 1, $commandId),
+    };
+    $run();
+    DB::table('mutation_commands')->where('command_id', $commandId)->update(['command_type' => 'create_event']);
+
+    expect($run)->toThrow(IdempotencyKeyReusedException::class);
+})->with(['create', 'rename', 'delete']);
