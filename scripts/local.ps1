@@ -597,7 +597,8 @@ try {
     }
 }
 catch {
-    Write-Error $_.Exception.Message
+    # Continue: under 'Stop' this line would end the script with exit code 1 before the exit below.
+    Write-Error $_.Exception.Message -ErrorAction Continue
     if ($script:LastExternalExitCode -ne 0) {
         exit $script:LastExternalExitCode
     }

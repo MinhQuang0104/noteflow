@@ -41,6 +41,13 @@ nhận lỗi JSON.
 }
 ```
 
+Laravel 13 (`PreventRequestForgery`) chấp nhận một request unsafe khi có **một**
+trong hai điều kiện: header `Sec-Fetch-Site: same-origin` do browser tự gửi, hoặc
+token CSRF khớp với session. Vì vậy browser hiện đại gọi cùng origin không nhận 419
+chỉ vì thiếu hay sai token; 419 xảy ra khi cả hai điều kiện đều không đạt, ví dụ
+browser cũ hoặc client không gửi `Sec-Fetch-Site`. Client vẫn phải bootstrap và gửi
+token như trên, vì không được dựa vào header này.
+
 Nguyên nhân tích hợp thường là chưa bootstrap CSRF, header bị thiếu/sai,
 cookie đã hết hạn, hoặc session/token không còn khớp. 419 là lỗi bảo vệ request
 và khác với 401 (chưa xác thực), 403 (không có quyền), 409 (xung đột state) và
